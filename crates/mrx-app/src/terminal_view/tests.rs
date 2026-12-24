@@ -300,6 +300,34 @@ async fn paste_of_several_lines_asks_first(cx: &mut TestAppContext) {
     assert_eq!(fixture.remote.take(), pasted);
 }
 
+/// Copies two lines and gives what the program gets if it takes pastes as a whole.
+fn copy_two_lines(cx: &mut TestAppContext) -> &'static str {
+    cx.write_to_clipboard(ClipboardItem::new_string("rm a\nrm b\n".into()));
+    "\x1b[200~rm a\rrm b\r\x1b[201~"
+}
+
+#[gpui_kit::test]
+async fn paste_asks_by_the_current_mode_and_not_by_the_drawn_one(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let whole = copy_two_lines(cx);
+    // No frame is drawn between the output and the keys.
+    fixture.output("\x1b[?2004h");
+    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), whole);
+    fixture.frame(cx);
+    fixture.output("\x1b[?2004l");
+    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), "", "a shell runs it");
+    assert_eq!(fixture.press(&["tab", "space"], cx), "rm a\rrm b\r");
+}
+
+#[gpui_kit::test]
+async fn confirmed_paste_uses_the_mode_of_that_moment(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let whole = copy_two_lines(cx);
+    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), "");
+    fixture.output("\x1b[?2004h");
+    assert_eq!(fixture.press(&["tab", "space"], cx), whole);
+}
+
 #[gpui_kit::test]
 async fn new_size_is_sent_only_when_the_grid_changes(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
@@ -317,6 +345,33 @@ async fn new_size_is_sent_only_when_the_grid_changes(cx: &mut TestAppContext) {
     assert_eq!(fixture.shared.model.lock().size(), GridSize::new(90, 30));
     let expected = PtySize { cols: 2, rows: 1 };
     assert_eq!(resize(1., 1., cx), [expected]);
+}
+
+#[gpui_kit::test]
+async fn a_font_without_a_size_keeps_the_grid(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let area = size(px(800.), px(600.));
+    let good = size(px(8.), px(20.));
+    let fit = |cell, cx: &mut TestAppContext| {
+        let update = |view: &Entity<TerminalView>, _: &mut Window, cx: &mut App| {
+            view.update(cx, |view, cx| view.fit(area, cell, cx))
+        };
+        let drawn = fixture.update(cx, update);
+        (drawn, fixture.shared.model.lock().size())
+    };
+    let grid = GridSize::new(100, 30);
+    assert_eq!(fit(good, cx), (good, grid));
+    fixture.remote.sizes.take();
+    for bad in [
+        size(px(0.), px(20.)),
+        size(px(8.), px(0.)),
+        size(px(-8.), px(20.)),
+        size(px(f32::NAN), px(20.)),
+        size(px(8.), px(f32::INFINITY)),
+    ] {
+        assert_eq!(fit(bad, cx), (good, grid), "{bad:?}");
+    }
+    assert_eq!(fixture.remote.sizes.take(), []);
 }
 
 #[gpui_kit::test]

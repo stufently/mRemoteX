@@ -246,24 +246,38 @@ impl TerminalView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Metrics {
-        let metrics = Metrics::new(
+        let mut metrics = Metrics::new(
             paint::font_family(window.text_system()),
             window.text_system(),
             window.scale_factor(),
         );
-        self.cell = metrics.cell;
-        let size = grid_size(
-            bounds.size.width.into(),
-            bounds.size.height.into(),
-            metrics.cell.width.into(),
-            metrics.cell.height.into(),
-        );
-        if size != self.size {
-            self.resize(size);
-            cx.emit(GridChanged(size));
-        }
+        metrics.cell = self.fit(bounds.size, metrics.cell, cx);
         self.poll(window, cx);
         metrics
+    }
+
+    /// Fits the grid into the area. Gives the cell to draw with: the last good one if
+    /// the font could not be measured. A cell without a size would make the smallest
+    /// grid and wrap the whole history to it.
+    fn fit(
+        &mut self,
+        area: Size<Pixels>,
+        cell: Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Size<Pixels> {
+        let (width, height) = (f32::from(cell.width), f32::from(cell.height));
+        if [width, height]
+            .iter()
+            .all(|side| side.is_normal() && *side > 0.)
+        {
+            self.cell = cell;
+            let size = grid_size(area.width.into(), area.height.into(), width, height);
+            if size != self.size {
+                self.resize(size);
+                cx.emit(GridChanged(size));
+            }
+        }
+        self.cell
     }
 
     fn overlay(&self, window: &Window) -> Overlay {
@@ -329,12 +343,19 @@ impl TerminalView {
         }
     }
 
+    /// The mode of this moment. The drawn one may be old, and it decides whether a
+    /// shell runs a paste at once.
+    fn current_mode(&self) -> InputMode {
+        self.shared.model.lock().input_mode()
+    }
+
     fn paste_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         if text.is_empty() {
             return;
         }
-        if !paste_needs_confirmation(&text, self.mode) {
-            self.send(encode_paste(&text, self.mode));
+        let mode = self.current_mode();
+        if !paste_needs_confirmation(&text, mode) {
+            self.send(encode_paste(&text, mode));
             return;
         }
         let view = cx.weak_entity();
@@ -343,7 +364,9 @@ impl TerminalView {
             let pasted = text.clone();
             paste::confirm(&text, window, cx, move |_, cx| {
                 // An error means that the tab is closed.
-                let _ = view.update(cx, |view, _| view.send(encode_paste(&pasted, view.mode)));
+                let _ = view.update(cx, |view, _| {
+                    view.send(encode_paste(&pasted, view.current_mode()));
+                });
             });
         });
     }
