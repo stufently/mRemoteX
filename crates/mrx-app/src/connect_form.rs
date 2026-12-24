@@ -1,0 +1,140 @@
+//! The connect form: what the user types and what becomes of it.
+
+use mrx_ssh::{ConnectRequest, PtySize};
+use secrecy::SecretString;
+
+/// The fields as they are. No `Debug`: one of them is a secret.
+pub struct FormInput {
+    pub host: String,
+    pub port: String,
+    pub user: String,
+    pub key_path: String,
+    pub secret: SecretString,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FormError {
+    HostEmpty,
+    UserEmpty,
+    BadPort,
+    SecretOrKeyRequired,
+}
+
+/// With a key file the secret is its passphrase and may be empty. Without one it
+/// is the password.
+pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, FormError> {
+    let _ = (input, size);
+    Err(FormError::HostEmpty)
+}
+
+#[cfg(test)]
+mod tests {
+    use mrx_ssh::AuthMethod;
+    use secrecy::ExposeSecret;
+
+    use super::*;
+
+    const SIZE: PtySize = PtySize {
+        cols: 120,
+        rows: 30,
+    };
+
+    fn input() -> FormInput {
+        FormInput {
+            host: "web-01".into(),
+            port: String::new(),
+            user: "admin".into(),
+            key_path: String::new(),
+            secret: "secret".into(),
+        }
+    }
+
+    fn error(input: &FormInput) -> Option<FormError> {
+        parse_form(input, SIZE).err()
+    }
+
+    fn request(input: &FormInput) -> ConnectRequest {
+        // No `unwrap`: it needs `Debug`, which a request must not have.
+        match parse_form(input, SIZE) {
+            Ok(request) => request,
+            Err(error) => panic!("refused: {error:?}"),
+        }
+    }
+
+    #[test]
+    fn form_defaults_port_to_22() {
+        for (port, expected) in [("", 22), ("  ", 22), (" 2222 ", 2222), ("65535", 65535)] {
+            let request = request(&FormInput {
+                port: port.into(),
+                ..input()
+            });
+            assert_eq!(request.port, expected, "{port:?}");
+            assert_eq!(request.size, SIZE);
+        }
+    }
+
+    #[test]
+    fn form_rejects_port_0_and_65536() {
+        for port in ["0", "65536", "-1", "ssh"] {
+            let input = FormInput {
+                port: port.into(),
+                ..input()
+            };
+            assert_eq!(error(&input), Some(FormError::BadPort), "{port:?}");
+        }
+    }
+
+    #[test]
+    fn form_trims_host_and_user_but_not_secret() {
+        let request = request(&FormInput {
+            host: " web-01\t".into(),
+            user: " admin ".into(),
+            secret: " p ss ".into(),
+            ..input()
+        });
+        assert_eq!(request.host, "web-01");
+        assert_eq!(request.user, "admin");
+        let AuthMethod::Password(password) = request.auth else {
+            panic!("not a password");
+        };
+        assert_eq!(password.expose_secret(), " p ss ");
+
+        let host = FormInput {
+            host: "  ".into(),
+            ..input()
+        };
+        assert_eq!(error(&host), Some(FormError::HostEmpty));
+        let user = FormInput {
+            user: "  ".into(),
+            ..input()
+        };
+        assert_eq!(error(&user), Some(FormError::UserEmpty));
+    }
+
+    #[test]
+    fn form_chooses_key_or_password() {
+        let key = |path: &str, secret: &str| {
+            let request = request(&FormInput {
+                key_path: path.into(),
+                secret: secret.into(),
+                ..input()
+            });
+            let AuthMethod::KeyFile { path, passphrase } = request.auth else {
+                panic!("not a key");
+            };
+            let passphrase = passphrase.map(|secret| secret.expose_secret().to_owned());
+            (path.to_str().unwrap().to_owned(), passphrase)
+        };
+        assert_eq!(key("a/id_ed25519", ""), ("a/id_ed25519".into(), None));
+        // "Copy as path" in the Windows Explorer adds the quotes.
+        let quoted = key(" \"C:\\my keys\\id\" ", " phrase");
+        assert_eq!(quoted, ("C:\\my keys\\id".into(), Some(" phrase".into())));
+
+        assert!(matches!(request(&input()).auth, AuthMethod::Password(_)));
+        let nothing = FormInput {
+            secret: "".into(),
+            ..input()
+        };
+        assert_eq!(error(&nothing), Some(FormError::SecretOrKeyRequired));
+    }
+}

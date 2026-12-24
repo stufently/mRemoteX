@@ -16,7 +16,8 @@ gpui-kit.workspace = true
 mrx-ssh.workspace = true
 mrx-term.workspace = true
 parking_lot.workspace = true
-tokio.workspace = true
+secrecy.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 unicode-width.workspace = true
 
 [dev-dependencies]

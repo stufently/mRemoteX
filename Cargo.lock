@@ -4844,6 +4844,7 @@ dependencies = [
  "mrx-ssh",
  "mrx-term",
  "parking_lot",
+ "secrecy",
  "tokio",
  "unicode-width",
  "windows-sys 0.61.2",

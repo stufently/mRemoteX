@@ -1,9 +1,15 @@
 // Release builds must not open a console window next to the GUI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// The window of Task 8 is the first user of these modules.
+#[allow(dead_code)]
+mod connect_form;
 mod fatal;
+#[allow(dead_code)]
+mod memory;
 mod strings;
-// The connect form of Task 8 is the first user of the view.
+#[allow(dead_code)]
+mod tabs;
 #[allow(dead_code)]
 mod terminal_view;
 
