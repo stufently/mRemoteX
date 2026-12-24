@@ -1,11 +1,13 @@
 //! `TerminalModel`: server output, size and scrolling.
 
+use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use alacritty_terminal::Term;
 use alacritty_terminal::event::{Event, EventListener};
-use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::grid::{Dimensions, Grid, Scroll};
+use alacritty_terminal::term::cell::Cell;
 use alacritty_terminal::term::{Config, MIN_COLUMNS, MIN_SCREEN_LINES, Osc52, TermMode};
 use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb, Timeout};
 
@@ -121,6 +123,17 @@ impl Timeout for NoSyncBuffering {
     }
 }
 
+/// What resizes have left in memory.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum Unused {
+    #[default]
+    Nothing,
+    /// Lines in reserve.
+    Lines,
+    /// Also room for more cells in the rows, after another width.
+    LinesAndCells,
+}
+
 /// A terminal without a window: takes server output, gives screen snapshots.
 pub struct TerminalModel {
     term: Term<Listener>,
@@ -129,6 +142,7 @@ pub struct TerminalModel {
     listener: Listener,
     title: Option<String>,
     size: GridSize,
+    unused: Unused,
 }
 
 impl TerminalModel {
@@ -149,6 +163,7 @@ impl TerminalModel {
             listener,
             title: None,
             size,
+            unused: Unused::default(),
         }
     }
 
@@ -191,8 +206,51 @@ impl TerminalModel {
     }
 
     pub fn resize(&mut self, size: GridSize) {
-        self.size = GridSize::new(size.cols, size.rows);
-        self.term.resize(self.size);
+        let size = GridSize::new(size.cols, size.rows);
+        let unused = match (self.size.cols == size.cols, self.size.rows == size.rows) {
+            (true, true) => return,
+            (true, false) => Unused::Lines,
+            (false, _) => Unused::LinesAndCells,
+        };
+        self.unused = self.unused.max(unused);
+        self.size = size;
+        self.term.resize(size);
+    }
+
+    /// Frees the memory that `resize` leaves behind: the history can take twice as
+    /// much after one more column. Call it when the size stays: it takes longer than
+    /// the resize itself. `false` means that there was nothing to free.
+    ///
+    /// `Term` gives access only to the visible screen, so this switches to the other
+    /// one and back. What the switch changes is put aside.
+    pub fn free_unused(&mut self) -> bool {
+        let new_width = match mem::take(&mut self.unused) {
+            Unused::Nothing => return false,
+            Unused::Lines => false,
+            Unused::LinesAndCells => true,
+        };
+        let term = &mut self.term;
+        let selection = term.selection.take();
+        if term.mode().contains(TermMode::ALT_SCREEN) {
+            let mut alternate = mem::replace(term.grid_mut(), Grid::new(1, 1, 0));
+            free_unused(&mut alternate, new_width);
+            term.swap_alt();
+            free_unused(term.grid_mut(), new_width);
+            // The main screen saves its cursor here, as when a program opens the
+            // alternate one.
+            term.swap_alt();
+            *term.grid_mut() = alternate;
+        } else {
+            free_unused(term.grid_mut(), new_width);
+            let saved_cursor = term.grid().saved_cursor.clone();
+            // Clears the alternate screen. A program that opens it does the same.
+            term.swap_alt();
+            free_unused(term.grid_mut(), new_width);
+            term.swap_alt();
+            term.grid_mut().saved_cursor = saved_cursor;
+        }
+        term.selection = selection;
+        true
     }
 
     pub fn size(&self) -> GridSize {
@@ -231,9 +289,83 @@ impl TerminalModel {
     }
 }
 
+fn free_unused(grid: &mut Grid<Cell>, new_width: bool) {
+    // More height can add a thousand lines in reserve, also to the alternate screen.
+    grid.truncate();
+    if new_width {
+        // Longer and rewrapped rows have room for more cells than they need, shorter
+        // ones for as many as before. A copy has none. Not row by row: every new row
+        // would take the place of an old one that is almost twice as long, and the
+        // system would get nothing back.
+        *grid = grid.clone();
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use alacritty_terminal::index::{Column, Line, Point, Side};
+    use alacritty_terminal::selection::{Selection, SelectionType};
+
     use super::*;
+
+    fn assert_same(freed: &TerminalModel, bare: &TerminalModel, case: &str) {
+        let (a, b) = (freed.term.grid(), bare.term.grid());
+        assert_eq!(a.total_lines(), b.total_lines(), "{case}");
+        for line in a.topmost_line().0..=a.bottommost_line().0 {
+            assert!(a[Line(line)] == b[Line(line)], "{case}: line {line}");
+        }
+        assert_eq!(a.cursor, b.cursor, "{case}");
+        assert_eq!(a.saved_cursor, b.saved_cursor, "{case}");
+        assert_eq!(a.display_offset(), b.display_offset(), "{case}");
+        assert_eq!(freed.term.mode(), bare.term.mode(), "{case}");
+        assert_eq!(freed.term.selection, bare.term.selection, "{case}");
+        assert!(freed.screen() == bare.screen(), "{case}");
+    }
+
+    #[test]
+    fn freeing_memory_after_a_resize_changes_nothing_else() {
+        let start = GridSize::new(40, 10);
+        let mut text = String::new();
+        for i in 0..150 {
+            text += &format!("\x1b[3{}m{i} {}漢e\u{301}\r\n", i % 8, "ab ".repeat(i % 40));
+        }
+        // The cursor is in a line that wraps.
+        text += &"x".repeat(55);
+        let vim = "\x1b[?1049h\x1b[H\x1b[44mvim\x1b[5;7H\x1b7\x1b[3;4Hy";
+        for alternate in [false, true] {
+            for scroll in [0, 30] {
+                for (cols, rows) in [(41, 10), (90, 10), (23, 10), (40, 17), (40, 4), (55, 6)] {
+                    let case = format!("{alternate} {scroll} {cols}x{rows}");
+                    let mut models = [(); 2].map(|()| TerminalModel::new(start, 200));
+                    for model in &mut models {
+                        model.feed(text.as_bytes());
+                        model.scroll_lines(scroll);
+                        if alternate {
+                            model.feed(vim.as_bytes());
+                        }
+                        let point = Point::new(Line(2), Column(1));
+                        let mut selection =
+                            Selection::new(SelectionType::Simple, point, Side::Left);
+                        selection.update(Point::new(Line(3), Column(5)), Side::Right);
+                        model.term.selection = Some(selection);
+                    }
+                    let [freed, bare] = &mut models;
+                    for size in [GridSize::new(cols, rows), start] {
+                        freed.resize(size);
+                        assert!(freed.free_unused());
+                        assert!(!freed.free_unused(), "{case}: only once");
+                        bare.resize(size);
+                        assert_same(freed, bare, &case);
+                    }
+                    for more in ["\x1b8z\r\n", "\x1b[?1049l", "more\r\nlines\r\n"] {
+                        freed.feed(more.as_bytes());
+                        bare.feed(more.as_bytes());
+                        assert_same(freed, bare, &case);
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn ordinary_repeats_look_as_the_parser_makes_them() {
