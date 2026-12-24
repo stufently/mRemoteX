@@ -388,7 +388,10 @@ mod tests {
     /// The other tests have no real fonts.
     #[test]
     fn cell_fits_the_installed_font() {
-        let platform = gpui_kit::platform::current_platform(true);
+        // Without windows GPUI has no fonts on Windows; on Linux it has them, and
+        // there would be no display.
+        let headless = !cfg!(windows);
+        let platform = gpui_kit::platform::current_platform(headless);
         let text_system = WindowTextSystem::new(Arc::new(TextSystem::new(platform.text_system())));
         let family = installed_family(&text_system);
         assert!(text_system.all_font_names().iter().any(|n| n == family));
