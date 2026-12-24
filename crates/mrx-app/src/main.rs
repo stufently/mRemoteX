@@ -29,6 +29,7 @@ fn main() {
         .with_assets(gpui_kit::assets::Assets)
         .run(|cx| {
             gpui_kit::init(cx);
+            terminal_view::init(cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1200.), px(800.)), cx)),
                 titlebar: Some(TitlebarOptions {

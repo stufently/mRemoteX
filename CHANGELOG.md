@@ -20,6 +20,11 @@
   unknown host key, a shell in a PTY. The password is sent at most once. Servers
   that ask for a one-time code are not supported yet. `scripts/test-linux.sh`
   tests this with real sshd servers in Docker.
+- 2026-12-24: Terminal view in `mrx-app`: draws text, colors, wide characters and
+  the cursor at most 60 times per second and only after a change, sends keys and
+  composed text (IME), scrolls with the wheel, pastes with Ctrl+Shift+V or the
+  right button. A paste that a shell would run at once is confirmed first. Ctrl
+  and Alt shortcuts work in a Russian layout. The connect form will use it.
 
 ### Fixed
 

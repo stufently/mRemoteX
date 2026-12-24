@@ -17,6 +17,10 @@ mrx-ssh.workspace = true
 mrx-term.workspace = true
 parking_lot.workspace = true
 tokio.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
