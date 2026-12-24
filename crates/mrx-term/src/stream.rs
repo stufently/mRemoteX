@@ -8,6 +8,9 @@
 //! - vte runs REP ("repeat the last character", `CSI n b`) up to 65535 times,
 //!   so a few KB of output could hold the terminal for seconds.
 
+use alacritty_terminal::vte::{Parser, Perform};
+use unicode_width::UnicodeWidthChar;
+
 /// Longest OSC string (title, hyperlink, colors) passed on, in bytes.
 pub(crate) const MAX_OSC_LEN: usize = 4096;
 
@@ -32,8 +35,23 @@ enum State {
     Osc(usize),
 }
 
+/// Whether the last printed character, which REP repeats, is a combining mark or
+/// another character without a width.
+struct LastPrinted {
+    zero_width: bool,
+}
+
+impl Perform for LastPrinted {
+    fn print(&mut self, c: char) {
+        self.zero_width = c.width() == Some(0);
+    }
+}
+
 pub(crate) struct StreamFilter {
     state: State,
+    /// Sees what the terminal's parser sees. That one keeps the character private.
+    parser: Parser,
+    last_printed: LastPrinted,
     /// Number of cells in the grid.
     screen: usize,
     /// How many repeats the current chunk may still make.
@@ -47,6 +65,8 @@ impl StreamFilter {
     pub(crate) fn new() -> Self {
         Self {
             state: State::Other,
+            parser: Parser::new(),
+            last_printed: LastPrinted { zero_width: false },
             screen: 0,
             repeats: 0,
             partial: [0; 4],
@@ -90,11 +110,17 @@ impl StreamFilter {
         self.partial_len = partial.len();
     }
 
+    fn pass(&mut self, piece: &[u8], emit: &mut impl FnMut(&[u8])) {
+        self.parser.advance(&mut self.last_printed, piece);
+        emit(piece);
+    }
+
     /// Passes everything on, except the part of an OSC string above the limit.
     ///
     /// A REP longer than the screen is cut to the screen, and one that exceeds the
-    /// limit for the chunk is dropped. Only then can the picture and the cursor
-    /// differ from what the parser alone would make.
+    /// limit for the chunk is dropped. So is a REP of a zero-width character: it
+    /// would pile up thousands of them in one cell, which takes memory. Only then
+    /// can the picture and the cursor differ from what the parser alone would make.
     fn limit(&mut self, bytes: &[u8], emit: &mut impl FnMut(&[u8])) {
         let mut start = 0;
         for (i, &byte) in bytes.iter().enumerate() {
@@ -116,20 +142,19 @@ impl StreamFilter {
                 (State::Csi { count, .. }, b'b') => {
                     let count = usize::from(count.max(1));
                     let limited = count.min(self.screen);
-                    let fits = limited <= self.repeats;
-                    if fits {
-                        self.repeats -= limited;
-                    }
-                    if !fits || limited < count {
-                        // The parser is inside the sequence. ESC starts a new one,
-                        // CAN only aborts it.
-                        emit(&bytes[start..i]);
-                        if fits {
-                            emit(format!("\x1b[{limited}b").as_bytes());
-                        } else {
-                            emit(b"\x18");
-                        }
+                    self.pass(&bytes[start..i], emit);
+                    start = i;
+                    // The parser is inside the sequence. ESC starts a new one, CAN
+                    // only aborts it.
+                    if self.last_printed.zero_width || limited > self.repeats {
+                        self.pass(b"\x18", emit);
                         start = i + 1;
+                    } else {
+                        self.repeats -= limited;
+                        if limited < count {
+                            self.pass(format!("\x1b[{limited}b").as_bytes(), emit);
+                            start = i + 1;
+                        }
                     }
                     State::Other
                 }
@@ -140,7 +165,7 @@ impl StreamFilter {
                 (State::Osc(len), _) if len < MAX_OSC_LEN => State::Osc(len + 1),
                 (State::Osc(len), _) => {
                     if start < i {
-                        emit(&bytes[start..i]);
+                        self.pass(&bytes[start..i], emit);
                     }
                     start = i + 1;
                     State::Osc(len)
@@ -148,7 +173,7 @@ impl StreamFilter {
             };
         }
         if start < bytes.len() {
-            emit(&bytes[start..]);
+            self.pass(&bytes[start..], emit);
         }
     }
 }

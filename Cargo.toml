@@ -21,6 +21,7 @@ tempfile = "=3.27.0"
 thiserror = "=2.0.24"
 tokio = { version = "=1.55.0", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-util = "=0.7.20"
+unicode-width = "=0.2.3"
 windows-sys = { version = "=0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
 
 # A color like "#000...0" in an OSC sequence overflows a shift in vte 0.15.

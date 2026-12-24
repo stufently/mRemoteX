@@ -250,7 +250,7 @@ mod tests {
         ];
         repeats.extend(unusual.map(|n| format!("\x1b[{n}b")));
         for repeat in repeats {
-            for text in ["a", "漢", "e\u{301}"] {
+            for text in ["a", "漢", "e\u{301}x"] {
                 let output = format!("old\r\n12345{text}{repeat}\x1b[31mz").into_bytes();
                 let expected = bare(&output);
                 for split in 0..=output.len() {
@@ -262,6 +262,45 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn marks(model: &TerminalModel) -> usize {
+        let cells = model.term.grid().display_iter();
+        cells
+            .filter_map(|cell| cell.zerowidth().map(<[char]>::len))
+            .sum()
+    }
+
+    #[test]
+    fn combining_marks_are_not_repeated() {
+        for between in [
+            "",
+            "\r",
+            "\x1b[31m",
+            "\x1b[?25h",
+            "\x1b[2 q",
+            "\x1b[H",
+            "\x1b(B",
+            "\x1b7",
+            "\x1b]2;title\x07",
+            "\x1bPtext\x1b\\",
+            "\x1b[65535b",
+        ] {
+            let output = format!("e\u{301}{between}\x1b[50b").into_bytes();
+            for split in 0..=output.len() {
+                let mut model = TerminalModel::new(GridSize::new(80, 24), 100);
+                model.feed(&output[..split]);
+                model.feed(&output[split..]);
+                assert_eq!(marks(&model), 1, "{between:?} split at {split}");
+            }
+        }
+    }
+
+    #[test]
+    fn combining_marks_in_text_are_kept() {
+        let mut model = TerminalModel::new(GridSize::new(80, 24), 100);
+        model.feed(format!("e{}", "\u{301}".repeat(100)).as_bytes());
+        assert_eq!(marks(&model), 100);
     }
 
     #[test]

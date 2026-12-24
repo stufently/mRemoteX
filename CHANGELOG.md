@@ -28,5 +28,5 @@
 - 2026-12-24: More than 64 KB of output before the server confirms the shell ends
   the session with an error instead of filling the memory.
 - 2026-12-24: A server can no longer hold the terminal for seconds by repeating a
-  character (REP) millions of times. Output goes to the terminal in pieces of at
-  most 16 KB.
+  character (REP) millions of times, or fill the memory by repeating a combining
+  mark. Output goes to the terminal in pieces of at most 16 KB.
