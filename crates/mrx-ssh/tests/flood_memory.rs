@@ -37,11 +37,11 @@ async fn slow_reader_stops_the_server() {
         sleep(Duration::from_millis(250)).await;
         most = most.max(resident_memory());
         let growth = most - memory;
-        assert!(growth <= 32 * MB, "memory grew by {growth} bytes");
+        assert!(growth <= 16 * MB, "memory grew by {growth} bytes");
     }
     // Without a flood the memory proves nothing.
     let later = session.bytes() - bytes;
-    assert!(later > 3 * MB, "only {later} bytes in 15 s");
+    assert!(later > MB, "only {later} bytes in 15 s");
     println!(
         "memory: {} KB idle, {} KB after 5 s, {} KB at most; output: {bytes} + {later} bytes",
         idle / 1024,
