@@ -49,4 +49,25 @@ jobs:
               rustc --edition 2024 --target $target -o "$target.exe" probe.rs
               if ($LASTEXITCODE) { throw "rustc failed" }
               & "./$target.exe"
+              foreach ($layer in "WIN8RTM", "WIN7RTM") {
+                  $env:__COMPAT_LAYER = $layer
+                  "layer $layer"
+                  & "./$target.exe"
+              }
+              Remove-Item env:__COMPAT_LAYER
           }
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup target add x86_64-pc-windows-msvc
+      - run: cargo test -p mrx-app --locked --target x86_64-pc-windows-msvc -- --nocapture --test-threads=1 memory:: system::
