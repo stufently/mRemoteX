@@ -14,6 +14,10 @@ publish = false
 gpui-kit = "=1.1.0"
 alacritty_terminal = "=0.26.0"
 russh = "=0.67.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tempfile = "=3.27.0"
+thiserror = "=2.0.24"
 windows-sys = { version = "=0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
 
 # A color like "#000...0" in an OSC sequence overflows a shift in vte 0.15.

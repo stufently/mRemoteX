@@ -12,6 +12,9 @@
   The server cannot access the clipboard (OSC 52 is off).
 - 2026-12-24: Input encoding in `mrx-term`: keys as xterm sends them, Ctrl and
   Alt shortcuts by key and not by typed text, paste without control characters.
+- 2026-12-24: Host key store in `mrx-ssh`: remembers the key of each server in a
+  JSON file, reports a changed key with the old fingerprint and never replaces it.
+  A damaged file is an error, not an empty list.
 
 ### Fixed
 

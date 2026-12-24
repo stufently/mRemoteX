@@ -1,0 +1,222 @@
+//! Known host keys: which key each server had when the user agreed to it.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{self, Write};
+use std::net::Ipv6Addr;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use russh::keys::{HashAlg, PublicKey};
+use serde::{Deserialize, Serialize};
+use tempfile::NamedTempFile;
+
+const FORMAT_VERSION: u32 = 1;
+
+/// Server address in one spelling: lower case, IPv6 without brackets and in its
+/// short form.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct HostId {
+    host: String,
+    port: u16,
+}
+
+impl HostId {
+    pub fn new(host: &str, port: u16) -> Self {
+        let bare = host
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+            .unwrap_or(host);
+        let host = match bare.parse::<Ipv6Addr>() {
+            Ok(address) => address.to_string(),
+            Err(_) => bare.to_lowercase(),
+        };
+        Self { host, port }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum HostKeyStatus {
+    Trusted,
+    Unknown,
+    Changed { old_fingerprint: String },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum HostKeyError {
+    #[error("cannot read the host key file")]
+    Read(#[source] io::Error),
+    #[error("the host key file is damaged: {0}")]
+    Damaged(String),
+    #[error("cannot save the host key file")]
+    Write(#[source] io::Error),
+    #[error("the host has another trusted key: {old_fingerprint}")]
+    Changed { old_fingerprint: String },
+    #[error("this host key cannot be stored")]
+    UnsupportedKey,
+}
+
+/// One key for each host. The keys have no comments, so equal keys compare equal.
+type KnownHosts = BTreeMap<HostId, PublicKey>;
+
+/// Trusted host keys in a JSON file. One store serves all tabs.
+#[derive(Debug)]
+pub struct HostKeyStore {
+    path: PathBuf,
+    known: Mutex<KnownHosts>,
+}
+
+impl HostKeyStore {
+    /// A missing file is an empty store. A file that cannot be read or understood
+    /// is an error: otherwise a changed key would look like a new host.
+    pub fn open(path: PathBuf) -> Result<Self, HostKeyError> {
+        let known = Mutex::new(load(&path)?);
+        Ok(Self { path, known })
+    }
+
+    pub fn check(&self, host: &HostId, key: &PublicKey) -> HostKeyStatus {
+        status(&self.lock(), host, key)
+    }
+
+    /// Remembers the key and saves the file. Refuses if the host already has
+    /// another key. The key is trusted only after it is saved.
+    pub fn trust(&self, host: &HostId, key: &PublicKey) -> Result<(), HostKeyError> {
+        // Held until the end, so that two tabs cannot both add a key.
+        let mut known = self.lock();
+        refuse_changed(&known, host, key)?;
+        // Another running copy of the program may have saved keys since.
+        known.extend(load(&self.path)?);
+        refuse_changed(&known, host, key)?;
+
+        let mut updated = known.clone();
+        updated.insert(host.clone(), without_comment(key));
+        save(&self.path, &updated)?;
+        *known = updated;
+        Ok(())
+    }
+
+    fn lock(&self) -> MutexGuard<'_, KnownHosts> {
+        // The map only ever holds saved entries, so it is valid after a panic too.
+        self.known.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Fingerprint as "ssh-keygen -l" prints it: "SHA256:...".
+pub fn fingerprint(key: &PublicKey) -> String {
+    key.fingerprint(HashAlg::Sha256).to_string()
+}
+
+fn status(known: &KnownHosts, host: &HostId, key: &PublicKey) -> HostKeyStatus {
+    match known.get(host) {
+        None => HostKeyStatus::Unknown,
+        Some(old) if old.key_data() == key.key_data() => HostKeyStatus::Trusted,
+        Some(old) => HostKeyStatus::Changed {
+            old_fingerprint: fingerprint(old),
+        },
+    }
+}
+
+fn refuse_changed(known: &KnownHosts, host: &HostId, key: &PublicKey) -> Result<(), HostKeyError> {
+    match status(known, host, key) {
+        HostKeyStatus::Changed { old_fingerprint } => {
+            Err(HostKeyError::Changed { old_fingerprint })
+        }
+        HostKeyStatus::Trusted | HostKeyStatus::Unknown => Ok(()),
+    }
+}
+
+fn without_comment(key: &PublicKey) -> PublicKey {
+    PublicKey::from(key.key_data().clone())
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoreFile {
+    version: u32,
+    hosts: Vec<StoredHost>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredHost {
+    host: String,
+    port: u16,
+    /// OpenSSH text form: "ssh-ed25519 AAAA...".
+    key: String,
+}
+
+fn load(path: &Path) -> Result<KnownHosts, HostKeyError> {
+    match fs::read(path) {
+        Ok(json) => parse(&json),
+        // A link that leads nowhere is also "not found", but the store exists.
+        Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
+            Ok(KnownHosts::new())
+        }
+        Err(error) => Err(HostKeyError::Read(error)),
+    }
+}
+
+fn parse(json: &[u8]) -> Result<KnownHosts, HostKeyError> {
+    let file: StoreFile =
+        serde_json::from_slice(json).map_err(|error| HostKeyError::Damaged(error.to_string()))?;
+    if file.version != FORMAT_VERSION {
+        return Err(HostKeyError::Damaged(format!(
+            "unknown version {}",
+            file.version
+        )));
+    }
+    let mut known = KnownHosts::new();
+    for entry in file.hosts {
+        let key = PublicKey::from_openssh(&entry.key)
+            .map_err(|error| HostKeyError::Damaged(format!("bad key: {error}")))?;
+        let host = HostId::new(&entry.host, entry.port);
+        if known.insert(host, without_comment(&key)).is_some() {
+            return Err(HostKeyError::Damaged("a host is listed twice".to_owned()));
+        }
+    }
+    Ok(known)
+}
+
+fn to_json(known: &KnownHosts) -> Result<Vec<u8>, HostKeyError> {
+    let mut hosts = Vec::with_capacity(known.len());
+    for (id, key) in known {
+        hosts.push(StoredHost {
+            host: id.host.clone(),
+            port: id.port,
+            key: key.to_openssh().map_err(|_| HostKeyError::UnsupportedKey)?,
+        });
+    }
+    let file = StoreFile {
+        version: FORMAT_VERSION,
+        hosts,
+    };
+    let json =
+        serde_json::to_vec_pretty(&file).map_err(|error| HostKeyError::Write(error.into()))?;
+    // A server chooses its key. One that does not read back would make the whole
+    // file damaged at the next start.
+    match parse(&json) {
+        Ok(read_back) if read_back == *known => Ok(json),
+        _ => Err(HostKeyError::UnsupportedKey),
+    }
+}
+
+/// Replaces the file in one step: after a failure or a crash the old file is
+/// still there, complete.
+fn save(path: &Path, known: &KnownHosts) -> Result<(), HostKeyError> {
+    let json = to_json(known)?;
+    replace_file(path, &json).map_err(HostKeyError::Write)
+}
+
+fn replace_file(path: &Path, content: &[u8]) -> io::Result<()> {
+    let dir = match path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    };
+    fs::create_dir_all(dir)?;
+    // In the same directory: a rename works only within one file system.
+    let mut file = NamedTempFile::new_in(dir)?;
+    file.write_all(content)?;
+    file.as_file().sync_all()?;
+    file.persist(path)?;
+    Ok(())
+}
