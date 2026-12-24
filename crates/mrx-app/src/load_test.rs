@@ -40,8 +40,11 @@ struct Counts {
     bytes: u64,
     last: Instant,
     longest_pause: Duration,
-    /// How many bytes of the control line were just seen.
+    /// How many bytes of the control line this line has so far, and no others. More
+    /// than it has: the line is another one.
     matched: usize,
+    /// The control line has come, with its end.
+    complete: bool,
     /// Whole lines of `yes`.
     yes_lines: u64,
     /// How many bytes of such a line were just seen. More than it has: the line is
@@ -69,8 +72,18 @@ impl Counts {
         }
     }
 
-    fn is_complete(&self) -> bool {
-        self.matched == CONTROL_LINE.len()
+    /// Call it after `count_line` for the same byte.
+    fn match_control_line(&mut self, byte: u8) {
+        if matches!(byte, b'\r' | b'\n') {
+            self.complete = self.matched == CONTROL_LINE.len();
+            self.matched = 0;
+        } else if CONTROL_LINE.get(self.matched) == Some(&byte) {
+            self.matched += 1;
+        } else if self.matched > 0 || self.in_line != 1 {
+            // Not after a single "y": `timeout` often stops `yes` in the middle of a
+            // line, and then the control line follows on the same one.
+            self.matched = CONTROL_LINE.len() + 1;
+        }
     }
 
     fn pause(&mut self, now: Instant) {
@@ -90,6 +103,7 @@ impl Traffic {
             last: now,
             longest_pause: Duration::ZERO,
             matched: 0,
+            complete: false,
             yes_lines: 0,
             in_line: 0,
         });
@@ -97,21 +111,15 @@ impl Traffic {
 
     fn record(&self, bytes: &[u8], now: Instant) {
         let mut counts = self.0.lock();
-        let Some(counts) = counts.as_mut().filter(|counts| !counts.is_complete()) else {
+        let Some(counts) = counts.as_mut().filter(|counts| !counts.complete) else {
             return;
         };
         counts.bytes += bytes.len() as u64;
         counts.pause(now);
         for byte in bytes {
             counts.count_line(*byte);
-            // The first character does not repeat in the line, so a wrong one can
-            // only be the start of another try.
-            counts.matched = if *byte == CONTROL_LINE[counts.matched] {
-                counts.matched + 1
-            } else {
-                usize::from(*byte == CONTROL_LINE[0])
-            };
-            if counts.is_complete() {
+            counts.match_control_line(*byte);
+            if counts.complete {
                 return;
             }
         }
@@ -187,7 +195,7 @@ impl Flood {
         self.memory_max = self.memory_max.max(memory);
         let late = now.duration_since(self.started) >= FLOOD_TIME;
         let over = self.traffic.counts().is_none_or(|counts| {
-            counts.is_complete() || late && now.duration_since(counts.last) >= SILENCE
+            counts.complete || late && now.duration_since(counts.last) >= SILENCE
         });
         if over {
             self.end(now);
@@ -203,7 +211,7 @@ impl Flood {
 
     fn end(&mut self, now: Instant) {
         let mut counts = self.traffic.stop();
-        if let Some(counts) = counts.as_mut().filter(|counts| !counts.is_complete()) {
+        if let Some(counts) = counts.as_mut().filter(|counts| !counts.complete) {
             // It broke off in the middle of a pause.
             counts.pause(now);
         }
@@ -215,7 +223,7 @@ impl Flood {
             Some((_, counts)) => counts,
             None => self.traffic.counts(),
         };
-        let complete = counts.filter(Counts::is_complete);
+        let complete = counts.filter(|counts| counts.complete);
         // The window looks only once a second, so the control line is more exact.
         let time = match (complete, self.ended) {
             (Some(counts), _) => counts.last.duration_since(self.started),

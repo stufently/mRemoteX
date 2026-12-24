@@ -37,7 +37,7 @@ fn commands_end_by_themselves_and_do_not_show_the_control_line() {
     );
     let (_, traffic, start) = flood(0);
     traffic.record(FLOOD.as_bytes(), start);
-    assert!(!traffic.counts().unwrap().is_complete());
+    assert!(!traffic.counts().unwrap().complete);
 }
 
 #[test]
@@ -156,10 +156,32 @@ fn a_control_line_without_the_flood_is_not_valid() {
 }
 
 #[test]
-fn control_line_after_a_broken_start_of_itself_counts() {
-    let (_, traffic, start) = flood(0);
-    traffic.record(b"flood-4flood-42", start);
-    assert!(traffic.counts().unwrap().is_complete());
+fn only_a_whole_control_line_counts() {
+    for (output, counts) in [
+        ("flood-42\r\n", true),
+        ("flood-42\n", true),
+        ("flood-420\r\n", false),
+        ("flood-42 \r\n", false),
+        ("xflood-42\r\n", false),
+        ("flood-4flood-42\r\n", false),
+        ("flood-420\r\nflood-42\r\n", true),
+        ("flood-4\r\nflood-42\r\n", true),
+        ("y\r\n^C\r\nflood-42\r\n", true),
+        ("$ \rflood-42\r\n", true),
+        // `timeout` may stop `yes` in the middle of a line.
+        ("y\r\nyflood-42\r\n", true),
+        ("yyflood-42\r\n", false),
+        ("xyflood-42\r\n", false),
+    ] {
+        for cut in 0..=output.len() {
+            let (_, traffic, start) = flood(0);
+            let (first, second) = output.as_bytes().split_at(cut);
+            traffic.record(first, start);
+            traffic.record(second, start);
+            let complete = traffic.counts().unwrap().complete;
+            assert_eq!(complete, counts, "{output:?} cut at {cut}");
+        }
+    }
 }
 
 #[test]
