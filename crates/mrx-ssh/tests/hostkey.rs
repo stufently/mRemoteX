@@ -332,7 +332,11 @@ fn key_replaced_in_the_file_is_not_accepted_by_a_running_store() {
     fs::remove_file(&path).unwrap();
     open(&path).trust(&web(), &key(OTHER_ED25519)).unwrap();
 
-    assert!(store.trust(&web(), &key(OTHER_ED25519)).is_err());
+    let result = store.trust(&web(), &key(OTHER_ED25519));
+    assert!(
+        matches!(result, Err(HostKeyError::Changed { .. })),
+        "{result:?}"
+    );
     assert_eq!(
         store.check(&web(), &key(OTHER_ED25519)),
         changed(ED25519_FINGERPRINT)

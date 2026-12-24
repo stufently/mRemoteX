@@ -49,7 +49,7 @@ pub enum HostKeyError {
     Write(#[source] io::Error),
     #[error("the host has another trusted key: {old_fingerprint}")]
     Changed { old_fingerprint: String },
-    /// Not about the host being trusted: some host has one key in memory and
+    /// Some host, not always the one being trusted, has one key in memory and
     /// another in the file.
     #[error("the host key file was changed and contradicts the keys in use")]
     Conflict,
