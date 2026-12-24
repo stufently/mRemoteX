@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Windows 10 и 11, x64. Без Electron и WebView.
-- Лицензия MIT. Зависимости только MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0; прочее после проверки. Проверка в CI.
+- Лицензия MIT. Зависимости: MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0. Другие разрешительные лицензии (например, Unicode-3.0 у `icu_segmenter` внутри GPUI) исполнитель проверяет и добавляет в `deny.toml` с пояснением. GPL, LGPL, AGPL и неизвестная лицензия: остановиться и доложить. Проверка в CI.
 - Код, тестовые файлы и иконки mRemoteNG, muxel и Oryxis не копировать. Из MyXterm (Apache-2.0) и agterm (MIT) можно с указанием авторства.
 - Свой SSH-протокол и свой разбор терминала не писать.
 - Интерфейс на английском, все строки в `crates/mrx-app/src/strings.rs`.
@@ -60,7 +60,7 @@
 - [ ] **Step 1: Workspace.** `rust-toolchain.toml`: channel `1.100.1`, components rustfmt и clippy. Версии зависимостей в `[workspace.dependencies]` точные (`=`): `gpui-kit = "=1.1.0"`, `alacritty_terminal = "=0.26.0"`, `russh = "=0.67.1"`. Профиль release: `lto = "thin"`, `strip = true`. Имя бинарника `mRemoteX`, в release `windows_subsystem = "windows"`.
 - [ ] **Step 2: Окно.** По примеру из `gpui-kit/src/lib.rs`: `gpui_kit::application().with_assets(Assets)`, `gpui_kit::init`, `gpui_kit::open_window` с заголовком `mRemoteX` и размером 1200×800. Из `strings.rs` выводится `No connection`.
 - [ ] **Step 3: `scripts/test-linux.sh`.** Запускает в `rust:1.100.1-trixie` под `--user "$(id -u):$(id -g)"`, с `CARGO_HOME` и `CARGO_TARGET_DIR` внутри игнорируемого `target/`: `cargo fmt --all --check`, затем `clippy --all-targets --locked -- -D warnings` и `test --locked` для `mrx-term` и `mrx-ssh`. `mrx-app` на Linux не собирается: ему нужны системные библиотеки GUI.
-- [ ] **Step 4: CI.** Actions закреплены по SHA с версией в комментарии: checkout v7.0.1, upload-artifact v7.0.2, rust-cache v2.9.3. `permissions: contents: read`. Задания: `linux` (`scripts/test-linux.sh`), `windows` (`windows-2025`: clippy и test для всего workspace с `--locked`, `build --release --locked`, ZIP), `licenses` (cargo-deny: разрешены только лицензии из Global Constraints).
+- [ ] **Step 4: CI.** Actions закреплены по SHA с версией в комментарии: checkout v7.0.1, upload-artifact v7.0.2, rust-cache v2.9.3. `permissions: contents: read`. Задания: `linux` (`scripts/test-linux.sh`), `windows` (`windows-2025`: clippy и test для всего workspace с `--locked`, `build --release --locked`, ZIP), `licenses` (cargo-deny по правилу из Global Constraints).
 - [ ] **Step 5: Документы.** `AGENTS.md` до 150 строк: назначение, карта crate, команды проверки, запреты из Global Constraints, ссылки на спеку и план. `CLAUDE.md`: одна строка со ссылкой на `AGENTS.md`. `LICENSE`: MIT.
 - [ ] **Step 6: Проверка.** Run: `scripts/test-linux.sh`. Expected: exit 0. После push все три задания CI зелёные, ZIP скачивается, внутри `mRemoteX.exe`.
 - [ ] **Step 7: Commit.** `git commit -m "Add workspace, CI and empty window"`
@@ -135,14 +135,15 @@ fn term() -> TerminalModel { TerminalModel::new(GridSize::new(80, 24), 10_000) }
     let mut t = term(); t.feed("a漢b".as_bytes()); let l = &t.screen().lines[0];
     assert_eq!((l[1].col, l[1].width, l[1].text.as_str()), (1, 2, "漢")); assert_eq!(l[2].col, 3);
 }
-#[test] fn clipboard_write_is_ignored() { assert!(term().feed(b"\x1b]52;c;aGk=\x07").is_empty()); }
 #[test] fn bracketed_paste_mode_is_reported() {
     let mut t = term(); t.feed(b"\x1b[?2004h"); assert!(t.input_mode().bracketed_paste);
 }
 ```
 
+Плюс модульный тест в `model.rs`, `osc52_emits_no_clipboard_events`: накопитель записывает все события; после `ESC]52;c;aGk=BEL` и `ESC]52;c;?BEL` в нём нет ни `ClipboardStore`, ни `ClipboardLoad`.
+
 - [ ] **Step 2:** Run: `scripts/test-linux.sh`. Expected: FAIL, типы не определены.
-- [ ] **Step 3: Реализация** поверх `Term` и `vte::ansi::Processor` из `alacritty_terminal`. `EventListener` складывает события в общий накопитель: `PtyWrite` и ответы на `ColorRequest` возвращает `feed`, `Title` запоминается, остальное отбрасывается. Одна тёмная палитра; inverse разрешается при построении `Run`. Пустые ячейки со стандартным фоном в конце строки в `Run` не попадают.
+- [ ] **Step 3: Реализация** (`Config::osc52 = Osc52::Disabled`) поверх `Term` и `vte::ansi::Processor` из `alacritty_terminal`. `EventListener` складывает события в общий накопитель: `PtyWrite` и ответы на `ColorRequest` возвращает `feed`, `Title` запоминается, остальное отбрасывается. Одна тёмная палитра; inverse разрешается при построении `Run`. Пустые ячейки со стандартным фоном в конце строки в `Run` не попадают.
 - [ ] **Step 4:** Run: `scripts/test-linux.sh`. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "Add terminal model"`
 
@@ -166,6 +167,8 @@ pub struct KeyPress<'a> {
 pub fn encode_key(key: &KeyPress<'_>, mode: InputMode) -> Option<Vec<u8>>;
 /// \r\n и \n становятся \r. С bracketed paste текст обрамляется, ESC из него удаляется.
 pub fn encode_paste(text: &str, mode: InputMode) -> Vec<u8>;
+/// true: в тексте есть перевод строки, а bracketed paste выключен.
+pub fn paste_needs_confirmation(text: &str, mode: InputMode) -> bool;
 ```
 
 - [ ] **Step 1: Падающие тесты** (вспомогательная `k(key, ctrl, alt, shift)` ставит `key_char: None`)
@@ -207,10 +210,15 @@ pub fn encode_paste(text: &str, mode: InputMode) -> Vec<u8>;
     assert_eq!(encode_paste("a\r\nb\x1b[201~c", m), b"\x1b[200~a\rb[201~c\x1b[201~".to_vec());
     assert_eq!(encode_paste("a\nb", InputMode::default()), b"a\rb".to_vec());
 }
+#[test] fn multiline_paste_needs_confirmation() {
+    let on = InputMode { bracketed_paste: true, ..Default::default() };
+    for t in ["a\nb", "a\r", "ls\n"] { assert!(paste_needs_confirmation(t, InputMode::default())); assert!(!paste_needs_confirmation(t, on)); }
+    assert!(!paste_needs_confirmation("ls", InputMode::default()));
+}
 ```
 
 - [ ] **Step 2:** Run: `scripts/test-linux.sh`. Expected: FAIL.
-- [ ] **Step 3: Реализация** обеих функций. Модификаторы у стрелок, Home, End, Delete, PageUp/Down и F-клавиш по схеме xterm: `1 + shift + 2*alt + 4*ctrl`.
+- [ ] **Step 3: Реализация** трёх функций. Модификаторы у стрелок, Home, End, Delete, PageUp/Down и F-клавиш по схеме xterm: `1 + shift + 2*alt + 4*ctrl`.
 - [ ] **Step 4:** Run: `scripts/test-linux.sh`. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "Encode keyboard and paste input"`
 
@@ -264,8 +272,9 @@ pub enum AuthMethod {
     KeyFile { path: PathBuf, passphrase: Option<SecretString> },
 }
 pub struct PtySize { pub cols: u16, pub rows: u16 }
-pub struct ConnectRequest { pub host: String, pub port: u16, pub user: String, pub auth: AuthMethod, pub size: PtySize }
-pub enum SessionEvent { Connected, Closed { exit_status: Option<u32> }, Failed(SshError) }
+pub struct ConnectRequest { pub host: String, pub port: u16, pub user: String, pub auth: AuthMethod, pub size: PtySize, pub timeouts: Timeouts }
+pub struct Timeouts { pub tcp: Duration, pub handshake: Duration, pub auth: Duration } // Default: по 15 секунд
+pub enum SessionEvent { Connected, Closed { exit_status: Option<u32> }, Failed(SshError) } // отмена через close(): Closed { None }
 #[derive(Debug, thiserror::Error)]
 pub enum SshError { ConnectTimeout, Network(String), HostKeyRejected,
     HostKeyChanged { old: String, new: String }, KeyFileUnreadable, WrongPassphrase,
@@ -287,39 +296,43 @@ pub(crate) fn is_password_prompt(prompt: &str) -> bool;
 
 `SecretString` из crate `secrecy`.
 
-- [ ] **Step 1: Контейнер.** `ubuntu:26.04` с openssh-server, tmux, vim, htop. Пользователь `mrx`, вход по паролю и ключу. Второй sshd на порту 2223: только keyboard-interactive через PAM. `test-linux.sh` создаёт одноразовые ключи в `target/fixture` (ed25519, rsa, ecdsa, ed25519 с фразой и .ppk версий 2 и 3 через `puttygen` в контейнере), поднимает compose, ждёт healthcheck, запускает тесты с `--include-ignored` в той же сети и убирает контейнер через `trap`. Порты на хост не публикуются. Пароль стенда случайный и передаётся через env.
+- [ ] **Step 1: Контейнер.** `ubuntu:26.04` с openssh-server, tmux, vim, htop. Пользователь `mrx`, вход по паролю и ключу. Второй sshd на порту 2223: только keyboard-interactive через PAM. `test-linux.sh` создаёт одноразовые ключи в `target/fixture` отдельным контейнером под `--user "$(id -u):$(id -g)"`. Всего восемь: OpenSSH ed25519, rsa, ecdsa, ed25519 с фразой; .ppk (`puttygen`) версии 2 и 3, каждая с фразой и без. Публичные ключи монтируются только на чтение, entrypoint копирует их в `authorized_keys` с владельцем `mrx` и правами 0600. Затем скрипт поднимает compose, ждёт healthcheck, запускает тесты с `--include-ignored` в той же сети и убирает контейнер через `trap`. Порты на хост не публикуются. Пароль стенда случайный и передаётся через env.
 - [ ] **Step 2: Падающие тесты.** Интеграционные с `#[ignore = "needs tests/fixture"]`; без нужных env они падают, а не проходят молча:
-  - `login_with_each_key_type`: пять ключей из шага 1 и .ppk обеих версий; `echo ok` виден в выводе.
+  - `login_with_each_key_type`: все восемь ключей из шага 1; команда `echo o''k` (в эхе слова `ok` нет) даёт `ok`.
   - `login_with_password`, `login_with_keyboard_interactive_password` (порт 2223).
   - `wrong_password_fails_once`: `AuthFailed`, ровно одно завершающее событие.
-  - `wrong_passphrase_is_clear_and_secret_free`: `WrongPassphrase`; фразы нет в `Display` и `Debug` ошибки.
+  - `wrong_passphrase_is_clear_and_secret_free`: OpenSSH, .ppk версий 2 и 3, с неверной фразой и вовсе без неё; `WrongPassphrase`; фразы нет в `Display` и `Debug` ошибки.
   - `unknown_host_waits_for_answer`: до ответа попытки входа нет; ответ `false` даёт `HostKeyRejected`; ответ `true` сохраняет ключ, второе подключение не спрашивает.
+  - `human_may_think_longer_than_timeout`: `handshake` = 1 секунда, ответ `true` через 3 секунды; вход успешен.
+  - `close_cancels_every_phase`: TCP к молчащему адресу; открытый вопрос о ключе; сервер, который принял TCP и молчит. После `close()` везде `Closed` за секунду.
   - `changed_host_key_never_asks`: в хранилище заранее другой ключ; `HostKeyChanged`, `ask` не вызван, пароль не отправлен.
   - `resize_reaches_remote`: после `resize(100, 40)` команда `stty size` печатает `40 100`.
-  - `server_close_keeps_last_output`: `printf last; exit 3` даёт `last`, затем `Closed { exit_status: Some(3) }`.
+  - `server_close_keeps_last_output`: команда `printf 'la''st'; exit 3` (в эхе слова `last` нет) даёт `last`, затем `Closed { exit_status: Some(3) }`.
   - `close_ends_session`: после `close()` приходит `Closed` за 5 секунд.
   - Модульный `password_prompt_rules`: да для `Password: `, `mrx@host's password:`, `Пароль:`; нет для `Verification code:`, `One-time password (OATH):`, `New password:`, `Current password:`, `Password + token:` и пустой строки.
 - [ ] **Step 3:** Run: `scripts/test-linux.sh`. Expected: FAIL, типы не определены.
 - [ ] **Step 4: Реализация.**
-  - TCP не дольше 15 секунд, рукопожатие и вход тоже по 15; ожидание ответа человека о ключе в таймаут не входит. `keepalive_interval` 30 секунд, `nodelay` включён.
+  - Соединение ведёт одна задача с `select!` по трём событиям: работа, отмена (`CancellationToken` из `close()`), срок. Срок лежит в `watch<Option<Instant>>`: `check_server_key` перед вопросом человеку ставит `None`, после ответа `now + handshake`. Общий `timeout` вокруг `connect` не использовать: он оборвёт связь, пока человек сверяет отпечаток. `keepalive_interval` 30 секунд, `nodelay` включён.
   - `check_server_key` сам решает по `HostKeyStore`. Сертификат сервера вместо ключа отклоняется: `HostKeyRejected`.
   - Для RSA брать `best_supported_rsa_hash()`.
-  - Пароль: сначала метод password; если сервер его не предлагает, keyboard-interactive. Автоответ один раз и только на единственный скрытый вопрос, где `is_password_prompt` истинно; иначе `UnsupportedPrompt`. Пустой список вопросов подтверждается пустым ответом.
+  - Пароль: сначала метод password; если сервер его не предлагает, keyboard-interactive. Автоответ один раз и только на единственный скрытый вопрос, где `is_password_prompt` истинно; иначе `UnsupportedPrompt`. Окно для одноразового кода и прочих вопросов появится на этапе 1; прототип с такими серверами не работает, и это сказано в инструкции владельцу. Пустой список вопросов подтверждается пустым ответом.
   - PTY `xterm-256color`, затем shell. Канал разделяется через `split()`: одна задача читает и вызывает `on_output` частями до 64 КБ, другая пишет команды. Поэтому Ctrl+C уходит даже во время потока.
+  - Ответы из `on_output` идут в отдельную очередь до 64 КБ через `try_send`; лишние отбрасываются, чтение никогда их не ждёт. Ввод пользователя пишется раньше ответов. `close()` отменяет обе задачи, даже если запись ждёт сервер.
 - [ ] **Step 5:** Run: `scripts/test-linux.sh`. Expected: PASS, в выводе видны и интеграционные тесты.
 - [ ] **Step 6: Commit.** `git commit -m "Add SSH session"`
 
 ### Task 6: Поток вывода не съедает память
 
 **Files:**
-- Test: `crates/mrx-ssh/tests/flood.rs`
+- Test: `crates/mrx-ssh/tests/flood_memory.rs` (один тест, замер памяти в своём процессе), `crates/mrx-ssh/tests/flood_input.rs`
 
 **Interfaces:**
 - Consumes: всё из задачи 5.
 
-- [ ] **Step 1: Тесты** (интеграционные, отдельный процесс, чтобы замер был чистым):
+- [ ] **Step 1: Тесты:**
   - `slow_reader_stops_the_server`: приёмник спит 50 мс на каждый вызов, на сервере `yes`, 20 секунд. RSS теста (`/proc/self/status`, VmRSS) после пятой секунды растёт не больше чем на 32 МБ.
   - `ctrl_c_works_during_flood`: приёмник спит 5 мс; через 3 секунды отправлен `0x03`, затем `echo done-$((40+2))`; `done-42` приходит за 10 секунд.
+  - `replies_do_not_block_reading`: сервер 5 секунд шлёт поток `ESC[c` и не читает ввод; чтение не останавливается, `close()` срабатывает за секунду.
 - [ ] **Step 2:** Run: `scripts/test-linux.sh`. Expected: PASS. Очередь канала в russh 0.67.1 ограничена окном (`src/channels/queue.rs`, `Config::window_size` = 2 МБ), поэтому нового кода не ждём.
 - [ ] **Step 3: Если Ctrl+C опаздывает,** уменьшить `window_size` до 256 КБ и повторить. Если растёт память, остановиться и доложить с замерами: вариант с правленой копией russh по образцу MyXterm решает владелец.
 - [ ] **Step 4: Проверка самого теста.** Временно заменить чтение на неограниченную очередь: `slow_reader_stops_the_server` обязан упасть. Вернуть как было.
@@ -347,12 +360,12 @@ pub fn grid_size(width: f32, height: f32, cell_w: f32, cell_h: f32) -> GridSize;
 ```
 
 - [ ] **Step 1: Падающие тесты:** `grid_size_rounds_down_and_clamps` (`grid_size(805.0, 490.0, 8.0, 20.0)` даёт 100×24; нулевая и отрицательная ширина, нулевая ячейка дают 2×1); `sink_marks_dirty_and_returns_replies` (`on_output(b"\x1b[c")` возвращает ответ, `dirty` = true).
-- [ ] **Step 2:** Push. Expected: задание `windows` в CI падает на этих тестах.
+- [ ] **Step 2:** `git commit -m "Add terminal view tests"`, push. Expected: задание `windows` в CI падает на этих тестах.
 - [ ] **Step 3: Рисование.** `canvas`: фон через `paint_quad`, текст каждого `Run` через `shape_line(text, font_size, runs, Some(cell_width))` и `paint`, курсор прямоугольником. Шрифт Cascadia Mono, запасной Consolas, 14 px; ширина ячейки из `ch_width`. Блокировка модели держится только на время `screen()`.
 - [ ] **Step 4: Обновление.** Видимая вкладка раз в кадр, не чаще 60 раз в секунду, проверяет `dirty` и перерисовывается. Невидимая не рисует, но её вывод разбирается. Когда ничего не меняется, перерисовок нет.
-- [ ] **Step 5: Ввод.** `on_key_down` через `encode_key`; текст и IME через `EntityInputHandler`, набираемый текст виден у курсора и до подтверждения не отправляется. Ctrl+Shift+V и правая кнопка вставляют через `encode_paste`. Колесо прокручивает, ввод возвращает вниз. Клик ставит фокус. Новый размер отправляется, только когда изменилась сетка.
-- [ ] **Step 6:** Push. Expected: CI зелёный.
-- [ ] **Step 7: Commit.** `git commit -m "Render terminal and handle input"`
+- [ ] **Step 5: Ввод.** `on_key_down` через `encode_key`; текст и IME через `EntityInputHandler`, набираемый текст виден у курсора и до подтверждения не отправляется. Ctrl+Shift+V и правая кнопка вставляют через `encode_paste`; если `paste_needs_confirmation`, сначала окно с числом строк и началом текста, по умолчанию `Cancel`. Колесо прокручивает, ввод возвращает вниз. Клик ставит фокус. Новый размер отправляется, только когда изменилась сетка.
+- [ ] **Step 6: Commit.** `git commit -m "Render terminal and handle input"`
+- [ ] **Step 7:** Push. Expected: CI зелёный на этом коммите.
 
 Выделение, копирование, поиск и мышь в программах в прототип не входят: на решение о стеке они не влияют, делаются на этапе 1.
 
@@ -368,7 +381,7 @@ pub fn grid_size(width: f32, height: f32, cell_w: f32, cell_h: f32) -> GridSize;
 - Produces:
 
 ```rust
-pub struct FormInput { pub host: String, pub port: String, pub user: String, pub key_path: String, pub secret: String }
+pub struct FormInput { pub host: String, pub port: String, pub user: String, pub key_path: String, pub secret: SecretString } // без Debug
 pub enum FormError { HostEmpty, UserEmpty, BadPort, SecretOrKeyRequired }
 /// Есть key_path: ключ, secret это фраза (может быть пустой). Нет: secret это пароль.
 pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, FormError>;
@@ -380,13 +393,13 @@ pub fn memory_usage() -> std::io::Result<MemoryUsage>; // K32GetProcessMemoryInf
 ```
 
 - [ ] **Step 1: Падающие тесты:** `form_defaults_port_to_22`, `form_rejects_port_0_and_65536`, `form_trims_host_and_user_but_not_secret`, `form_chooses_key_or_password`; `tabs_wrap_in_visible_order`, `closing_active_tab_selects_neighbour`, `closing_last_tab_leaves_none`; `memory_usage_is_not_zero`.
-- [ ] **Step 2:** Push. Expected: задание `windows` падает на этих тестах.
-- [ ] **Step 3: Окно.** Сверху форма: Host, Port, User, Key file, Password / passphrase (скрытое поле), кнопки `Connect` и `Connect ×10`. Под ней вкладки с крестиком, Ctrl+Tab и Ctrl+Shift+Tab. Внизу строка: Private Bytes, Working Set, число вкладок, размер сетки, обновление раз в секунду.
+- [ ] **Step 2:** `git commit -m "Add form and tab tests"`, push. Expected: задание `windows` падает на этих тестах.
+- [ ] **Step 3: Окно.** Сверху форма: Host, Port, User, Key file, Password / passphrase (скрытое поле, очищается после подключения), кнопки `Connect` и `Connect ×10`. Под ней вкладки с крестиком, Ctrl+Tab и Ctrl+Shift+Tab. Внизу строка: Private Bytes, Working Set, число вкладок, размер сетки, обновление раз в секунду.
 - [ ] **Step 4: Ключ сервера.** Неизвестный: поверх окна адрес, алгоритм, отпечаток, кнопки `Trust and connect` и `Cancel`; по умолчанию выбрана `Cancel`. Одновременные вопросы про один и тот же ключ того же сервера объединяются в один. Изменившийся: оба отпечатка и только `Close`. Хранилище: `%APPDATA%\mRemoteX\known_hosts.json`.
 - [ ] **Step 5: Завершение.** Текст ошибки или `Connection closed` показывается во вкладке, последний вывод остаётся. Закрытие вкладки вызывает `close()` и освобождает модель.
-- [ ] **Step 6: Нагрузка.** Меню `Load test` с предупреждением, что команды уйдут в shell всех открытых вкладок: `Fill scrollback` (`for i in $(seq 10100); do printf '%0119d\n' "$i"; done`), `Flood active tab 60 s` (`timeout 60 yes`). `Copy report` кладёт в буфер версию программы и Windows, масштаб экрана, сетку, число вкладок, Private Bytes сейчас и максимум. Адресов и логинов в отчёте нет.
-- [ ] **Step 7:** Push. Expected: CI зелёный, ZIP собран.
-- [ ] **Step 8: Commit.** `git commit -m "Add connect form, tabs and load test"`
+- [ ] **Step 6: Нагрузка.** Меню `Load test` с предупреждением, что команды уйдут в shell всех открытых вкладок: `Fill scrollback` (`for i in $(seq 10100); do printf '%0119d\n' "$i"; done`), `Flood active tab 60 s` (`timeout 60 yes`). `Copy report` кладёт в буфер версию программы и Windows, масштаб экрана, сетку, число подключённых вкладок, наименьшую длину прокрутки среди них (`history_len`), Private Bytes сейчас, а для последнего `Flood`: до начала, максимум за время потока (замер раз в секунду) и после. Адресов и логинов в отчёте нет.
+- [ ] **Step 7: Commit.** `git commit -m "Add connect form, tabs and load test"`
+- [ ] **Step 8:** Push. Expected: CI зелёный на этом коммите, ZIP собран.
 
 ### Task 9: Проверка на Windows и решение о стеке
 
@@ -400,10 +413,10 @@ pub fn memory_usage() -> std::io::Result<MemoryUsage>; // K32GetProcessMemoryInf
   3. Набрать кириллицу, Ctrl+C на русской раскладке, вставить текст.
   4. Открыть vim, htop, tmux; изменить размер окна.
   5. Проверить чёткость на своём масштабе и после переноса на другой монитор.
-  6. Память сразу после запуска. Окно на 120 столбцов, `Connect ×10`, `Fill scrollback`, подождать минуту, `Copy report`. **Порог: не больше 500 МБ Private Bytes.**
+  6. Память сразу после запуска. Окно на 120 столбцов, `Connect ×10`, `Fill scrollback`, подождать минуту, `Copy report`. Замер годится, только если в отчёте 10 подключённых вкладок и наименьшая прокрутка 10 000. **Порог: не больше 500 МБ Private Bytes.**
   7. То же при 220 столбцах, для сведения.
-  8. `Flood active tab 60 s`: окно отвечает, после завершения память не больше чем на 50 МБ выше, чем до начала.
-  9. Закрыть все вкладки, повторить пункт 6: результат не больше первого на 50 МБ.
+  8. `Flood active tab 60 s`: окно отвечает; максимум за время потока не больше чем на 100 МБ выше начала, после завершения не больше чем на 50 МБ.
+  9. Закрыть все вкладки и записать память. Снова открыть и заполнить 10 вкладок: результат не больше чем на 50 МБ выше первого замера с 10 заполненными вкладками.
 - [ ] **Step 2: Проверка перед передачей.** Полный `scripts/test-linux.sh`, зелёный CI на том же коммите, ZIP скачан и распакован. В отчёте прямо сказать, что окно на настоящем Windows исполнитель не видел.
 - [ ] **Step 3: Commit.** `git commit -m "Add prototype gate checklist"`
 - [ ] **Step 4: Решение.** Записать результаты владельца в тот же файл. Все пункты прошли: писать план этапа 1. Не прошла память: сначала измерить, что её занимает (пустое окно, прокрутка, остальное), затем вместе с владельцем выбрать между меньшей прокруткой по умолчанию и стеком B. Этап 1 до решения не начинать.
