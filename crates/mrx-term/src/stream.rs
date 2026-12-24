@@ -1,12 +1,15 @@
 //! Prepares raw server output for the parser.
 //!
-//! This is not a parser. It works around three properties of vte 0.15:
+//! This is not a parser. It works around four properties of vte 0.15 and of
+//! alacritty_terminal:
 //!
 //! - after a character split between two calls, vte can lose the character that
 //!   follows it, so the parser must only see complete characters;
 //! - vte collects an OSC string of any length in memory;
 //! - vte runs REP ("repeat the last character", `CSI n b`) up to 65535 times,
-//!   so a few KB of output could hold the terminal for seconds.
+//!   so a few KB of output could hold the terminal for seconds;
+//! - CBT ("back n tab stops", `CSI n Z`) looks through the line n times, even if
+//!   there are no tab stops. CHT (`CSI n I`) stops at the end of the line.
 
 use alacritty_terminal::vte::{Parser, Perform};
 use unicode_width::UnicodeWidthChar;
@@ -54,6 +57,7 @@ pub(crate) struct StreamFilter {
     last_printed: LastPrinted,
     /// Number of cells in the grid.
     screen: usize,
+    columns: usize,
     /// How many repeats the current chunk may still make.
     repeats: usize,
     /// Start of a character whose end has not arrived yet.
@@ -68,6 +72,7 @@ impl StreamFilter {
             parser: Parser::new(),
             last_printed: LastPrinted { zero_width: false },
             screen: 0,
+            columns: 0,
             repeats: 0,
             partial: [0; 4],
             partial_len: 0,
@@ -75,9 +80,16 @@ impl StreamFilter {
     }
 
     /// Passes `bytes` to `emit` in pieces that never end inside a character.
-    /// `screen` is the number of cells in the grid.
-    pub(crate) fn push(&mut self, mut bytes: &[u8], screen: usize, mut emit: impl FnMut(&[u8])) {
+    /// The grid has `columns` and `lines`.
+    pub(crate) fn push(
+        &mut self,
+        mut bytes: &[u8],
+        (columns, lines): (usize, usize),
+        mut emit: impl FnMut(&[u8]),
+    ) {
+        let screen = columns * lines;
         self.screen = screen;
+        self.columns = columns;
         self.repeats = REPEATS.max(REPEATED_SCREENS * screen);
         while self.partial_len > 0 {
             let Some((&byte, rest)) = bytes.split_first() else {
@@ -121,6 +133,9 @@ impl StreamFilter {
     /// limit for the chunk is dropped. So is a REP of a zero-width character: it
     /// would pile up thousands of them in one cell, which takes memory. Only then
     /// can the picture and the cursor differ from what the parser alone would make.
+    ///
+    /// A line has at most as many tab stops as columns, so a CBT for more of them is
+    /// cut to that without a difference.
     fn limit(&mut self, bytes: &[u8], emit: &mut impl FnMut(&[u8])) {
         let mut start = 0;
         for (i, &byte) in bytes.iter().enumerate() {
@@ -155,6 +170,14 @@ impl StreamFilter {
                             self.pass(format!("\x1b[{limited}b").as_bytes(), emit);
                             start = i + 1;
                         }
+                    }
+                    State::Other
+                }
+                (State::Csi { count, .. }, b'Z') => {
+                    if usize::from(count) > self.columns {
+                        self.pass(&bytes[start..i], emit);
+                        self.pass(format!("\x1b[{}Z", self.columns).as_bytes(), emit);
+                        start = i + 1;
                     }
                     State::Other
                 }

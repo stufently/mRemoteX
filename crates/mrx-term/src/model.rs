@@ -160,8 +160,8 @@ impl TerminalModel {
             filter,
             ..
         } = self;
-        let screen = term.columns() * term.screen_lines();
-        filter.push(bytes, screen, |piece| parser.advance(term, piece));
+        let grid = (term.columns(), term.screen_lines());
+        filter.push(bytes, grid, |piece| parser.advance(term, piece));
         // Scrolling a region while the view is scrolled back can move the view
         // above the oldest line, where the grid panics. This clamps it again.
         if term.grid().display_offset() > term.grid().history_size() {
@@ -262,6 +262,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn long_way_back_over_tab_stops_is_cut_to_the_line() {
+        let size = GridSize::new(20, 2);
+        for stops in ["", "\x1b[3g", "\x1b[3g\x1b[6G\x1bH\x1b[13G\x1bH"] {
+            for back in [
+                "", "0", "1", "2", "19", "20", "21", "65535", "99999;1", "1;99",
+            ] {
+                let output = format!("{stops}\x1b[18G\x1b[{back}Zx").into_bytes();
+                let mut bare = TerminalModel::new(size, 100);
+                bare.parser.advance(&mut bare.term, &output);
+                for split in 0..=output.len() {
+                    let mut model = TerminalModel::new(size, 100);
+                    model.feed(&output[..split]);
+                    model.feed(&output[split..]);
+                    let same = model.screen() == bare.screen();
+                    assert!(same, "{stops:?} {back:?} split at {split}");
+                }
+            }
+        }
+
+        let mut passed = Vec::new();
+        let grid = (20, 2);
+        StreamFilter::new().push(b"\x1b[65535Z\x1b[20Z", grid, |piece| {
+            passed.extend_from_slice(piece);
+        });
+        // The new sequence takes the place of the one that is not finished.
+        assert_eq!(passed, b"\x1b[65535\x1b[20Z\x1b[20Z");
     }
 
     fn marks(model: &TerminalModel) -> usize {
