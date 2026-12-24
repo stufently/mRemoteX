@@ -2,6 +2,7 @@
 
 mod input;
 mod model;
+mod repeat;
 mod screen;
 mod stream;
 

@@ -9,8 +9,9 @@ use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::term::{Config, MIN_COLUMNS, MIN_SCREEN_LINES, Osc52, TermMode};
 use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb, Timeout};
 
+use crate::repeat::repeat;
 use crate::screen::{self, Screen};
-use crate::stream::StreamFilter;
+use crate::stream::{Piece, StreamFilter};
 
 /// Most replies returned by one `feed`. No reply is longer than a few dozen
 /// bytes, so this also limits the size. The rest is dropped.
@@ -160,7 +161,11 @@ impl TerminalModel {
             filter,
             ..
         } = self;
-        filter.push(bytes, |piece| parser.advance(term, piece));
+        let mut spent = 0;
+        filter.push(bytes, |piece| match piece {
+            Piece::Bytes(bytes) => parser.advance(term, bytes),
+            Piece::Repeat { count, done } => repeat(term, parser, count, done, &mut spent),
+        });
         // Scrolling a region while the view is scrolled back can move the view
         // above the oldest line, where the grid panics. This clamps it again.
         if term.grid().display_offset() > term.grid().history_size() {

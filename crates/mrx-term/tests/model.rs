@@ -100,6 +100,24 @@ fn replies_to_one_chunk_are_bounded() {
 }
 
 #[test]
+fn repeats_of_a_character_are_bounded() {
+    let mut t = term();
+    t.feed(format!("a{}", "\x1b[65535b".repeat(100)).as_bytes());
+    assert_eq!(t.screen().line_text(0), "a".repeat(80));
+    // Every repeat would fill the history with 10,000 lines.
+    assert!(t.history_len() < 200, "{} lines", t.history_len());
+}
+
+#[test]
+fn screens_of_repeats_in_one_chunk_are_bounded() {
+    let mut t = term();
+    t.feed(format!("a{}", "\x1b[65535b\x1b[m".repeat(1_000)).as_bytes());
+    assert_eq!(t.screen().line_text(0), "a".repeat(80));
+    // A screen for each of them would be 25,000 lines.
+    assert!(t.history_len() < 2_000, "{} lines", t.history_len());
+}
+
+#[test]
 fn title_is_remembered_and_reset() {
     let mut t = term();
     assert_eq!(t.title(), None);
