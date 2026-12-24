@@ -13,6 +13,10 @@ publish = false
 [workspace.dependencies]
 gpui-kit = "=1.1.0"
 alacritty_terminal = "=0.26.0"
+mrx-ssh = { path = "crates/mrx-ssh" }
+mrx-term = { path = "crates/mrx-term" }
+# The version that GPUI already uses, so that the binary has one copy.
+parking_lot = "=0.12.5"
 russh = "=0.67.1"
 secrecy = "=0.10.3"
 serde = { version = "=1.0.230", features = ["derive"] }

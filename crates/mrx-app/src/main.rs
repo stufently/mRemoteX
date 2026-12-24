@@ -3,6 +3,9 @@
 
 mod fatal;
 mod strings;
+// The connect form of Task 8 is the first user of the view.
+#[allow(dead_code)]
+mod terminal_view;
 
 use gpui_kit::{component::label::Label, *};
 
