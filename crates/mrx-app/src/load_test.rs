@@ -1,0 +1,200 @@
+//! The load test: commands for the shell and measurements of a flood.
+
+mod report;
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use mrx_ssh::{SessionEvent, SessionSink};
+use parking_lot::Mutex;
+
+use crate::terminal_view::ViewSink;
+
+pub use report::{FloodReport, Report};
+
+/// Fills the scrollback with lines of 119 digits.
+pub const FILL_SCROLLBACK: &str = "for i in $(seq 10100); do printf '%0119d\\n' \"$i\"; done\r";
+/// Prints without a pause for a minute, then the control line. The terminal shows
+/// the command too, so the command must not contain the control line.
+pub const FLOOD: &str = "timeout 60 yes; echo flood-$((40+2))\r";
+const CONTROL_LINE: &[u8] = b"flood-42";
+
+const FLOOD_TIME: Duration = Duration::from_secs(60);
+/// The flood is over without its control line if it is late and nothing comes.
+const SILENCE: Duration = Duration::from_secs(15);
+/// Freed memory goes back to the system with a delay.
+const SETTLE: Duration = Duration::from_secs(5);
+
+/// What came through one session since the flood began.
+#[derive(Clone, Copy)]
+struct Counts {
+    bytes: u64,
+    last: Instant,
+    longest_pause: Duration,
+    /// How many bytes of the control line were just seen.
+    matched: usize,
+}
+
+impl Counts {
+    fn is_complete(&self) -> bool {
+        self.matched == CONTROL_LINE.len()
+    }
+
+    fn pause(&mut self, now: Instant) {
+        self.longest_pause = self.longest_pause.max(now.duration_since(self.last));
+        self.last = now;
+    }
+}
+
+/// Counts the output of one session while a flood runs.
+#[derive(Default)]
+pub struct Traffic(Mutex<Option<Counts>>);
+
+impl Traffic {
+    fn start(&self, now: Instant) {
+        *self.0.lock() = Some(Counts {
+            bytes: 0,
+            last: now,
+            longest_pause: Duration::ZERO,
+            matched: 0,
+        });
+    }
+
+    fn record(&self, bytes: &[u8], now: Instant) {
+        let mut counts = self.0.lock();
+        let Some(counts) = counts.as_mut().filter(|counts| !counts.is_complete()) else {
+            return;
+        };
+        counts.bytes += bytes.len() as u64;
+        counts.pause(now);
+        for byte in bytes {
+            // The first character does not repeat in the line, so a wrong one can
+            // only be the start of another try.
+            counts.matched = if *byte == CONTROL_LINE[counts.matched] {
+                counts.matched + 1
+            } else {
+                usize::from(*byte == CONTROL_LINE[0])
+            };
+            if counts.is_complete() {
+                return;
+            }
+        }
+    }
+
+    fn counts(&self) -> Option<Counts> {
+        *self.0.lock()
+    }
+
+    fn stop(&self) -> Option<Counts> {
+        self.0.lock().take()
+    }
+}
+
+/// Passes everything on to the terminal and counts the output.
+pub struct CountingSink {
+    pub view: ViewSink,
+    pub traffic: Arc<Traffic>,
+}
+
+impl SessionSink for CountingSink {
+    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
+        let reply = self.view.on_output(bytes);
+        // Afterwards: only what the terminal has taken counts.
+        self.traffic.record(bytes, Instant::now());
+        reply
+    }
+
+    fn on_event(&mut self, event: SessionEvent) {
+        self.view.on_event(event);
+    }
+}
+
+/// One run of the flood in one tab.
+pub struct Flood {
+    tab: u64,
+    traffic: Arc<Traffic>,
+    started: Instant,
+    memory_before: u64,
+    memory_max: u64,
+    /// When it ended and what had come by then.
+    ended: Option<(Instant, Option<Counts>)>,
+    memory_after: Option<u64>,
+}
+
+impl Flood {
+    pub fn start(tab: u64, traffic: Arc<Traffic>, memory: u64, now: Instant) -> Self {
+        traffic.start(now);
+        Self {
+            tab,
+            traffic,
+            started: now,
+            memory_before: memory,
+            memory_max: memory,
+            ended: None,
+            memory_after: None,
+        }
+    }
+
+    /// The program is still printing.
+    pub fn is_running(&self) -> bool {
+        self.ended.is_none()
+    }
+
+    /// Takes a measurement. Call it once a second.
+    pub fn tick(&mut self, memory: u64, now: Instant) {
+        if let Some((ended, _)) = self.ended {
+            if self.memory_after.is_none() && now.duration_since(ended) >= SETTLE {
+                self.memory_after = Some(memory);
+            }
+            return;
+        }
+        self.memory_max = self.memory_max.max(memory);
+        let late = now.duration_since(self.started) >= FLOOD_TIME;
+        let over = self.traffic.counts().is_none_or(|counts| {
+            counts.is_complete() || late && now.duration_since(counts.last) >= SILENCE
+        });
+        if over {
+            self.end(now);
+        }
+    }
+
+    /// The tab has closed or its session has ended.
+    pub fn tab_ended(&mut self, tab: u64, now: Instant) {
+        if tab == self.tab && self.is_running() {
+            self.end(now);
+        }
+    }
+
+    fn end(&mut self, now: Instant) {
+        let mut counts = self.traffic.stop();
+        if let Some(counts) = counts.as_mut().filter(|counts| !counts.is_complete()) {
+            // It broke off in the middle of a pause.
+            counts.pause(now);
+        }
+        self.ended = Some((now, counts));
+    }
+
+    pub fn report(&self) -> FloodReport {
+        let counts = match self.ended {
+            Some((_, counts)) => counts,
+            None => self.traffic.counts(),
+        };
+        FloodReport {
+            running: self.is_running(),
+            seconds: match self.ended {
+                Some((ended, _)) => ended.duration_since(self.started),
+                None => self.started.elapsed(),
+            }
+            .as_secs(),
+            memory_before: self.memory_before,
+            memory_max: self.memory_max,
+            memory_after: self.memory_after,
+            bytes: counts.map_or(0, |counts| counts.bytes),
+            longest_pause: counts.map_or(Duration::ZERO, |counts| counts.longest_pause),
+            control_line: counts.is_some_and(|counts| counts.is_complete()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

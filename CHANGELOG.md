@@ -24,7 +24,13 @@
   the cursor at most 60 times per second and only after a change, sends keys and
   composed text (IME), scrolls with the wheel, pastes with Ctrl+Shift+V or the
   right button. A paste that a shell would run at once is confirmed first. Ctrl
-  and Alt shortcuts work in a Russian layout. The connect form will use it.
+  and Alt shortcuts work in a Russian layout.
+- 2026-12-24: Connect form, tabs and load test in `mrx-app`: login with a password
+  or a key file, one or ten tabs at once, Ctrl+Tab. An unknown host key is a
+  question with "no" as the default; a changed key is shown with both fingerprints
+  and refused. Keys are kept in `%APPDATA%\mRemoteX\known_hosts.json`. The status
+  bar shows the memory in use. "Load test" fills the scrollback or floods a tab;
+  "Copy report" copies the measurements, without addresses and user names.
 
 ### Fixed
 

@@ -1,7 +1,15 @@
 //! The connect form: what the user types and what becomes of it.
 
-use mrx_ssh::{ConnectRequest, PtySize};
-use secrecy::SecretString;
+mod view;
+
+use std::path::PathBuf;
+
+use mrx_ssh::{AuthMethod, ConnectRequest, PtySize, Timeouts};
+use secrecy::{ExposeSecret, SecretString};
+
+pub use view::{Connect, ConnectForm};
+
+const DEFAULT_PORT: u16 = 22;
 
 /// The fields as they are. No `Debug`: one of them is a secret.
 pub struct FormInput {
@@ -23,15 +31,44 @@ pub enum FormError {
 /// With a key file the secret is its passphrase and may be empty. Without one it
 /// is the password.
 pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, FormError> {
-    let _ = (input, size);
-    Err(FormError::HostEmpty)
+    let host = input.host.trim();
+    if host.is_empty() {
+        return Err(FormError::HostEmpty);
+    }
+    let port = match input.port.trim() {
+        "" => DEFAULT_PORT,
+        port => match port.parse() {
+            Ok(0) | Err(_) => return Err(FormError::BadPort),
+            Ok(port) => port,
+        },
+    };
+    let user = input.user.trim();
+    if user.is_empty() {
+        return Err(FormError::UserEmpty);
+    }
+    // "Copy as path" in the Windows Explorer puts the path in quotes.
+    let key_path = input.key_path.trim().trim_matches('"');
+    let secret = (!input.secret.expose_secret().is_empty()).then(|| input.secret.clone());
+    let auth = if !key_path.is_empty() {
+        AuthMethod::KeyFile {
+            path: PathBuf::from(key_path),
+            passphrase: secret,
+        }
+    } else {
+        AuthMethod::Password(secret.ok_or(FormError::SecretOrKeyRequired)?)
+    };
+    Ok(ConnectRequest {
+        host: host.to_owned(),
+        port,
+        user: user.to_owned(),
+        auth,
+        size,
+        timeouts: Timeouts::default(),
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use mrx_ssh::AuthMethod;
-    use secrecy::ExposeSecret;
-
     use super::*;
 
     const SIZE: PtySize = PtySize {

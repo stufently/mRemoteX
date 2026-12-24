@@ -4845,6 +4845,7 @@ dependencies = [
  "mrx-term",
  "parking_lot",
  "secrecy",
+ "tempfile",
  "tokio",
  "unicode-width",
  "windows-sys 0.61.2",

@@ -12,9 +12,9 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, ClipboardItem, Context, ElementInputHandler, EntityInputHandler, FocusHandle,
-    Focusable, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, NoAction, Pixels, Point,
-    ScrollDelta, ScrollEvent, Size, UTF16Selection, Window, canvas, div,
+    App, Bounds, ClipboardItem, Context, ElementInputHandler, EntityInputHandler, EventEmitter,
+    FocusHandle, Focusable, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, NoAction,
+    Pixels, Point, ScrollDelta, ScrollEvent, Size, UTF16Selection, Window, canvas, div,
 };
 use mrx_ssh::{PtySize, SessionEvent, SessionHandle, SessionSink};
 use mrx_term::{
@@ -110,6 +110,11 @@ impl Remote for SessionHandle {
         self.resize(size);
     }
 }
+
+/// The element of a visible terminal has got another size.
+pub struct GridChanged(pub GridSize);
+
+impl EventEmitter<GridChanged> for TerminalView {}
 
 /// Draws a terminal and sends the input to its session. Dropping the view does
 /// not end the session.
@@ -235,19 +240,28 @@ impl TerminalView {
         self.poll(window, cx);
     }
 
-    fn layout(&mut self, bounds: Bounds<Pixels>, window: &Window, cx: &Context<Self>) -> Metrics {
+    fn layout(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Metrics {
         let metrics = Metrics::new(
             paint::font_family(window.text_system()),
             window.text_system(),
             window.scale_factor(),
         );
         self.cell = metrics.cell;
-        self.resize(grid_size(
+        let size = grid_size(
             bounds.size.width.into(),
             bounds.size.height.into(),
             metrics.cell.width.into(),
             metrics.cell.height.into(),
-        ));
+        );
+        if size != self.size {
+            self.resize(size);
+            cx.emit(GridChanged(size));
+        }
         self.poll(window, cx);
         metrics
     }

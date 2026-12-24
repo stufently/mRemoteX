@@ -1,0 +1,372 @@
+use std::io::Read;
+use std::net::{TcpListener, TcpStream};
+use std::path::Path;
+
+use gpui_kit::component::input::Undo;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{AnyWindowHandle, TestAppContext, WindowOptions, px, size};
+use mrx_ssh::{HostId, HostKeyPrompt as _, HostKeyQuestion};
+use tempfile::TempDir;
+use tokio::runtime::Runtime;
+use tokio::sync::oneshot;
+
+use super::*;
+use crate::session_tab::TabState;
+
+struct Fixture {
+    window: AnyWindowHandle,
+    main: Entity<MainWindow>,
+    // Dropped after the window.
+    _runtime: Runtime,
+    dir: TempDir,
+}
+
+impl Fixture {
+    async fn new(cx: &mut TestAppContext) -> Self {
+        Self::with_store(None, cx).await
+    }
+
+    async fn with_store(content: Option<&str>, cx: &mut TestAppContext) -> Self {
+        // The sessions run on threads of their own and wake the window from there.
+        cx.executor().allow_parking();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("known_hosts.json");
+        if let Some(content) = content {
+            std::fs::write(&path, content).unwrap();
+        }
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let handle = runtime.handle().clone();
+        let opened = cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::terminal_view::init(cx);
+            init(cx);
+            gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                window.activate_window();
+                cx.new(|cx| MainWindow::new(handle, Some(path), window, cx))
+            })
+        });
+        let (window, main) = opened.await.unwrap();
+        let fixture = Self {
+            window,
+            main,
+            _runtime: runtime,
+            dir,
+        };
+        cx.simulate_window_resize(window, size(px(1200.), px(800.)));
+        fixture.frame(cx);
+        fixture
+    }
+
+    fn update<R>(
+        &self,
+        cx: &mut TestAppContext,
+        f: impl FnOnce(&mut MainWindow, &mut Window, &mut Context<MainWindow>) -> R,
+    ) -> R {
+        let update = |_, window: &mut Window, cx: &mut App| {
+            self.main.update(cx, |main, cx| f(main, window, cx))
+        };
+        let result = cx.update_window(self.window, update).unwrap();
+        cx.run_until_parked();
+        result
+    }
+
+    fn window<R>(&self, cx: &mut TestAppContext, f: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+        let result = cx.update_window(self.window, |_, window, cx| f(window, cx));
+        cx.run_until_parked();
+        result.unwrap()
+    }
+
+    fn frame(&self, cx: &mut TestAppContext) {
+        self.window(cx, |window, cx| window.render_frame(cx));
+    }
+
+    fn click(&self, id: &'static str, cx: &mut TestAppContext) {
+        self.frame(cx);
+        self.window(cx, |window, cx| window.click(id, cx));
+    }
+
+    fn press(&self, key: &str, cx: &mut TestAppContext) {
+        self.window(cx, |window, cx| window.press(key, cx));
+    }
+
+    fn type_into(&self, id: &'static str, text: &str, cx: &mut TestAppContext) {
+        self.click(id, cx);
+        self.window(cx, |window, cx| window.input(text, cx));
+    }
+
+    fn fill_form(&self, port: u16, cx: &mut TestAppContext) {
+        self.type_into("host", "127.0.0.1", cx);
+        self.type_into("port", &port.to_string(), cx);
+        self.type_into("user", "admin", cx);
+        self.type_into("secret", "hunter2", cx);
+    }
+
+    fn ask(&self, fingerprint: &str, cx: &mut TestAppContext) -> oneshot::Receiver<bool> {
+        let answer = self.update(cx, |main, _, _| {
+            main.prompt.ask(HostKeyQuestion {
+                host: HostId::new("web-01", 22),
+                algorithm: "ssh-ed25519".into(),
+                fingerprint: fingerprint.into(),
+            })
+        });
+        self.frame(cx);
+        answer
+    }
+
+    fn has_dialog(&self, cx: &mut TestAppContext) -> bool {
+        self.window(cx, |window, cx| window.has_active_dialog(cx))
+    }
+
+    /// Waits for the threads of the runtime.
+    fn wait_until(&self, cx: &mut TestAppContext, mut done: impl FnMut(&MainWindow) -> bool) {
+        let start = Instant::now();
+        loop {
+            cx.run_until_parked();
+            if self.main.read_with(cx, |main, _| done(main)) {
+                return;
+            }
+            assert!(start.elapsed() < Duration::from_secs(20), "timed out");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn reasons(&self, cx: &TestAppContext) -> Vec<String> {
+        self.main.read_with(cx, |main, _| {
+            let reasons = main.tabs.iter().filter_map(|tab| match &tab.state {
+                TabState::Ended(reason) => Some(reason.to_string()),
+                _ => None,
+            });
+            reasons.collect()
+        })
+    }
+}
+
+/// A server that accepts connections and says nothing.
+fn silent_server() -> (TcpListener, u16) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    (listener, port)
+}
+
+/// Waits until the other side closes the connection.
+fn wait_for_end(mut connection: TcpStream) {
+    let limit = Some(Duration::from_secs(10));
+    connection.set_read_timeout(limit).unwrap();
+    let mut greeting = Vec::new();
+    match connection.read_to_end(&mut greeting) {
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {}
+        Err(error) => panic!("still open: {error}"),
+    }
+}
+
+fn no_answer(answer: &mut oneshot::Receiver<bool>) -> bool {
+    answer.try_recv() == Err(oneshot::error::TryRecvError::Empty)
+}
+
+#[gpui_kit::test]
+async fn the_default_answer_to_an_unknown_key_is_no(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    for key in ["enter", "space", "escape"] {
+        let mut answers = [(); 10].map(|()| fixture.ask("SHA256:A", cx));
+        assert!(fixture.has_dialog(cx), "{key}");
+        assert!(answers.iter_mut().all(no_answer), "{key}");
+        fixture.press(key, cx);
+        for answer in &mut answers {
+            assert_eq!(answer.try_recv(), Ok(false), "{key}");
+        }
+        assert!(
+            !fixture.has_dialog(cx),
+            "{key}: one dialog for ten sessions"
+        );
+    }
+}
+
+#[gpui_kit::test]
+async fn trust_counts_for_the_key_on_the_screen(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let mut first = fixture.ask("SHA256:A", cx);
+    let mut second = fixture.ask("SHA256:B", cx);
+    fixture.click("key-trust", cx);
+    assert!(no_answer(&mut first), "too fast to have been read");
+    std::thread::sleep(Duration::from_millis(550));
+    fixture.click("key-trust", cx);
+    assert_eq!(first.try_recv(), Ok(true));
+    assert!(fixture.has_dialog(cx));
+
+    // The second click of a double click.
+    fixture.click("key-trust", cx);
+    assert!(no_answer(&mut second));
+    fixture.click("key-refuse", cx);
+    assert_eq!(second.try_recv(), Ok(false));
+    assert!(!fixture.has_dialog(cx));
+}
+
+#[gpui_kit::test]
+async fn a_question_that_nobody_waits_for_disappears(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let answer = fixture.ask("SHA256:A", cx);
+    cx.executor().advance_clock(QUESTION_TICK * 2);
+    cx.run_until_parked();
+    assert!(fixture.has_dialog(cx));
+    drop(answer);
+    cx.executor().advance_clock(QUESTION_TICK * 2);
+    cx.run_until_parked();
+    assert!(!fixture.has_dialog(cx));
+}
+
+#[gpui_kit::test]
+async fn a_changed_key_can_only_be_refused(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.update(cx, |main, window, cx| {
+        let host = HostId::new("web-01", 22);
+        main.notices
+            .changed(host, "SHA256:A".into(), "SHA256:B".into());
+        main.show_notice(window, cx);
+    });
+    fixture.frame(cx);
+    let trust = fixture.window(cx, |window, _| window.try_find("key-trust").is_some());
+    assert!(!trust);
+    fixture.click("key-refuse", cx);
+    assert!(!fixture.has_dialog(cx));
+}
+
+#[gpui_kit::test]
+async fn a_damaged_key_file_is_shown_and_kept(cx: &mut TestAppContext) {
+    let fixture = Fixture::with_store(Some("{ damaged"), cx).await;
+    let path = fixture.dir.path().join("known_hosts.json");
+    let shown = fixture
+        .main
+        .read_with(cx, |main, _| main.keys.clone().err());
+    let shown = shown.unwrap().to_string();
+    assert!(shown.contains(path.to_str().unwrap()), "{shown}");
+    assert!(shown.contains("damaged"), "{shown}");
+
+    fixture.fill_form(22, cx);
+    fixture.click("connect", cx);
+    assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 0);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ damaged");
+}
+
+#[gpui_kit::test]
+async fn the_secret_is_forgotten_after_connecting(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    let secret = |cx: &mut TestAppContext| {
+        let form = fixture.main.read_with(cx, |main, _| main.form.clone());
+        form.read_with(cx, |form, cx| form.secret_len(cx))
+    };
+    fixture.type_into("secret", "hunter2", cx);
+    fixture.click("connect", cx);
+    let problem = fixture.main.read_with(cx, |main, _| main.problem.clone());
+    assert_eq!(problem.unwrap(), "Enter the host.");
+    assert_eq!(secret(cx), 7, "the user may correct the form");
+
+    fixture.type_into("host", "127.0.0.1", cx);
+    fixture.type_into("port", &port.to_string(), cx);
+    fixture.type_into("user", "admin", cx);
+    fixture.press("enter", cx);
+    fixture.main.read_with(cx, |main, _| {
+        assert_eq!(main.tabs.len(), 1);
+        assert!(main.problem.is_none());
+    });
+    assert_eq!(secret(cx), 0);
+    fixture.click("secret", cx);
+    fixture.window(cx, |window, cx| window.dispatch_action(Box::new(Undo), cx));
+    assert_eq!(secret(cx), 0);
+}
+
+#[gpui_kit::test]
+async fn a_failure_is_readable_in_the_tab(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (server, port) = silent_server();
+    drop(server);
+    fixture.fill_form(port, cx);
+    fixture.click("connect-many", cx);
+    fixture.wait_until(cx, |main| main.tabs.iter().all(SessionTab::is_over));
+    let reasons = fixture.reasons(cx);
+    assert_eq!(reasons.len(), 10);
+    for reason in reasons {
+        assert!(reason.starts_with("Not connected: "), "{reason}");
+        assert!(!reason.contains("hunter2"));
+    }
+}
+
+#[gpui_kit::test]
+async fn hidden_tabs_follow_the_size_and_closed_tabs_end(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect-many", cx);
+    let connections: Vec<_> = (0..10).map(|_| server.accept().unwrap().0).collect();
+
+    let sizes = |cx: &mut TestAppContext| {
+        fixture.frame(cx);
+        cx.executor().advance_clock(RESIZE_DELAY * 2);
+        cx.run_until_parked();
+        fixture.main.read_with(cx, |main, _| {
+            let mut sizes: Vec<_> = main.tabs.iter().map(|tab| tab.measure().1).collect();
+            assert_eq!(sizes.len(), 10);
+            sizes.dedup();
+            assert_eq!(sizes, [main.grid]);
+            main.grid
+        })
+    };
+    let wide = sizes(cx);
+    assert_ne!(wide, FIRST_GRID);
+    cx.simulate_window_resize(fixture.window, size(px(700.), px(500.)));
+    let narrow = sizes(cx);
+    assert!(narrow.cols < wide.cols && narrow.rows < wide.rows);
+
+    // The keyboard reaches the application from the terminal and from the form.
+    let active = |cx: &mut TestAppContext| fixture.main.read_with(cx, |main, _| main.tabs.active());
+    assert_eq!(active(cx), Some(9));
+    fixture.press("ctrl-tab", cx);
+    assert_eq!(active(cx), Some(0));
+    fixture.click("host", cx);
+    fixture.press("ctrl-shift-tab", cx);
+    assert_eq!(active(cx), Some(9));
+
+    fixture.update(cx, |main, window, cx| {
+        for _ in 0..10 {
+            main.close_tab(0, window, cx);
+        }
+        assert_eq!(main.tabs.active(), None);
+    });
+    connections.into_iter().for_each(wait_for_end);
+}
+
+#[gpui_kit::test]
+async fn quitting_ends_the_sessions(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect", cx);
+    let (connection, _) = server.accept().unwrap();
+    cx.quit();
+    wait_for_end(connection);
+}
+
+#[gpui_kit::test]
+async fn the_report_names_nobody(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect", cx);
+    fixture.update(cx, |main, _, _| {
+        for tab in main.tabs.iter_mut() {
+            tab.on_event(SessionEvent::Connected, Path::new(""));
+        }
+    });
+    fixture.click("copy-report", cx);
+    let report = cx.read_from_clipboard().unwrap().text().unwrap();
+    assert!(report.contains("Connected tabs: 1\n"), "{report}");
+    assert!(!report.contains("Private Bytes now: none"), "{report}");
+    for secret in ["127.0.0.1", "admin", "hunter2"] {
+        assert!(!report.contains(secret), "{report}");
+    }
+}

@@ -1,9 +1,15 @@
 //! Every user-visible string of the application lives here.
 
+use std::error::Error;
 use std::fmt::Display;
+use std::path::Path;
+
+use mrx_ssh::{HostId, SshError};
+use mrx_term::GridSize;
+
+use crate::connect_form::FormError;
 
 pub const APP_TITLE: &str = "mRemoteX";
-pub const NO_CONNECTION: &str = "No connection";
 pub const CANCEL: &str = "Cancel";
 pub const PASTE: &str = "Paste";
 pub const PASTE_WARNING: &str = "The program in the terminal may run these lines at once.";
@@ -19,6 +25,179 @@ pub fn window_open_failed(error: impl Display) -> String {
     format!("mRemoteX could not open its window and will close.\n\n{error:#}")
 }
 
+pub fn no_runtime(error: impl Display) -> String {
+    format!("mRemoteX could not start its network threads and will close.\n\n{error}")
+}
+
 pub fn internal_error(location: impl Display) -> String {
     format!("mRemoteX ran into an internal error.\n\nLocation: {location}")
+}
+
+pub const HOST: &str = "Host";
+pub const HOST_EXAMPLE: &str = "server.example.com";
+pub const PORT: &str = "Port";
+pub const PORT_EXAMPLE: &str = "22";
+pub const USER: &str = "User";
+pub const USER_EXAMPLE: &str = "root";
+pub const KEY_FILE: &str = "Key file (empty: use password)";
+pub const KEY_FILE_EXAMPLE: &str = r"C:\Users\me\.ssh\id_ed25519";
+pub const SECRET: &str = "Password / passphrase";
+pub const CONNECT: &str = "Connect";
+pub const CONNECT_MANY: &str = "Connect ×10";
+pub const START_HINT: &str = "Fill in the fields above and press Connect.";
+
+pub const CLOSE: &str = "Close";
+pub const CLOSE_TAB: &str = "Close tab";
+pub const CONNECTING: &str = "Connecting…";
+pub const CONNECTED: &str = "Connected";
+pub const CONNECTION_CLOSED: &str = "Connection closed";
+pub const SESSION_BROKE: &str =
+    "Connection closed: the session stopped because of an internal error.";
+
+pub const LOAD_TEST: &str = "Load test";
+pub const LOAD_TEST_WARNING: &str = "Load test types commands into the shells of your servers: \
+    Fill scrollback in every connected tab, Flood in the active one. Both end by themselves.";
+pub const FILL_SCROLLBACK: &str = "Fill scrollback (all connected tabs)";
+pub const FLOOD: &str = "Flood active tab 60 s";
+pub const COPY_REPORT: &str = "Copy report";
+pub const REPORT_COPIED: &str =
+    "The report is on the clipboard. It has no addresses or user names.";
+
+pub const NO_DATA_DIR: &str = "mRemoteX cannot keep the keys of servers, so it does not connect: \
+    the variable APPDATA is not set.";
+
+pub const UNKNOWN_KEY: &str = "Do you trust this server?";
+pub const UNKNOWN_KEY_TEXT: &str = "mRemoteX has not seen this server before. \
+    Compare the fingerprint with the one that the owner of the server gives you.";
+pub const TRUST: &str = "Trust and connect";
+pub const CHANGED_KEY: &str = "The key of the server has changed";
+pub const CHANGED_KEY_TEXT: &str = "Somebody may be intercepting the connection, or the server \
+    was reinstalled. mRemoteX did not connect.";
+pub const SERVER: &str = "Server";
+pub const ALGORITHM: &str = "Algorithm";
+pub const FINGERPRINT: &str = "Fingerprint";
+pub const OLD_FINGERPRINT: &str = "Trusted fingerprint";
+pub const NEW_FINGERPRINT: &str = "Fingerprint now";
+
+/// The labels of the load test report.
+pub mod report {
+    pub const VERSION: &str = "mRemoteX version";
+    pub const SYSTEM: &str = "System";
+    pub const SCALE: &str = "Display scale";
+    pub const GRID: &str = "Grid";
+    pub const CONNECTED: &str = "Connected tabs";
+    pub const SCROLLBACK: &str = "Shortest scrollback (lines)";
+    pub const NARROWEST: &str = "Narrowest terminal (columns)";
+    pub const WIDEST: &str = "Widest terminal (columns)";
+    pub const PRIVATE: &str = "Private Bytes now";
+    pub const FLOOD: &str = "Last flood";
+    pub const FLOOD_BEFORE: &str = "Private Bytes before the flood";
+    pub const FLOOD_MAX: &str = "Highest Private Bytes during the flood";
+    pub const FLOOD_AFTER: &str = "Private Bytes after the flood";
+    pub const FLOOD_OUTPUT: &str = "Output processed";
+    pub const FLOOD_PAUSE: &str = "Longest pause in the output";
+    pub const FLOOD_CONTROL: &str = "Control line arrived";
+    pub const YES: &str = "yes";
+    pub const NO: &str = "no";
+    pub const NOT_YET: &str = "not yet";
+    pub const NONE: &str = "none";
+}
+
+pub fn form_error(error: FormError) -> &'static str {
+    match error {
+        FormError::HostEmpty => "Enter the host.",
+        FormError::UserEmpty => "Enter the user.",
+        FormError::BadPort => "The port must be a number from 1 to 65535.",
+        FormError::SecretOrKeyRequired => "Enter a password or the path of a key file.",
+    }
+}
+
+/// As Windows counts: 1 MB is 1024 × 1024 bytes.
+pub fn mb(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / (1024. * 1024.))
+}
+
+pub fn grid(size: GridSize) -> String {
+    format!("{} x {}", size.cols, size.rows)
+}
+
+pub fn flood_state(running: bool, seconds: u64) -> String {
+    match running {
+        true => format!("running for {seconds} s"),
+        false => format!("ended after {seconds} s"),
+    }
+}
+
+pub fn flood_status(running: bool, seconds: u64, bytes: u64, measured: bool) -> String {
+    let next = match (running, measured) {
+        (true, _) => "",
+        (false, false) => ", measuring memory…",
+        (false, true) => ", the report is ready",
+    };
+    format!(
+        "Flood {}, {}{next}",
+        flood_state(running, seconds),
+        mb(bytes)
+    )
+}
+
+pub fn memory(private_bytes: u64, working_set: u64) -> String {
+    let (private, working) = (mb(private_bytes), mb(working_set));
+    format!("Private Bytes: {private}    Working Set: {working}")
+}
+
+pub fn memory_unknown(error: impl Display) -> String {
+    format!("Memory: unknown ({error})")
+}
+
+pub fn tabs_and_grid(tabs: usize, size: GridSize) -> String {
+    format!("Tabs: {tabs}    Grid: {}", grid(size))
+}
+
+pub fn address(host: &HostId) -> String {
+    match host.host() {
+        ipv6 if ipv6.contains(':') => format!("[{ipv6}]:{}", host.port()),
+        name => format!("{name}:{}", host.port()),
+    }
+}
+
+pub fn shell_exited(status: u32) -> String {
+    format!("{CONNECTION_CLOSED} (exit status {status})")
+}
+
+pub fn session_failed(error: &SshError, known_hosts: &Path) -> String {
+    match error {
+        // The session does not tell these two apart.
+        SshError::HostKeyRejected => format!(
+            "Not connected: the host key was not accepted, or it could not be saved in {}",
+            known_hosts.display()
+        ),
+        SshError::ConnectionLost => format!("Disconnected: {error}"),
+        SshError::Network(detail) => format!("Not connected: {detail}"),
+        _ => format!("Not connected: {error}"),
+    }
+}
+
+pub fn known_hosts_unusable(error: &dyn Error, path: &Path) -> String {
+    let mut reason = error.to_string();
+    let mut source = error.source();
+    while let Some(error) = source {
+        reason = format!("{reason}: {error}");
+        source = error.source();
+    }
+    format!(
+        "mRemoteX does not connect, because it cannot check the keys of servers: {reason}.\n\
+         File: {}\n\
+         The file was left as it is. Repair it or move it away, then start mRemoteX again.",
+        path.display()
+    )
+}
+
+pub fn changed_key_advice(path: &Path) -> String {
+    format!(
+        "If you know why the key has changed: this prototype has no command to replace a key. \
+         Close mRemoteX, remove the entry of the server from the file below and start mRemoteX \
+         again.\n{}",
+        path.display()
+    )
 }
