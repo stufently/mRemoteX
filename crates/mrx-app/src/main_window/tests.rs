@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use tokio::runtime::Runtime;
 use tokio::sync::oneshot;
 
+use super::known_keys::KnownKeys;
 use super::*;
 use crate::host_keys::Notice;
 use crate::session_tab::TabState;
@@ -28,6 +29,13 @@ impl Fixture {
     }
 
     async fn with_store(content: Option<&str>, cx: &mut TestAppContext) -> Self {
+        let fixture = Self::open(content, new_runtime(), cx).await;
+        fixture.wait_until(cx, |main| !matches!(main.keys, KnownKeys::Loading));
+        fixture
+    }
+
+    /// Does not wait until the known keys are read.
+    async fn open(content: Option<&str>, runtime: Runtime, cx: &mut TestAppContext) -> Self {
         // The sessions run on threads of their own and wake the window from there.
         cx.executor().allow_parking();
         let dir = tempfile::tempdir().unwrap();
@@ -35,11 +43,6 @@ impl Fixture {
         if let Some(content) = content {
             std::fs::write(&path, content).unwrap();
         }
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .enable_all()
-            .build()
-            .unwrap();
         let handle = runtime.handle().clone();
         let opened = cx.update(|cx| {
             gpui_kit::init(cx);
@@ -149,6 +152,14 @@ impl Fixture {
         cx.read_from_clipboard().unwrap().text().unwrap()
     }
 
+    /// Why nothing can connect.
+    fn unusable(&self, cx: &TestAppContext) -> Option<String> {
+        self.main.read_with(cx, |main, _| match &main.keys {
+            KnownKeys::Unusable(reason) => Some(reason.to_string()),
+            KnownKeys::Loading | KnownKeys::Ready(_) => None,
+        })
+    }
+
     fn reasons(&self, cx: &TestAppContext) -> Vec<String> {
         self.main.read_with(cx, |main, _| {
             let reasons = main.tabs.iter().filter_map(|tab| match &tab.state {
@@ -158,6 +169,27 @@ impl Fixture {
             reasons.collect()
         })
     }
+}
+
+fn new_runtime() -> Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        // One thread for reading files, so that a test can keep it busy.
+        .max_blocking_threads(1)
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+/// Files are read only after the sender is used or dropped.
+fn block_files(runtime: &Runtime) -> std::sync::mpsc::Sender<()> {
+    let (go_on, wait) = std::sync::mpsc::channel();
+    runtime.spawn_blocking(move || {
+        // A limit, because dropping the runtime waits for this: a failed test must
+        // not hang.
+        let _ = wait.recv_timeout(Duration::from_secs(30));
+    });
+    go_on
 }
 
 /// A server that accepts connections and says nothing.
@@ -294,10 +326,7 @@ async fn a_session_with_a_changed_key_opens_the_dialog(cx: &mut TestAppContext) 
 async fn a_damaged_key_file_is_shown_and_kept(cx: &mut TestAppContext) {
     let fixture = Fixture::with_store(Some("{ damaged"), cx).await;
     let path = fixture.dir.path().join("known_hosts.json");
-    let shown = fixture
-        .main
-        .read_with(cx, |main, _| main.keys.clone().err());
-    let shown = shown.unwrap().to_string();
+    let shown = fixture.unusable(cx).unwrap();
     assert!(shown.contains(path.to_str().unwrap()), "{shown}");
     assert!(shown.contains("damaged"), "{shown}");
 
@@ -305,6 +334,50 @@ async fn a_damaged_key_file_is_shown_and_kept(cx: &mut TestAppContext) {
     fixture.click("connect", cx);
     assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 0);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ damaged");
+}
+
+#[gpui_kit::test]
+async fn nothing_connects_before_the_known_keys_are_read(cx: &mut TestAppContext) {
+    let runtime = new_runtime();
+    let go_on = block_files(&runtime);
+    let fixture = Fixture::open(None, runtime, cx).await;
+    let (_server, port) = silent_server();
+    let look = |cx: &mut TestAppContext| {
+        fixture.main.read_with(cx, |main, cx| {
+            let secret = main.form.read(cx).secret_len(cx);
+            (main.tabs.len(), secret, main.hint().to_string())
+        })
+    };
+    fixture.fill_form(port, cx);
+    fixture.click("connect", cx);
+    fixture.click("connect-many", cx);
+    let (tabs, secret, hint) = look(cx);
+    assert_eq!((tabs, secret), (0, 7), "the form stays as it is");
+    let path = fixture.dir.path().join("known_hosts.json");
+    assert!(hint.starts_with("Reading the trusted keys"), "{hint}");
+    assert!(hint.contains(path.to_str().unwrap()), "{hint}");
+    assert_eq!(fixture.unusable(cx), None);
+
+    go_on.send(()).unwrap();
+    fixture.wait_until(cx, |main| matches!(main.keys, KnownKeys::Ready(_)));
+    assert_eq!(look(cx), (0, 7, strings::START_HINT.to_owned()));
+    fixture.click("connect", cx);
+    let (tabs, secret, _) = look(cx);
+    assert_eq!((tabs, secret), (1, 0));
+}
+
+#[test]
+fn known_keys_that_were_never_read_are_an_error() {
+    let runtime = new_runtime();
+    let handle = runtime.handle().clone();
+    // It drops the reading, as a panic would.
+    runtime.shutdown_background();
+    let keys = new_runtime().block_on(KnownKeys::load(handle, "known_hosts.json".into()));
+    let KnownKeys::Unusable(reason) = keys else {
+        panic!("usable");
+    };
+    assert!(reason.contains(strings::KNOWN_HOSTS_NOT_READ), "{reason}");
+    assert!(reason.ends_with("start mRemoteX again."), "{reason}");
 }
 
 #[gpui_kit::test]

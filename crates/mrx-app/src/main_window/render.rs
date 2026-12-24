@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Hsla, SharedString, Window, div, px};
 
 use super::MainWindow;
+use super::known_keys::KnownKeys;
 use crate::session_tab::{SessionTab, TabState};
 use crate::strings;
 
@@ -32,7 +33,7 @@ impl Render for MainWindow {
             .children(self.tabs.active().map(|active| self.tab_bar(active, cx)))
             .child(match self.tabs.active_tab() {
                 Some(tab) => session(tab, cx),
-                None => start_hint(cx),
+                None => start_hint(self.hint(), cx),
             })
             .child(self.status_bar(cx))
     }
@@ -83,10 +84,22 @@ impl MainWindow {
             )
     }
 
+    /// What to do first, or why it is not possible yet.
+    pub(super) fn hint(&self) -> SharedString {
+        match self.keys {
+            KnownKeys::Loading => strings::loading_known_hosts(&self.known_hosts).into(),
+            _ => strings::START_HINT.into(),
+        }
+    }
+
     /// Everything that keeps the program from doing what the user wants.
     fn problems(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let danger = cx.theme().danger;
-        let texts = [self.keys.as_ref().err(), self.problem.as_ref()];
+        let unusable = match &self.keys {
+            KnownKeys::Unusable(reason) => Some(reason),
+            KnownKeys::Loading | KnownKeys::Ready(_) => None,
+        };
+        let texts = [unusable, self.problem.as_ref()];
         texts
             .into_iter()
             .flatten()
@@ -184,14 +197,15 @@ fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
         .into_any_element()
 }
 
-fn start_hint(cx: &Context<MainWindow>) -> AnyElement {
+fn start_hint(text: SharedString, cx: &Context<MainWindow>) -> AnyElement {
     div()
         .flex_1()
+        .p_4()
         .flex()
         .items_center()
         .justify_center()
         .text_color(cx.theme().muted_foreground)
-        .child(strings::START_HINT)
+        .child(div().max_w_full().text_center().child(text))
         .into_any_element()
 }
 

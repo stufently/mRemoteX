@@ -1,6 +1,7 @@
 //! The window: connects the form, the tabs, the host key questions and the load
 //! test.
 
+mod known_keys;
 mod measure;
 mod render;
 
@@ -26,6 +27,7 @@ use crate::session_tab::SessionTab;
 use crate::strings;
 use crate::tabs::TabList;
 use crate::terminal_view::GridChanged;
+use known_keys::KnownKeys;
 
 /// The size of the first terminal until the window is laid out.
 const FIRST_GRID: GridSize = GridSize {
@@ -52,8 +54,7 @@ pub fn init(cx: &mut App) {
 pub struct MainWindow {
     runtime: Handle,
     known_hosts: PathBuf,
-    /// Or why the program cannot connect to anything.
-    keys: Result<Arc<HostKeyStore>, SharedString>,
+    keys: KnownKeys,
     prompt: Arc<WindowPrompt>,
     notices: Notices,
     /// The notice on the screen and its dialog.
@@ -69,23 +70,32 @@ pub struct MainWindow {
     flood: Option<Flood>,
     resizing: Option<Task<()>>,
     question_watch: Option<Task<()>>,
+    _loading: Option<Task<()>>,
     _questions: Task<()>,
     _ticks: Task<()>,
 }
 
 impl MainWindow {
-    /// Reads the file with the known keys: call it before the window is shown.
+    /// Starts to read the file with the known keys and does not wait for it.
     pub fn new(
         runtime: Handle,
         known_hosts: Option<PathBuf>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let keys = match &known_hosts {
-            Some(path) => HostKeyStore::open(path.clone())
-                .map(Arc::new)
-                .map_err(|error| strings::known_hosts_unusable(&error, path).into()),
-            None => Err(strings::NO_DATA_DIR.into()),
+        let loading = known_hosts.clone().map(|path| {
+            let keys = KnownKeys::load(runtime.clone(), path);
+            cx.spawn(async move |main, cx| {
+                let keys = keys.await;
+                let _ = main.update(cx, |main, cx| {
+                    main.keys = keys;
+                    cx.notify();
+                });
+            })
+        });
+        let keys = match loading {
+            Some(_) => KnownKeys::Loading,
+            None => KnownKeys::Unusable(strings::NO_DATA_DIR.into()),
         };
         let form = cx.new(|cx| ConnectForm::new(window, cx));
         form.update(cx, |form, cx| form.focus(window, cx));
@@ -134,6 +144,7 @@ impl MainWindow {
             flood: None,
             resizing: None,
             question_watch: None,
+            _loading: loading,
             _questions: questions,
             _ticks: ticks,
         }
@@ -141,10 +152,11 @@ impl MainWindow {
 
     fn connect(&mut self, connect: &Connect, window: &mut Window, cx: &mut Context<Self>) {
         cx.notify();
-        // The window shows the reason all the time.
-        let Ok(keys) = self.keys.clone() else {
+        // The window shows the reason all the time. The form stays as it is.
+        let KnownKeys::Ready(keys) = &self.keys else {
             return;
         };
+        let keys = keys.clone();
         let size = PtySize {
             cols: self.grid.cols,
             rows: self.grid.rows,

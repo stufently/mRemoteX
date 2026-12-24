@@ -215,6 +215,16 @@ pub fn session_failed(error: &SshError, known_hosts: &Path) -> String {
     }
 }
 
+pub const KNOWN_HOSTS_NOT_READ: &str = "an internal error stopped the reading of the file";
+
+pub fn loading_known_hosts(path: &Path) -> String {
+    format!(
+        "Reading the trusted keys of servers. mRemoteX can connect as soon as this is done.\n\
+         File: {}",
+        path.display()
+    )
+}
+
 pub fn known_hosts_unusable(error: &dyn Error, path: &Path) -> String {
     let mut reason = error.to_string();
     let mut source = error.source();
