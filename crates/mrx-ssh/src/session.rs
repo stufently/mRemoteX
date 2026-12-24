@@ -71,7 +71,7 @@ pub enum SessionEvent {
 /// runtime. While a call runs, no more output is read, so a slow sink slows the
 /// server down.
 pub trait SessionSink: Send + 'static {
-    /// Takes at most 64 KB. Returns the reply of the terminal to the server.
+    /// Takes at most 16 KB. Returns the reply of the terminal to the server.
     /// Replies are dropped when the server does not read them.
     fn on_output(&mut self, bytes: &[u8]) -> Vec<u8>;
     /// `Closed` or `Failed` comes exactly once and is the last call.

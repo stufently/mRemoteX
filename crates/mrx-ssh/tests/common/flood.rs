@@ -32,6 +32,7 @@ struct FloodSink {
 
 impl SessionSink for FloodSink {
     fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
+        assert!(bytes.len() <= 16 * 1024, "{} bytes at once", bytes.len());
         let reply = (self.on_output)(bytes);
         let mut progress = self.progress.lock().unwrap();
         progress.bytes += bytes.len();

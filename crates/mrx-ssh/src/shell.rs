@@ -13,7 +13,7 @@ use crate::transport::Deadline;
 
 const TERM: &str = "xterm-256color";
 /// The largest piece of output for one call of the sink.
-const MAX_OUTPUT: usize = 64 * 1024;
+const MAX_OUTPUT: usize = 16 * 1024;
 /// How much output may come before the shell is confirmed. No honest server comes
 /// close. More is an error: with a gap in it, the output could be cut inside an
 /// escape sequence.
