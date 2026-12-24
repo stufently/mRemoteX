@@ -1,0 +1,52 @@
+# Temporary: what an x64 program sees on Windows on ARM.
+name: Probe
+on:
+  push:
+    branches: ["feat/stage0-prototype"]
+permissions:
+  contents: read
+jobs:
+  arm:
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          @'
+          use std::ffi::c_void;
+          #[repr(C)] struct Version { size: u32, major: u32, minor: u32, build: u32, platform: u32, text: [u16; 128] }
+          #[link(name = "ntdll")] unsafe extern "system" { fn RtlGetVersion(v: *mut Version) -> i32; }
+          #[link(name = "kernel32")] unsafe extern "system" {
+              fn GetCurrentProcess() -> *mut c_void;
+              fn IsWow64Process2(p: *mut c_void, process: *mut u16, native: *mut u16) -> i32;
+          }
+          #[link(name = "advapi32")] unsafe extern "system" {
+              fn RegGetValueW(k: *mut c_void, s: *const u16, v: *const u16, f: u32, t: *mut u32, d: *mut c_void, n: *mut u32) -> i32;
+          }
+          fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
+          fn main() { unsafe {
+              let mut v: Version = std::mem::zeroed();
+              v.size = std::mem::size_of::<Version>() as u32;
+              let done = RtlGetVersion(&mut v);
+              println!("{} RtlGetVersion {done} {}.{}.{}", std::env::consts::ARCH, v.major, v.minor, v.build);
+              let (mut process, mut native) = (1u16, 1u16);
+              let ok = IsWow64Process2(GetCurrentProcess(), &mut process, &mut native);
+              println!("IsWow64Process2 {ok} process {process} native {native}");
+              for name in ["CurrentBuildNumber", "CurrentBuild", "DisplayVersion", "ProductName"] {
+                  let (mut text, mut size) = ([0u16; 128], 256u32);
+                  let r = RegGetValueW(0xFFFF_FFFF_8000_0002u64 as i64 as isize as *mut c_void,
+                      wide("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion").as_ptr(), wide(name).as_ptr(),
+                      2, std::ptr::null_mut(), text.as_mut_ptr().cast(), &mut size);
+                  println!("registry {name} {r} {}", String::from_utf16_lossy(&text).trim_end_matches('\0'));
+              }
+          } }
+          '@ | Set-Content probe.rs
+          [Environment]::OSVersion | Format-List
+          rustc -vV
+          foreach ($target in "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc") {
+              rustup target add $target
+              rustc --edition 2024 --target $target -o "$target.exe" probe.rs
+              if ($LASTEXITCODE) { throw "rustc failed" }
+              & "./$target.exe"
+          }
