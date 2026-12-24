@@ -5,12 +5,13 @@ use std::path::Path;
 use gpui_kit::component::input::Undo;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AnyWindowHandle, TestAppContext, WindowOptions, px, size};
-use mrx_ssh::{HostId, HostKeyPrompt as _, HostKeyQuestion};
+use mrx_ssh::{HostId, HostKeyPrompt as _, HostKeyQuestion, SshError};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 use tokio::sync::oneshot;
 
 use super::*;
+use crate::host_keys::Notice;
 use crate::session_tab::TabState;
 
 struct Fixture {
@@ -231,6 +232,46 @@ async fn a_changed_key_can_only_be_refused(cx: &mut TestAppContext) {
     fixture.frame(cx);
     let trust = fixture.window(cx, |window, _| window.try_find("key-trust").is_some());
     assert!(!trust);
+    fixture.click("key-refuse", cx);
+    assert!(!fixture.has_dialog(cx));
+}
+
+#[gpui_kit::test]
+async fn a_session_with_a_changed_key_opens_the_dialog(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect", cx);
+    let fail = |error, cx: &mut TestAppContext| {
+        fixture.update(cx, |main, window, cx| {
+            let id = main.tabs.iter().next().unwrap().id;
+            main.on_session_event(id, Some(SessionEvent::Failed(error)), window, cx);
+        });
+        fixture.frame(cx);
+    };
+    fail(SshError::HostKeyRejected, cx);
+    assert!(!fixture.has_dialog(cx), "another failure is no question");
+
+    let (old, new) = ("SHA256:old".to_owned(), "SHA256:new".to_owned());
+    fail(SshError::HostKeyChanged { old, new }, cx);
+    assert!(fixture.has_dialog(cx));
+    fixture.main.read_with(cx, |main, _| {
+        let expected = Notice::Changed {
+            host: HostId::new("127.0.0.1", port),
+            old: "SHA256:old".into(),
+            new: "SHA256:new".into(),
+        };
+        let (id, notice) = main.notices.first().unwrap();
+        assert_eq!(*notice, expected);
+        assert_eq!(main.dialog.unwrap().0, id);
+    });
+    let trust = fixture.window(cx, |window, _| window.try_find("key-trust").is_some());
+    assert!(!trust);
+    let reasons = fixture.reasons(cx);
+    assert!(
+        reasons[0].contains("the host key has changed"),
+        "{reasons:?}"
+    );
     fixture.click("key-refuse", cx);
     assert!(!fixture.has_dialog(cx));
 }
