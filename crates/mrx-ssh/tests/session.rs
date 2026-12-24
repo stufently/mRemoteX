@@ -287,6 +287,60 @@ async fn human_may_think_longer_than_timeout() {
     session.connected().await;
 }
 
+/// A local port that does not answer at all: Linux drops connection requests to
+/// a listener with a full queue.
+struct MuteAddress {
+    port: u16,
+    _listener: TcpListener,
+    _queue: Vec<TcpStream>,
+}
+
+impl MuteAddress {
+    async fn new() -> Self {
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let listener = socket.listen(1).unwrap();
+        let address = listener.local_addr().unwrap();
+        let mut queue = Vec::new();
+        let limit = Duration::from_millis(500);
+        while let Ok(stream) = timeout(limit, TcpStream::connect(address)).await {
+            queue.push(stream.unwrap());
+        }
+        Self {
+            port: address.port(),
+            _listener: listener,
+            _queue: queue,
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn mute_address_times_out() {
+    let mute = MuteAddress::new().await;
+    let (_dir, keys) = new_store();
+    let mut request = request("127.0.0.1", mute.port, password());
+    request.timeouts.tcp = Duration::from_millis(300);
+    let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
+    let event = session.end().await;
+    assert!(
+        matches!(event, SessionEvent::Failed(SshError::ConnectTimeout)),
+        "{event:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn session_outlives_the_login_timeout() {
+    let (_dir, keys) = new_store();
+    let mut request = to_fixture(KEYS_AND_PASSWORD, password());
+    request.timeouts.auth = Duration::from_secs(2);
+    let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
+    session.connected().await;
+    sleep(Duration::from_secs(3)).await;
+    session.run("echo o''k", "ok").await;
+}
+
 async fn assert_close_is_quick(mut session: TestSession, phase: &str) {
     session.assert_quiet();
     let start = Instant::now();
@@ -305,16 +359,8 @@ async fn close_cancels_every_phase() {
     let (_dir, keys) = new_store();
     let pause = Duration::from_millis(500);
 
-    // Linux drops connection requests to a listener with a full queue.
-    let full = TcpSocket::new_v4().unwrap();
-    full.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let full = full.listen(1).unwrap();
-    let address = full.local_addr().unwrap();
-    let mut waiting = Vec::new();
-    while let Ok(stream) = timeout(pause, TcpStream::connect(address)).await {
-        waiting.push(stream.unwrap());
-    }
-    let silent = request("127.0.0.1", address.port(), password());
+    let mute = MuteAddress::new().await;
+    let silent = request("127.0.0.1", mute.port, password());
     let session = TestSession::start(silent, keys.clone(), Arc::new(TrustAll));
     sleep(pause).await;
     assert_close_is_quick(session, "TCP connection").await;

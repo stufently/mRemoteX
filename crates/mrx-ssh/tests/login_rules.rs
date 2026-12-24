@@ -3,11 +3,14 @@
 mod common;
 
 use std::borrow::Cow;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{TestSession, TrustAll, new_store, request};
-use mrx_ssh::{AuthMethod, SessionEvent, SshError};
+use common::{AskTest, TestSession, TrustAll, new_store, request};
+use mrx_ssh::{
+    AuthMethod, ConnectRequest, HostId, HostKeyStore, SessionEvent, SshError, fingerprint,
+};
 use russh::keys::key::safe_rng;
 use russh::keys::{Algorithm, PrivateKey};
 use russh::server::{Auth, ChannelOpenHandle, Config, Handler, Msg, Response, Session};
@@ -28,6 +31,8 @@ enum Behavior {
     Drops(&'static str),
     /// Login works. The shell reports status 7, writes this and ends.
     StatusFirst(&'static str),
+    /// Never answers a login request.
+    Stalls,
 }
 
 #[derive(Clone)]
@@ -64,6 +69,7 @@ impl Handler for Server {
 
     async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
         let method = match self.behavior {
+            Behavior::Stalls => std::future::pending().await,
             Behavior::Asks(_) => MethodKind::KeyboardInteractive,
             _ => MethodKind::Password,
         };
@@ -82,7 +88,7 @@ impl Handler for Server {
                 partial_success: true,
             }),
             Behavior::Drops(_) | Behavior::StatusFirst(_) => Ok(Auth::Accept),
-            Behavior::Asks(_) => Ok(Auth::reject()),
+            Behavior::Asks(_) | Behavior::Stalls => Ok(Auth::reject()),
         }
     }
 
@@ -142,8 +148,8 @@ impl Handler for Server {
     }
 }
 
-/// Logs in with PASSWORD. Gives the end of the session and what the server got.
-async fn log_in(behavior: Behavior) -> (SessionEvent, Vec<String>, String) {
+/// Starts a server for one connection. Gives its port and what it gets.
+async fn serve(behavior: Behavior) -> (u16, Arc<Mutex<Vec<String>>>) {
     let received = Arc::new(Mutex::new(Vec::new()));
     let server = Server {
         behavior,
@@ -157,16 +163,83 @@ async fn log_in(behavior: Behavior) -> (SessionEvent, Vec<String>, String) {
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
-        let session = russh::server::run_stream(Arc::new(config), stream, server).await;
-        let _ = session.unwrap().await;
+        // A client that leaves early is no concern of the server.
+        if let Ok(session) = russh::server::run_stream(Arc::new(config), stream, server).await {
+            let _ = session.await;
+        }
     });
+    (port, received)
+}
 
+fn with_password(port: u16) -> ConnectRequest {
+    request("127.0.0.1", port, AuthMethod::Password(PASSWORD.into()))
+}
+
+/// Logs in with PASSWORD. Gives the end of the session, what the server got and
+/// the output.
+async fn log_in(behavior: Behavior) -> (SessionEvent, Vec<String>, String) {
+    let (port, received) = serve(behavior).await;
     let (_dir, keys) = new_store();
-    let request = request("127.0.0.1", port, AuthMethod::Password(PASSWORD.into()));
-    let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
+    let mut session = TestSession::start(with_password(port), keys, Arc::new(TrustAll));
     let event = session.end().await;
     let received = received.lock().unwrap().clone();
     (event, received, session.output().to_owned())
+}
+
+/// The user agrees to the key, but `spoil` has changed the store file meanwhile.
+async fn agree_after(spoil: impl FnOnce(&Path, &HostId)) -> SessionEvent {
+    let (port, received) = serve(Behavior::Drops("")).await;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("host_keys.json");
+    let keys = Arc::new(HostKeyStore::open(path.clone()).unwrap());
+    let (prompt, mut questions) = AskTest::new();
+    let mut session = TestSession::start(with_password(port), keys, prompt);
+    let (question, answer) = questions.recv().await.unwrap();
+    spoil(&path, &question.host);
+    answer.send(true).unwrap();
+    let event = session.end().await;
+    assert_eq!(*received.lock().unwrap(), [""; 0], "the password went out");
+    event
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn key_trusted_elsewhere_during_the_question_wins() {
+    let other = PrivateKey::random(&mut safe_rng(), Algorithm::Ed25519).unwrap();
+    let event = agree_after(|path, host| {
+        let store = HostKeyStore::open(path.to_owned()).unwrap();
+        store.trust(host, other.public_key()).unwrap();
+    })
+    .await;
+    match event {
+        SessionEvent::Failed(SshError::HostKeyChanged { old, new }) => {
+            assert_eq!(old, fingerprint(other.public_key()));
+            assert_ne!(new, old);
+        }
+        event => panic!("{event:?}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn key_that_cannot_be_saved_is_refused() {
+    let event = agree_after(|path, _| std::fs::write(path, "garbage").unwrap()).await;
+    assert!(
+        matches!(event, SessionEvent::Failed(SshError::HostKeyRejected)),
+        "{event:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stalled_login_times_out() {
+    let (port, _) = serve(Behavior::Stalls).await;
+    let (_dir, keys) = new_store();
+    let mut request = with_password(port);
+    request.timeouts.auth = Duration::from_millis(200);
+    let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
+    let event = session.end().await;
+    assert!(
+        matches!(event, SessionEvent::Failed(SshError::ConnectTimeout)),
+        "{event:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

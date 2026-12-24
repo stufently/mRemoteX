@@ -37,6 +37,8 @@ random() {
 }
 
 cleanup() {
+    # Usually gone by now. A leftover would keep the network alive.
+    docker rm --force "$run-keys" "$run-tests" >/dev/null 2>&1 || true
     "${compose[@]}" down --volumes --rmi local --timeout 1 || true
     rm -rf "$MRX_FIXTURE_DIR"
 }
