@@ -58,3 +58,15 @@
 - 2026-12-24: Separate messages for a key file that cannot be read and one that is not
   a private key, and for an accepted host key that could not be saved.
 - 2026-12-24: If the font cannot be measured, the terminal keeps its size.
+- 2026-12-24: Tabs that open an encrypted key file at the same time decrypt it one
+  after the other: a PuTTY key can need over 100 MB for a moment. Waiting for this
+  does not count as a login timeout.
+- 2026-12-24: A session ends 3 seconds after the last output if the shell has exited
+  and the server does not close the channel.
+- 2026-12-24: The window appears before `known_hosts.json` is read, so a network drive
+  that does not answer no longer hangs the start. Nothing connects until it is read,
+  and the window says so.
+- 2026-12-24: The report calls a flood valid only if at least 1 MB of lines of `yes`
+  came and they were most of the output.
+- 2026-12-24: Cursor keys, Home and End go by the current mode of the terminal and not
+  by the one that was last drawn.
