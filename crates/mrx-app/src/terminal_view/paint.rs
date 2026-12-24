@@ -145,6 +145,20 @@ fn line_bounds(terminal: Bounds<Pixels>, top: Pixels, height: Pixels) -> Bounds<
     Bounds::new(corner, size(terminal.size.width, height))
 }
 
+/// The color of the cursor, and if the block cursor shows the character under it.
+fn cursor_look(under: Option<&(Piece<'_>, &Run)>) -> (Rgb, bool) {
+    match under {
+        // A block may fill the whole cell and would hide a cursor in its own colors.
+        Some((piece, run)) if matches!(piece.kind, Kind::Block(_)) => {
+            let RunStyle { fg, bg, .. } = run.style;
+            (blocks::cursor_color(fg, bg), false)
+        }
+        // Inverted colors of the cell are visible on any background.
+        Some((_, run)) if run.style.fg != run.style.bg => (run.style.fg, true),
+        _ => (DEFAULT_FG, true),
+    }
+}
+
 struct Painter<'a> {
     bounds: Bounds<Pixels>,
     metrics: &'a Metrics,
@@ -256,20 +270,15 @@ impl Painter<'_> {
         let under = piece_at(line, col);
         let cols = under.as_ref().map_or(1, |(piece, _)| piece.cols);
         let bounds = self.cells(col, row, cols);
-        // Inverted colors of the cell are visible on any background.
-        let fill_color = match under {
-            Some((_, run)) if run.style.fg != run.style.bg => run.style.fg,
-            _ => DEFAULT_FG,
-        };
+        let (fill_color, show_text) = cursor_look(under.as_ref());
         match cursor {
             Cursor::Outline => {
                 window.paint_quad(outline(bounds, color(fill_color), BorderStyle::Solid));
             }
             Cursor::Block => {
                 window.paint_quad(fill(bounds, color(fill_color)));
-                // A shade in the inverted colors looks like a shade without a cursor.
                 if let Some((piece, run)) = under
-                    && !piece.is_shade()
+                    && show_text
                 {
                     self.piece(row, &piece, run, run.style.bg, window, cx);
                 }
@@ -336,12 +345,6 @@ struct Piece<'a> {
     cols: u16,
     text: &'a str,
     kind: Kind,
-}
-
-impl Piece<'_> {
-    fn is_shade(&self) -> bool {
-        matches!(self.kind, Kind::Block(block) if blocks::opacity(block) < 1.)
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -549,14 +552,33 @@ mod tests {
     }
 
     #[test]
-    fn only_shades_disappear_under_the_cursor() {
-        let line = line("░▒▓█▄─a");
-        let shade = |col| piece_at(&line, col).is_some_and(|(piece, _)| piece.is_shade());
-        let shades: Vec<_> = (0..8).map(shade).collect();
-        assert_eq!(
-            shades,
-            [true, true, true, false, false, false, false, false]
-        );
+    fn cursor_on_a_block_is_not_in_its_colors() {
+        for block in '\u{2580}'..='\u{259f}' {
+            // Ordinary, red on green, inverse and invisible.
+            for style in ["0", "31;42", "7", "30;40"] {
+                let line = line(&format!("\x1b[{style}m{block}"));
+                let under = piece_at(&line, 0);
+                let RunStyle { fg, bg, .. } = line[0].style;
+                let (cursor, show_text) = cursor_look(under.as_ref());
+                assert_eq!(cursor, blocks::cursor_color(fg, bg));
+                assert!(![fg, bg, DEFAULT_BG].contains(&cursor), "{block} {style}");
+                // It would cover the block cursor.
+                assert!(!show_text, "{block} {style}");
+            }
+        }
+    }
+
+    #[test]
+    fn cursor_on_a_letter_inverts_it() {
+        let line = line("a\x1b[31;42mя─\x1b[32m→");
+        let look = |col| cursor_look(piece_at(&line, col).as_ref());
+        let red = line[1].style.fg;
+        assert_eq!(look(0), (DEFAULT_FG, true));
+        assert_eq!(look(1), (red, true));
+        assert_eq!(look(2), (red, true));
+        // The text has the color of the background.
+        assert_eq!(look(3), (DEFAULT_FG, true));
+        assert_eq!(look(4), (DEFAULT_FG, true));
     }
 
     #[test]

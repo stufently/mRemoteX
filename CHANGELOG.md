@@ -97,6 +97,7 @@
 - 2026-12-24: Backspace removes a whole letter in programs without a line editor of
   their own (cat, read): the server is told that the terminal is UTF-8.
 - 2026-12-24: Block elements (U+2580 to U+259F) fill their cells exactly. With Consolas
-  the shades covered the text above them. Box drawing no longer leaves its line.
+  the shades covered the text above them. Box drawing no longer leaves its line. The
+  cursor on a block element has a color that the cell does not have.
 - 2026-12-24: `docs/prototype-gate.md` called the numbers of the first test (395.0, 400.3
   and 630.5 MB) results from Windows. They were taken under Wine and are removed.

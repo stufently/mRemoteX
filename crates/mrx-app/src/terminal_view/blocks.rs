@@ -2,6 +2,7 @@
 //! the cell, or cover the lines around it.
 
 use gpui_kit::{Bounds, Pixels, Point, Size, point, px};
+use mrx_term::{DEFAULT_BG, Rgb};
 
 /// Left, top, right and bottom in eighths of the cell.
 type Eighths = [u8; 4];
@@ -29,6 +30,35 @@ pub(super) fn opacity(block: char) -> f32 {
         '▓' => 0.75,
         _ => 1.,
     }
+}
+
+/// A color for the cursor on a block that is far from everything the cell shows without
+/// it, and from an empty cell. Shades are between the two colors, never near this one.
+pub(super) fn cursor_color(fg: Rgb, bg: Rgb) -> Rgb {
+    // The first one wins if several are equally far.
+    const COLORS: [Rgb; 8] = [
+        Rgb(0, 255, 0),
+        Rgb(255, 255, 0),
+        Rgb(0, 255, 255),
+        Rgb(255, 0, 255),
+        Rgb(255, 0, 0),
+        Rgb(0, 0, 255),
+        Rgb(255, 255, 255),
+        Rgb(0, 0, 0),
+    ];
+    let taken = [fg, bg, DEFAULT_BG];
+    let nearest = |color| taken.map(|other| distance(color, other)).into_iter().min();
+    COLORS
+        .into_iter()
+        .rev()
+        .max_by_key(|color| nearest(*color))
+        .unwrap_or(COLORS[0])
+}
+
+/// How different two colors look, squared. The eye sees green best and red worst.
+fn distance(a: Rgb, b: Rgb) -> u32 {
+    let channel = |a: u8, b: u8| u32::from(a.abs_diff(b)).pow(2);
+    2 * channel(a.0, b.0) + 4 * channel(a.1, b.1) + 3 * channel(a.2, b.2)
 }
 
 /// The parts of a block. They do not overlap.
@@ -145,6 +175,46 @@ mod tests {
             }
         }
         assert!(!is_block('\u{257f}') && !is_block('\u{25a0}'));
+    }
+
+    fn mix(Rgb(r, g, b): Rgb, under: Rgb, opacity: f32) -> Rgb {
+        let channel = |over, under| {
+            (f32::from(over) * opacity + f32::from(under) * (1. - opacity)).round() as u8
+        };
+        Rgb(
+            channel(r, under.0),
+            channel(g, under.1),
+            channel(b, under.2),
+        )
+    }
+
+    /// On any colors, also where the text has the color of the background.
+    #[test]
+    fn cursor_is_visible_on_every_block() {
+        // As different as two grays that are 85 steps apart.
+        const VISIBLE: u32 = 9 * 85 * 85;
+        let levels = [0, 30, 85, 128, 170, 212, 255];
+        let mut colors = Vec::new();
+        for r in levels {
+            for g in levels {
+                colors.extend(levels.map(|b| Rgb(r, g, b)));
+            }
+        }
+        // One for every opacity.
+        for block in ['░', '▒', '▓', '█'] {
+            for &fg in &colors {
+                for &bg in &colors {
+                    let cursor = cursor_color(fg, bg);
+                    for other in [fg, bg, mix(fg, bg, opacity(block)), DEFAULT_BG] {
+                        let distance = distance(cursor, other);
+                        assert!(
+                            distance >= VISIBLE,
+                            "{block} {fg:?} {bg:?}: {cursor:?} {other:?} {distance}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
