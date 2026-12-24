@@ -24,6 +24,9 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 
 - `scripts/test-linux.sh`: formatting for the whole workspace, clippy and tests
   for `mrx-term` and `mrx-ssh`. Needs only Docker. Caches stay in `target/`.
+- The same script starts the sshd servers of `tests/fixture` for the tests in
+  `crates/mrx-ssh/tests` marked `#[ignore = "needs tests/fixture"]`. Keys and
+  passwords are made for each run, no port is published, everything is removed.
 - `mrx-app` needs GUI system libraries, so the script does not build it. The
   `windows` CI job runs clippy and tests for the whole workspace and builds the ZIP.
 - The `licenses` CI job runs cargo-deny with `deny.toml`.

@@ -30,6 +30,14 @@ impl HostId {
         };
         Self { host, port }
     }
+
+    pub fn host(&self) -> &str {
+        &self.host
+    }
+
+    pub fn port(&self) -> u16 {
+        self.port
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]

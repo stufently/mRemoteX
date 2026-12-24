@@ -2,23 +2,85 @@
 # Runs every check that works on Linux, in Docker, as the current user.
 # mrx-app is only checked for formatting: it needs GUI system libraries
 # and is built by the Windows CI job.
+# The SSH tests talk to the servers of tests/fixture. Everything this script
+# starts has a unique name and is removed at the end.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# The same version as in rust-toolchain.toml.
+rust=1.100.1
+run="mrx-fixture-$$"
+export MRX_FIXTURE_DIR="$PWD/target/fixture/$run"
+compose=(docker compose --project-name "$run" --file tests/fixture/compose.yml)
+
+in_rust() { # docker options -- command
+    local options=()
+    while [ "$1" != -- ]; do
+        options+=("$1")
+        shift
+    done
+    shift
+    docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        --volume "$PWD:/work" \
+        --workdir /work \
+        --env HOME=/tmp \
+        --env CARGO_HOME=/work/target/cargo-home \
+        --env CARGO_TARGET_DIR=/work/target/linux \
+        "${options[@]}" \
+        "rust:$rust-trixie" "$@"
+}
+
+random() {
+    od -An -N16 -tx1 /dev/urandom | tr -d ' \n'
+}
+
+cleanup() {
+    "${compose[@]}" down --volumes --rmi local --timeout 1 || true
+    rm -rf "$MRX_FIXTURE_DIR"
+}
+
 # Create it here: Docker or another user must not end up owning it.
 mkdir -p target
 
+in_rust --name "mrx-test-linux-$$" -- bash -euc '
+    cargo fmt --all --check
+    cargo clippy -p mrx-term -p mrx-ssh --all-targets --locked -- -D warnings
+    cargo test -p mrx-term -p mrx-ssh --locked --no-run
+'
+
+# Docker gets the secrets by name: values on a command line are visible to all.
+MRX_FIXTURE_PASSWORD=$(random)
+MRX_FIXTURE_PASSPHRASE=$(random)
+export MRX_FIXTURE_PASSWORD MRX_FIXTURE_PASSPHRASE
+
+trap cleanup EXIT
+mkdir -p "$MRX_FIXTURE_DIR"
+# ssh-keygen refuses to work for a user without a name.
+echo "tester:x:$(id -u):$(id -g)::/tmp:/bin/sh" >"$MRX_FIXTURE_DIR/passwd"
+"${compose[@]}" build --quiet
 docker run --rm \
-    --name "mrx-test-linux-$$" \
+    --name "$run-keys" \
     --user "$(id -u):$(id -g)" \
-    --volume "$PWD:/work" \
-    --workdir /work \
+    --volume "$MRX_FIXTURE_DIR:/fixture" \
+    --volume "$MRX_FIXTURE_DIR/passwd:/etc/passwd:ro" \
     --env HOME=/tmp \
-    --env CARGO_HOME=/work/target/cargo-home \
-    --env CARGO_TARGET_DIR=/work/target/linux \
-    rust:1.100.1-trixie \
-    bash -euc '
-        cargo fmt --all --check
-        cargo clippy -p mrx-term -p mrx-ssh --all-targets --locked -- -D warnings
-        cargo test -p mrx-term -p mrx-ssh --locked
-    '
+    --env MRX_FIXTURE_PASSPHRASE \
+    --entrypoint make-keys.sh \
+    "$run-sshd" /fixture
+"${compose[@]}" up --detach --wait
+
+# The network of the fixture has no way out: everything is built by now, and
+# rustup must not look for the components of rust-toolchain.toml.
+in_rust \
+    --name "$run-tests" \
+    --network "${run}_default" \
+    --volume "${run}_logs:/logs:ro" \
+    --env "RUSTUP_TOOLCHAIN=$rust" \
+    --env MRX_FIXTURE_HOST=sshd \
+    --env MRX_FIXTURE_LOGS=/logs \
+    --env "MRX_FIXTURE_KEYS=/work/target/fixture/$run" \
+    --env MRX_FIXTURE_PASSWORD \
+    --env MRX_FIXTURE_PASSPHRASE \
+    -- cargo test -p mrx-term -p mrx-ssh --locked --offline -- --include-ignored

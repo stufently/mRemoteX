@@ -1,0 +1,9 @@
+# Common part of the three test servers. entrypoint.sh adds the login methods.
+UsePAM yes
+PermitRootLogin no
+PrintMotd no
+LogLevel VERBOSE
+
+# All tests come from one address, and some of them fail to log in on purpose.
+PerSourcePenalties no
+MaxStartups 200

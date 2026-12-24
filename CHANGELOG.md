@@ -15,6 +15,11 @@
 - 2026-12-24: Host key store in `mrx-ssh`: remembers the key of each server in a
   JSON file, reports a changed key with the old fingerprint and never replaces it.
   A damaged file is an error, not an empty list.
+- 2026-12-24: SSH sessions in `mrx-ssh`: login with a private key (OpenSSH, PEM,
+  PuTTY), a password or a keyboard-interactive password, a question about an
+  unknown host key, a shell in a PTY. The password is sent at most once. Servers
+  that ask for a one-time code are not supported yet. `scripts/test-linux.sh`
+  tests this with real sshd servers in Docker.
 
 ### Fixed
 

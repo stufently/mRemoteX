@@ -1,0 +1,27 @@
+# SSH servers for the tests. scripts/test-linux.sh starts this under a unique
+# project name and removes it. Nothing is published on the host.
+services:
+  sshd:
+    build: .
+    init: true
+    environment:
+      - MRX_FIXTURE_PASSWORD
+    volumes:
+      - ${MRX_FIXTURE_DIR:?}/public:/keys:ro
+      - logs:/logs
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - "for port in 2222 2223 2224; do : </dev/tcp/127.0.0.1/$$port || exit 1; done"
+      interval: 1s
+      timeout: 5s
+      retries: 30
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  logs:
