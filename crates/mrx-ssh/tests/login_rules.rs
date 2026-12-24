@@ -15,11 +15,15 @@ use mrx_ssh::{
 use russh::keys::key::safe_rng;
 use russh::keys::{Algorithm, PrivateKey};
 use russh::server::{Auth, ChannelOpenHandle, Config, Handler, Msg, Response, Session};
-use russh::{Channel, ChannelId, MethodKind, MethodSet};
+use russh::{Channel, ChannelId, MethodKind, MethodSet, Sig};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
+use tokio::time::sleep;
 
 const PASSWORD: &str = "open sesame";
+/// How long a session waits for more output after the exit of the shell.
+const EXIT_SILENCE: Duration = Duration::from_secs(3);
+const SLOW_OUTPUT: Duration = Duration::from_millis(1200);
 
 #[derive(Clone, Copy)]
 enum Behavior {
@@ -33,6 +37,11 @@ enum Behavior {
     Drops(&'static str),
     /// Login works. The shell reports status 7, writes this and ends.
     StatusFirst(&'static str),
+    /// Login works. The shell reports status 7 and writes these one by one, with
+    /// SLOW_OUTPUT before each. The channel stays open.
+    StatusWithoutClose(&'static [&'static str]),
+    /// Login works. A signal ends the shell. The channel stays open.
+    SignalWithoutClose,
     /// Login works. The shell writes this many bytes before it is confirmed.
     WritesEarly(usize),
     /// Never answers a login request.
@@ -91,9 +100,11 @@ impl Handler for Server {
                 proceed_with_methods: Some(MethodSet::from(&[MethodKind::KeyboardInteractive][..])),
                 partial_success: true,
             }),
-            Behavior::Drops(_) | Behavior::StatusFirst(_) | Behavior::WritesEarly(_) => {
-                Ok(Auth::Accept)
-            }
+            Behavior::Drops(_)
+            | Behavior::StatusFirst(_)
+            | Behavior::StatusWithoutClose(_)
+            | Behavior::SignalWithoutClose
+            | Behavior::WritesEarly(_) => Ok(Auth::Accept),
             Behavior::Asks(_) | Behavior::Stalls => Ok(Auth::reject()),
         }
     }
@@ -155,6 +166,20 @@ impl Handler for Server {
             session.exit_status_request(channel, 7)?;
             session.data(channel, text.as_bytes().to_vec())?;
             return session.close(channel);
+        }
+        if let Behavior::StatusWithoutClose(texts) = self.behavior {
+            session.exit_status_request(channel, 7)?;
+            let handle = session.handle();
+            tokio::spawn(async move {
+                for text in texts {
+                    sleep(SLOW_OUTPUT).await;
+                    let _ = handle.data(channel, text.as_bytes().to_vec()).await;
+                }
+            });
+            return Ok(());
+        }
+        if let Behavior::SignalWithoutClose = self.behavior {
+            return session.exit_signal_request(channel, Sig::KILL, false, "", "");
         }
         session.disconnect(russh::Disconnect::ByApplication, "", "")
     }
@@ -365,6 +390,7 @@ async fn output_before_the_shell_is_bounded() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn output_after_the_exit_status_is_kept() {
+    let start = Instant::now();
     let (event, _, output) = log_in(Behavior::StatusFirst("last words")).await;
     assert!(
         matches!(
@@ -376,6 +402,35 @@ async fn output_after_the_exit_status_is_kept() {
         "{event:?}"
     );
     assert_eq!(output, "last words");
+    assert!(
+        start.elapsed() < EXIT_SILENCE,
+        "a normal exit does not wait"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_that_has_ended_does_not_wait_for_close_forever() {
+    // Together the output takes longer than the longest silence.
+    let texts = &["one ", "two ", "three ", "four"];
+    let start = Instant::now();
+    let (event, _, output) = log_in(Behavior::StatusWithoutClose(texts)).await;
+    assert!(
+        matches!(
+            event,
+            SessionEvent::Closed {
+                exit_status: Some(7)
+            }
+        ),
+        "{event:?}"
+    );
+    assert_eq!(output, "one two three four");
+    assert!(start.elapsed() >= SLOW_OUTPUT * 4 + EXIT_SILENCE);
+
+    let (event, ..) = log_in(Behavior::SignalWithoutClose).await;
+    assert!(
+        matches!(event, SessionEvent::Closed { exit_status: None }),
+        "{event:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

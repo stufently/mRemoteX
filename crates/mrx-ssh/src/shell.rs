@@ -1,11 +1,13 @@
 //! A shell in a remote PTY: one task reads its output, another writes to it.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio::task::{JoinSet, yield_now};
+use tokio::time::timeout;
 
 use crate::error::SshError;
 use crate::session::{PtySize, SessionEvent, SessionSink};
@@ -20,6 +22,9 @@ const MAX_OUTPUT: usize = 16 * 1024;
 const MAX_EARLY: usize = 64 * 1024;
 /// How many bytes of replies may wait for the server.
 const MAX_REPLIES: usize = 64 * 1024;
+/// How long the server may be silent after the exit of the shell. Output may still
+/// follow it, but some servers never close the channel.
+const EXIT_SILENCE: Duration = Duration::from_secs(3);
 
 /// What the owner of the session wants to send.
 pub(crate) struct Commands {
@@ -27,7 +32,8 @@ pub(crate) struct Commands {
     pub(crate) size: watch::Receiver<PtySize>,
 }
 
-/// Runs a shell until the server closes the channel. Gives its exit status.
+/// Runs a shell until the server closes the channel, or until it is silent after
+/// the exit of the shell. Gives the exit status.
 /// Dropping the future stops the writing task too.
 pub(crate) async fn run(
     channel: Channel<Msg>,
@@ -47,7 +53,15 @@ pub(crate) async fn run(
     show(&early, sink, &replies).await;
     let mut exit_status = None;
     let mut ended = false;
-    while let Some(message) = reader.wait().await {
+    loop {
+        let message = if ended {
+            timeout(EXIT_SILENCE, reader.wait()).await.unwrap_or(None)
+        } else {
+            reader.wait().await
+        };
+        let Some(message) = message else {
+            break;
+        };
         match message {
             ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
                 show(&data, sink, &replies).await;
