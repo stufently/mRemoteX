@@ -25,3 +25,5 @@
 
 - 2026-12-24: If the window cannot open, the application shows an error and exits
   with code 1 instead of staying alive invisibly. A panic also shows a message.
+- 2026-12-24: More than 64 KB of output before the server confirms the shell ends
+  the session with an error instead of filling the memory.

@@ -31,6 +31,8 @@ enum Behavior {
     Drops(&'static str),
     /// Login works. The shell reports status 7, writes this and ends.
     StatusFirst(&'static str),
+    /// Login works. The shell writes this many bytes before it is confirmed.
+    WritesEarly(usize),
     /// Never answers a login request.
     Stalls,
 }
@@ -87,7 +89,9 @@ impl Handler for Server {
                 proceed_with_methods: Some(MethodSet::from(&[MethodKind::KeyboardInteractive][..])),
                 partial_success: true,
             }),
-            Behavior::Drops(_) | Behavior::StatusFirst(_) => Ok(Auth::Accept),
+            Behavior::Drops(_) | Behavior::StatusFirst(_) | Behavior::WritesEarly(_) => {
+                Ok(Auth::Accept)
+            }
             Behavior::Asks(_) | Behavior::Stalls => Ok(Auth::reject()),
         }
     }
@@ -137,6 +141,12 @@ impl Handler for Server {
         // Some servers let the shell write before they confirm it.
         if let Behavior::Drops(text) = self.behavior {
             session.data(channel, text.as_bytes().to_vec())?;
+        }
+        if let Behavior::WritesEarly(len) = self.behavior {
+            session.data(channel, vec![b'e'; len])?;
+            session.channel_success(channel)?;
+            session.data(channel, &b" late"[..])?;
+            return session.close(channel);
         }
         session.channel_success(channel)?;
         if let Behavior::StatusFirst(text) = self.behavior {
@@ -302,6 +312,21 @@ async fn output_before_a_broken_connection_is_kept() {
         "{event:?}"
     );
     assert_eq!(output, "last words");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn output_before_the_shell_is_bounded() {
+    const MOST: usize = 64 * 1024;
+    let (event, _, output) = log_in(Behavior::WritesEarly(MOST)).await;
+    assert!(matches!(event, SessionEvent::Closed { .. }), "{event:?}");
+    assert_eq!(output, "e".repeat(MOST) + " late");
+
+    let (event, _, output) = log_in(Behavior::WritesEarly(MOST + 1)).await;
+    assert!(
+        matches!(event, SessionEvent::Failed(SshError::Protocol(_))),
+        "{event:?}"
+    );
+    assert_eq!(output, "");
 }
 
 #[tokio::test(flavor = "multi_thread")]

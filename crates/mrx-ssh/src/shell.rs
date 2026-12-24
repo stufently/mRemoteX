@@ -6,7 +6,6 @@ use russh::client::Msg;
 use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio::task::{JoinSet, yield_now};
-use tokio_util::bytes::Bytes;
 
 use crate::error::SshError;
 use crate::session::{PtySize, SessionEvent, SessionSink};
@@ -15,6 +14,10 @@ use crate::transport::Deadline;
 const TERM: &str = "xterm-256color";
 /// The largest piece of output for one call of the sink.
 const MAX_OUTPUT: usize = 64 * 1024;
+/// How much output may come before the shell is confirmed. No honest server comes
+/// close. More is an error: with a gap in it, the output could be cut inside an
+/// escape sequence.
+const MAX_EARLY: usize = 64 * 1024;
 /// How many bytes of replies may wait for the server.
 const MAX_REPLIES: usize = 64 * 1024;
 
@@ -41,9 +44,7 @@ pub(crate) async fn run(
     let mut tasks = JoinSet::new();
     tasks.spawn(write(writer, commands, waiting));
 
-    for data in early {
-        show(&data, sink, &replies).await;
-    }
+    show(&early, sink, &replies).await;
     let mut exit_status = None;
     let mut ended = false;
     while let Some(message) = reader.wait().await {
@@ -78,7 +79,7 @@ async fn open(
     reader: &mut ChannelReadHalf,
     writer: &ChannelWriteHalf<Msg>,
     commands: &mut Commands,
-) -> Result<Vec<Bytes>, SshError> {
+) -> Result<Vec<u8>, SshError> {
     let mut early = Vec::new();
     let (cols, rows) = commands.size.borrow_and_update().at_least_one();
     writer
@@ -97,7 +98,7 @@ async fn open(
 async fn confirm(
     reader: &mut ChannelReadHalf,
     what: &str,
-    early: &mut Vec<Bytes>,
+    early: &mut Vec<u8>,
 ) -> Result<(), SshError> {
     loop {
         match reader.wait().await {
@@ -106,7 +107,12 @@ async fn confirm(
                 return Err(SshError::Protocol(format!("the server refused {what}")));
             }
             Some(ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. }) => {
-                early.push(data);
+                if early.len() + data.len() > MAX_EARLY {
+                    return Err(SshError::Protocol(
+                        "too much output before the shell started".to_owned(),
+                    ));
+                }
+                early.extend_from_slice(&data);
             }
             Some(ChannelMsg::Close) | None => return Err(SshError::ConnectionLost),
             Some(_) => {}
