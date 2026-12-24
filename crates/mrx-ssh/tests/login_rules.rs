@@ -230,12 +230,14 @@ async fn key_trusted_elsewhere_during_the_question_wins() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn key_that_cannot_be_saved_is_refused() {
+async fn key_that_cannot_be_saved_is_not_a_refusal_of_the_user() {
     let event = agree_after(|path, _| std::fs::write(path, "garbage").unwrap()).await;
-    assert!(
-        matches!(event, SessionEvent::Failed(SshError::HostKeyRejected)),
-        "{event:?}"
-    );
+    match event {
+        SessionEvent::Failed(SshError::HostKeyNotSaved(reason)) => {
+            assert!(reason.contains("damaged"), "{reason}");
+        }
+        event => panic!("{event:?}"),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -360,11 +362,18 @@ async fn silent_server_times_out() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn unreadable_key_file_is_reported() {
+async fn wrong_path_and_wrong_file_are_told_apart() {
     let (dir, keys) = new_store();
-    let garbage = dir.path().join("garbage");
-    std::fs::write(&garbage, "not a key").unwrap();
-    for path in [garbage, dir.path().join("missing")] {
+    let text = dir.path().join("text");
+    std::fs::write(&text, "not a key").unwrap();
+    let binary = dir.path().join("binary");
+    std::fs::write(&binary, [0xff, 0xfe, 0x00]).unwrap();
+    for (path, is_there) in [
+        (text, true),
+        (binary, true),
+        (dir.path().join("missing"), false),
+        (dir.path().to_owned(), false),
+    ] {
         let auth = AuthMethod::KeyFile {
             path,
             passphrase: Some(PASSWORD.into()),
@@ -373,9 +382,10 @@ async fn unreadable_key_file_is_reported() {
         let request = request("127.0.0.1", 9, auth);
         let mut session = TestSession::start(request, keys.clone(), Arc::new(TrustAll));
         let event = session.end().await;
-        assert!(
-            matches!(event, SessionEvent::Failed(SshError::KeyFileUnreadable)),
-            "{event:?}"
-        );
+        match event {
+            SessionEvent::Failed(SshError::KeyFileInvalid) => assert!(is_there),
+            SessionEvent::Failed(SshError::KeyFileUnreadable) => assert!(!is_there),
+            event => panic!("{event:?}"),
+        }
     }
 }

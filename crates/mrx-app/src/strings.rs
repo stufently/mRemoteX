@@ -167,9 +167,8 @@ pub fn shell_exited(status: u32) -> String {
 
 pub fn session_failed(error: &SshError, known_hosts: &Path) -> String {
     match error {
-        // The session does not tell these two apart.
-        SshError::HostKeyRejected => format!(
-            "Not connected: the host key was not accepted, or it could not be saved in {}",
+        SshError::HostKeyNotSaved(reason) => format!(
+            "Not connected: you accepted the host key, but it could not be saved in {}: {reason}",
             known_hosts.display()
         ),
         SshError::ConnectionLost => format!("Disconnected: {error}"),
@@ -200,4 +199,23 @@ pub fn changed_key_advice(path: &Path) -> String {
          again.\n{}",
         path.display()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_that_was_not_saved_is_not_a_refusal() {
+        let path = Path::new("known_hosts.json");
+        let refused = session_failed(&SshError::HostKeyRejected, path);
+        assert_eq!(refused, "Not connected: the host key was not accepted");
+        let not_saved = SshError::HostKeyNotSaved("disk full".into());
+        let not_saved = session_failed(&not_saved, path);
+        assert!(not_saved.contains("you accepted"), "{not_saved}");
+        assert!(
+            not_saved.ends_with("known_hosts.json: disk full"),
+            "{not_saved}"
+        );
+    }
 }

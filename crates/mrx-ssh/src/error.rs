@@ -1,5 +1,9 @@
 //! Why a session failed, in words that are safe to show.
 
+use std::error::Error as _;
+
+use crate::hostkey::HostKeyError;
+
 const MAX_DETAIL: usize = 300;
 
 /// No text here contains a secret or a control character.
@@ -13,8 +17,13 @@ pub enum SshError {
     HostKeyRejected,
     #[error("the host key has changed: it was {old}, now it is {new}")]
     HostKeyChanged { old: String, new: String },
+    /// The user agreed to the key. The text says why it was not saved.
+    #[error("the accepted host key could not be saved: {0}")]
+    HostKeyNotSaved(String),
     #[error("cannot read the private key file")]
     KeyFileUnreadable,
+    #[error("the key file is not an OpenSSH, PEM or PuTTY private key")]
+    KeyFileInvalid,
     #[error("the passphrase of the private key is missing or wrong")]
     WrongPassphrase,
     #[error("the server refused the login")]
@@ -28,6 +37,14 @@ pub enum SshError {
 }
 
 impl SshError {
+    pub(crate) fn not_saved(error: &HostKeyError) -> Self {
+        let reason = match error.source() {
+            Some(source) => format!("{error}: {source}"),
+            None => error.to_string(),
+        };
+        Self::HostKeyNotSaved(printable(&reason))
+    }
+
     pub(crate) fn network(error: &std::io::Error) -> Self {
         match error.kind() {
             std::io::ErrorKind::TimedOut => Self::ConnectTimeout,

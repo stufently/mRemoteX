@@ -11,7 +11,7 @@ use russh::keys::{PublicKey, PublicKeyOrCertificate};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::sync::watch;
-use tokio::task::spawn_blocking;
+use tokio::task::{JoinError, spawn_blocking};
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 
@@ -142,8 +142,8 @@ impl Handler for ServerCheck {
 impl Connector {
     async fn check(&self, key: &PublicKey) -> Result<(), SshError> {
         // The store may be busy with the disk for another tab.
-        let status = self.with_store(key, HostKeyStore::check).await?;
-        match status {
+        let status = self.with_store(key, HostKeyStore::check).await;
+        match status.map_err(|_| SshError::HostKeyRejected)? {
             HostKeyStatus::Trusted => return Ok(()),
             HostKeyStatus::Changed { old_fingerprint } => {
                 return Err(changed(old_fingerprint, key));
@@ -166,12 +166,14 @@ impl Connector {
         if !agreed {
             return Err(SshError::HostKeyRejected);
         }
-        match self.with_store(key, HostKeyStore::trust).await? {
-            Ok(()) => {}
-            Err(HostKeyError::Changed { old_fingerprint }) => {
+        match self.with_store(key, HostKeyStore::trust).await {
+            Ok(Ok(())) => {}
+            Ok(Err(HostKeyError::Changed { old_fingerprint })) => {
                 return Err(changed(old_fingerprint, key));
             }
-            Err(_) => return Err(SshError::HostKeyRejected),
+            Ok(Err(error)) => return Err(SshError::not_saved(&error)),
+            // Never the text of a panic: it may hold data.
+            Err(_) => return Err(SshError::HostKeyNotSaved("internal error".to_owned())),
         }
         self.deadline.set(self.timeouts.handshake);
         Ok(())
@@ -181,11 +183,9 @@ impl Connector {
         &self,
         key: &PublicKey,
         action: fn(&HostKeyStore, &HostId, &PublicKey) -> T,
-    ) -> Result<T, SshError> {
+    ) -> Result<T, JoinError> {
         let (keys, host, key) = (self.keys.clone(), self.host.clone(), key.clone());
-        spawn_blocking(move || action(&keys, &host, &key))
-            .await
-            .map_err(|_| SshError::HostKeyRejected)
+        spawn_blocking(move || action(&keys, &host, &key)).await
     }
 }
 

@@ -39,7 +39,8 @@ impl Credentials {
             AuthMethod::KeyFile { path, passphrase } => {
                 spawn_blocking(move || load_key(&path, passphrase.as_ref()))
                     .await
-                    .unwrap_or(Err(SshError::KeyFileUnreadable))
+                    // The decoder panicked.
+                    .unwrap_or(Err(SshError::KeyFileInvalid))
                     .map(|key| Self::Key(Arc::new(key)))
             }
         }
@@ -47,7 +48,11 @@ impl Credentials {
 }
 
 fn load_key(path: &Path, passphrase: Option<&SecretString>) -> Result<PrivateKey, SshError> {
-    let text = read_key_file(path).map_err(|_| SshError::KeyFileUnreadable)?;
+    let text = read_key_file(path).map_err(|error| match error.kind() {
+        // All key formats are text, and this file is not.
+        io::ErrorKind::InvalidData => SshError::KeyFileInvalid,
+        _ => SshError::KeyFileUnreadable,
+    })?;
     let text = text.expose_secret();
     // Without the passphrase first: then an error of the second try can only be
     // about the passphrase, and a key without one ignores it.
@@ -56,7 +61,7 @@ fn load_key(path: &Path, passphrase: Option<&SecretString>) -> Result<PrivateKey
         Err(KeyError::KeyIsEncrypted) => decrypt_key(text, passphrase),
         // Formats for which russh reports the missing passphrase in other ways.
         Err(_) if has_encryption_header(text) => decrypt_key(text, passphrase),
-        Err(_) => Err(SshError::KeyFileUnreadable),
+        Err(_) => Err(SshError::KeyFileInvalid),
     }
 }
 
