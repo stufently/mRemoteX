@@ -38,10 +38,12 @@
 | `crates/mrx-term/src/model.rs` | `TerminalModel`: байты, размер, прокрутка |
 | `crates/mrx-term/src/screen.rs` | `Screen`: снимок видимой части для рисования |
 | `crates/mrx-term/src/input.rs` | клавиши и вставка в байты |
+| `crates/mrx-term/src/stream.rs`, `crates/mrx-ssh/src/{transport,shell,error}.rs` | появились по ходу работы: подготовка вывода для разбора; TCP и обмен ключами, shell в PTY, тексты ошибок |
 | `crates/mrx-ssh/src/hostkey.rs` | хранилище и проверка ключей серверов |
 | `crates/mrx-ssh/src/auth.rs` | вход: ключ, пароль, keyboard-interactive |
 | `crates/mrx-ssh/src/session.rs` | соединение, PTY, чтение и запись |
 | `crates/mrx-app/src/{main,strings,terminal_view,connect_form,tabs,memory}.rs` | окно |
+| `crates/mrx-app/src/{main_window,session_tab,host_keys,load_test,system,fatal}.rs` и одноимённые папки | появились по ходу работы: главное окно, вкладка с сессией, вопросы о ключах серверов, нагрузочный тест, сведения о системе, сообщения о сбоях |
 | `tests/fixture/` | контейнер с sshd и tmux |
 | `scripts/test-linux.sh` | все проверки, которые идут на Linux |
 | `.github/workflows/ci.yml` | Linux, Windows, ZIP |

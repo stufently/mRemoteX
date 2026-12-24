@@ -1,8 +1,12 @@
 # mRemoteX
 
 Native SSH connection manager for Windows 10 and 11 (x64) with an mRemoteNG-like
-layout. It shows the state of remote AI agents in the connection tree. The
-project is at stage 0: a prototype that decides whether the GPUI stack stays.
+layout. The goal is to show the state of remote AI agents in the connection tree.
+
+State: stage 0. The prototype (SSH tabs and a load test) is written, but nobody has
+seen its window on a real Windows yet. The owner's check in
+[docs/prototype-gate.md](docs/prototype-gate.md) decides whether the GPUI stack
+stays. Do not start stage 1 before the decision is written there.
 
 - Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
 - Stage 0 plan: [docs/superpowers/plans/2026-12-24-stage0-prototype.md](docs/superpowers/plans/2026-12-24-stage0-prototype.md)
@@ -15,6 +19,20 @@ project is at stage 0: a prototype that decides whether the GPUI stack stays.
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
 | `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
+
+Where to look:
+
+- `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
+  the terminal, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes.
+- `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs`
+  (TCP, key exchange), `hostkey.rs`, `auth.rs` and `shell.rs` (PTY); `error.rs` has
+  the texts that are safe to show.
+- `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
+  `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
+  takes input; `memory.rs`, `system.rs` and `fatal.rs` talk to the system.
+
+Known limit: widening full tabs takes much more memory, see
+`docs/prototype-gate.md`.
 
 Dependency versions are exact and live in `[workspace.dependencies]` of the root
 `Cargo.toml`. The toolchain is pinned in `rust-toolchain.toml`; the image tag in

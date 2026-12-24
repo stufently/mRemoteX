@@ -31,6 +31,7 @@
   and refused. Keys are kept in `%APPDATA%\mRemoteX\known_hosts.json`. The status
   bar shows the memory in use. "Load test" fills the scrollback or floods a tab;
   "Copy report" copies the measurements, without addresses and user names.
+- 2026-12-24: Checklist for the prototype on a real Windows: `docs/prototype-gate.md`.
 
 ### Fixed
 
