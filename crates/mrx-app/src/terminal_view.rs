@@ -126,10 +126,9 @@ pub struct TerminalView {
     /// A frame callback is waiting.
     polling: bool,
     pace: Pace,
-    /// The model as it was last seen. Drawing and keys use these copies: the
-    /// session can hold the model for tens of milliseconds.
+    /// The model as it was last seen. Drawing uses this copy: the session can hold
+    /// the model for a while. What is sent goes by `current_mode`.
     screen: Rc<Screen>,
-    mode: InputMode,
     size: GridSize,
     cell: Size<Pixels>,
     /// Where the cursor was last visible. Programs that draw their own cursor hide
@@ -158,7 +157,7 @@ impl TerminalView {
     ) -> Self {
         shared.dirty.store(false, Ordering::Release);
         let model = shared.model.lock();
-        let (screen, mode, size) = (model.screen(), model.input_mode(), model.size());
+        let (screen, size) = (model.screen(), model.size());
         drop(model);
         Self {
             shared,
@@ -169,7 +168,6 @@ impl TerminalView {
             pace: Pace::default(),
             last_cursor: screen.cursor.unwrap_or_default(),
             screen: Rc::new(screen),
-            mode,
             size,
             cell: Size::default(),
             preedit: String::new(),
@@ -206,12 +204,9 @@ impl TerminalView {
     fn refresh(&mut self) {
         // Before the copy: output that comes later sets the flag again.
         self.shared.dirty.store(false, Ordering::Release);
-        let model = self.shared.model.lock();
-        let (screen, mode) = (model.screen(), model.input_mode());
-        drop(model);
+        let screen = self.shared.model.lock().screen();
         self.last_cursor = screen.cursor.unwrap_or(self.last_cursor);
         self.screen = Rc::new(screen);
-        self.mode = mode;
     }
 
     /// Asks for a look at the model in the next frame. This does not draw: an idle
@@ -315,7 +310,7 @@ impl TerminalView {
     }
 
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        match key_action(&event.keystroke, self.mode) {
+        match key_action(&event.keystroke, self.current_mode()) {
             KeyAction::Send(bytes) => self.send(bytes),
             KeyAction::Paste => self.paste_clipboard(window, cx),
             KeyAction::Pass => return,
@@ -343,8 +338,8 @@ impl TerminalView {
         }
     }
 
-    /// The mode of this moment. The drawn one may be old, and it decides whether a
-    /// shell runs a paste at once.
+    /// The mode of this moment. The screen may show an older one, and the mode decides
+    /// what a key sends and whether a shell runs a paste at once.
     fn current_mode(&self) -> InputMode {
         self.shared.model.lock().input_mode()
     }

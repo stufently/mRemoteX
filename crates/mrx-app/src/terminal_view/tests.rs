@@ -222,6 +222,18 @@ async fn control_keys_pass_the_root_of_the_window(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn keys_follow_the_current_mode_and_not_the_drawn_one(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    // No frame is drawn between the output and the keys.
+    fixture.output("\x1b[?1h");
+    let keys = ["up", "home", "end"];
+    assert_eq!(fixture.press(&keys, cx), "\x1bOA\x1bOH\x1bOF");
+    fixture.frame(cx);
+    fixture.output("\x1b[?1l");
+    assert_eq!(fixture.press(&keys, cx), "\x1b[A\x1b[H\x1b[F");
+}
+
+#[gpui_kit::test]
 async fn typed_text_is_sent_once(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     fixture.update(cx, |_, window, cx| window.input("hi, Привет 1", cx));
