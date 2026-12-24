@@ -114,6 +114,13 @@ fn a_flood_that_ended_too_early_is_not_valid() {
 }
 
 #[test]
+fn control_line_after_a_broken_start_of_itself_counts() {
+    let (_, traffic, start) = flood(0);
+    traffic.record(b"flood-4flood-42", start);
+    assert!(traffic.counts().unwrap().is_complete());
+}
+
+#[test]
 fn an_old_control_line_does_not_count() {
     let (mut first, traffic, start) = flood(MB);
     traffic.record(b"flood-42\r\n", after(start, 1.));

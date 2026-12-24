@@ -243,6 +243,16 @@ fn first_save_creates_the_data_directory() {
     );
 }
 
+/// A rename from the directory for temporary files would fail here: /dev/shm is a
+/// file system of its own.
+#[cfg(target_os = "linux")]
+#[test]
+fn store_may_be_on_another_file_system_than_temporary_files() {
+    let dir = tempfile::tempdir_in("/dev/shm").unwrap();
+    let store = open(&dir.path().join("host_keys.json"));
+    store.trust(&web(), &key(ED25519)).unwrap();
+}
+
 #[test]
 fn save_leaves_no_temporary_files() {
     let (dir, path) = store_path();

@@ -162,6 +162,8 @@ mod tests {
         assert_eq!(tab_title("admin@web: ~").as_deref(), Some("admin@web: ~"));
         let hostile = " a\x1b[31m\u{9b}\u{202e}b\r\nc\u{200b} ";
         assert_eq!(tab_title(hostile).as_deref(), Some("a[31mb  c"));
+        let isolates = "a\u{2066}b\u{2067}c\u{2068}d\u{2069}";
+        assert_eq!(tab_title(isolates).as_deref(), Some("abcd"));
         assert_eq!(tab_title("\x07 \u{feff}"), None);
         let long = tab_title(&"ж".repeat(1000)).unwrap();
         assert_eq!(long, format!("{}…", "ж".repeat(MAX_TITLE)));

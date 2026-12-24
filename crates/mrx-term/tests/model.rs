@@ -282,6 +282,14 @@ fn tabs_and_combining_marks_are_text() {
 }
 
 #[test]
+fn combining_marks_on_the_screen_are_bounded() {
+    let mut t = term();
+    t.feed(format!("e{}", "\u{301}".repeat(100)).as_bytes());
+    // The letter and 16 marks.
+    assert_eq!(t.screen().lines[0][0].text.chars().count(), 17);
+}
+
+#[test]
 fn line_text_outside_the_screen_is_empty() {
     assert_eq!(term().screen().line_text(24), "");
 }

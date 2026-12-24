@@ -5,17 +5,19 @@ mod common;
 use std::borrow::Cow;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::{AskTest, TestSession, TrustAll, new_store, request};
 use mrx_ssh::{
-    AuthMethod, ConnectRequest, HostId, HostKeyStore, SessionEvent, SshError, fingerprint,
+    AuthMethod, ConnectRequest, HostId, HostKeyPrompt, HostKeyQuestion, HostKeyStore, SessionEvent,
+    SshError, fingerprint,
 };
 use russh::keys::key::safe_rng;
 use russh::keys::{Algorithm, PrivateKey};
 use russh::server::{Auth, ChannelOpenHandle, Config, Handler, Msg, Response, Session};
 use russh::{Channel, ChannelId, MethodKind, MethodSet};
 use tokio::net::TcpListener;
+use tokio::sync::oneshot;
 
 const PASSWORD: &str = "open sesame";
 
@@ -240,14 +242,44 @@ async fn key_that_cannot_be_saved_is_not_a_refusal_of_the_user() {
     }
 }
 
+/// The window is gone, or a bug has lost the question.
+struct NoAnswer;
+
+impl HostKeyPrompt for NoAnswer {
+    fn ask(&self, _: HostKeyQuestion) -> oneshot::Receiver<bool> {
+        oneshot::channel().1
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_without_an_answer_means_no() {
+    let (port, received) = serve(Behavior::Drops("")).await;
+    let (dir, keys) = new_store();
+    let mut session = TestSession::start(with_password(port), keys, Arc::new(NoAnswer));
+    let event = session.end().await;
+    assert!(
+        matches!(event, SessionEvent::Failed(SshError::HostKeyRejected)),
+        "{event:?}"
+    );
+    assert_eq!(*received.lock().unwrap(), [""; 0], "the password went out");
+    let saved = std::fs::read_dir(dir.path()).unwrap().count();
+    assert_eq!(saved, 0, "the key was saved");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn stalled_login_times_out() {
     let (port, _) = serve(Behavior::Stalls).await;
     let (_dir, keys) = new_store();
     let mut request = with_password(port);
     request.timeouts.auth = Duration::from_millis(200);
+    let start = Instant::now();
     let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
     let event = session.end().await;
+    // The limit of the key exchange is 15 seconds.
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "not its own limit"
+    );
     assert!(
         matches!(event, SessionEvent::Failed(SshError::ConnectTimeout)),
         "{event:?}"

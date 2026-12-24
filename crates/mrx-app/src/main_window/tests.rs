@@ -135,6 +135,20 @@ impl Fixture {
         }
     }
 
+    /// As if the servers had started a shell for every tab.
+    fn say_connected(&self, cx: &mut TestAppContext) {
+        self.update(cx, |main, _, _| {
+            for tab in main.tabs.iter_mut() {
+                tab.on_event(SessionEvent::Connected, Path::new(""));
+            }
+        });
+    }
+
+    fn report(&self, cx: &mut TestAppContext) -> String {
+        self.click("copy-report", cx);
+        cx.read_from_clipboard().unwrap().text().unwrap()
+    }
+
     fn reasons(&self, cx: &TestAppContext) -> Vec<String> {
         self.main.read_with(cx, |main, _| {
             let reasons = main.tabs.iter().filter_map(|tab| match &tab.state {
@@ -319,6 +333,12 @@ async fn the_secret_is_forgotten_after_connecting(cx: &mut TestAppContext) {
     fixture.click("secret", cx);
     fixture.window(cx, |window, cx| window.dispatch_action(Box::new(Undo), cx));
     assert_eq!(secret(cx), 0);
+
+    fixture.type_into("secret", "hunter2", cx);
+    assert_eq!(secret(cx), 7);
+    fixture.click("connect-many", cx);
+    assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 11);
+    assert_eq!(secret(cx), 0);
 }
 
 #[gpui_kit::test]
@@ -398,13 +418,10 @@ async fn the_report_names_nobody(cx: &mut TestAppContext) {
     let (_server, port) = silent_server();
     fixture.fill_form(port, cx);
     fixture.click("connect", cx);
-    fixture.update(cx, |main, _, _| {
-        for tab in main.tabs.iter_mut() {
-            tab.on_event(SessionEvent::Connected, Path::new(""));
-        }
-    });
-    fixture.click("copy-report", cx);
-    let report = cx.read_from_clipboard().unwrap().text().unwrap();
+    let report = fixture.report(cx);
+    assert!(report.contains("Connected tabs: 0\n"), "{report}");
+    fixture.say_connected(cx);
+    let report = fixture.report(cx);
     let build = format!("\nBuild: {}\n", strings::build());
     assert!(report.contains(&build), "{report}");
     assert!(report.contains("Connected tabs: 1\n"), "{report}");
@@ -412,4 +429,49 @@ async fn the_report_names_nobody(cx: &mut TestAppContext) {
     for secret in ["127.0.0.1", "admin", "hunter2"] {
         assert!(!report.contains(secret), "{report}");
     }
+}
+
+#[gpui_kit::test]
+async fn the_report_does_not_catch_old_sizes_of_hidden_tabs(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect-many", cx);
+    fixture.say_connected(cx);
+    fixture.frame(cx);
+    cx.executor().advance_clock(RESIZE_DELAY * 2);
+    cx.run_until_parked();
+
+    cx.simulate_window_resize(fixture.window, size(px(700.), px(500.)));
+    fixture.frame(cx);
+    let (cols, hidden) = fixture.main.read_with(cx, |main, _| {
+        let hidden = main.tabs.iter().next().unwrap().measure().1;
+        (main.grid.cols, hidden.cols)
+    });
+    assert!(hidden > cols, "the hidden tabs follow later");
+    let report = fixture.report(cx);
+    for name in ["Narrowest", "Widest"] {
+        let line = format!("{name} terminal (columns): {cols}\n");
+        assert!(report.contains(&line), "{report}");
+    }
+}
+
+#[gpui_kit::test]
+async fn closing_a_tab_ends_only_its_own_flood(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect-many", cx);
+    fixture.say_connected(cx);
+    fixture.update(cx, |main, window, cx| {
+        main.start_flood(cx);
+        let is_running = |main: &MainWindow| main.flood.as_ref().unwrap().is_running();
+        assert!(is_running(main));
+        // The flood is in the last tab. This is the one before it.
+        main.close_tab(8, window, cx);
+        assert!(is_running(main));
+        main.close_tab(8, window, cx);
+        assert!(!is_running(main));
+        assert_eq!(main.tabs.len(), 8);
+    });
 }
