@@ -27,5 +27,5 @@
   with code 1 instead of staying alive invisibly. A panic also shows a message.
 - 2026-12-24: More than 64 KB of output before the server confirms the shell ends
   the session with an error instead of filling the memory.
-- 2026-12-24: A server can no longer hold the terminal for seconds, or fill the
-  memory with combining marks, by repeating a character (REP) millions of times.
+- 2026-12-24: A server can no longer hold the terminal for seconds by repeating a
+  character (REP) millions of times.

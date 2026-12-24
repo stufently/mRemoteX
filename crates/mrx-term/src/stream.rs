@@ -6,27 +6,15 @@
 //!   follows it, so the parser must only see complete characters;
 //! - vte collects an OSC string of any length in memory;
 //! - vte runs REP ("repeat the last character", `CSI n b`) up to 65535 times,
-//!   so 64 KB of output could hold the terminal for seconds.
+//!   so a few KB of output could hold the terminal for seconds.
 
 /// Longest OSC string (title, hyperlink, colors) passed on, in bytes.
 pub(crate) const MAX_OSC_LEN: usize = 4096;
 
-/// vte ignores a control sequence with this many separators between parameters.
-const MAX_SEPARATORS: usize = 32;
-
-/// Aborts the sequence that the parser is in and does nothing else.
-const CAN: &[u8] = b"\x18";
-
-/// What the parser gets.
-pub(crate) enum Piece<'a> {
-    Bytes(&'a [u8]),
-    /// A REP sequence taken out of the output.
-    Repeat {
-        count: usize,
-        /// Repeats of the same character right before this one.
-        done: usize,
-    },
-}
+/// Most repeats of characters in one chunk of output: this many, or this many
+/// screens if that is more.
+const REPEATS: usize = 100_000;
+const REPEATED_SCREENS: usize = 8;
 
 /// Where the parser is, as far as the limits need to know.
 #[derive(Clone, Copy)]
@@ -37,7 +25,8 @@ enum State {
     Csi {
         /// The first parameter so far.
         count: u16,
-        separators: usize,
+        /// It has ended.
+        done: bool,
     },
     /// Inside an OSC string that already has this many bytes.
     Osc(usize),
@@ -45,8 +34,10 @@ enum State {
 
 pub(crate) struct StreamFilter {
     state: State,
-    /// Length of the current run of REP sequences with nothing between them.
-    repeated: usize,
+    /// Number of cells in the grid.
+    screen: usize,
+    /// How many repeats the current chunk may still make.
+    repeats: usize,
     /// Start of a character whose end has not arrived yet.
     partial: [u8; 4],
     partial_len: usize,
@@ -56,16 +47,18 @@ impl StreamFilter {
     pub(crate) fn new() -> Self {
         Self {
             state: State::Other,
-            repeated: 0,
+            screen: 0,
+            repeats: 0,
             partial: [0; 4],
             partial_len: 0,
         }
     }
 
     /// Passes `bytes` to `emit` in pieces that never end inside a character.
-    pub(crate) fn push(&mut self, mut bytes: &[u8], mut emit: impl FnMut(Piece)) {
-        // The size of the grid may have changed since the last call.
-        self.repeated = 0;
+    /// `screen` is the number of cells in the grid.
+    pub(crate) fn push(&mut self, mut bytes: &[u8], screen: usize, mut emit: impl FnMut(&[u8])) {
+        self.screen = screen;
+        self.repeats = REPEATS.max(REPEATED_SCREENS * screen);
         while self.partial_len > 0 {
             let Some((&byte, rest)) = bytes.split_first() else {
                 return;
@@ -98,8 +91,11 @@ impl StreamFilter {
     }
 
     /// Passes everything on, except the part of an OSC string above the limit.
-    /// REP sequences go separately.
-    fn limit(&mut self, bytes: &[u8], emit: &mut impl FnMut(Piece)) {
+    ///
+    /// A REP longer than the screen is cut to the screen, and one that exceeds the
+    /// limit for the chunk is dropped. Only then can the picture and the cursor
+    /// differ from what the parser alone would make.
+    fn limit(&mut self, bytes: &[u8], emit: &mut impl FnMut(&[u8])) {
         let mut start = 0;
         for (i, &byte) in bytes.iter().enumerate() {
             self.state = match (self.state, byte) {
@@ -108,63 +104,51 @@ impl StreamFilter {
                 (State::Escape, b']') => State::Osc(0),
                 (State::Escape, b'[') => State::Csi {
                     count: 0,
-                    separators: 0,
+                    done: false,
                 },
-                (
-                    State::Csi {
-                        count,
-                        separators: 0,
-                    },
-                    b'0'..=b'9',
-                ) => State::Csi {
+                (State::Csi { count, done: false }, b'0'..=b'9') => State::Csi {
                     count: count
                         .saturating_mul(10)
                         .saturating_add((byte - b'0').into()),
-                    separators: 0,
+                    done: false,
                 },
-                (state @ State::Csi { .. }, b'0'..=b'9') => state,
-                (State::Csi { count, separators }, b':' | b';') => State::Csi {
-                    count,
-                    separators: separators + 1,
-                },
-                (State::Csi { count, separators }, b'b') if separators < MAX_SEPARATORS => {
-                    // The parser has seen the sequence up to here.
-                    if start < i {
-                        emit(Piece::Bytes(&bytes[start..i]));
-                    }
-                    emit(Piece::Bytes(CAN));
-                    start = i + 1;
+                (State::Csi { count, .. }, b'0'..=b';') => State::Csi { count, done: true },
+                (State::Csi { count, .. }, b'b') => {
                     let count = usize::from(count.max(1));
-                    emit(Piece::Repeat {
-                        count,
-                        done: self.repeated,
-                    });
-                    self.repeated = self.repeated.saturating_add(count);
-                    self.state = State::Other;
-                    continue;
+                    let limited = count.min(self.screen);
+                    let fits = limited <= self.repeats;
+                    if fits {
+                        self.repeats -= limited;
+                    }
+                    if !fits || limited < count {
+                        // The parser is inside the sequence. ESC starts a new one,
+                        // CAN only aborts it.
+                        emit(&bytes[start..i]);
+                        if fits {
+                            emit(format!("\x1b[{limited}b").as_bytes());
+                        } else {
+                            emit(b"\x18");
+                        }
+                        start = i + 1;
+                    }
+                    State::Other
                 }
                 (State::Csi { .. }, b' '..=b'~') => State::Other,
                 // vte executes control characters here and stays in the sequence.
-                (state @ (State::Escape | State::Csi { .. }), 0x00..=0x1f | 0x7f..) => {
-                    self.repeated = 0;
-                    state
-                }
+                (state @ (State::Escape | State::Csi { .. }), 0x00..=0x1f | 0x7f..) => state,
                 (State::Escape, _) | (State::Osc(_), 0x07) => State::Other,
                 (State::Osc(len), _) if len < MAX_OSC_LEN => State::Osc(len + 1),
                 (State::Osc(len), _) => {
                     if start < i {
-                        emit(Piece::Bytes(&bytes[start..i]));
+                        emit(&bytes[start..i]);
                     }
                     start = i + 1;
                     State::Osc(len)
                 }
             };
-            if matches!(self.state, State::Other | State::Osc(_)) {
-                self.repeated = 0;
-            }
         }
         if start < bytes.len() {
-            emit(Piece::Bytes(&bytes[start..]));
+            emit(&bytes[start..]);
         }
     }
 }

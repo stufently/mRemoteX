@@ -9,9 +9,8 @@ use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::term::{Config, MIN_COLUMNS, MIN_SCREEN_LINES, Osc52, TermMode};
 use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb, Timeout};
 
-use crate::repeat::repeat;
 use crate::screen::{self, Screen};
-use crate::stream::{Piece, StreamFilter};
+use crate::stream::StreamFilter;
 
 /// Most replies returned by one `feed`. No reply is longer than a few dozen
 /// bytes, so this also limits the size. The rest is dropped.
@@ -161,11 +160,8 @@ impl TerminalModel {
             filter,
             ..
         } = self;
-        let mut spent = 0;
-        filter.push(bytes, |piece| match piece {
-            Piece::Bytes(bytes) => parser.advance(term, bytes),
-            Piece::Repeat { count, done } => repeat(term, parser, count, done, &mut spent),
-        });
+        let screen = term.columns() * term.screen_lines();
+        filter.push(bytes, screen, |piece| parser.advance(term, piece));
         // Scrolling a region while the view is scrolled back can move the view
         // above the oldest line, where the grid panics. This clamps it again.
         if term.grid().display_offset() > term.grid().history_size() {
@@ -238,6 +234,35 @@ impl TerminalModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ordinary_repeats_look_as_the_parser_makes_them() {
+        let size = GridSize::new(20, 4);
+        let bare = |output: &[u8]| {
+            let mut model = TerminalModel::new(size, 100);
+            model.parser.advance(&mut model.term, output);
+            model.screen()
+        };
+        // Up to a full line, then a full screen and some unusual ways to write it.
+        let mut repeats: Vec<_> = (0..=20).map(|n| format!("\x1b[{n}b")).collect();
+        let unusual = [
+            "", "80", "007", "7;90", "7:90", ";90", "1\n2", "1\x7f2", "?90", "90 ",
+        ];
+        repeats.extend(unusual.map(|n| format!("\x1b[{n}b")));
+        for repeat in repeats {
+            for text in ["a", "漢", "e\u{301}"] {
+                let output = format!("old\r\n12345{text}{repeat}\x1b[31mz").into_bytes();
+                let expected = bare(&output);
+                for split in 0..=output.len() {
+                    let mut model = TerminalModel::new(size, 100);
+                    model.feed(&output[..split]);
+                    model.feed(&output[split..]);
+                    let same = model.screen() == expected;
+                    assert!(same, "{text} {repeat:?} split at {split}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn osc52_emits_no_clipboard_events() {

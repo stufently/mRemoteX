@@ -100,51 +100,46 @@ fn replies_to_one_chunk_are_bounded() {
 }
 
 #[test]
-fn repeats_of_a_character_are_bounded() {
-    // The parser takes up to 32 parameters.
-    for parameters in ["65535".to_owned(), format!("65535{}", ";".repeat(31))] {
-        let mut t = term();
-        t.feed(format!("a{}", format!("\x1b[{parameters}b").repeat(100)).as_bytes());
-        assert_eq!(t.screen().line_text(0), "a".repeat(80));
-        // Every repeat would fill the history with 10,000 lines.
-        assert!(t.history_len() < 200, "{} lines", t.history_len());
+fn one_repeat_is_cut_to_the_screen() {
+    for count in [
+        "65535",
+        "0065535",
+        "99999999",
+        "65535;1",
+        "65535:1",
+        "655\x7f35",
+    ] {
+        let output = format!("a\x1b[{count}b");
+        for split in 0..=output.len() {
+            let mut t = term();
+            t.feed(&output.as_bytes()[..split]);
+            t.feed(&output.as_bytes()[split..]);
+            assert_eq!(t.screen().line_text(0), "a".repeat(80));
+            // Without the limit: 796 lines.
+            assert_eq!(t.history_len(), 1, "{count:?} split at {split}");
+        }
     }
 }
 
 #[test]
-fn repeats_fill_a_screen_that_has_grown() {
-    let mut t = TerminalModel::new(GridSize::new(10, 2), 0);
-    t.feed(b"a\x1b[65535b");
-    t.resize(GridSize::new(80, 24));
-    t.feed(b"\x1b[65535b");
-    assert_eq!(t.screen().line_text(0), "a".repeat(80));
-}
-
-#[test]
-fn screens_of_repeats_in_one_chunk_are_bounded() {
-    let flood = format!("a{}", "\x1b[65535b\x1b[m".repeat(1_000));
+fn repeats_in_one_chunk_are_bounded() {
     let mut t = term();
-    t.feed(flood.as_bytes());
-    assert_eq!(t.screen().line_text(0), "a".repeat(80));
-    // A screen for each of them would be 24,000 lines.
-    assert!(t.history_len() < 2_000, "{} lines", t.history_len());
-
-    // Short repeats stay exact.
-    t.feed(format!("{flood}\x1b[2J\x1b[H漢\x1b[50b").as_bytes());
-    assert_eq!(t.screen().line_text(0), "漢".repeat(40));
-    assert_eq!(t.screen().line_text(1), "漢".repeat(11));
+    let hostile = "\x1b[65535b".repeat(8_000);
+    t.feed(format!("a{hostile}").as_bytes());
+    // 100,000 repeats hold 52 screens of 1,920 cells, with 24 lines each.
+    assert_eq!(t.history_len(), 52 * 24 - 23);
+    // The next chunk may repeat again. Text after a dropped REP is not lost.
+    t.feed(format!("{hostile}\r\nend").as_bytes());
+    assert_eq!(t.history_len(), 2 * 52 * 24 - 22);
+    assert_eq!(t.screen().line_text(23), "end");
 }
 
 #[test]
-fn cursor_column_is_right_above_the_limit_of_repeats() {
-    let size = GridSize::new(81, 24);
-    let mut t = TerminalModel::new(size, 0);
-    t.feed(format!("漢{}", "\x1b[65535b\x1b[m".repeat(100)).as_bytes());
-    // 40 wide characters fit in a line. The same number of them modulo 40.
-    let mut short = TerminalModel::new(size, 0);
-    short.feed("漢".repeat(40 + (1 + 100 * 65535) % 40).as_bytes());
-    let column = |t: &TerminalModel| t.screen().cursor.map(|(col, _)| col);
-    assert_eq!(column(&t), column(&short));
+fn a_chunk_may_fill_a_large_screen_several_times() {
+    let mut t = TerminalModel::new(GridSize::new(400, 100), 10_000);
+    t.feed(format!("a{}", "\x1b[40000b".repeat(9)).as_bytes());
+    // Eight screens of 100 lines, not nine.
+    assert_eq!(t.history_len(), 8 * 100 - 99);
 }
 
 #[test]
