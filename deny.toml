@@ -1,0 +1,28 @@
+# License policy. GPL, LGPL, AGPL and unknown licenses are never allowed:
+# stop and ask the owner instead of adding them here.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+
+[licenses]
+unused-allowed-license = "allow"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "MPL-2.0",
+    # Permissive licenses reviewed one by one:
+    # BSD without the attribution clause: enum-iterator (gpui-component).
+    "0BSD",
+    # Permissive, attribution only: the ICU4X crates (icu_segmenter in GPUI,
+    # idna) and the Unicode tables in unicode-ident.
+    "Unicode-3.0",
+    # Public domain dedication: notify (gpui-component), tiny-keccak
+    # (Linux-only build dependency of GPUI).
+    "CC0-1.0",
+    # Permissive, no attribution needed for binaries: xxhash-rust.
+    "BSL-1.0",
+]

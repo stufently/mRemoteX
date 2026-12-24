@@ -1,0 +1,52 @@
+# mRemoteX
+
+Native SSH connection manager for Windows 10 and 11 (x64) with an mRemoteNG-like
+layout. It shows the state of remote AI agents in the connection tree. The
+project is at stage 0: a prototype that decides whether the GPUI stack stays.
+
+- Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
+- Stage 0 plan: [docs/superpowers/plans/2026-12-24-stage0-prototype.md](docs/superpowers/plans/2026-12-24-stage0-prototype.md)
+- History of changes: [CHANGELOG.md](CHANGELOG.md)
+
+## Crates
+
+| Crate | Responsibility | Knows about the GUI |
+|---|---|---|
+| `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
+| `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
+| `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
+
+Dependency versions are exact and live in `[workspace.dependencies]` of the root
+`Cargo.toml`. The toolchain is pinned in `rust-toolchain.toml`; the image tag in
+`scripts/test-linux.sh` must match it.
+
+## Checks
+
+- `scripts/test-linux.sh`: formatting for the whole workspace, clippy and tests
+  for `mrx-term` and `mrx-ssh`. Needs only Docker. Caches stay in `target/`.
+- `mrx-app` needs GUI system libraries, so the script does not build it. The
+  `windows` CI job runs clippy and tests for the whole workspace and builds the ZIP.
+- The `licenses` CI job runs cargo-deny with `deny.toml`.
+- CI runs on every push. The artifact is `mRemoteX-windows-x64.zip` with
+  `mRemoteX.exe` and `LICENSE`.
+
+## Rules
+
+- Install nothing on the development host. Build and test in Docker as the
+  current non-root user.
+- No Electron and no WebView.
+- Do not write an SSH protocol or a terminal parser of our own.
+- Do not copy code, test files or icons from mRemoteNG, muxel or Oryxis. Code from
+  MyXterm (Apache-2.0) and agterm (MIT) is allowed with attribution.
+- Dependency licenses: MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0. Review any other
+  permissive license and add it to `deny.toml` with an explanation. GPL, LGPL,
+  AGPL or an unknown license: stop and ask the owner.
+- The interface is in English. All its strings are in
+  `crates/mrx-app/src/strings.rs`.
+- Secrets never appear in logs, `Debug` output, error texts or panics.
+- Memory budget: 10 tabs of 120 columns with 10,000 lines of scrollback take at
+  most 500 MB of Private Bytes.
+- GitHub Actions are pinned by commit SHA with the version in a comment.
+- The repository is public: no private host names, addresses, emails or local
+  paths in committed files.
+- Commits: at most 50 characters, imperative mood, no signatures or attribution.
