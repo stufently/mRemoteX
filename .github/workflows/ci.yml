@@ -38,6 +38,9 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked
+      - name: Check that a clean Windows has every DLL
+        shell: pwsh
+        run: scripts/check-imports.ps1 target/release/mRemoteX.exe
       - name: Pack the ZIP
         shell: pwsh
         run: |
