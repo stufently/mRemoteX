@@ -1,5 +1,6 @@
 //! A terminal in the window: a bridge from the session, drawing and input.
 
+mod blocks;
 mod keys;
 mod paint;
 mod paste;

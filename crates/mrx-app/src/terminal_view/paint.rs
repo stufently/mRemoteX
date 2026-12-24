@@ -11,6 +11,8 @@ use gpui_kit::{
 use mrx_term::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, RunStyle, Screen};
 use unicode_width::UnicodeWidthChar;
 
+use super::blocks;
+
 /// The second one is a part of every Windows; the first one is not.
 const FONTS: [&str; 2] = ["Cascadia Mono", "Consolas"];
 const FONT_SIZE: Pixels = px(14.);
@@ -100,10 +102,7 @@ pub(super) fn screen(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let painter = Painter {
-        origin: bounds.origin,
-        metrics,
-    };
+    let painter = Painter { bounds, metrics };
     window.with_content_mask(Some(ContentMask { bounds }), |window| {
         window.paint_quad(fill(bounds, color(DEFAULT_BG)));
         // All backgrounds first: a glyph may be wider than its cell.
@@ -140,14 +139,20 @@ pub(super) fn cell_bounds(
     Bounds::new(origin + corner, size(width, cell.height))
 }
 
+/// The whole width: only the height matters.
+fn line_bounds(terminal: Bounds<Pixels>, top: Pixels, height: Pixels) -> Bounds<Pixels> {
+    let corner = point(terminal.left(), top);
+    Bounds::new(corner, size(terminal.size.width, height))
+}
+
 struct Painter<'a> {
-    origin: Point<Pixels>,
+    bounds: Bounds<Pixels>,
     metrics: &'a Metrics,
 }
 
 impl Painter<'_> {
     fn cells(&self, col: u16, row: u16, cols: u16) -> Bounds<Pixels> {
-        cell_bounds(self.origin, self.metrics.cell, (col, row), cols)
+        cell_bounds(self.bounds.origin, self.metrics.cell, (col, row), cols)
     }
 
     fn background(&self, row: u16, run: &Run, window: &mut Window) {
@@ -179,6 +184,16 @@ impl Painter<'_> {
         if piece.text.trim_matches(' ').is_empty() {
             return;
         }
+        if let Kind::Block(block) = piece.kind {
+            let color = color(fg).opacity(blocks::opacity(block));
+            let cell = (piece.col, row);
+            let origin = self.bounds.origin;
+            let size = self.metrics.cell;
+            for part in blocks::rectangles(block, origin, size, cell, piece.cols) {
+                window.paint_quad(fill(part, color));
+            }
+            return;
+        }
         let mut font = self.metrics.font.clone();
         if run.style.bold {
             font.weight = FontWeight::BOLD;
@@ -189,8 +204,15 @@ impl Painter<'_> {
         let text = SharedString::new(piece.text);
         let origin = self.cells(piece.col, row, 1).origin;
         // One character needs no grid.
-        let grid = piece.simple.then_some(self.metrics.cell.width);
-        self.text(text, font, color(fg), grid, origin, window, cx);
+        let grid = (piece.kind != Kind::Other).then_some(self.metrics.cell.width);
+        // Lines may be higher than the cell to touch each other. They must not cover the
+        // text above and below. Letters are not cut: their accents may need the space.
+        let clip = (piece.kind == Kind::Lines).then(|| ContentMask {
+            bounds: line_bounds(self.bounds, origin.y, self.metrics.cell.height),
+        });
+        window.with_content_mask(clip, |window| {
+            self.text(text, font, color(fg), grid, origin, window, cx);
+        });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -245,7 +267,10 @@ impl Painter<'_> {
             }
             Cursor::Block => {
                 window.paint_quad(fill(bounds, color(fill_color)));
-                if let Some((piece, run)) = under {
+                // A shade in the inverted colors looks like a shade without a cursor.
+                if let Some((piece, run)) = under
+                    && !piece.is_shade()
+                {
                     self.piece(row, &piece, run, run.style.bg, window, cx);
                 }
             }
@@ -310,8 +335,37 @@ struct Piece<'a> {
     col: u16,
     cols: u16,
     text: &'a str,
+    kind: Kind,
+}
+
+impl Piece<'_> {
+    fn is_shade(&self) -> bool {
+        matches!(self.kind, Kind::Block(block) if blocks::opacity(block) < 1.)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
     /// Every character has one cell and a glyph in the terminal font.
-    simple: bool,
+    Simple,
+    /// The same for box drawing.
+    Lines,
+    /// The same block element in every cell.
+    Block(char),
+    /// One character, perhaps from another font.
+    Other,
+}
+
+impl Kind {
+    fn of(text: &str) -> Self {
+        let mut chars = text.chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) if blocks::is_block(c) => Self::Block(c),
+            _ if text.chars().all(is_simple) => Self::Simple,
+            _ if text.chars().all(is_line) => Self::Lines,
+            _ => Self::Other,
+        }
+    }
 }
 
 /// Splits a run so that no glyph can move the ones after it: characters that may
@@ -320,9 +374,9 @@ fn pieces(run: &Run) -> Vec<Piece<'_>> {
     let mut pieces: Vec<Piece<'_>> = Vec::new();
     let mut start = 0;
     for (col, text) in (run.col..).zip(split(&run.text)) {
-        let simple = text.chars().all(is_simple);
+        let kind = Kind::of(text);
         match pieces.last_mut() {
-            Some(last) if last.simple && simple => {
+            Some(last) if last.kind == kind && kind != Kind::Other => {
                 last.cols += 1;
                 last.text = &run.text[start..][..last.text.len() + text.len()];
             }
@@ -332,14 +386,14 @@ fn pieces(run: &Run) -> Vec<Piece<'_>> {
                     col,
                     cols: 1,
                     text,
-                    simple,
+                    kind,
                 });
             }
         }
     }
     // A wide character has a run of its own.
     if let [only] = &mut pieces[..]
-        && !only.simple
+        && only.kind == Kind::Other
     {
         only.cols = run.width;
     }
@@ -360,10 +414,15 @@ fn split(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Latin, Greek, Cyrillic, box drawing and blocks: both terminal fonts have them.
+/// Box drawing: both terminal fonts have it.
+fn is_line(c: char) -> bool {
+    matches!(c, '\u{2500}'..='\u{257f}')
+}
+
+/// Latin, Greek and Cyrillic: both terminal fonts have them.
 fn is_simple(c: char) -> bool {
     matches!(c, ' '..='~' | '\u{a1}'..='\u{ac}' | '\u{ae}'..='\u{17f}'
-        | '\u{391}'..='\u{3c9}' | '\u{401}'..='\u{45f}' | '\u{2500}'..='\u{2593}')
+        | '\u{391}'..='\u{3c9}' | '\u{401}'..='\u{45f}')
 }
 
 fn piece_at(line: &[Run], col: u16) -> Option<(Piece<'_>, &Run)> {
@@ -373,7 +432,7 @@ fn piece_at(line: &[Run], col: u16) -> Option<(Piece<'_>, &Run)> {
     let mut piece = pieces(run)
         .into_iter()
         .find(|piece| (piece.col..piece.col + piece.cols).contains(&col))?;
-    if piece.simple {
+    if piece.kind != Kind::Other {
         let index = usize::from(col - piece.col);
         piece.text = split(piece.text).nth(index)?;
         piece.col = col;
@@ -429,6 +488,18 @@ mod tests {
     }
 
     #[test]
+    fn a_line_is_clipped_to_its_rows() {
+        let terminal = Bounds::new(point(px(16.), px(40.)), size(px(960.), px(680.)));
+        let cell = size(px(7.7), px(17.));
+        for (row, col) in [(0, 0), (3, 7), (39, 119)] {
+            let cell = cell_bounds(terminal.origin, cell, (col, row), 1);
+            let line = line_bounds(terminal, cell.top(), cell.size.height);
+            assert_eq!((line.top(), line.bottom()), (cell.top(), cell.bottom()));
+            assert_eq!((line.left(), line.right()), (px(16.), px(976.)));
+        }
+    }
+
+    #[test]
     fn lines_of_the_text_are_where_they_belong() {
         let cells = Bounds::new(point(px(16.), px(40.)), size(px(24.), px(20.)));
         let lines = |attributes: &str| -> Vec<_> {
@@ -444,8 +515,8 @@ mod tests {
 
     #[test]
     fn ordinary_text_is_one_piece() {
-        let line = line("ls Привет ├──┤ é");
-        assert_eq!(columns(&line), [(0, 16, "ls Привет ├──┤ é")]);
+        let line = line("ls Привет é");
+        assert_eq!(columns(&line), [(0, 11, "ls Привет é")]);
     }
 
     #[test]
@@ -461,6 +532,46 @@ mod tests {
             (8, 2, "yz"),
         ];
         assert_eq!(columns(&line), expected);
+    }
+
+    /// Only the lines are clipped.
+    #[test]
+    fn box_drawing_is_apart_from_letters() {
+        let line = line("É├──┤Й");
+        let pieces: Vec<_> = line.iter().flat_map(pieces).collect();
+        let kinds: Vec<_> = pieces.iter().map(|p| (p.col, p.text, p.kind)).collect();
+        let expected = [
+            (0, "É", Kind::Simple),
+            (1, "├──┤", Kind::Lines),
+            (5, "Й", Kind::Simple),
+        ];
+        assert_eq!(kinds, expected);
+    }
+
+    #[test]
+    fn only_shades_disappear_under_the_cursor() {
+        let line = line("░▒▓█▄─a");
+        let shade = |col| piece_at(&line, col).is_some_and(|(piece, _)| piece.is_shade());
+        let shades: Vec<_> = (0..8).map(shade).collect();
+        assert_eq!(
+            shades,
+            [true, true, true, false, false, false, false, false]
+        );
+    }
+
+    #[test]
+    fn equal_blocks_are_one_piece() {
+        let line = line("ab███▒▒c░\u{301}");
+        let expected = [
+            (0, 2, "ab"),
+            (2, 3, "███"),
+            (5, 2, "▒▒"),
+            (7, 1, "c"),
+            (8, 1, "░\u{301}"),
+        ];
+        assert_eq!(columns(&line), expected);
+        let under = |col| piece_at(&line, col).map(|(p, _)| (p.col, p.cols, p.text, p.kind));
+        assert_eq!(under(3), Some((3, 1, "█", Kind::Block('█'))));
     }
 
     #[test]
