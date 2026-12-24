@@ -222,6 +222,13 @@ async fn control_keys_pass_the_root_of_the_window(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn typed_text_is_sent_once(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.update(cx, |_, window, cx| window.input("hi, Привет 1", cx));
+    assert_eq!(fixture.remote.take(), "hi, Привет 1");
+}
+
+#[gpui_kit::test]
 async fn composed_text_is_sent_only_when_ready(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     fixture.output("\x1b[3;5H");
@@ -273,6 +280,11 @@ async fn paste_of_several_lines_asks_first(cx: &mut TestAppContext) {
         // The terminal has the focus again.
         assert_eq!(fixture.press(&["ctrl-c"], cx), "\x03", "{key}");
     }
+
+    // "Cancel" has the focus, and "Paste" is the next button.
+    let keys = ["ctrl-shift-v", "tab", "space"];
+    assert_eq!(fixture.press(&keys, cx), "rm a\rrm b\r");
+    assert!(!asks(cx));
 
     fixture.press(&["ctrl-shift-v"], cx);
     fixture.update(cx, |_, window, cx| window.render_frame(cx));

@@ -20,7 +20,7 @@ use mrx_ssh::{PtySize, SessionEvent, SessionHandle, SessionSink};
 use mrx_term::{
     GridSize, InputMode, Screen, TerminalModel, encode_paste, paste_needs_confirmation,
 };
-use parking_lot::{Mutex, MutexGuard};
+use parking_lot::Mutex;
 use tokio::sync::mpsc;
 
 use keys::{KeyAction, key_action};
@@ -39,6 +39,9 @@ pub fn init(cx: &mut App) {
 
 /// A terminal that the session writes to and the window draws.
 pub struct SharedTerminal {
+    /// The mutex is from `parking_lot` because it is fair from time to time. Under
+    /// a flood the session takes the lock again at once, and with the one from std
+    /// the window hardly ever gets it.
     pub model: Mutex<TerminalModel>,
     /// The model has changed since the window last looked at it.
     pub dirty: AtomicBool,
@@ -73,9 +76,6 @@ impl SessionSink for ViewSink {
         let mut model = self.shared.model.lock();
         let reply = model.feed(bytes);
         self.shared.dirty.store(true, Ordering::Release);
-        // Under a flood this thread takes the lock again at once, and with an unfair
-        // lock (std has one) the GUI thread hardly ever gets it.
-        MutexGuard::unlock_fair(model);
         reply
     }
 
@@ -236,7 +236,11 @@ impl TerminalView {
     }
 
     fn layout(&mut self, bounds: Bounds<Pixels>, window: &Window, cx: &Context<Self>) -> Metrics {
-        let metrics = Metrics::new(window);
+        let metrics = Metrics::new(
+            paint::font_family(window.text_system()),
+            window.text_system(),
+            window.scale_factor(),
+        );
         self.cell = metrics.cell;
         self.resize(grid_size(
             bounds.size.width.into(),

@@ -28,10 +28,8 @@ pub(super) fn confirm(
     let preview = preview(&text);
     let family = super::paint::font_family(cx.text_system());
     let paste = Rc::new(paste);
-    let cancel_focus = cx.focus_handle();
-    let focus = cancel_focus.clone();
-    // The dialog's own OK action closes it without a paste. Enter runs that
-    // action when no button has the focus.
+    // The dialog gives the focus to its first control: "Cancel". Its own OK action,
+    // which Enter runs when no button has the focus, closes it without a paste.
     window.open_alert_dialog(cx, move |alert, _, _| {
         let paste = paste.clone();
         let lines = preview.iter().map(|line| div().child(line.clone()));
@@ -51,7 +49,6 @@ pub(super) fn confirm(
                         Button::new("paste-cancel")
                             .primary()
                             .label(strings::CANCEL)
-                            .track_focus(&focus)
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(Button::new("paste-confirm").label(strings::PASTE).on_click(
@@ -62,7 +59,6 @@ pub(super) fn confirm(
                     )),
             )
     });
-    window.focus(&cancel_focus, cx);
 }
 
 /// The start of the text, small enough for the dialog.

@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 use gpui_kit::{
     App, BorderStyle, Bounds, ContentMask, Font, FontFallbacks, FontFeatures, FontStyle,
     FontWeight, Hsla, Pixels, Point, SharedString, Size, TextAlign, TextRun, TextSystem, Window,
-    fill, font, outline, point, px, rgb, size,
+    WindowTextSystem, fill, font, outline, point, px, rgb, size,
 };
 use mrx_term::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, Screen};
 use unicode_width::UnicodeWidthChar;
@@ -23,9 +23,8 @@ pub(super) struct Metrics {
 }
 
 impl Metrics {
-    pub fn new(window: &Window) -> Self {
-        let text_system = window.text_system();
-        let mut font = font(font_family(text_system));
+    pub fn new(family: &'static str, text_system: &WindowTextSystem, scale: f32) -> Self {
+        let mut font = font(family);
         font.features = FontFeatures::disable_ligatures();
         font.fallbacks = Some(FontFallbacks::from_fonts(vec![FONTS[1].into()]));
 
@@ -37,7 +36,6 @@ impl Metrics {
         let line =
             text_system.shape_line("0".into(), FONT_SIZE, &[text_run(1, font.clone())], None);
         let height = line.ascent + line.descent;
-        let scale = window.scale_factor();
         Self {
             font,
             cell: size(
@@ -64,13 +62,15 @@ fn text_run(len: usize, font: Font) -> TextRun {
 /// installed ones.
 pub(super) fn font_family(text_system: &TextSystem) -> &'static str {
     static FAMILY: OnceLock<&str> = OnceLock::new();
-    FAMILY.get_or_init(|| {
-        let installed = text_system.all_font_names();
-        let found = FONTS
-            .iter()
-            .find(|name| installed.iter().any(|i| i == *name));
-        found.unwrap_or(&FONTS[1])
-    })
+    FAMILY.get_or_init(|| installed_family(text_system))
+}
+
+fn installed_family(text_system: &TextSystem) -> &'static str {
+    let installed = text_system.all_font_names();
+    let found = FONTS
+        .iter()
+        .find(|name| installed.iter().any(|i| i == *name));
+    found.unwrap_or(&FONTS[1])
 }
 
 /// What to draw besides the text.
@@ -368,6 +368,8 @@ fn color(Rgb(r, g, b): Rgb) -> Hsla {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use mrx_term::{GridSize, TerminalModel};
 
     use super::*;
@@ -381,6 +383,26 @@ mod tests {
     fn columns(line: &[Run]) -> Vec<(u16, u16, &str)> {
         let pieces = line.iter().flat_map(pieces);
         pieces.map(|p| (p.col, p.cols, p.text)).collect()
+    }
+
+    /// The other tests have no real fonts.
+    #[test]
+    fn cell_fits_the_installed_font() {
+        let platform = gpui_kit::platform::current_platform(true);
+        let text_system = WindowTextSystem::new(Arc::new(TextSystem::new(platform.text_system())));
+        let family = installed_family(&text_system);
+        assert!(text_system.all_font_names().iter().any(|n| n == family));
+
+        let Metrics { font, cell } = Metrics::new(family, &text_system, 1.0);
+        for text in ["iiiiiiiiii", "WWWWWWWWWW", "ЖЖЖЖЖЖЖЖЖЖ", "──────────"]
+        {
+            let run = text_run(text.len(), font.clone());
+            let line = text_system.shape_line(text.into(), FONT_SIZE, &[run], None);
+            let difference = f32::from(line.width - cell.width * 10.0).abs();
+            assert!(difference < 0.1, "{text}: {:?}, {cell:?}", line.width);
+        }
+        let height = f32::from(cell.height);
+        assert!((14.0..=22.0).contains(&height), "{height}");
     }
 
     #[test]
