@@ -34,6 +34,10 @@
 - 2026-12-24: Checklist for the prototype on a real Windows: `docs/prototype-gate.md`.
 - 2026-12-24: The report and the title of the window name the build. The report says
   whether a flood was valid: `timeout` must have ended it after a minute.
+- 2026-12-24: Shift+Insert pastes like Ctrl+Shift+V.
+- 2026-12-24: The report names the processor of the computer and says if the program is
+  emulated.
+- 2026-12-24: First results of a real Windows in `docs/prototype-gate.md`.
 - 2026-12-24: CI prints the DLL imports of the exe and refuses any that Windows 10
   does not have. cargo-deny also checks sources and security advisories.
 
@@ -78,3 +82,12 @@
   other messages of the server.
 - 2026-12-24: The control line of a flood must be a whole line: "flood-420" no longer
   counts.
+- 2026-12-24: Resizing full tabs no longer leaves up to twice the memory in use. What a
+  resize leaves behind is freed 150 ms after the window has its new size.
+- 2026-12-24: The first terminals get the size of the window at once, and the status bar
+  shows this size without tabs too. Ten tabs right after the start took 54 MB more.
+- 2026-12-24: The tab bar brings the active tab into view after connecting, Ctrl+Tab,
+  Ctrl+Shift+Tab, a click and closing a tab. It stays where the user scrolls it.
+- 2026-12-24: The terminal draws strikethrough.
+- 2026-12-24: The report names the real build of Windows: for an emulated program
+  Windows can name an older one.
