@@ -5,13 +5,14 @@ use std::fs::{self, File, TryLockError};
 use std::io::{self, Write};
 use std::net::Ipv6Addr;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use russh::keys::{HashAlg, PublicKey};
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
+use tokio::sync::Semaphore;
 
 const FORMAT_VERSION: u32 = 1;
 
@@ -81,7 +82,11 @@ type KnownHosts = BTreeMap<HostId, PublicKey>;
 #[derive(Debug)]
 pub struct HostKeyStore {
     path: PathBuf,
+    /// The saved keys. Nobody holds this while the disk works: it may hang.
     known: Mutex<KnownHosts>,
+    /// One permit. Sessions take it before they give a save to a thread, so a dead
+    /// disk holds one thread and not one for each tab.
+    pub(crate) saving: Arc<Semaphore>,
 }
 
 impl HostKeyStore {
@@ -89,9 +94,15 @@ impl HostKeyStore {
     /// is an error: otherwise a changed key would look like a new host.
     pub fn open(path: PathBuf) -> Result<Self, HostKeyError> {
         let known = Mutex::new(load(&path)?);
-        Ok(Self { path, known })
+        let saving = Arc::new(Semaphore::new(1));
+        Ok(Self {
+            path,
+            known,
+            saving,
+        })
     }
 
+    /// Never waits for the disk.
     pub fn check(&self, host: &HostId, key: &PublicKey) -> HostKeyStatus {
         status(&self.lock(), host, key)
     }
@@ -99,27 +110,27 @@ impl HostKeyStore {
     /// Remembers the key and saves the file. Refuses if the host already has
     /// another key. The key is trusted only after it is saved.
     pub fn trust(&self, host: &HostId, key: &PublicKey) -> Result<(), HostKeyError> {
-        // Both are held until the end, so that neither two running copies of the
-        // program nor two tabs can both add a key. The file comes first: `check`
-        // does not have to wait for another program.
+        // Held until the end, so that neither two running copies of the program nor
+        // two tabs can both add a key. Only its holder changes the known keys.
         let _file_lock = lock_file(&self.path)?;
-        let mut known = self.lock();
-        refuse_changed(&known, host, key)?;
+        refuse_changed(&self.lock(), host, key)?;
         // Another running copy of the program may have saved keys since.
         let saved = load(&self.path)?;
-        if saved
-            .iter()
-            .any(|(host, key)| known.get(host).is_some_and(|old| old != key))
-        {
-            return Err(HostKeyError::Conflict);
-        }
-        known.extend(saved);
-        refuse_changed(&known, host, key)?;
-
-        let mut updated = known.clone();
+        let mut updated = {
+            let mut known = self.lock();
+            if saved
+                .iter()
+                .any(|(host, key)| known.get(host).is_some_and(|old| old != key))
+            {
+                return Err(HostKeyError::Conflict);
+            }
+            known.extend(saved);
+            refuse_changed(&known, host, key)?;
+            known.clone()
+        };
         updated.insert(host.clone(), without_comment(key));
         save(&self.path, &updated)?;
-        *known = updated;
+        *self.lock() = updated;
         Ok(())
     }
 

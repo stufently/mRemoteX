@@ -11,8 +11,8 @@ use russh::keys::{PublicKey, PublicKeyOrCertificate};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::sync::watch;
-use tokio::task::{JoinError, spawn_blocking};
-use tokio::time::{Instant, sleep_until};
+use tokio::task::spawn_blocking;
+use tokio::time::{Instant, sleep_until, timeout};
 use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 
 use crate::error::{SshError, printable};
@@ -141,9 +141,7 @@ impl Handler for ServerCheck {
 
 impl Connector {
     async fn check(&self, key: &PublicKey) -> Result<(), SshError> {
-        // The store may be busy with the disk for another tab.
-        let status = self.with_store(key, HostKeyStore::check).await;
-        match status.map_err(|_| SshError::HostKeyRejected)? {
+        match self.keys.check(&self.host, key) {
             HostKeyStatus::Trusted => return Ok(()),
             HostKeyStatus::Changed { old_fingerprint } => {
                 return Err(changed(old_fingerprint, key));
@@ -166,26 +164,35 @@ impl Connector {
         if !agreed {
             return Err(SshError::HostKeyRejected);
         }
-        match self.with_store(key, HostKeyStore::trust).await {
-            Ok(Ok(())) => {}
-            Ok(Err(HostKeyError::Changed { old_fingerprint })) => {
-                return Err(changed(old_fingerprint, key));
-            }
-            Ok(Err(error)) => return Err(SshError::not_saved(&error)),
-            // Never the text of a panic: it may hold data.
-            Err(_) => return Err(SshError::HostKeyNotSaved("internal error".to_owned())),
-        }
+        self.save(key).await?;
         self.deadline.set(self.timeouts.handshake);
         Ok(())
     }
 
-    async fn with_store<T: Send + 'static>(
-        &self,
-        key: &PublicKey,
-        action: fn(&HostKeyStore, &HostId, &PublicKey) -> T,
-    ) -> Result<T, JoinError> {
-        let (keys, host, key) = (self.keys.clone(), self.host.clone(), key.clone());
-        spawn_blocking(move || action(&keys, &host, &key)).await
+    /// Nothing can stop a thread that waits for a dead disk. After the time limit it
+    /// goes on alone and keeps its turn, and the key is trusted if it succeeds.
+    async fn save(&self, key: &PublicKey) -> Result<(), SshError> {
+        let (keys, host, new_key) = (self.keys.clone(), self.host.clone(), key.clone());
+        let saving = async {
+            // Never an error: nobody closes the semaphore.
+            let turn = keys.saving.clone().acquire_owned().await;
+            let work = move || {
+                let _turn = turn;
+                keys.trust(&host, &new_key)
+            };
+            spawn_blocking(work).await
+        };
+        let reason = match timeout(self.timeouts.save, saving).await {
+            Ok(Ok(Ok(()))) => return Ok(()),
+            Ok(Ok(Err(HostKeyError::Changed { old_fingerprint }))) => {
+                return Err(changed(old_fingerprint, key));
+            }
+            Ok(Ok(Err(error))) => return Err(SshError::not_saved(&error)),
+            // Never the text of a panic: it may hold data.
+            Ok(Err(_)) => "internal error",
+            Err(_) => "the disk did not answer in time, it may still save the key later",
+        };
+        Err(SshError::HostKeyNotSaved(reason.to_owned()))
     }
 }
 
@@ -264,20 +271,28 @@ mod tests {
         }
     }
 
+    fn connector(port: u16, keys: &Arc<HostKeyStore>) -> Connector {
+        Connector {
+            host: HostId::new("web-01", port),
+            keys: keys.clone(),
+            prompt: Arc::new(TrustAll),
+            timeouts: Timeouts {
+                save: Duration::from_millis(200),
+                ..Timeouts::default()
+            },
+            deadline: Deadline::none(),
+            end: CancellationToken::new(),
+        }
+    }
+
     #[tokio::test]
     async fn host_certificate_is_refused_without_a_question() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("host_keys.json");
         let refusal = Refusal::default();
+        let keys = Arc::new(HostKeyStore::open(path.clone()).unwrap());
         let mut check = ServerCheck {
-            connector: Connector {
-                host: HostId::new("web-01", 22),
-                keys: Arc::new(HostKeyStore::open(path.clone()).unwrap()),
-                prompt: Arc::new(TrustAll),
-                timeouts: Timeouts::default(),
-                deadline: Deadline::none(),
-                end: CancellationToken::new(),
-            },
+            connector: connector(22, &keys),
             refusal: refusal.clone(),
         };
         let certificate = Certificate::from_openssh(HOST_CERTIFICATE).unwrap();
@@ -285,5 +300,111 @@ mod tests {
         assert!(!accepted);
         assert!(matches!(refusal.take(), Some(SshError::HostKeyRejected)));
         assert!(!path.exists(), "nothing is trusted");
+    }
+
+    #[cfg(unix)]
+    mod dead_disk {
+        use std::fs::{self, File};
+        use std::io::Write;
+        use std::path::PathBuf;
+        use std::process::Command;
+
+        use tokio::time::{sleep, timeout};
+
+        use super::*;
+
+        const KEY: &str =
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGpnSqGzP4EPyUDUUowHRP8st1P1BC/dpHI+wYwZiXo+";
+        const PATIENCE: Duration = Duration::from_secs(10);
+
+        /// Reading this file waits until somebody writes to it.
+        struct Pipe(PathBuf);
+
+        impl Pipe {
+            fn new(path: PathBuf) -> Self {
+                let made = Command::new("mkfifo").arg(&path).status().unwrap();
+                assert!(made.success());
+                Self(path)
+            }
+
+            fn open(&self) -> File {
+                // Open for both, because this never waits.
+                let mut options = File::options();
+                options.read(true).write(true).open(&self.0).unwrap()
+            }
+        }
+
+        impl Drop for Pipe {
+            /// A failed test must end too: the runtime waits for its threads.
+            fn drop(&mut self) {
+                let _wakes_the_reader = self.open();
+                let _ = fs::remove_file(&self.0);
+            }
+        }
+
+        /// In a task of its own, so that the test sees when it hangs.
+        async fn check(port: u16, keys: &Arc<HostKeyStore>) -> Result<(), SshError> {
+            let connector = connector(port, keys);
+            let key = PublicKey::from_openssh(KEY).unwrap();
+            let task = tokio::spawn(async move { connector.check(&key).await });
+            timeout(PATIENCE, task).await.expect("it hangs").unwrap()
+        }
+
+        fn is_trusted(port: u16, keys: &HostKeyStore) -> bool {
+            let key = PublicKey::from_openssh(KEY).unwrap();
+            keys.check(&HostId::new("web-01", port), &key) == HostKeyStatus::Trusted
+        }
+
+        #[test]
+        fn a_save_that_hangs_holds_up_no_other_tab() {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .max_blocking_threads(2)
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let dir = tempfile::tempdir().unwrap();
+                let path = dir.path().join("host_keys.json");
+                let keys = Arc::new(HostKeyStore::open(path.clone()).unwrap());
+                check(1, &keys).await.unwrap();
+                fs::remove_file(&path).unwrap();
+                let pipe = Pipe::new(path.clone());
+
+                for port in 2..=4 {
+                    match check(port, &keys).await {
+                        Err(SshError::HostKeyNotSaved(reason)) => {
+                            assert!(reason.contains("in time"), "{reason}");
+                        }
+                        result => panic!("{port}: {result:?}"),
+                    }
+                    // A known host needs no disk.
+                    check(1, &keys).await.unwrap();
+                    assert!(!is_trusted(port, &keys), "{port} is not saved yet");
+                }
+                // Sooner than a second save would give up waiting for the file lock.
+                let soon = Duration::from_secs(2);
+                let other_work = timeout(soon, spawn_blocking(|| ())).await;
+                other_work.expect("more than one thread hangs").unwrap();
+
+                // The disk is back, and the first save goes on.
+                let empty = br#"{"version":1,"hosts":[]}"#;
+                pipe.open().write_all(empty).unwrap();
+                let saved = async {
+                    while !is_trusted(2, &keys) {
+                        sleep(Duration::from_millis(5)).await;
+                    }
+                };
+                timeout(PATIENCE, saved).await.expect("a late success");
+                let file = HostKeyStore::open(path.clone()).unwrap();
+                for port in 1..=4 {
+                    // The others gave up before their turn.
+                    assert_eq!(is_trusted(port, &keys), port <= 2, "{port}");
+                    assert_eq!(is_trusted(port, &file), port <= 2, "{port}");
+                }
+                check(5, &keys).await.unwrap();
+                assert!(is_trusted(5, &HostKeyStore::open(path).unwrap()));
+            });
+        }
     }
 }

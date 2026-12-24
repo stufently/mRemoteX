@@ -3,6 +3,7 @@
 mod common;
 
 use std::borrow::Cow;
+use std::fs::File;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -224,15 +225,18 @@ async fn log_in(behavior: Behavior) -> (SessionEvent, Vec<String>, String) {
 }
 
 /// The user agrees to the key, but `spoil` has changed the store file meanwhile.
-async fn agree_after(spoil: impl FnOnce(&Path, &HostId)) -> SessionEvent {
+/// What it returns is kept until the session has ended.
+async fn agree_after<T>(spoil: impl FnOnce(&Path, &HostId) -> T) -> SessionEvent {
     let (port, received) = serve(Behavior::Drops("")).await;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("host_keys.json");
     let keys = Arc::new(HostKeyStore::open(path.clone()).unwrap());
     let (prompt, mut questions) = AskTest::new();
-    let mut session = TestSession::start(with_password(port), keys, prompt);
+    let mut request = with_password(port);
+    request.timeouts.save = Duration::from_secs(2);
+    let mut session = TestSession::start(request, keys, prompt);
     let (question, answer) = questions.recv().await.unwrap();
-    spoil(&path, &question.host);
+    let _kept = spoil(&path, &question.host);
     answer.send(true).unwrap();
     let event = session.end().await;
     assert_eq!(*received.lock().unwrap(), [""; 0], "the password went out");
@@ -262,6 +266,23 @@ async fn key_that_cannot_be_saved_is_not_a_refusal_of_the_user() {
     match event {
         SessionEvent::Failed(SshError::HostKeyNotSaved(reason)) => {
             assert!(reason.contains("damaged"), "{reason}");
+        }
+        event => panic!("{event:?}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_a_key_has_a_time_limit() {
+    // Without the limit it would be the lock that gives up, after 5 seconds.
+    let event = agree_after(|path, _| {
+        let lock = File::create(path.with_extension("json.lock")).unwrap();
+        lock.try_lock().unwrap();
+        lock
+    })
+    .await;
+    match event {
+        SessionEvent::Failed(SshError::HostKeyNotSaved(reason)) => {
+            assert!(reason.contains("in time"), "{reason}");
         }
         event => panic!("{event:?}"),
     }

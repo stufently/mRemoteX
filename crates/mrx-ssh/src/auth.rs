@@ -347,6 +347,7 @@ mod tests {
             timeouts: Timeouts {
                 tcp: limit,
                 handshake: limit,
+                save: limit,
                 auth: limit,
             },
         };

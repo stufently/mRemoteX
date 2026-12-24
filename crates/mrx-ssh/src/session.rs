@@ -27,12 +27,14 @@ impl PtySize {
     }
 }
 
-/// How long the server may take for each phase. `auth` includes the start of the
-/// shell. The time a human needs for a host key question does not count.
+/// How long each phase may take. `auth` includes the start of the shell. The time a
+/// human needs for a host key question does not count.
 #[derive(Clone, Copy, Debug)]
 pub struct Timeouts {
     pub tcp: Duration,
     pub handshake: Duration,
+    /// For saving a host key the user has agreed to: the disk may not answer.
+    pub save: Duration,
     pub auth: Duration,
 }
 
@@ -42,6 +44,7 @@ impl Default for Timeouts {
         Self {
             tcp: limit,
             handshake: limit,
+            save: limit,
             auth: limit,
         }
     }
