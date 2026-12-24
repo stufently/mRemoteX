@@ -3,16 +3,33 @@
 use std::error::Error;
 use std::fmt::Display;
 use std::path::Path;
+use std::time::Duration;
 
 use mrx_ssh::{HostId, SshError};
 use mrx_term::GridSize;
 
 use crate::connect_form::FormError;
+use crate::load_test::Validity;
 
 pub const APP_TITLE: &str = "mRemoteX";
 pub const CANCEL: &str = "Cancel";
 pub const PASTE: &str = "Paste";
 pub const PASTE_WARNING: &str = "The program in the terminal may run these lines at once.";
+
+/// The commit that this program was built from. Only GitHub Actions names it.
+pub fn build() -> String {
+    build_name(option_env!("GITHUB_SHA"))
+}
+
+fn build_name(commit: Option<&str>) -> String {
+    let short = commit.and_then(|commit| commit.get(..7));
+    short.unwrap_or("local build").to_owned()
+}
+
+/// The tester has to say which build it was.
+pub fn window_title() -> String {
+    format!("{APP_TITLE} ({})", build())
+}
 
 pub fn paste_title(lines: usize) -> String {
     match lines {
@@ -82,6 +99,7 @@ pub const NEW_FINGERPRINT: &str = "Fingerprint now";
 /// The labels of the load test report.
 pub mod report {
     pub const VERSION: &str = "mRemoteX version";
+    pub const BUILD: &str = "Build";
     pub const SYSTEM: &str = "System";
     pub const SCALE: &str = "Display scale";
     pub const GRID: &str = "Grid";
@@ -91,6 +109,7 @@ pub mod report {
     pub const WIDEST: &str = "Widest terminal (columns)";
     pub const PRIVATE: &str = "Private Bytes now";
     pub const FLOOD: &str = "Last flood";
+    pub const FLOOD_VALID: &str = "Flood valid";
     pub const FLOOD_BEFORE: &str = "Private Bytes before the flood";
     pub const FLOOD_MAX: &str = "Highest Private Bytes during the flood";
     pub const FLOOD_AFTER: &str = "Private Bytes after the flood";
@@ -117,6 +136,14 @@ pub fn mb(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / (1024. * 1024.))
 }
 
+pub fn percent(share: f32) -> String {
+    format!("{:.0}%", share * 100.)
+}
+
+pub fn seconds(time: Duration) -> String {
+    format!("{:.2} s", time.as_secs_f64())
+}
+
 pub fn grid(size: GridSize) -> String {
     format!("{} x {}", size.cols, size.rows)
 }
@@ -125,6 +152,17 @@ pub fn flood_state(running: bool, seconds: u64) -> String {
     match running {
         true => format!("running for {seconds} s"),
         false => format!("ended after {seconds} s"),
+    }
+}
+
+pub fn flood_validity(validity: Validity) -> &'static str {
+    match validity {
+        Validity::NotYet => report::NOT_YET,
+        Validity::Valid => report::YES,
+        Validity::NoControlLine => {
+            "no, repeat it: the control line did not arrive. The server needs timeout and yes."
+        }
+        Validity::TooShort => "no, repeat it: the control line came too early",
     }
 }
 
@@ -204,6 +242,22 @@ pub fn changed_key_advice(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn build_is_a_short_commit() {
+        let commit = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(build_name(Some(commit)), "0123456");
+        assert_eq!(build_name(Some("")), "local build");
+        assert_eq!(build_name(None), "local build");
+        assert_eq!(window_title(), format!("mRemoteX ({})", build()));
+    }
+
+    #[test]
+    fn units_are_readable() {
+        assert_eq!(percent(1.25), "125%");
+        assert_eq!(seconds(Duration::from_millis(2505)), "2.50 s");
+        assert_eq!(mb(1024 * 1024 * 3 / 2), "1.5 MB");
+    }
 
     #[test]
     fn a_key_that_was_not_saved_is_not_a_refusal() {

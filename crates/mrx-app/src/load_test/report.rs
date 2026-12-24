@@ -9,6 +9,7 @@ use mrx_term::GridSize;
 use crate::strings;
 
 pub struct Report {
+    pub build: String,
     pub system: String,
     pub scale: f32,
     pub grid: GridSize,
@@ -18,7 +19,17 @@ pub struct Report {
     pub flood: Option<FloodReport>,
 }
 
+/// Do the numbers come from a flood that ran for its whole time?
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Validity {
+    NotYet,
+    Valid,
+    NoControlLine,
+    TooShort,
+}
+
 pub struct FloodReport {
+    pub validity: Validity,
     pub running: bool,
     pub seconds: u64,
     pub memory_before: u64,
@@ -38,8 +49,9 @@ impl Display for Report {
         let widths = || self.connected.iter().map(|(_, size)| size.cols);
 
         line(text::VERSION, env!("CARGO_PKG_VERSION").to_owned())?;
+        line(text::BUILD, self.build.clone())?;
         line(text::SYSTEM, self.system.clone())?;
-        line(text::SCALE, format!("{:.0}%", self.scale * 100.))?;
+        line(text::SCALE, strings::percent(self.scale))?;
         line(text::GRID, strings::grid(self.grid))?;
         line(text::CONNECTED, self.connected.len().to_string())?;
         let shortest = self.connected.iter().map(|(history, _)| history).min();
@@ -55,14 +67,17 @@ impl Display for Report {
         };
         let state = strings::flood_state(flood.running, flood.seconds);
         line(text::FLOOD, state)?;
+        line(
+            text::FLOOD_VALID,
+            strings::flood_validity(flood.validity).to_owned(),
+        )?;
         line(text::FLOOD_BEFORE, strings::mb(flood.memory_before))?;
         line(text::FLOOD_MAX, strings::mb(flood.memory_max))?;
         let after = flood.memory_after.map(strings::mb);
         let after = after.unwrap_or_else(|| text::NOT_YET.to_owned());
         line(text::FLOOD_AFTER, after)?;
         line(text::FLOOD_OUTPUT, strings::mb(flood.bytes))?;
-        let pause = format!("{:.2} s", flood.longest_pause.as_secs_f64());
-        line(text::FLOOD_PAUSE, pause)?;
+        line(text::FLOOD_PAUSE, strings::seconds(flood.longest_pause))?;
         let control = match (flood.control_line, flood.running) {
             (true, _) => text::YES,
             (false, true) => text::NOT_YET,

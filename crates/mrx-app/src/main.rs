@@ -43,7 +43,7 @@ fn main() {
                 window_bounds: Some(WindowBounds::centered(None, size(px(990.), px(800.)), cx)),
                 window_min_size: Some(size(px(640.), px(400.))),
                 titlebar: Some(TitlebarOptions {
-                    title: Some(strings::APP_TITLE.into()),
+                    title: Some(strings::window_title().into()),
                     ..Default::default()
                 }),
                 ..Default::default()

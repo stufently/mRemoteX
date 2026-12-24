@@ -49,6 +49,7 @@ impl MainWindow {
     fn report(&self, scale: f32) -> Report {
         let connected = self.tabs.iter().filter(|tab| tab.is_connected());
         Report {
+            build: strings::build(),
             system: system::os_version(),
             scale,
             grid: self.grid,

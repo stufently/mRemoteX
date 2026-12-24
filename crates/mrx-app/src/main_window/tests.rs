@@ -405,6 +405,8 @@ async fn the_report_names_nobody(cx: &mut TestAppContext) {
     });
     fixture.click("copy-report", cx);
     let report = cx.read_from_clipboard().unwrap().text().unwrap();
+    let build = format!("\nBuild: {}\n", strings::build());
+    assert!(report.contains(&build), "{report}");
     assert!(report.contains("Connected tabs: 1\n"), "{report}");
     assert!(!report.contains("Private Bytes now: none"), "{report}");
     for secret in ["127.0.0.1", "admin", "hunter2"] {

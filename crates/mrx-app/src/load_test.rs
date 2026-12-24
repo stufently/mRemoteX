@@ -10,16 +10,20 @@ use parking_lot::Mutex;
 
 use crate::terminal_view::ViewSink;
 
-pub use report::{FloodReport, Report};
+pub use report::{FloodReport, Report, Validity};
 
 /// Fills the scrollback with lines of 119 digits.
 pub const FILL_SCROLLBACK: &str = "for i in $(seq 10100); do printf '%0119d\\n' \"$i\"; done\r";
-/// Prints without a pause for a minute, then the control line. The terminal shows
-/// the command too, so the command must not contain the control line.
-pub const FLOOD: &str = "timeout 60 yes; echo flood-$((40+2))\r";
+/// Prints without a pause for a minute, then the control line. Only the status 124
+/// means that `timeout` ended a running program, so a missing one gives no control
+/// line. The terminal shows the command too, so the command must not contain it.
+pub const FLOOD: &str = "timeout 60 yes; test $? -eq 124 && echo flood-$((40+2))\r";
 const CONTROL_LINE: &[u8] = b"flood-42";
 
 const FLOOD_TIME: Duration = Duration::from_secs(60);
+/// A control line before this time does not come from a real flood. The clocks of
+/// the two computers may differ a little.
+const SHORTEST_FLOOD: Duration = Duration::from_secs(55);
 /// The flood is over without its control line if it is late and nothing comes.
 const SILENCE: Duration = Duration::from_secs(15);
 /// Freed memory goes back to the system with a delay.
@@ -179,19 +183,28 @@ impl Flood {
             Some((_, counts)) => counts,
             None => self.traffic.counts(),
         };
+        let complete = counts.filter(Counts::is_complete);
+        // The window looks only once a second, so the control line is more exact.
+        let time = match (complete, self.ended) {
+            (Some(counts), _) => counts.last.duration_since(self.started),
+            (None, Some((ended, _))) => ended.duration_since(self.started),
+            (None, None) => self.started.elapsed(),
+        };
         FloodReport {
+            validity: match (self.is_running(), complete) {
+                (true, _) => Validity::NotYet,
+                (false, None) => Validity::NoControlLine,
+                (false, Some(_)) if time < SHORTEST_FLOOD => Validity::TooShort,
+                (false, Some(_)) => Validity::Valid,
+            },
             running: self.is_running(),
-            seconds: match self.ended {
-                Some((ended, _)) => ended.duration_since(self.started),
-                None => self.started.elapsed(),
-            }
-            .as_secs(),
+            seconds: time.as_secs(),
             memory_before: self.memory_before,
             memory_max: self.memory_max,
             memory_after: self.memory_after,
             bytes: counts.map_or(0, |counts| counts.bytes),
             longest_pause: counts.map_or(Duration::ZERO, |counts| counts.longest_pause),
-            control_line: counts.is_some_and(|counts| counts.is_complete()),
+            control_line: complete.is_some(),
         }
     }
 }
