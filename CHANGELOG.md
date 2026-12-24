@@ -10,6 +10,8 @@
 - 2026-12-24: Terminal model in `mrx-term`: parses server output, keeps the
   scrollback, answers terminal queries and gives screen snapshots for drawing.
   The server cannot access the clipboard (OSC 52 is off).
+- 2026-12-24: Input encoding in `mrx-term`: keys as xterm sends them, Ctrl and
+  Alt shortcuts by key and not by typed text, paste without control characters.
 
 ### Fixed
 
