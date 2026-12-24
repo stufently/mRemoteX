@@ -16,6 +16,11 @@ alacritty_terminal = "=0.26.0"
 russh = "=0.67.1"
 windows-sys = { version = "=0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
 
+# A color like "#000...0" in an OSC sequence overflows a shift in vte 0.15.
+# Release builds wrap; without this, server output could panic a debug build.
+[profile.dev.package.vte]
+overflow-checks = false
+
 [profile.release]
 lto = "thin"
 strip = true

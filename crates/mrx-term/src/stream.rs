@@ -1,0 +1,111 @@
+//! Prepares raw server output for the parser.
+//!
+//! This is not a parser. It works around two properties of vte 0.15:
+//!
+//! - after a character split between two calls, vte can lose the character that
+//!   follows it, so the parser must only see complete characters;
+//! - vte collects an OSC string of any length in memory.
+
+/// Longest OSC string (title, hyperlink, colors) passed on, in bytes.
+pub(crate) const MAX_OSC_LEN: usize = 4096;
+
+/// Where the parser is, as far as the OSC limit needs to know.
+#[derive(Clone, Copy)]
+enum State {
+    Other,
+    Escape,
+    /// Inside an OSC string that already has this many bytes.
+    Osc(usize),
+}
+
+pub(crate) struct StreamFilter {
+    state: State,
+    /// Start of a character whose end has not arrived yet.
+    partial: [u8; 4],
+    partial_len: usize,
+}
+
+impl StreamFilter {
+    pub(crate) fn new() -> Self {
+        Self {
+            state: State::Other,
+            partial: [0; 4],
+            partial_len: 0,
+        }
+    }
+
+    /// Passes `bytes` to `emit` in pieces that never end inside a character.
+    pub(crate) fn push(&mut self, mut bytes: &[u8], mut emit: impl FnMut(&[u8])) {
+        while self.partial_len > 0 {
+            let Some((&byte, rest)) = bytes.split_first() else {
+                return;
+            };
+            self.partial[self.partial_len] = byte;
+            let candidate = self.partial;
+            let candidate = &candidate[..=self.partial_len];
+            match std::str::from_utf8(candidate) {
+                Ok(_) => {
+                    self.partial_len = 0;
+                    bytes = rest;
+                    self.limit_osc(candidate, &mut emit);
+                }
+                Err(error) if error.error_len().is_none() => {
+                    self.partial_len += 1;
+                    bytes = rest;
+                }
+                Err(_) => {
+                    // The character will never be complete. `byte` starts something new.
+                    self.partial_len = 0;
+                    self.limit_osc("\u{fffd}".as_bytes(), &mut emit);
+                }
+            }
+        }
+
+        let (complete, partial) = bytes.split_at(bytes.len() - partial_suffix_len(bytes));
+        self.limit_osc(complete, &mut emit);
+        self.partial[..partial.len()].copy_from_slice(partial);
+        self.partial_len = partial.len();
+    }
+
+    /// Passes everything on, except the part of an OSC string above the limit.
+    fn limit_osc(&mut self, bytes: &[u8], emit: &mut impl FnMut(&[u8])) {
+        let mut start = 0;
+        for (i, &byte) in bytes.iter().enumerate() {
+            self.state = match (self.state, byte) {
+                (_, 0x1b) => State::Escape,
+                (State::Other, _) | (_, 0x18 | 0x1a) => State::Other,
+                (State::Escape, b']') => State::Osc(0),
+                // vte executes control characters here and stays in the sequence.
+                (State::Escape, 0x00..=0x1f | 0x7f..) => State::Escape,
+                (State::Escape, _) | (State::Osc(_), 0x07) => State::Other,
+                (State::Osc(len), _) if len < MAX_OSC_LEN => State::Osc(len + 1),
+                (State::Osc(len), _) => {
+                    if start < i {
+                        emit(&bytes[start..i]);
+                    }
+                    start = i + 1;
+                    State::Osc(len)
+                }
+            };
+        }
+        if start < bytes.len() {
+            emit(&bytes[start..]);
+        }
+    }
+}
+
+/// Length of an unfinished but so far valid character at the end of `bytes`.
+fn partial_suffix_len(bytes: &[u8]) -> usize {
+    for len in 1..=bytes.len().min(3) {
+        let suffix = &bytes[bytes.len() - len..];
+        // Go back over continuation bytes to the byte that starts the character.
+        if suffix[0] & 0b1100_0000 == 0b1000_0000 {
+            continue;
+        }
+        return match std::str::from_utf8(suffix) {
+            Err(error) if error.valid_up_to() == 0 && error.error_len().is_none() => len,
+            _ => 0,
+        };
+    }
+    0
+}

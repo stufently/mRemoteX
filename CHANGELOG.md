@@ -7,6 +7,9 @@
 - 2026-12-24: Cargo workspace with `mrx-term`, `mrx-ssh` and `mrx-app`, an empty
   application window, Linux checks in Docker, and CI that builds the Windows ZIP
   and checks dependency licenses.
+- 2026-12-24: Terminal model in `mrx-term`: parses server output, keeps the
+  scrollback, answers terminal queries and gives screen snapshots for drawing.
+  The server cannot access the clipboard (OSC 52 is off).
 
 ### Fixed
 
