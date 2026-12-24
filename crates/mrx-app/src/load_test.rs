@@ -20,6 +20,11 @@ pub const FILL_SCROLLBACK: &str = "for i in $(seq 10100); do printf '%0119d\\n' 
 pub const FLOOD: &str = "timeout 60 yes; test $? -eq 124 && echo flood-$((40+2))\r";
 const CONTROL_LINE: &[u8] = b"flood-42";
 
+/// What `yes` prints, as a terminal passes it on.
+const YES_LINE: &[u8] = b"y\r\n";
+/// Less of these lines is no flood. 140 kbit/s are enough for this in a minute.
+const SMALLEST_FLOOD: u64 = 1024 * 1024;
+
 const FLOOD_TIME: Duration = Duration::from_secs(60);
 /// A control line before this time does not come from a real flood. The clocks of
 /// the two computers may differ a little.
@@ -37,9 +42,33 @@ struct Counts {
     longest_pause: Duration,
     /// How many bytes of the control line were just seen.
     matched: usize,
+    /// Whole lines of `yes`.
+    yes_lines: u64,
+    /// How many bytes of such a line were just seen. More than it has: the line is
+    /// another one.
+    in_line: usize,
 }
 
 impl Counts {
+    /// Most of the output must come from `yes`. The rest is the command, the
+    /// prompt and what other programs print.
+    fn is_flood(&self) -> bool {
+        let flood = self.yes_lines * YES_LINE.len() as u64;
+        flood >= SMALLEST_FLOOD && flood * 2 >= self.bytes
+    }
+
+    fn count_line(&mut self, byte: u8) {
+        if YES_LINE.get(self.in_line) == Some(&byte) {
+            self.in_line += 1;
+        } else {
+            self.in_line = YES_LINE.len() + 1;
+        }
+        if byte == b'\n' {
+            self.yes_lines += u64::from(self.in_line == YES_LINE.len());
+            self.in_line = 0;
+        }
+    }
+
     fn is_complete(&self) -> bool {
         self.matched == CONTROL_LINE.len()
     }
@@ -61,6 +90,8 @@ impl Traffic {
             last: now,
             longest_pause: Duration::ZERO,
             matched: 0,
+            yes_lines: 0,
+            in_line: 0,
         });
     }
 
@@ -72,6 +103,7 @@ impl Traffic {
         counts.bytes += bytes.len() as u64;
         counts.pause(now);
         for byte in bytes {
+            counts.count_line(*byte);
             // The first character does not repeat in the line, so a wrong one can
             // only be the start of another try.
             counts.matched = if *byte == CONTROL_LINE[counts.matched] {
@@ -195,6 +227,7 @@ impl Flood {
                 (true, _) => Validity::NotYet,
                 (false, None) => Validity::NoControlLine,
                 (false, Some(_)) if time < SHORTEST_FLOOD => Validity::TooShort,
+                (false, Some(counts)) if !counts.is_flood() => Validity::NotTheFlood,
                 (false, Some(_)) => Validity::Valid,
             },
             running: self.is_running(),

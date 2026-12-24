@@ -163,6 +163,9 @@ pub fn flood_validity(validity: Validity) -> &'static str {
             "no, repeat it: the control line did not arrive. The server needs timeout and yes."
         }
         Validity::TooShort => "no, repeat it: the control line came too early",
+        Validity::NotTheFlood => {
+            "no, repeat it: most of the output did not come from yes, or there was too little of it"
+        }
     }
 }
 

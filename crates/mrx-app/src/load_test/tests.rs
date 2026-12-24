@@ -4,6 +4,13 @@ use mrx_term::GridSize;
 
 const MB: u64 = 1024 * 1024;
 
+/// This many lines of `yes` are a flood, just.
+const ENOUGH: usize = (MB as usize).div_ceil(3);
+
+fn yes(lines: usize) -> Vec<u8> {
+    b"y\r\n".repeat(lines)
+}
+
 fn after(start: Instant, seconds: f64) -> Instant {
     start + Duration::from_secs_f64(seconds)
 }
@@ -40,14 +47,14 @@ fn flood_measures_until_the_control_line() {
         b"$ timeout 60 yes; test $? -eq 124 && echo flood-$((40+2))\r\n",
         after(start, 0.1),
     );
-    traffic.record(&b"y\r\n".repeat(1000), after(start, 0.2));
+    traffic.record(&yes(ENOUGH), after(start, 0.2));
     flood.tick(130 * MB, after(start, 1.));
-    traffic.record(&b"y\r\n".repeat(1000), after(start, 2.7));
+    traffic.record(&yes(1000), after(start, 2.7));
     flood.tick(110 * MB, after(start, 3.));
     assert!(flood.is_running());
 
     // The control line is cut into two packets.
-    traffic.record(&b"y\r\n".repeat(1000), after(start, 60.));
+    traffic.record(&yes(1000), after(start, 60.));
     traffic.record(b"y\r\nflood-", after(start, 60.1));
     traffic.record(b"42\r\n$ ", after(start, 60.2));
     // What follows does not belong to the flood.
@@ -64,7 +71,7 @@ fn flood_measures_until_the_control_line() {
     assert_eq!(report.validity, Validity::Valid);
     assert_eq!(report.seconds, 60);
     assert_eq!(report.longest_pause, Duration::from_millis(57_300));
-    assert_eq!(report.bytes, 59 + 9000 + 9 + 6);
+    assert_eq!(report.bytes, 59 + 3 * (ENOUGH as u64 + 2000) + 9 + 6);
     assert_eq!(report.memory_before, 100 * MB);
     assert_eq!(report.memory_max, 130 * MB);
     assert_eq!(report.memory_after, Some(105 * MB));
@@ -104,12 +111,47 @@ fn a_flood_that_ended_too_early_is_not_valid() {
     ] {
         let (mut flood, traffic, start) = flood(MB);
         assert_eq!(flood.report().validity, Validity::NotYet);
-        traffic.record(b"y\r\nflood-42\r\n", after(start, seconds));
+        traffic.record(&yes(ENOUGH), after(start, seconds));
+        traffic.record(b"flood-42\r\n", after(start, seconds));
         // The window may look much later.
         flood.tick(MB, after(start, 70.));
         let report = flood.report();
         assert!(report.control_line);
         assert_eq!(report.validity, validity, "{seconds}");
+    }
+}
+
+#[test]
+fn a_control_line_without_the_flood_is_not_valid() {
+    let other = |bytes: usize| b"another program\r\n".repeat(bytes / 17);
+    let flood_bytes = 3 * ENOUGH;
+    for (name, output, validity) in [
+        ("nothing", Vec::new(), Validity::NotTheFlood),
+        ("one line less", yes(ENOUGH - 1), Validity::NotTheFlood),
+        ("enough", yes(ENOUGH), Validity::Valid),
+        ("only others", other(4 * flood_bytes), Validity::NotTheFlood),
+        ("yy", b"yy\r\n".repeat(ENOUGH), Validity::NotTheFlood),
+        ("my", b"my\r\n".repeat(ENOUGH), Validity::NotTheFlood),
+        ("y y", b"y y\r\n".repeat(ENOUGH), Validity::NotTheFlood),
+        (
+            "a flood among more",
+            [yes(ENOUGH), other(flood_bytes * 11 / 10)].concat(),
+            Validity::NotTheFlood,
+        ),
+        (
+            "a flood among less",
+            [other(flood_bytes * 9 / 10), yes(ENOUGH)].concat(),
+            Validity::Valid,
+        ),
+    ] {
+        let (mut flood, traffic, start) = flood(MB);
+        // The pieces cut lines in two.
+        for piece in output.chunks(1000) {
+            traffic.record(piece, after(start, 30.));
+        }
+        traffic.record(b"flood-42\r\n", after(start, 60.));
+        flood.tick(MB, after(start, 61.));
+        assert_eq!(flood.report().validity, validity, "{name}");
     }
 }
 
@@ -185,6 +227,7 @@ fn report_has_every_number() {
             "no, repeat it: the control line did",
         ),
         (Validity::TooShort, "no, repeat it: the control line came"),
+        (Validity::NotTheFlood, "no, repeat it: most of the output"),
     ] {
         report.flood.as_mut().unwrap().validity = validity;
         let report = report.to_string();

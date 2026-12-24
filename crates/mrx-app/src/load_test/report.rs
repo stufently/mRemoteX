@@ -26,6 +26,8 @@ pub enum Validity {
     Valid,
     NoControlLine,
     TooShort,
+    /// The control line came, but not after the lines of `yes`.
+    NotTheFlood,
 }
 
 pub struct FloodReport {
