@@ -3,6 +3,8 @@
 // Each test binary uses a part of this.
 #![allow(dead_code)]
 
+pub mod flood;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -85,6 +87,21 @@ pub fn request(host: &str, port: u16, auth: AuthMethod) -> ConnectRequest {
         size: PtySize { cols: 80, rows: 24 },
         timeouts: Timeouts::default(),
     }
+}
+
+/// The main sshd of tests/fixture.
+pub const KEYS_AND_PASSWORD: u16 = 2222;
+
+pub fn env(name: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| panic!("no {name}: run scripts/test-linux.sh"))
+}
+
+pub fn password() -> AuthMethod {
+    AuthMethod::Password(env("MRX_FIXTURE_PASSWORD").into())
+}
+
+pub fn to_fixture(port: u16, auth: AuthMethod) -> ConnectRequest {
+    request(&env("MRX_FIXTURE_HOST"), port, auth)
 }
 
 pub struct TestSession {

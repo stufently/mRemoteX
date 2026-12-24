@@ -7,10 +7,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use common::{AskTest, PATIENCE, TestSession, TrustAll, new_store, request};
-use mrx_ssh::{
-    AuthMethod, ConnectRequest, HostId, HostKeyStatus, PtySize, SessionEvent, SshError, fingerprint,
+use common::{
+    AskTest, KEYS_AND_PASSWORD, PATIENCE, TestSession, TrustAll, env, new_store, password, request,
+    to_fixture,
 };
+use mrx_ssh::{AuthMethod, HostId, HostKeyStatus, PtySize, SessionEvent, SshError, fingerprint};
 use russh::keys::PublicKey;
 use secrecy::SecretString;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional};
@@ -18,27 +19,14 @@ use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::oneshot;
 use tokio::time::{sleep, timeout};
 
-const KEYS_AND_PASSWORD: u16 = 2222;
 const KEYBOARD_INTERACTIVE: u16 = 2223;
 const PASSWORD_BOTH_WAYS: u16 = 2224;
-
-fn env(name: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| panic!("no {name}: run scripts/test-linux.sh"))
-}
-
-fn password() -> AuthMethod {
-    AuthMethod::Password(env("MRX_FIXTURE_PASSWORD").into())
-}
 
 fn key_file(name: &str, passphrase: Option<SecretString>) -> AuthMethod {
     AuthMethod::KeyFile {
         path: PathBuf::from(env("MRX_FIXTURE_KEYS")).join(name),
         passphrase,
     }
-}
-
-fn to_fixture(port: u16, auth: AuthMethod) -> ConnectRequest {
-    request(&env("MRX_FIXTURE_HOST"), port, auth)
 }
 
 /// Forwards one connection to the fixture. The port on its far side names this
