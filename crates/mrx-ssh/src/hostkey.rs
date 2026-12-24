@@ -23,10 +23,7 @@ pub struct HostId {
 
 impl HostId {
     pub fn new(host: &str, port: u16) -> Self {
-        let bare = host
-            .strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-            .unwrap_or(host);
+        let bare = host.trim_start_matches('[').trim_end_matches(']');
         let host = match bare.parse::<Ipv6Addr>() {
             Ok(address) => address.to_string(),
             Err(_) => bare.to_lowercase(),
@@ -52,6 +49,10 @@ pub enum HostKeyError {
     Write(#[source] io::Error),
     #[error("the host has another trusted key: {old_fingerprint}")]
     Changed { old_fingerprint: String },
+    /// Not about the host being trusted: some host has one key in memory and
+    /// another in the file.
+    #[error("the host key file was changed and contradicts the keys in use")]
+    Conflict,
     #[error("this host key cannot be stored")]
     UnsupportedKey,
 }
@@ -85,7 +86,14 @@ impl HostKeyStore {
         let mut known = self.lock();
         refuse_changed(&known, host, key)?;
         // Another running copy of the program may have saved keys since.
-        known.extend(load(&self.path)?);
+        let saved = load(&self.path)?;
+        if saved
+            .iter()
+            .any(|(host, key)| known.get(host).is_some_and(|old| old != key))
+        {
+            return Err(HostKeyError::Conflict);
+        }
+        known.extend(saved);
         refuse_changed(&known, host, key)?;
 
         let mut updated = known.clone();

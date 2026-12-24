@@ -340,6 +340,27 @@ fn key_replaced_in_the_file_is_not_accepted_by_a_running_store() {
 }
 
 #[test]
+fn key_replaced_in_the_file_does_not_slip_in_with_another_host() {
+    let (_dir, path) = store_path();
+    let store = open(&path);
+    store.trust(&web(), &key(ED25519)).unwrap();
+    fs::remove_file(&path).unwrap();
+    open(&path).trust(&web(), &key(OTHER_ED25519)).unwrap();
+    let before = fs::read(&path).unwrap();
+
+    for (host, openssh) in [("web-02", RSA), ("web-01", ED25519)] {
+        let result = store.trust(&HostId::new(host, 22), &key(openssh));
+        assert!(matches!(result, Err(HostKeyError::Conflict)), "{result:?}");
+        assert_eq!(
+            store.check(&web(), &key(OTHER_ED25519)),
+            changed(ED25519_FINGERPRINT)
+        );
+        assert_eq!(store.check(&web(), &key(ED25519)), HostKeyStatus::Trusted);
+        assert_eq!(fs::read(&path).unwrap(), before);
+    }
+}
+
+#[test]
 fn tabs_trust_different_hosts_at_once() {
     let (_dir, path) = store_path();
     let store = open(&path);
