@@ -70,4 +70,5 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add x86_64-pc-windows-msvc
-      - run: cargo test -p mrx-app --locked --target x86_64-pc-windows-msvc -- --nocapture --test-threads=1 memory:: system::
+      - run: |
+          cargo test -p mrx-app --locked --target x86_64-pc-windows-msvc -- --nocapture --test-threads=1 memory:: system::
