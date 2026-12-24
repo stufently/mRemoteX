@@ -70,3 +70,11 @@
   came and they were most of the output.
 - 2026-12-24: Cursor keys, Home and End go by the current mode of the terminal and not
   by the one that was last drawn.
+- 2026-12-24: If the disk does not answer while an accepted host key is saved, the
+  session fails with a reason after 15 seconds. Other tabs do not wait for that disk.
+- 2026-12-24: A shell that ends before the server confirms it keeps its exit status, and
+  its tab closes like any other.
+- 2026-12-24: After the exit of a shell only more output keeps the session open, not
+  other messages of the server.
+- 2026-12-24: The control line of a flood must be a whole line: "flood-420" no longer
+  counts.
