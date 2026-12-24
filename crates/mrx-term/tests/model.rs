@@ -101,20 +101,50 @@ fn replies_to_one_chunk_are_bounded() {
 
 #[test]
 fn repeats_of_a_character_are_bounded() {
-    let mut t = term();
-    t.feed(format!("a{}", "\x1b[65535b".repeat(100)).as_bytes());
+    // The parser takes up to 32 parameters.
+    for parameters in ["65535".to_owned(), format!("65535{}", ";".repeat(31))] {
+        let mut t = term();
+        t.feed(format!("a{}", format!("\x1b[{parameters}b").repeat(100)).as_bytes());
+        assert_eq!(t.screen().line_text(0), "a".repeat(80));
+        // Every repeat would fill the history with 10,000 lines.
+        assert!(t.history_len() < 200, "{} lines", t.history_len());
+    }
+}
+
+#[test]
+fn repeats_fill_a_screen_that_has_grown() {
+    let mut t = TerminalModel::new(GridSize::new(10, 2), 0);
+    t.feed(b"a\x1b[65535b");
+    t.resize(GridSize::new(80, 24));
+    t.feed(b"\x1b[65535b");
     assert_eq!(t.screen().line_text(0), "a".repeat(80));
-    // Every repeat would fill the history with 10,000 lines.
-    assert!(t.history_len() < 200, "{} lines", t.history_len());
 }
 
 #[test]
 fn screens_of_repeats_in_one_chunk_are_bounded() {
+    let flood = format!("a{}", "\x1b[65535b\x1b[m".repeat(1_000));
     let mut t = term();
-    t.feed(format!("a{}", "\x1b[65535b\x1b[m".repeat(1_000)).as_bytes());
+    t.feed(flood.as_bytes());
     assert_eq!(t.screen().line_text(0), "a".repeat(80));
-    // A screen for each of them would be 25,000 lines.
+    // A screen for each of them would be 24,000 lines.
     assert!(t.history_len() < 2_000, "{} lines", t.history_len());
+
+    // Short repeats stay exact.
+    t.feed(format!("{flood}\x1b[2J\x1b[H漢\x1b[50b").as_bytes());
+    assert_eq!(t.screen().line_text(0), "漢".repeat(40));
+    assert_eq!(t.screen().line_text(1), "漢".repeat(11));
+}
+
+#[test]
+fn cursor_column_is_right_above_the_limit_of_repeats() {
+    let size = GridSize::new(81, 24);
+    let mut t = TerminalModel::new(size, 0);
+    t.feed(format!("漢{}", "\x1b[65535b\x1b[m".repeat(100)).as_bytes());
+    // 40 wide characters fit in a line. The same number of them modulo 40.
+    let mut short = TerminalModel::new(size, 0);
+    short.feed("漢".repeat(40 + (1 + 100 * 65535) % 40).as_bytes());
+    let column = |t: &TerminalModel| t.screen().cursor.map(|(col, _)| col);
+    assert_eq!(column(&t), column(&short));
 }
 
 #[test]

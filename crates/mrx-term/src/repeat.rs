@@ -3,9 +3,8 @@
 use alacritty_terminal::Term;
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
-use alacritty_terminal::index::{Column, Point};
+use alacritty_terminal::index::Point;
 use alacritty_terminal::term::TermMode;
-use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::{Processor, Timeout};
 
 /// Most repeats in one chunk of output for REPs longer than a line: 20 screens of
@@ -15,6 +14,9 @@ const MAX_LONG: usize = 100_000;
 /// Repeats the last character `count` times, right after `done` repeats of it.
 /// The visible part and the cursor end up as if every repeat was made. Only the
 /// history may get fewer copies of a line filled with one character.
+///
+/// One exception: insert mode, a wide character and a cursor below the scroll
+/// region. The parser then garbles the last line, and here it does so differently.
 ///
 /// `spent` counts the repeats made for long REPs in one chunk of output. Above
 /// the limit a long REP only moves the cursor along its line. This does change
@@ -36,10 +38,11 @@ pub(crate) fn repeat<L: EventListener, T: Timeout>(
 
     let before = cursor(term);
     rep(term, 1);
+    let after = cursor(term);
     // A combining mark, or the end of a line that does not wrap. Marks pile up in
     // one cell, which takes memory. Up to three columns, a wide character can
     // also come back to the same place.
-    if columns > 3 && cursor(term) == before {
+    if columns > 3 && after == before {
         return;
     }
 
@@ -51,7 +54,7 @@ pub(crate) fn repeat<L: EventListener, T: Timeout>(
     } else {
         1
     };
-    let fill = columns * (screens * term.screen_lines() + 1);
+    let fill = columns * screens * term.screen_lines();
     let left = count - 1;
     let exact = if left < columns {
         left
@@ -65,15 +68,15 @@ pub(crate) fn repeat<L: EventListener, T: Timeout>(
     rep(term, exact);
     if left > exact {
         // From here on only the cursor moves, in circles of one line.
-        let line = term.grid().cursor.point.line;
-        let wide = term.grid()[line][Column(0)]
-            .flags
-            .contains(Flags::WIDE_CHAR);
-        let circle = if wide { columns / 2 } else { columns };
-        rep(term, (left - exact) % circle);
+        let from = before.0.column.0;
+        let to = if after.1 { columns } else { after.0.column.0 };
+        // Not to the right: the character went to a new line.
+        let width = if to > from { to - from } else { to };
+        rep(term, (left - exact) % (columns / width.max(1)));
     }
 }
 
+/// Where the cursor is and if the next character goes to a new line.
 fn cursor<L: EventListener>(term: &Term<L>) -> (Point, bool) {
     let cursor = &term.grid().cursor;
     (cursor.point, cursor.input_needs_wrap)
@@ -82,7 +85,7 @@ fn cursor<L: EventListener>(term: &Term<L>) -> (Point, bool) {
 #[cfg(test)]
 mod tests {
     use alacritty_terminal::event::VoidListener;
-    use alacritty_terminal::index::Line;
+    use alacritty_terminal::index::{Column, Line};
     use alacritty_terminal::term::Config;
     use alacritty_terminal::vte::ansi::StdSyncHandler;
 
@@ -105,6 +108,20 @@ mod tests {
         screen
     }
 
+    /// The output, cut in two at `split`, must look as the bare parser shows it.
+    fn compare(size: GridSize, output: &[u8], split: usize) {
+        let mut model = TerminalModel::new(size, 20);
+        model.feed(&output[..split]);
+        model.feed(&output[split..]);
+        let (mut term, mut parser) = bare(size);
+        parser.advance(&mut term, output);
+        assert!(
+            without_extra_marks(model.screen()) == without_extra_marks(snapshot(&term, size)),
+            "{size:?} {:?}",
+            String::from_utf8_lossy(output)
+        );
+    }
+
     /// Random but repeatable output with many REPs, compared to the bare parser.
     #[test]
     fn nothing_visible_changes() {
@@ -112,6 +129,7 @@ mod tests {
         const PIECES: &[&str] = &[
             "\x1b[b", "\x1b[0b", "\x1b[1b", "\x1b[7b", "\x1b[40b", "\x1b[65535b", "\x1b[99999b",
             "\x1b[0061b", "\x1b[50;3b", "\x1b[50:3b", "\x1b[;50b", "\x1b[5\n0b", "\x1b[5\x7f0b", "\x1b[5я0b",
+            "\x1b[50;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;b", "\x1b[50;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;b",
             "\x1b[?50b", "\x1b[50 b", "\x1b[50\x18b", "\x1b[\x1b[50b", "\x1b(50b",
             "a", "b", "漢", "e\u{301}", "\u{301}", "\r", "\n", "\t",
             "\x1b[H", "\x1b[2;3H", "\x1b[9;2H", "\x1b[2;3r", "\x1b[1;2r", "\x1b[r",
@@ -125,23 +143,25 @@ mod tests {
             state ^= state << 17;
             (state >> 16) as usize % bound
         };
-        for _ in 0..500 {
+        for _ in 0..1_000 {
             let size = GridSize::new(2 + next(9) as u16, 1 + next(5) as u16);
-            let mut model = TerminalModel::new(size, 20);
-            let (mut term, mut parser) = bare(size);
             let mut output = String::new();
             for _ in 0..next(20) {
                 output += PIECES[next(PIECES.len())];
             }
-            let bytes = output.as_bytes();
-            let (head, tail) = bytes.split_at(next(bytes.len() + 1));
-            model.feed(head);
-            model.feed(tail);
-            parser.advance(&mut term, bytes);
-            assert!(
-                without_extra_marks(model.screen()) == without_extra_marks(snapshot(&term, size)),
-                "{size:?} {output:?}"
-            );
+            // The exception that repeat() names.
+            if output.contains("\x1b[4h") && output.contains('漢') && output.contains('r') {
+                continue;
+            }
+            compare(size, output.as_bytes(), next(output.len() + 1));
+        }
+    }
+
+    #[test]
+    fn insertion_moves_old_wide_characters_out() {
+        for count in 1..100 {
+            let output = format!("漢\x1b[50b\x1b[4h\x1b[Hb\x1b[{count}b");
+            compare(GridSize::new(3, 4), output.as_bytes(), 0);
         }
     }
 

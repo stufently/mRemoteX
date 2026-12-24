@@ -11,6 +11,9 @@
 /// Longest OSC string (title, hyperlink, colors) passed on, in bytes.
 pub(crate) const MAX_OSC_LEN: usize = 4096;
 
+/// vte ignores a control sequence with this many separators between parameters.
+const MAX_SEPARATORS: usize = 32;
+
 /// Aborts the sequence that the parser is in and does nothing else.
 const CAN: &[u8] = b"\x18";
 
@@ -34,7 +37,7 @@ enum State {
     Csi {
         /// The first parameter so far.
         count: u16,
-        first: bool,
+        separators: usize,
     },
     /// Inside an OSC string that already has this many bytes.
     Osc(usize),
@@ -105,19 +108,26 @@ impl StreamFilter {
                 (State::Escape, b']') => State::Osc(0),
                 (State::Escape, b'[') => State::Csi {
                     count: 0,
-                    first: true,
+                    separators: 0,
                 },
-                (State::Csi { count, first: true }, b'0'..=b'9') => State::Csi {
+                (
+                    State::Csi {
+                        count,
+                        separators: 0,
+                    },
+                    b'0'..=b'9',
+                ) => State::Csi {
                     count: count
                         .saturating_mul(10)
                         .saturating_add((byte - b'0').into()),
-                    first: true,
+                    separators: 0,
                 },
-                (State::Csi { count, .. }, b'0'..=b';') => State::Csi {
+                (state @ State::Csi { .. }, b'0'..=b'9') => state,
+                (State::Csi { count, separators }, b':' | b';') => State::Csi {
                     count,
-                    first: false,
+                    separators: separators + 1,
                 },
-                (State::Csi { count, .. }, b'b') => {
+                (State::Csi { count, separators }, b'b') if separators < MAX_SEPARATORS => {
                     // The parser has seen the sequence up to here.
                     if start < i {
                         emit(Piece::Bytes(&bytes[start..i]));
