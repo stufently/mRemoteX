@@ -26,3 +26,27 @@ allow = [
     # Permissive, no attribution needed for binaries: xxhash-rust.
     "BSL-1.0",
 ]
+
+# Known vulnerabilities, unsound code and abandoned crates, in all dependencies and
+# not only in our own. An entry in `ignore` needs a reason; look at the list again
+# whenever GPUI is updated.
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = [
+    # No vulnerability is known in these. All come with GPUI, and none has a
+    # version that we could update to.
+    { id = "RUSTSEC-2024-0436", reason = "paste, abandoned: a macro of GPUI's dependencies, runs only during the build" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser, abandoned: GPUI's dependency, no replacement without changing GPUI" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant, moved into zbus 6: only GPUI on Linux, not in the Windows exe" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names, moved into zbus 6: only GPUI on Linux, not in the Windows exe" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, moved into zbus 6: only GPUI on Linux, not in the Windows exe" },
+]
+
+# Only crates.io.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
