@@ -1,9 +1,10 @@
 //! The host key store: what it trusts, what it refuses and what it survives.
 
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::Barrier;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use mrx_ssh::{HostId, HostKeyError, HostKeyStatus, HostKeyStore, fingerprint};
 use russh::keys::PublicKey;
@@ -248,7 +249,12 @@ fn save_leaves_no_temporary_files() {
     let store = open(&path);
     store.trust(&web(), &key(ED25519)).unwrap();
     store.trust(&HostId::new("web-02", 22), &key(RSA)).unwrap();
-    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    let mut names: Vec<_> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["host_keys.json", "host_keys.json.lock"]);
 }
 
 #[cfg(unix)]
@@ -406,6 +412,50 @@ fn only_one_of_two_different_keys_wins() {
         tabs.map(|tab| tab.join().unwrap())
     });
     assert_eq!(saved.iter().filter(|ok| **ok).count(), 1, "{saved:?}");
+}
+
+/// Two stores of one file are what two running copies of the program have.
+#[test]
+fn two_programs_cannot_trust_different_keys_of_one_host() {
+    for round in 0..50 {
+        let (_dir, path) = store_path();
+        let start = Barrier::new(2);
+        let saved = thread::scope(|scope| {
+            let programs = [ED25519, OTHER_ED25519].map(|openssh| {
+                let (store, start) = (open(&path), &start);
+                scope.spawn(move || {
+                    start.wait();
+                    store.trust(&web(), &key(openssh)).is_ok()
+                })
+            });
+            programs.map(|program| program.join().unwrap())
+        });
+        let kept = [ED25519, OTHER_ED25519]
+            .map(|openssh| open(&path).check(&web(), &key(openssh)) == HostKeyStatus::Trusted);
+        assert_eq!(saved, kept, "round {round}");
+        assert_ne!(saved[0], saved[1], "round {round}");
+    }
+}
+
+#[test]
+fn nothing_is_saved_while_another_program_holds_the_lock() {
+    let (dir, path) = store_path();
+    let store = open(&path);
+    store.trust(&web(), &key(ED25519)).unwrap();
+    let before = fs::read(&path).unwrap();
+    let new_host = HostId::new("web-02", 22);
+
+    let other = File::create(dir.path().join("host_keys.json.lock")).unwrap();
+    other.try_lock().unwrap();
+    let start = Instant::now();
+    let result = store.trust(&new_host, &key(RSA));
+    assert!(start.elapsed() < Duration::from_secs(30));
+    assert!(matches!(result, Err(HostKeyError::Busy)), "{result:?}");
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert_eq!(store.check(&new_host, &key(RSA)), HostKeyStatus::Unknown);
+
+    drop(other);
+    store.trust(&new_host, &key(RSA)).unwrap();
 }
 
 #[test]

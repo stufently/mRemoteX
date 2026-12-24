@@ -1,17 +1,24 @@
 //! Known host keys: which key each server had when the user agreed to it.
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File, TryLockError};
 use std::io::{self, Write};
 use std::net::Ipv6Addr;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use russh::keys::{HashAlg, PublicKey};
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
 const FORMAT_VERSION: u32 = 1;
+
+/// How long to wait for others who save a key. Each of them only reads and writes
+/// one small file.
+const LOCK_WAIT: Duration = Duration::from_secs(5);
+const LOCK_RETRY: Duration = Duration::from_millis(20);
 
 /// Server address in one spelling: lower case, IPv6 without brackets and in its
 /// short form.
@@ -61,6 +68,8 @@ pub enum HostKeyError {
     /// another in the file.
     #[error("the host key file was changed and contradicts the keys in use")]
     Conflict,
+    #[error("another running copy of the program keeps the host key file locked")]
+    Busy,
     #[error("this host key cannot be stored")]
     UnsupportedKey,
 }
@@ -90,7 +99,10 @@ impl HostKeyStore {
     /// Remembers the key and saves the file. Refuses if the host already has
     /// another key. The key is trusted only after it is saved.
     pub fn trust(&self, host: &HostId, key: &PublicKey) -> Result<(), HostKeyError> {
-        // Held until the end, so that two tabs cannot both add a key.
+        // Both are held until the end, so that neither two running copies of the
+        // program nor two tabs can both add a key. The file comes first: `check`
+        // does not have to wait for another program.
+        let _file_lock = lock_file(&self.path)?;
         let mut known = self.lock();
         refuse_changed(&known, host, key)?;
         // Another running copy of the program may have saved keys since.
@@ -216,6 +228,40 @@ fn to_json(known: &KnownHosts) -> Result<Vec<u8>, HostKeyError> {
     }
 }
 
+/// Takes the lock between all running copies of the program. It ends with the
+/// returned file, also when the program crashes. The lock file is never removed:
+/// somebody may be waiting for it, while the next one would lock a new file.
+fn lock_file(store: &Path) -> Result<File, HostKeyError> {
+    fs::create_dir_all(directory(store)).map_err(HostKeyError::Write)?;
+    // The store itself is replaced by every save, so it cannot be the lock.
+    let mut path = store.as_os_str().to_owned();
+    path.push(".lock");
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(HostKeyError::Write)?;
+    let start = Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::Error(error)) => return Err(HostKeyError::Write(error)),
+            Err(TryLockError::WouldBlock) if start.elapsed() >= LOCK_WAIT => {
+                return Err(HostKeyError::Busy);
+            }
+            Err(TryLockError::WouldBlock) => thread::sleep(LOCK_RETRY),
+        }
+    }
+}
+
+fn directory(store: &Path) -> &Path {
+    match store.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    }
+}
+
 /// Replaces the file in one step: after a failure or a crash the old file is
 /// still there, complete.
 fn save(path: &Path, known: &KnownHosts) -> Result<(), HostKeyError> {
@@ -224,13 +270,8 @@ fn save(path: &Path, known: &KnownHosts) -> Result<(), HostKeyError> {
 }
 
 fn replace_file(path: &Path, content: &[u8]) -> io::Result<()> {
-    let dir = match path.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => Path::new("."),
-    };
-    fs::create_dir_all(dir)?;
     // In the same directory: a rename works only within one file system.
-    let mut file = NamedTempFile::new_in(dir)?;
+    let mut file = NamedTempFile::new_in(directory(path))?;
     file.write_all(content)?;
     file.as_file().sync_all()?;
     file.persist(path)?;
