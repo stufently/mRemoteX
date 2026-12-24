@@ -37,7 +37,10 @@
 - 2026-12-24: Shift+Insert pastes like Ctrl+Shift+V.
 - 2026-12-24: The report names the processor of the computer and says if the program is
   emulated.
-- 2026-12-24: First results of a real Windows in `docs/prototype-gate.md`.
+- 2026-12-24: First results of the prototype in `docs/prototype-gate.md`. They came from
+  Wine and not from Windows, see the correction below.
+- 2026-12-24: Results of build 43fc64d on a real Windows x64 in `docs/prototype-gate.md`:
+  the memory and flood limits are passed.
 - 2026-12-24: CI prints the DLL imports of the exe and refuses any that Windows 10
   does not have. cargo-deny also checks sources and security advisories.
 
@@ -91,3 +94,9 @@
 - 2026-12-24: The terminal draws strikethrough.
 - 2026-12-24: The report names the real build of Windows: for an emulated program
   Windows can name an older one.
+- 2026-12-24: Backspace removes a whole letter in programs without a line editor of
+  their own (cat, read): the server is told that the terminal is UTF-8.
+- 2026-12-24: Block elements (U+2580 to U+259F) fill their cells exactly. With Consolas
+  the shades covered the text above them. Box drawing no longer leaves its line.
+- 2026-12-24: `docs/prototype-gate.md` called the numbers of the first test (395.0, 400.3
+  and 630.5 MB) results from Windows. They were taken under Wine and are removed.

@@ -4,8 +4,9 @@ Native SSH connection manager for Windows 10 and 11 (x64) with an mRemoteNG-like
 layout. The goal is to show the state of remote AI agents in the connection tree.
 
 State: stage 0. The prototype (SSH tabs and a load test) passed the memory and flood
-limits on Windows 11 on ARM64, where the x64 exe is emulated. Nobody has run it on a
-real x64 computer yet. The owner's check in
+limits on a real Windows 11 x64: a virtual machine over remote desktop, without a real
+graphics card. Login with the kinds of keys, paste, vim, htop, tmux and a lost
+connection were only seen under Wine. The owner's check in
 [docs/prototype-gate.md](docs/prototype-gate.md) decides whether the GPUI stack
 stays. Do not start stage 1 before the decision is written there.
 
@@ -30,7 +31,8 @@ Where to look:
   the texts that are safe to show.
 - `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
-  takes input; `memory.rs`, `system.rs` and `fatal.rs` talk to the system.
+  takes input, with `paint.rs` and `blocks.rs` (block elements); `memory.rs`,
+  `system.rs` and `fatal.rs` talk to the system.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal
 library keeps up to twice the memory. `MainWindow` does this for all tabs.
