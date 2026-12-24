@@ -55,7 +55,9 @@ pub struct RunStyle {
     pub bg: Rgb,
     pub bold: bool,
     pub italic: bool,
+    /// Every kind of underline.
     pub underline: bool,
+    pub strikethrough: bool,
 }
 
 /// Neighboring cells of one style. A wide character has `width` 2 and a run of
@@ -207,7 +209,7 @@ fn is_blank(cell: &Cell, colors: &Colors) -> bool {
         return false;
     }
     let style = style(cell, colors);
-    style.bg == DEFAULT_BG && !style.underline
+    style.bg == DEFAULT_BG && !style.underline && !style.strikethrough
 }
 
 fn style(cell: &Cell, colors: &Colors) -> RunStyle {
@@ -226,6 +228,7 @@ fn style(cell: &Cell, colors: &Colors) -> RunStyle {
         bold: flags.contains(Flags::BOLD),
         italic: flags.contains(Flags::ITALIC),
         underline: flags.intersects(Flags::ALL_UNDERLINES),
+        strikethrough: flags.contains(Flags::STRIKEOUT),
     }
 }
 

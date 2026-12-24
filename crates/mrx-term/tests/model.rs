@@ -255,6 +255,34 @@ fn equal_styles_share_a_run() {
 }
 
 #[test]
+fn every_attribute_reaches_the_screen() {
+    let style = |attributes: &str| {
+        let mut t = term();
+        t.feed(format!("\x1b[{attributes}mx y \x1b[0m").as_bytes());
+        let screen = t.screen();
+        assert_eq!(screen.lines[0].len(), 1, "{attributes}");
+        let run = &screen.lines[0][0];
+        (run.style, run.text.clone())
+    };
+    let (plain, text) = style("0");
+    assert_eq!(text, "x y");
+    assert!(!plain.strikethrough && !plain.underline);
+
+    let (struck, text) = style("9");
+    assert!(struck.strikethrough);
+    assert_eq!(text, "x y ", "the line goes through spaces");
+    assert!(!style("9;29").0.strikethrough);
+    for underline in ["4", "4:2", "4:3", "4:4", "4:5"] {
+        assert!(style(underline).0.underline, "{underline}");
+    }
+    assert!(style("3").0.italic);
+    assert_eq!(style("2").0.fg, Rgb(141, 141, 141));
+    let (inverse, _) = style("7");
+    assert_eq!((inverse.fg, inverse.bg), (plain.bg, plain.fg));
+    assert_eq!(style("8;4").1, "    ");
+}
+
+#[test]
 fn only_plain_trailing_cells_are_left_out() {
     let mut t = term();
     t.feed(b"a   \r\n\x1b[41m  \x1b[0m  \r\n\x1b[7m \x1b[0m\r\n\x1b[4m \x1b[0m\r\n\x1b[31m ");

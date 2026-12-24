@@ -8,7 +8,7 @@ use gpui_kit::{
     FontWeight, Hsla, Pixels, Point, SharedString, Size, TextAlign, TextRun, TextSystem, Window,
     WindowTextSystem, fill, font, outline, point, px, rgb, size,
 };
-use mrx_term::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, Screen};
+use mrx_term::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, RunStyle, Screen};
 use unicode_width::UnicodeWidthChar;
 
 /// The second one is a part of every Windows; the first one is not.
@@ -23,6 +23,11 @@ pub(super) struct Metrics {
 }
 
 impl Metrics {
+    pub fn of(window: &Window) -> Self {
+        let text_system = window.text_system();
+        Self::new(font_family(text_system), text_system, window.scale_factor())
+    }
+
     pub fn new(family: &'static str, text_system: &WindowTextSystem, scale: f32) -> Self {
         let mut font = font(family);
         font.features = FontFeatures::disable_ligatures();
@@ -156,9 +161,9 @@ impl Painter<'_> {
         for piece in pieces(run) {
             self.piece(row, &piece, run, run.style.fg, window, cx);
         }
-        if run.style.underline {
-            let cells = self.cells(run.col, row, run.width);
-            self.underline(cells, color(run.style.fg), window);
+        let cells = self.cells(run.col, row, run.width);
+        for line in text_lines(cells, &run.style) {
+            window.paint_quad(fill(line, color(run.style.fg)));
         }
     }
 
@@ -215,12 +220,6 @@ impl Painter<'_> {
             window,
             cx,
         );
-    }
-
-    fn underline(&self, cells: Bounds<Pixels>, color: Hsla, window: &mut Window) {
-        let corner = point(cells.left(), cells.bottom() - px(2.));
-        let bounds = Bounds::new(corner, size(cells.size.width, px(1.)));
-        window.paint_quad(fill(bounds, color));
     }
 
     fn cursor(
@@ -280,8 +279,29 @@ impl Painter<'_> {
             self.text(piece, font, color(DEFAULT_FG), None, origin, window, cx);
             col = u16::try_from(cols).unwrap_or(u16::MAX).saturating_add(col);
         }
-        self.underline(bounds, color(DEFAULT_FG), window);
+        window.paint_quad(fill(underline(bounds), color(DEFAULT_FG)));
     }
+}
+
+fn underline(cells: Bounds<Pixels>) -> Bounds<Pixels> {
+    let corner = point(cells.left(), cells.bottom() - px(2.));
+    Bounds::new(corner, size(cells.size.width, px(1.)))
+}
+
+/// Through the middle of small letters.
+fn strikethrough(cells: Bounds<Pixels>) -> Bounds<Pixels> {
+    let corner = point(
+        cells.left(),
+        cells.top() + (cells.size.height * 0.55).round(),
+    );
+    Bounds::new(corner, size(cells.size.width, px(1.)))
+}
+
+/// The lines that belong to the text in these cells. Spaces have them too.
+fn text_lines(cells: Bounds<Pixels>, style: &RunStyle) -> impl Iterator<Item = Bounds<Pixels>> {
+    let under = style.underline.then(|| underline(cells));
+    let through = style.strikethrough.then(|| strikethrough(cells));
+    under.into_iter().chain(through)
 }
 
 /// A part of a run that is drawn at its own column.
@@ -406,6 +426,20 @@ mod tests {
         }
         let height = f32::from(cell.height);
         assert!((14.0..=22.0).contains(&height), "{height}");
+    }
+
+    #[test]
+    fn lines_of_the_text_are_where_they_belong() {
+        let cells = Bounds::new(point(px(16.), px(40.)), size(px(24.), px(20.)));
+        let lines = |attributes: &str| -> Vec<_> {
+            let run = line(&format!("\x1b[{attributes}ma b")).remove(0);
+            text_lines(cells, &run.style).collect()
+        };
+        assert_eq!(lines("0"), []);
+        let at = |y| Bounds::new(point(px(16.), px(y)), size(px(24.), px(1.)));
+        assert_eq!(lines("4"), [at(58.)]);
+        assert_eq!(lines("9"), [at(51.)]);
+        assert_eq!(lines("4;9"), [at(58.), at(51.)]);
     }
 
     #[test]
