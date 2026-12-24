@@ -154,6 +154,26 @@ async fn login_with_password() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
+async fn backspace_removes_a_whole_letter_without_a_line_editor() {
+    let (_dir, keys) = new_store();
+    let request = to_fixture(KEYS_AND_PASSWORD, password());
+    let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
+    session.connected().await;
+    // "-iutf8" when it is off.
+    let mode = r#"case "$(stty -a)" in *" iutf8"*) echo ut''f8-on;; *) echo ut''f8-off;; esac"#;
+    session.run(mode, "utf8-o").await;
+    session
+        .run("echo rea''dy; cat | od -An -tx1", "ready")
+        .await;
+    session.handle.send("дом\x7f\r\x04".into());
+    session.output_with(" 0a").await;
+    let output = session.output();
+    assert!(output.contains("utf8-on"), "{output}");
+    assert!(output.contains(" d0 b4 d0 be 0a"), "{output}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
 async fn login_with_keyboard_interactive_password() {
     let (_dir, keys) = new_store();
     let request = to_fixture(KEYBOARD_INTERACTIVE, password());

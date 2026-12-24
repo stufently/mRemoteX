@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use russh::client::Msg;
-use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf};
+use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf, Pty};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio::task::{JoinSet, yield_now};
 use tokio::time::{Instant, timeout_at};
@@ -14,6 +14,9 @@ use crate::session::{PtySize, SessionEvent, SessionSink};
 use crate::transport::Deadline;
 
 const TERM: &str = "xterm-256color";
+/// The terminal is always UTF-8. Without this, Backspace in a program that has no line
+/// editor of its own (cat, read) takes one byte and not one letter.
+const TERMINAL_MODES: [(Pty, u32); 1] = [(Pty::IUTF8, 1)];
 /// The largest piece of output for one call of the sink.
 const MAX_OUTPUT: usize = 16 * 1024;
 /// How much output may come before the shell is confirmed. No honest server comes
@@ -114,7 +117,7 @@ async fn open(
     let mut exit = Exit::default();
     let (cols, rows) = commands.size.borrow_and_update().at_least_one();
     writer
-        .request_pty(true, TERM, cols, rows, 0, 0, &[])
+        .request_pty(true, TERM, cols, rows, 0, 0, &TERMINAL_MODES)
         .await
         .map_err(|error| SshError::protocol(&error))?;
     confirm(reader, "a terminal", &mut early, &mut exit).await?;
