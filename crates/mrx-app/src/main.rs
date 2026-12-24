@@ -1,6 +1,7 @@
 // Release builds must not open a console window next to the GUI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod fatal;
 mod strings;
 
 use gpui_kit::{component::label::Label, *};
@@ -19,6 +20,7 @@ impl Render for MainWindow {
 }
 
 fn main() {
+    fatal::install_panic_hook();
     // `Assets` bundles the icons that the components draw.
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
@@ -32,7 +34,15 @@ fn main() {
                 }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| MainWindow))
-                .detach_and_log_err(cx);
+            let window = gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| MainWindow));
+            cx.spawn(async move |_| {
+                if let Err(error) = window.await {
+                    // GPUI quits when the last window closes. There was none, so
+                    // without this exit an invisible process would keep running.
+                    fatal::show_error(&strings::window_open_failed(error));
+                    std::process::exit(1);
+                }
+            })
+            .detach();
         });
 }

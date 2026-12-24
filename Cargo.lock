@@ -4534,6 +4534,7 @@ name = "mrx-app"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
