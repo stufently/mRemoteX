@@ -32,6 +32,10 @@
   bar shows the memory in use. "Load test" fills the scrollback or floods a tab;
   "Copy report" copies the measurements, without addresses and user names.
 - 2026-12-24: Checklist for the prototype on a real Windows: `docs/prototype-gate.md`.
+- 2026-12-24: The report and the title of the window name the build. The report says
+  whether a flood was valid: `timeout` must have ended it after a minute.
+- 2026-12-24: CI prints the DLL imports of the exe and refuses any that Windows 10
+  does not have. cargo-deny also checks sources and security advisories.
 
 ### Fixed
 
@@ -42,3 +46,15 @@
 - 2026-12-24: A server can no longer hold the terminal for seconds by repeating a
   character (REP) millions of times, or fill the memory by repeating a combining
   mark. Output goes to the terminal in pieces of at most 16 KB.
+- 2026-12-24: The exe starts on a clean Windows: it no longer needs VCRUNTIME140.dll.
+- 2026-12-24: Two running copies of the program can no longer save different keys for
+  one host: saving takes a lock (`known_hosts.json.lock`) and fails after 5 seconds.
+- 2026-12-24: A paste is confirmed and encoded by the current mode of the terminal and
+  not by the one that was last drawn.
+- 2026-12-24: A server can no longer hold the terminal for seconds with a huge count of
+  tab stops to go back (CBT).
+- 2026-12-24: A release build no longer prints the message of a panic, only its
+  location. A panic outside the main thread does not freeze the window.
+- 2026-12-24: Separate messages for a key file that cannot be read and one that is not
+  a private key, and for an accepted host key that could not be saved.
+- 2026-12-24: If the font cannot be measured, the terminal keeps its size.
