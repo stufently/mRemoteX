@@ -43,6 +43,12 @@ enum Behavior {
     StatusWithoutClose(&'static [&'static str]),
     /// Login works. A signal ends the shell. The channel stays open.
     SignalWithoutClose,
+    /// Login works. The shell writes this and ends with status 7, or by a signal,
+    /// before it is confirmed. The channel stays open.
+    EndsEarly(&'static str, Option<u32>),
+    /// Login works. The shell reports status 7. The channel stays open, and
+    /// messages without output keep coming.
+    StatusThenNoise,
     /// Login works. The shell writes this many bytes before it is confirmed.
     WritesEarly(usize),
     /// Never answers a login request.
@@ -105,6 +111,8 @@ impl Handler for Server {
             | Behavior::StatusFirst(_)
             | Behavior::StatusWithoutClose(_)
             | Behavior::SignalWithoutClose
+            | Behavior::EndsEarly(..)
+            | Behavior::StatusThenNoise
             | Behavior::WritesEarly(_) => Ok(Auth::Accept),
             Behavior::Asks(_) | Behavior::Stalls => Ok(Auth::reject()),
         }
@@ -162,7 +170,25 @@ impl Handler for Server {
             session.data(channel, &b" late"[..])?;
             return session.close(channel);
         }
+        if let Behavior::EndsEarly(text, status) = self.behavior {
+            session.data(channel, text.as_bytes().to_vec())?;
+            match status {
+                Some(status) => session.exit_status_request(channel, status)?,
+                None => session.exit_signal_request(channel, Sig::KILL, false, "", "")?,
+            }
+            return session.channel_success(channel);
+        }
         session.channel_success(channel)?;
+        if let Behavior::StatusThenNoise = self.behavior {
+            session.exit_status_request(channel, 7)?;
+            let handle = session.handle();
+            tokio::spawn(async move {
+                while handle.xon_xoff_request(channel, true).await.is_ok() {
+                    sleep(Duration::from_millis(500)).await;
+                }
+            });
+            return Ok(());
+        }
         if let Behavior::StatusFirst(text) = self.behavior {
             session.exit_status_request(channel, 7)?;
             session.data(channel, text.as_bytes().to_vec())?;
@@ -450,6 +476,32 @@ async fn a_shell_that_has_ended_does_not_wait_for_close_forever() {
     let (event, ..) = log_in(Behavior::SignalWithoutClose).await;
     assert!(
         matches!(event, SessionEvent::Closed { exit_status: None }),
+        "{event:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_exit_before_the_shell_is_confirmed_is_kept() {
+    for status in [Some(7), None] {
+        let (event, _, output) = log_in(Behavior::EndsEarly("last words", status)).await;
+        match event {
+            SessionEvent::Closed { exit_status } => assert_eq!(exit_status, status),
+            event => panic!("{status:?}: {event:?}"),
+        }
+        assert_eq!(output, "last words");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_output_extends_the_wait_after_the_exit() {
+    let (event, ..) = log_in(Behavior::StatusThenNoise).await;
+    assert!(
+        matches!(
+            event,
+            SessionEvent::Closed {
+                exit_status: Some(7)
+            }
+        ),
         "{event:?}"
     );
 }

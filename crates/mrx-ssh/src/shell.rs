@@ -7,7 +7,7 @@ use russh::client::Msg;
 use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio::task::{JoinSet, yield_now};
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout_at};
 
 use crate::error::SshError;
 use crate::session::{PtySize, SessionEvent, SessionSink};
@@ -22,8 +22,8 @@ const MAX_OUTPUT: usize = 16 * 1024;
 const MAX_EARLY: usize = 64 * 1024;
 /// How many bytes of replies may wait for the server.
 const MAX_REPLIES: usize = 64 * 1024;
-/// How long the server may be silent after the exit of the shell. Output may still
-/// follow it, but some servers never close the channel.
+/// How long to wait for more output after the exit of the shell. Some servers never
+/// close the channel.
 const EXIT_SILENCE: Duration = Duration::from_secs(3);
 
 /// What the owner of the session wants to send.
@@ -32,8 +32,43 @@ pub(crate) struct Commands {
     pub(crate) size: watch::Receiver<PtySize>,
 }
 
-/// Runs a shell until the server closes the channel, or until it is silent after
-/// the exit of the shell. Gives the exit status.
+/// What the server has said about the end of the shell.
+#[derive(Default)]
+struct Exit {
+    status: Option<u32>,
+    /// When the shell ended or the last output after that came.
+    quiet_since: Option<Instant>,
+}
+
+impl Exit {
+    fn note(&mut self, message: &ChannelMsg) {
+        match message {
+            ChannelMsg::ExitStatus { exit_status } => self.status = Some(*exit_status),
+            ChannelMsg::ExitSignal { .. } => {}
+            _ => return,
+        }
+        self.quiet_since.get_or_insert_with(Instant::now);
+    }
+
+    fn output_came(&mut self) {
+        if let Some(since) = &mut self.quiet_since {
+            *since = Instant::now();
+        }
+    }
+
+    /// The next message, or nothing if the channel is gone or quiet for too long.
+    async fn next(&self, reader: &mut ChannelReadHalf) -> Option<ChannelMsg> {
+        match self.quiet_since {
+            Some(since) => timeout_at(since + EXIT_SILENCE, reader.wait())
+                .await
+                .unwrap_or(None),
+            None => reader.wait().await,
+        }
+    }
+}
+
+/// Runs a shell until the server closes the channel, or until no more output comes
+/// after the exit of the shell. Gives the exit status.
 /// Dropping the future stops the writing task too.
 pub(crate) async fn run(
     channel: Channel<Msg>,
@@ -42,7 +77,7 @@ pub(crate) async fn run(
     sink: &mut dyn SessionSink,
 ) -> Result<Option<u32>, SshError> {
     let (mut reader, writer) = channel.split();
-    let early = open(&mut reader, &writer, &mut commands).await?;
+    let (early, mut exit) = open(&mut reader, &writer, &mut commands).await?;
     deadline.clear();
     sink.on_event(SessionEvent::Connected);
 
@@ -51,68 +86,51 @@ pub(crate) async fn run(
     tasks.spawn(write(writer, commands, waiting));
 
     show(&early, sink, &replies).await;
-    let mut exit_status = None;
-    let mut ended = false;
-    loop {
-        let message = if ended {
-            timeout(EXIT_SILENCE, reader.wait()).await.unwrap_or(None)
-        } else {
-            reader.wait().await
-        };
-        let Some(message) = message else {
-            break;
-        };
+    exit.output_came();
+    while let Some(message) = exit.next(&mut reader).await {
         match message {
             ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
                 show(&data, sink, &replies).await;
+                exit.output_came();
             }
-            // Output may still follow both.
-            ChannelMsg::ExitStatus {
-                exit_status: status,
-            } => {
-                exit_status = Some(status);
-                ended = true;
-            }
-            ChannelMsg::ExitSignal { .. } => ended = true,
-            ChannelMsg::Close => {
-                ended = true;
-                break;
-            }
-            _ => {}
+            ChannelMsg::Close => return Ok(exit.status),
+            other => exit.note(&other),
         }
     }
-    if ended {
-        Ok(exit_status)
-    } else {
-        Err(SshError::ConnectionLost)
+    match exit.quiet_since {
+        Some(_) => Ok(exit.status),
+        None => Err(SshError::ConnectionLost),
     }
 }
 
-/// Asks for a PTY and a shell. Gives the output that came before the answer.
+/// Asks for a PTY and a shell. Gives what came before the answer: output, and the
+/// exit of a shell that ended at once.
 async fn open(
     reader: &mut ChannelReadHalf,
     writer: &ChannelWriteHalf<Msg>,
     commands: &mut Commands,
-) -> Result<Vec<u8>, SshError> {
+) -> Result<(Vec<u8>, Exit), SshError> {
     let mut early = Vec::new();
+    let mut exit = Exit::default();
     let (cols, rows) = commands.size.borrow_and_update().at_least_one();
     writer
         .request_pty(true, TERM, cols, rows, 0, 0, &[])
         .await
         .map_err(|error| SshError::protocol(&error))?;
-    confirm(reader, "a terminal", &mut early).await?;
+    confirm(reader, "a terminal", &mut early, &mut exit).await?;
     writer
         .request_shell(true)
         .await
         .map_err(|error| SshError::protocol(&error))?;
-    confirm(reader, "a shell", &mut early).await?;
-    Ok(early)
+    confirm(reader, "a shell", &mut early, &mut exit).await?;
+    Ok((early, exit))
 }
 
 async fn confirm(
     reader: &mut ChannelReadHalf,
     what: &str,
     early: &mut Vec<u8>,
+    exit: &mut Exit,
 ) -> Result<(), SshError> {
     loop {
         match reader.wait().await {
@@ -129,7 +147,7 @@ async fn confirm(
                 early.extend_from_slice(&data);
             }
             Some(ChannelMsg::Close) | None => return Err(SshError::ConnectionLost),
-            Some(_) => {}
+            Some(other) => exit.note(&other),
         }
     }
 }
