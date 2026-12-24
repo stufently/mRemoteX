@@ -269,6 +269,12 @@ async fn composed_text_is_sent_only_when_ready(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn paste_of_several_lines_asks_first(cx: &mut TestAppContext) {
+    for paste in ["ctrl-shift-v", "shift-insert"] {
+        pastes_and_asks_first(paste, cx).await;
+    }
+}
+
+async fn pastes_and_asks_first(paste: &str, cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let clipboard = |text: &str, cx: &mut TestAppContext| {
         cx.write_to_clipboard(ClipboardItem::new_string(text.into()));
@@ -280,12 +286,12 @@ async fn paste_of_several_lines_asks_first(cx: &mut TestAppContext) {
         })
     };
     clipboard("one line", cx);
-    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), "one line");
+    assert_eq!(fixture.press(&[paste], cx), "one line");
     assert!(!asks(cx));
 
     clipboard("rm a\nrm b\n", cx);
     for key in ["enter", "space", "escape"] {
-        assert_eq!(fixture.press(&["ctrl-shift-v"], cx), "");
+        assert_eq!(fixture.press(&[paste], cx), "");
         assert!(asks(cx), "{key}");
         assert_eq!(fixture.press(&[key], cx), "", "{key}");
         assert!(!asks(cx), "{key}");
@@ -294,11 +300,11 @@ async fn paste_of_several_lines_asks_first(cx: &mut TestAppContext) {
     }
 
     // "Cancel" has the focus, and "Paste" is the next button.
-    let keys = ["ctrl-shift-v", "tab", "space"];
+    let keys = [paste, "tab", "space"];
     assert_eq!(fixture.press(&keys, cx), "rm a\rrm b\r");
     assert!(!asks(cx));
 
-    fixture.press(&["ctrl-shift-v"], cx);
+    fixture.press(&[paste], cx);
     fixture.update(cx, |_, window, cx| window.render_frame(cx));
     fixture.update(cx, |_, window, cx| window.click("paste-confirm", cx));
     assert_eq!(fixture.remote.take(), "rm a\rrm b\r");
@@ -307,7 +313,7 @@ async fn paste_of_several_lines_asks_first(cx: &mut TestAppContext) {
     fixture.output("\x1b[?2004h");
     fixture.frame(cx);
     let pasted = "\x1b[200~rm a\rrm b\r\x1b[201~";
-    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), pasted);
+    assert_eq!(fixture.press(&[paste], cx), pasted);
     fixture.click(MouseButton::Right, cx);
     assert_eq!(fixture.remote.take(), pasted);
 }

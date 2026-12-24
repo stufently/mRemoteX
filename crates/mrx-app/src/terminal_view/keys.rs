@@ -24,7 +24,9 @@ pub(super) fn key_action(keystroke: &Keystroke, mode: InputMode) -> KeyAction {
         return KeyAction::Pass;
     }
     let key = us_key(&keystroke.key).unwrap_or(&keystroke.key);
-    if modifiers.control && modifiers.shift && !modifiers.alt && key == "v" {
+    // Ctrl+Shift+V and Shift+Insert.
+    let paste = if modifiers.control { "v" } else { "insert" };
+    if modifiers.shift && !modifiers.alt && key == paste {
         return KeyAction::Paste;
     }
     let press = KeyPress {
@@ -165,6 +167,21 @@ mod tests {
             assert!(matches!(action(CTRL_SHIFT, key, None), KeyAction::Paste));
         }
         assert_eq!(sent(CTRL, "v").as_deref(), Some(&b"\x16"[..]));
+    }
+
+    #[test]
+    fn only_shift_with_insert_pastes() {
+        let paste = action(Modifiers::shift(), "insert", None);
+        assert!(matches!(paste, KeyAction::Paste));
+        let alt_shift = Modifiers { shift: true, ..ALT };
+        for (modifiers, bytes) in [
+            (Modifiers::none(), "\x1b[2~"),
+            (CTRL, "\x1b[2;5~"),
+            (CTRL_SHIFT, "\x1b[2;6~"),
+            (alt_shift, "\x1b[2;4~"),
+        ] {
+            assert_eq!(sent(modifiers, "insert").as_deref(), Some(bytes.as_bytes()));
+        }
     }
 
     #[test]
