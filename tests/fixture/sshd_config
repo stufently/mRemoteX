@@ -6,4 +6,5 @@ LogLevel VERBOSE
 
 # All tests come from one address, and some of them fail to log in on purpose.
 PerSourcePenalties no
-MaxStartups 200
+# With one number sshd still drops 30% of the connections above 10.
+MaxStartups 200:100:200
