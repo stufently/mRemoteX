@@ -131,6 +131,21 @@ pub fn form_error(error: FormError) -> &'static str {
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const UNKNOWN_PROCESSOR: &str = "unknown processor";
+
+/// The system for the report, with the processors of the computer and of this program.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn windows(version: &str, computer: &str, program: &str) -> String {
+    let emulated = computer != program && computer != UNKNOWN_PROCESSOR;
+    let emulation = if emulated {
+        format!(" (emulates {program} for this program)")
+    } else {
+        String::new()
+    };
+    format!("Windows {version}, {computer}{emulation}")
+}
+
 /// As Windows counts: 1 MB is 1024 × 1024 bytes.
 pub fn mb(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / (1024. * 1024.))
@@ -263,6 +278,19 @@ mod tests {
         assert_eq!(build_name(Some("")), "local build");
         assert_eq!(build_name(None), "local build");
         assert_eq!(window_title(), format!("mRemoteX ({})", build()));
+    }
+
+    #[test]
+    fn the_system_line_shows_emulation() {
+        assert_eq!(windows("10.0.1", "x64", "x64"), "Windows 10.0.1, x64");
+        assert_eq!(
+            windows("10.0.1", "ARM64", "x64"),
+            "Windows 10.0.1, ARM64 (emulates x64 for this program)"
+        );
+        assert_eq!(
+            windows("10.0.1", UNKNOWN_PROCESSOR, "x64"),
+            "Windows 10.0.1, unknown processor"
+        );
     }
 
     #[test]

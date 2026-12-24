@@ -3,6 +3,9 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+#[cfg(windows)]
+use crate::strings;
+
 /// `%APPDATA%\mRemoteX\known_hosts.json`. `None` if the system does not say where
 /// programs keep their data.
 pub fn known_hosts_path() -> Option<PathBuf> {
@@ -40,7 +43,64 @@ pub fn os_version() -> String {
         return "Windows".to_owned();
     }
     let (major, minor) = (version.dwMajorVersion, version.dwMinorVersion);
-    format!("Windows {major}.{minor}.{}", version.dwBuildNumber)
+    // Windows can still name an older build to a single program. The registry has
+    // the real one.
+    let build = registry_build().unwrap_or_else(|| version.dwBuildNumber.to_string());
+    strings::windows(
+        &format!("{major}.{minor}.{build}"),
+        native_machine(),
+        PROGRAM,
+    )
+}
+
+#[cfg(windows)]
+const PROGRAM: &str = if cfg!(target_arch = "aarch64") {
+    "ARM64"
+} else {
+    "x64"
+};
+
+#[cfg(windows)]
+fn registry_build() -> Option<String> {
+    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+    use windows_sys::w;
+
+    let mut text = [0_u16; 16];
+    let mut size = size_of_val(&text) as u32;
+    // SAFETY: both names end with a zero, and `size` is the size of `text` in bytes.
+    let error = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
+            w!("CurrentBuildNumber"),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            text.as_mut_ptr().cast(),
+            &raw mut size,
+        )
+    };
+    let text = String::from_utf16_lossy(&text);
+    let build = text.trim_end_matches('\0');
+    (error == 0 && build.parse::<u32>().is_ok()).then(|| build.to_owned())
+}
+
+/// The processor of the computer. An x64 program also runs on ARM64, in emulation.
+#[cfg(windows)]
+fn native_machine() -> &'static str {
+    use windows_sys::Win32::System::SystemInformation::{
+        IMAGE_FILE_MACHINE_AMD64, IMAGE_FILE_MACHINE_ARM64,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, IsWow64Process2};
+
+    let (mut process, mut native) = (0, 0);
+    // SAFETY: both pointers are valid.
+    let done =
+        unsafe { IsWow64Process2(GetCurrentProcess(), &raw mut process, &raw mut native) } != 0;
+    match native {
+        IMAGE_FILE_MACHINE_AMD64 if done => "x64",
+        IMAGE_FILE_MACHINE_ARM64 if done => "ARM64",
+        _ => strings::UNKNOWN_PROCESSOR,
+    }
 }
 
 #[cfg(not(windows))]
@@ -57,8 +117,12 @@ mod tests {
         let path = known_hosts_path().unwrap();
         assert!(path.is_absolute(), "{path:?}");
         assert!(path.ends_with("mRemoteX/known_hosts.json"), "{path:?}");
+        let system = os_version();
+        // To see with --nocapture what CI runs on.
+        println!("{system}");
         if cfg!(windows) {
-            assert!(os_version().starts_with("Windows 10.0."));
+            assert!(system.starts_with("Windows 10.0."), "{system}");
+            assert!(!system.contains("unknown"), "{system}");
         }
     }
 }
