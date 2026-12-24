@@ -55,11 +55,62 @@ pub fn memory_usage() -> io::Result<MemoryUsage> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
+    use mrx_term::{GridSize, TerminalModel};
+
     use super::*;
 
+    const MB: u64 = 1024 * 1024;
+
+    /// That nothing unused stays allocated is a test of `mrx-term`. This one shows that
+    /// Windows gets it back. As in the application, a few threads fill all terminals at
+    /// the same time, and another one resizes them.
+    fn wider_full_terminals_give_the_memory_back() {
+        let private = || memory_usage().unwrap().private_bytes / MB;
+        let empty = private();
+        let models =
+            [(); 10].map(|()| Mutex::new(TerminalModel::new(GridSize::new(120, 34), 10_000)));
+        let line = format!("{}\r\n", "7".repeat(119));
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    for _ in 0..2600 {
+                        for model in &models {
+                            model.lock().unwrap().feed(line.as_bytes());
+                        }
+                    }
+                });
+            }
+        });
+        let full = private();
+        let mut wider = Vec::new();
+        for model in &models {
+            let mut model = model.lock().unwrap();
+            model.resize(GridSize::new(121, 34));
+            let highest = private();
+            model.free_unused();
+            wider.push((highest, private()));
+        }
+        // To see with --nocapture.
+        println!("MB: {empty} empty, {full} full, {wider:?} wider");
+        // Without freeing it is almost 300 MB more. Other tests run at the same time.
+        // The allocator of Linux keeps free memory below memory in use.
+        let (_, wider) = wider[wider.len() - 1];
+        assert!(
+            wider < full + 100 || cfg!(not(windows)),
+            "{full} MB, then {wider} MB"
+        );
+    }
+
+    /// One test for both: they must not see the memory of each other.
     #[test]
+    fn memory_is_measured_and_given_back() {
+        memory_usage_is_not_zero();
+        wider_full_terminals_give_the_memory_back();
+    }
+
     fn memory_usage_is_not_zero() {
-        const MB: u64 = 1024 * 1024;
         let before = memory_usage().unwrap();
         assert!(before.private_bytes > 0, "{before:?}");
         assert!(before.working_set > 0, "{before:?}");

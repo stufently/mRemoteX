@@ -95,6 +95,19 @@ pub fn grid_size(width: f32, height: f32, cell_w: f32, cell_h: f32) -> GridSize 
     GridSize::new(count(width, cell_w), count(height, cell_h))
 }
 
+/// `None` if the font could not be measured.
+fn fitting_grid(area: Size<Pixels>, cell: Size<Pixels>) -> Option<GridSize> {
+    let (width, height) = (f32::from(cell.width), f32::from(cell.height));
+    let good = |side: f32| side.is_normal() && side > 0.;
+    (good(width) && good(height))
+        .then(|| grid_size(area.width.into(), area.height.into(), width, height))
+}
+
+/// The grid that a terminal in this area is going to have.
+pub fn future_grid(area: Size<Pixels>, window: &Window) -> Option<GridSize> {
+    fitting_grid(area, Metrics::of(window).cell)
+}
+
 /// The part of `SessionHandle` that the view needs.
 trait Remote {
     fn send(&self, bytes: Vec<u8>);
@@ -200,6 +213,14 @@ impl TerminalView {
         self.refresh();
     }
 
+    /// Takes over the size that stays for now, and frees what resizing has left in
+    /// memory. `false` means that there was nothing to do.
+    pub fn settle(&mut self, size: GridSize) -> bool {
+        let resized = size != self.size;
+        self.resize(size);
+        self.shared.model.lock().free_unused() || resized
+    }
+
     /// Takes a new copy of the model.
     fn refresh(&mut self) {
         // Before the copy: output that comes later sets the flag again.
@@ -241,11 +262,7 @@ impl TerminalView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Metrics {
-        let mut metrics = Metrics::new(
-            paint::font_family(window.text_system()),
-            window.text_system(),
-            window.scale_factor(),
-        );
+        let mut metrics = Metrics::of(window);
         metrics.cell = self.fit(bounds.size, metrics.cell, cx);
         self.poll(window, cx);
         metrics
@@ -260,13 +277,8 @@ impl TerminalView {
         cell: Size<Pixels>,
         cx: &mut Context<Self>,
     ) -> Size<Pixels> {
-        let (width, height) = (f32::from(cell.width), f32::from(cell.height));
-        if [width, height]
-            .iter()
-            .all(|side| side.is_normal() && *side > 0.)
-        {
+        if let Some(size) = fitting_grid(area, cell) {
             self.cell = cell;
-            let size = grid_size(area.width.into(), area.height.into(), width, height);
             if size != self.size {
                 self.resize(size);
                 cx.emit(GridChanged(size));

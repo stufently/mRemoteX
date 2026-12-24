@@ -61,7 +61,7 @@ impl MainWindow {
 
     pub(super) fn copy_report(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The report must not catch the hidden terminals before they follow.
-        self.resize_tabs(cx);
+        self.settle_tabs(cx);
         self.memory = memory_usage();
         let report = self.report(window.scale_factor()).to_string();
         cx.write_to_clipboard(ClipboardItem::new_string(report));

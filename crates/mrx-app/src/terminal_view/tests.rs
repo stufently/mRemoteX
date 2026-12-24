@@ -366,6 +366,17 @@ async fn new_size_is_sent_only_when_the_grid_changes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn a_settled_terminal_keeps_no_unused_memory(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let mut settle = |size| fixture.view.update(cx, |view, _| view.settle(size));
+    let wider = GridSize::new(131, 41);
+    assert!(settle(wider));
+    assert_eq!(fixture.shared.model.lock().size(), wider);
+    assert!(!fixture.shared.model.lock().free_unused(), "free already");
+    assert!(!settle(wider), "nothing to do");
+}
+
+#[gpui_kit::test]
 async fn a_font_without_a_size_keeps_the_grid(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let area = size(px(800.), px(600.));

@@ -138,6 +138,55 @@ impl Fixture {
         }
     }
 
+    /// Lets the hidden terminals follow, one after the other.
+    fn settle(&self, cx: &mut TestAppContext) {
+        self.frame(cx);
+        cx.executor().advance_clock(RESIZE_DELAY * 2);
+        cx.run_until_parked();
+        for _ in 0..self.main.read_with(cx, |main, _| main.tabs.len()) {
+            cx.executor().advance_clock(RESIZE_PAUSE * 2);
+            cx.run_until_parked();
+        }
+    }
+
+    /// The sizes of all terminals, without repeated ones.
+    fn sizes(&self, cx: &TestAppContext) -> Vec<GridSize> {
+        self.main.read_with(cx, |main, _| {
+            let mut sizes: Vec<_> = main.tabs.iter().map(|tab| tab.measure().1).collect();
+            sizes.dedup();
+            sizes
+        })
+    }
+
+    fn grid(&self, cx: &TestAppContext) -> GridSize {
+        self.main.read_with(cx, |main, _| main.grid)
+    }
+
+    /// Where the tab is, from the left edge of the bar, and whether all of it can be
+    /// seen.
+    fn place(&self, index: usize, cx: &TestAppContext) -> (f32, bool) {
+        self.main.read_with(cx, |main, _| {
+            let bar = main.tab_scroll.bounds();
+            let tab = main.tab_scroll.bounds_for_item(index).unwrap();
+            let left = tab.left() + main.tab_scroll.offset().x - bar.left();
+            let right = left + tab.size.width;
+            let seen = left >= px(-0.5) && right <= bar.size.width + px(0.5);
+            (left.into(), seen)
+        })
+    }
+
+    /// Another title for every tab, as after the login.
+    fn set_titles(&self, title: &str, cx: &mut TestAppContext) {
+        self.update(cx, |main, _, cx| {
+            for tab in main.tabs.iter_mut() {
+                tab.title = title.to_owned().into();
+            }
+            cx.notify();
+        });
+        self.frame(cx);
+        self.frame(cx);
+    }
+
     /// As if the servers had started a shell for every tab.
     fn say_connected(&self, cx: &mut TestAppContext) {
         self.update(cx, |main, _, _| {
@@ -439,16 +488,10 @@ async fn hidden_tabs_follow_the_size_and_closed_tabs_end(cx: &mut TestAppContext
     let connections: Vec<_> = (0..10).map(|_| server.accept().unwrap().0).collect();
 
     let sizes = |cx: &mut TestAppContext| {
-        fixture.frame(cx);
-        cx.executor().advance_clock(RESIZE_DELAY * 2);
-        cx.run_until_parked();
-        fixture.main.read_with(cx, |main, _| {
-            let mut sizes: Vec<_> = main.tabs.iter().map(|tab| tab.measure().1).collect();
-            assert_eq!(sizes.len(), 10);
-            sizes.dedup();
-            assert_eq!(sizes, [main.grid]);
-            main.grid
-        })
+        fixture.settle(cx);
+        let grid = fixture.grid(cx);
+        assert_eq!(fixture.sizes(cx), [grid]);
+        grid
     };
     let wide = sizes(cx);
     assert_ne!(wide, FIRST_GRID);
@@ -472,6 +515,162 @@ async fn hidden_tabs_follow_the_size_and_closed_tabs_end(cx: &mut TestAppContext
         assert_eq!(main.tabs.active(), None);
     });
     connections.into_iter().for_each(wait_for_end);
+}
+
+#[gpui_kit::test]
+async fn the_first_terminals_have_the_size_of_the_window(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    let mut grids = Vec::new();
+    for (width, height) in [(1200., 800.), (990., 800.), (700., 500.)] {
+        cx.simulate_window_resize(fixture.window, size(px(width), px(height)));
+        fixture.frame(cx);
+        let grid = fixture.grid(cx);
+        grids.push(grid);
+
+        // A message must not take room from the terminal: it goes on connecting.
+        fixture.click("connect", cx);
+        fixture.frame(cx);
+        assert!(fixture.main.read_with(cx, |main, _| main.problem.is_some()));
+        assert_eq!(fixture.grid(cx), grid);
+
+        fixture.fill_form(port, cx);
+        fixture.click("connect-many", cx);
+        assert_eq!(fixture.sizes(cx), [grid]);
+        fixture.settle(cx);
+        assert_eq!(fixture.sizes(cx), [grid], "{width} x {height}");
+        let resized = fixture
+            .main
+            .read_with(cx, |main, _| main.resizing.is_some());
+        assert!(!resized, "no terminal had another size at any time");
+
+        fixture.update(cx, |main, window, cx| {
+            while main.tabs.len() > 0 {
+                main.close_tab(0, window, cx);
+            }
+        });
+        fixture.frame(cx);
+        assert_eq!(fixture.grid(cx), grid, "without tabs again");
+        for id in ["host", "port", "user"] {
+            fixture.click(id, cx);
+            fixture.press("ctrl-a", cx);
+            fixture.press("backspace", cx);
+        }
+    }
+    assert!(!grids.contains(&FIRST_GRID), "{grids:?}");
+    grids.dedup();
+    assert_eq!(grids.len(), 3);
+}
+
+#[gpui_kit::test]
+async fn every_terminal_settles_after_a_resize(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect-many", cx);
+    fixture.settle(cx);
+    cx.simulate_window_resize(fixture.window, size(px(900.), px(800.)));
+    fixture.settle(cx);
+    let left = fixture.update(cx, |main, _, cx| main.settle_one_tab(cx));
+    assert!(!left);
+}
+
+#[gpui_kit::test]
+async fn the_active_tab_is_in_view(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let (_server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect-many", cx);
+    fixture.frame(cx);
+    fixture.frame(cx);
+    assert!(fixture.place(9, cx).1, "after connecting");
+    // Longer titles come from the servers a little later.
+    fixture.set_titles("admin@a-server-with-a-long-name", cx);
+    assert!(fixture.place(9, cx).1, "after the login");
+    assert!(!fixture.place(0, cx).1, "the tabs do not fit");
+
+    let steps = [
+        ("ctrl-tab", 0),
+        ("ctrl-shift-tab", 9),
+        ("ctrl-shift-tab", 8),
+    ];
+    for (key, index) in steps {
+        fixture.press(key, cx);
+        fixture.frame(cx);
+        assert!(fixture.place(index, cx).1, "{key}");
+    }
+
+    // A tab that sticks out on the left.
+    let clipped = (0..8).rev().find(|index| !fixture.place(*index, cx).1);
+    let clipped = clipped.unwrap();
+    let position = fixture.main.read_with(cx, |main, _| {
+        let tab = main.tab_scroll.bounds_for_item(clipped).unwrap();
+        let bar = main.tab_scroll.bounds();
+        let left = (tab.left() + main.tab_scroll.offset().x).max(bar.left());
+        let right = tab.right() + main.tab_scroll.offset().x;
+        assert!(right > left + px(4.), "a part of it can be clicked");
+        gpui_kit::point(left + px(2.), tab.center().y)
+    });
+    let mut visual = gpui_kit::VisualTestContext::from_window(fixture.window, cx);
+    visual.simulate_click(position, gpui_kit::Modifiers::none());
+    for _ in 0..3 {
+        fixture.frame(cx);
+    }
+    let active = fixture.main.read_with(cx, |main, _| main.tabs.active());
+    assert_eq!(active, Some(clipped));
+    assert!(fixture.place(clipped, cx).1, "after a click");
+
+    // The user looks at the other end of the bar and closes a tab there.
+    fixture.update(cx, |main, window, cx| {
+        while main.tabs.active() != Some(0) {
+            main.next_tab(&NextTab, window, cx);
+        }
+    });
+    fixture.frame(cx);
+    fixture.main.read_with(cx, |main, _| {
+        let end = -main.tab_scroll.max_offset().x;
+        main.tab_scroll.set_offset(gpui_kit::point(end, px(0.)));
+    });
+    fixture.frame(cx);
+    assert!(!fixture.place(0, cx).1);
+    fixture.update(cx, |main, window, cx| main.close_tab(9, window, cx));
+    fixture.frame(cx);
+    assert!(fixture.place(0, cx).1, "after closing a tab");
+}
+
+#[gpui_kit::test]
+async fn the_tab_bar_stays_where_the_user_scrolls_it(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    // The tabs do not fit with short titles either.
+    cx.simulate_window_resize(fixture.window, size(px(700.), px(500.)));
+    let (_server, port) = silent_server();
+    fixture.fill_form(port, cx);
+    fixture.click("connect-many", cx);
+    fixture.set_titles("admin@a-server-with-a-long-name", cx);
+    assert!(fixture.place(9, cx).1);
+
+    let bar = fixture
+        .main
+        .read_with(cx, |main, _| main.tab_scroll.bounds());
+    let mut visual = gpui_kit::VisualTestContext::from_window(fixture.window, cx);
+    visual.simulate_event(gpui_kit::ScrollEvent {
+        position: bar.center(),
+        delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(5000.), px(0.))),
+        ..Default::default()
+    });
+    fixture.frame(cx);
+    let (place, seen) = fixture.place(9, cx);
+    assert!(!seen, "{place}");
+
+    // The titles of the hosts come back with the tick.
+    cx.executor().advance_clock(TICK * 2);
+    cx.run_until_parked();
+    fixture.set_titles("admin@a-server-with-a-long-name", cx);
+    fixture.say_connected(cx);
+    fixture.frame(cx);
+    assert!(!fixture.place(9, cx).1);
+    assert_eq!(fixture.place(0, cx).0, 0., "at the start of the bar");
 }
 
 #[gpui_kit::test]
@@ -511,9 +710,7 @@ async fn the_report_does_not_catch_old_sizes_of_hidden_tabs(cx: &mut TestAppCont
     fixture.fill_form(port, cx);
     fixture.click("connect-many", cx);
     fixture.say_connected(cx);
-    fixture.frame(cx);
-    cx.executor().advance_clock(RESIZE_DELAY * 2);
-    cx.run_until_parked();
+    fixture.settle(cx);
 
     cx.simulate_window_resize(fixture.window, size(px(700.), px(500.)));
     fixture.frame(cx);

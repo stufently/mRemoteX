@@ -5,15 +5,20 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Hsla, SharedString, Window, div, px};
+use gpui_kit::{AnyElement, Context, Div, Hsla, Rems, SharedString, Window, canvas, div, px, rems};
 
 use super::MainWindow;
 use super::known_keys::KnownKeys;
 use crate::session_tab::{SessionTab, TabState};
-use crate::strings;
+use crate::{strings, terminal_view};
+
+/// The height of a `TabBar` of the usual size and look.
+const TAB_BAR_HEIGHT: Rems = rems(2.);
 
 impl Render for MainWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.hold_active_tab();
+        let has_tabs = self.tabs.active().is_some();
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         v_flex()
@@ -28,12 +33,12 @@ impl Render for MainWindow {
                     .gap_2()
                     .child(self.form.clone())
                     .child(self.load_test_row(cx))
-                    .children(self.problems(cx)),
+                    .when(has_tabs, |this| this.children(self.problems(cx))),
             )
             .children(self.tabs.active().map(|active| self.tab_bar(active, cx)))
             .child(match self.tabs.active_tab() {
                 Some(tab) => session(tab, cx),
-                None => start_hint(self.hint(), cx),
+                None => self.start(cx).into_any_element(),
             })
             .child(self.status_bar(cx))
     }
@@ -84,6 +89,50 @@ impl MainWindow {
             )
     }
 
+    /// The window without tabs. The terminal area is there already, only invisible: the
+    /// first session needs its size. The messages lie above it, so that they do not
+    /// change this size when they go.
+    fn start(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let main = cx.entity();
+        let area = canvas(
+            move |bounds, window, cx| {
+                if let Some(grid) = terminal_view::future_grid(bounds.size, window) {
+                    cx.defer(move |cx| {
+                        main.update(cx, |main, cx| main.future_grid_changed(grid, cx));
+                    });
+                }
+            },
+            |_, _, _, _| {},
+        );
+        let hint = div()
+            .flex_1()
+            .p_4()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(cx.theme().muted_foreground)
+            .child(div().max_w_full().text_center().child(self.hint()));
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                v_flex()
+                    .size_full()
+                    .invisible()
+                    .child(div().flex_shrink_0().h(TAB_BAR_HEIGHT))
+                    .child(state_line(cx.theme().foreground).child(strings::CONNECTING))
+                    .child(div().flex_1().min_h_0().child(area.size_full())),
+            )
+            .child(
+                v_flex()
+                    .absolute()
+                    .inset_0()
+                    .child(v_flex().px_2().gap_2().children(self.problems(cx)))
+                    .child(hint),
+            )
+    }
+
     /// What to do first, or why it is not possible yet.
     pub(super) fn hint(&self) -> SharedString {
         match self.keys {
@@ -130,6 +179,7 @@ impl MainWindow {
             .selected_index(active)
             .max_width(px(220.))
             .menu(true)
+            .track_scroll(&self.tab_scroll)
             .children(tabs)
             .on_click(cx.listener(|main, index: &usize, window, cx| {
                 main.select_tab(*index, window, cx);
@@ -168,13 +218,7 @@ fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
         TabState::Ended(reason) => reason.clone(),
     };
     let color = state_color(tab, cx);
-    let line = h_flex()
-        .flex_shrink_0()
-        .gap_2()
-        .px_2()
-        .py_1()
-        .text_sm()
-        .child(dot(color))
+    let line = state_line(color)
         .child(
             div()
                 .flex_shrink_0()
@@ -197,16 +241,15 @@ fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
         .into_any_element()
 }
 
-fn start_hint(text: SharedString, cx: &Context<MainWindow>) -> AnyElement {
-    div()
-        .flex_1()
-        .p_4()
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_color(cx.theme().muted_foreground)
-        .child(div().max_w_full().text_center().child(text))
-        .into_any_element()
+/// The line over a terminal, still without its texts.
+fn state_line(color: Hsla) -> Div {
+    h_flex()
+        .flex_shrink_0()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .text_sm()
+        .child(dot(color))
 }
 
 fn state_color(tab: &SessionTab, cx: &Context<MainWindow>) -> Hsla {

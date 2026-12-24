@@ -13,7 +13,8 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, Focusable as _, KeyBinding, SharedString, Task, Window, actions,
+    App, Context, Entity, Focusable as _, KeyBinding, ScrollHandle, SharedString, Task, Window,
+    actions, px,
 };
 use mrx_ssh::{ConnectRequest, HostKeyStore, PtySize, SessionEvent};
 use mrx_term::GridSize;
@@ -29,7 +30,7 @@ use crate::tabs::TabList;
 use crate::terminal_view::GridChanged;
 use known_keys::KnownKeys;
 
-/// The size of the first terminal until the window is laid out.
+/// The size of a terminal before the window is laid out for the first time.
 const FIRST_GRID: GridSize = GridSize {
     cols: 120,
     rows: 30,
@@ -37,6 +38,8 @@ const FIRST_GRID: GridSize = GridSize {
 /// How long the size must stay the same before the hidden terminals follow. Each
 /// of them has to wrap its whole scrollback again.
 const RESIZE_DELAY: Duration = Duration::from_millis(150);
+/// Lets the window answer between two terminals.
+const RESIZE_PAUSE: Duration = Duration::from_millis(1);
 const TICK: Duration = Duration::from_secs(1);
 /// How often to look whether a session still waits for the answer to a question.
 const QUESTION_TICK: Duration = Duration::from_millis(200);
@@ -64,7 +67,9 @@ pub struct MainWindow {
     problem: Option<SharedString>,
     tabs: TabList<SessionTab>,
     last_tab: u64,
-    /// The size of the visible terminal, and soon of all others.
+    tab_scroll: ScrollHandle,
+    /// The size of the visible terminal, and soon of all others. Without tabs, the
+    /// size that the first one is going to have.
     grid: GridSize,
     memory: std::io::Result<MemoryUsage>,
     flood: Option<Flood>,
@@ -139,6 +144,7 @@ impl MainWindow {
             problem: None,
             tabs: TabList::default(),
             last_tab: 0,
+            tab_scroll: ScrollHandle::new(),
             grid: FIRST_GRID,
             memory: memory_usage(),
             flood: None,
@@ -174,6 +180,7 @@ impl MainWindow {
         self.form
             .update(cx, |form, cx| form.clear_secret(window, cx));
         self.show_active(window, cx);
+        self.scroll_to_active_tab();
     }
 
     fn open_tab(
@@ -245,8 +252,11 @@ impl MainWindow {
             flood.tab_ended(tab.id, Instant::now());
         }
         self.show_active(window, cx);
+        self.scroll_to_active_tab();
     }
 
+    /// After a click on the tab. The bar itself brings that tab into view, together
+    /// with a part of the next one.
     fn select_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.activate(index);
         self.show_active(window, cx);
@@ -255,11 +265,36 @@ impl MainWindow {
     fn next_tab(&mut self, _: &NextTab, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.next();
         self.show_active(window, cx);
+        self.scroll_to_active_tab();
     }
 
     fn previous_tab(&mut self, _: &PreviousTab, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.prev();
         self.show_active(window, cx);
+        self.scroll_to_active_tab();
+    }
+
+    /// The bar does this in its next layout.
+    fn scroll_to_active_tab(&self) {
+        if let Some(active) = self.tabs.active() {
+            self.tab_scroll.scroll_to_item(active);
+        }
+    }
+
+    /// Titles from the servers and the size of the window move the tabs. The active
+    /// one stays in view, unless the user has scrolled it away.
+    fn hold_active_tab(&self) {
+        let bar = self.tab_scroll.bounds();
+        let active = self.tabs.active();
+        let tab = active.and_then(|active| self.tab_scroll.bounds_for_item(active));
+        let Some(tab) = tab else {
+            return;
+        };
+        let left = tab.left() + self.tab_scroll.offset().x;
+        let right = left + tab.size.width;
+        if left >= bar.left() - px(0.5) && right <= bar.right() + px(0.5) {
+            self.scroll_to_active_tab();
+        }
     }
 
     /// Only the active terminal draws. It gets the keyboard, or the form does.
@@ -281,16 +316,32 @@ impl MainWindow {
         self.grid = grid;
         self.resizing = Some(cx.spawn(async move |main, cx| {
             cx.background_executor().timer(RESIZE_DELAY).await;
-            let _ = main.update(cx, |main, cx| main.resize_tabs(cx));
+            while let Ok(true) = main.update(cx, |main, cx| main.settle_one_tab(cx)) {
+                cx.background_executor().timer(RESIZE_PAUSE).await;
+            }
         }));
         cx.notify();
     }
 
-    fn resize_tabs(&mut self, cx: &mut Context<Self>) {
-        self.resizing = None;
-        for tab in self.tabs.iter() {
-            tab.view.update(cx, |view, _| view.resize(self.grid));
+    /// The window has another size and no tabs.
+    fn future_grid_changed(&mut self, grid: GridSize, cx: &mut Context<Self>) {
+        if self.tabs.len() == 0 && self.grid != grid {
+            self.grid = grid;
+            cx.notify();
         }
+    }
+
+    /// Brings one terminal to the size of the visible one. `false` if there is none
+    /// left to do.
+    fn settle_one_tab(&mut self, cx: &mut Context<Self>) -> bool {
+        let grid = self.grid;
+        self.tabs
+            .iter()
+            .any(|tab| tab.view.update(cx, |view, _| view.settle(grid)))
+    }
+
+    fn settle_tabs(&mut self, cx: &mut Context<Self>) {
+        while self.settle_one_tab(cx) {}
     }
 
     fn tick(&mut self, cx: &mut Context<Self>) {
