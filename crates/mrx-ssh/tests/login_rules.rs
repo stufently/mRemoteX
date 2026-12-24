@@ -26,6 +26,8 @@ enum Behavior {
     HangsUp,
     /// Login works. The shell writes this and the connection breaks.
     Drops(&'static str),
+    /// Login works. The shell reports status 7, writes this and ends.
+    StatusFirst(&'static str),
 }
 
 #[derive(Clone)]
@@ -79,7 +81,7 @@ impl Handler for Server {
                 proceed_with_methods: Some(MethodSet::from(&[MethodKind::KeyboardInteractive][..])),
                 partial_success: true,
             }),
-            Behavior::Drops(_) => Ok(Auth::Accept),
+            Behavior::Drops(_) | Behavior::StatusFirst(_) => Ok(Auth::Accept),
             Behavior::Asks(_) => Ok(Auth::reject()),
         }
     }
@@ -131,6 +133,11 @@ impl Handler for Server {
             session.data(channel, text.as_bytes().to_vec())?;
         }
         session.channel_success(channel)?;
+        if let Behavior::StatusFirst(text) = self.behavior {
+            session.exit_status_request(channel, 7)?;
+            session.data(channel, text.as_bytes().to_vec())?;
+            return session.close(channel);
+        }
         session.disconnect(russh::Disconnect::ByApplication, "", "")
     }
 }
@@ -219,6 +226,21 @@ async fn output_before_a_broken_connection_is_kept() {
     let (event, _, output) = log_in(Behavior::Drops("last words")).await;
     assert!(
         matches!(event, SessionEvent::Failed(SshError::ConnectionLost)),
+        "{event:?}"
+    );
+    assert_eq!(output, "last words");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn output_after_the_exit_status_is_kept() {
+    let (event, _, output) = log_in(Behavior::StatusFirst("last words")).await;
+    assert!(
+        matches!(
+            event,
+            SessionEvent::Closed {
+                exit_status: Some(7)
+            }
+        ),
         "{event:?}"
     );
     assert_eq!(output, "last words");

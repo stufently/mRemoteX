@@ -13,7 +13,7 @@ use mrx_ssh::{
 };
 use russh::keys::PublicKey;
 use secrecy::SecretString;
-use tokio::io::{AsyncReadExt, copy_bidirectional};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::oneshot;
 use tokio::time::{sleep, timeout};
@@ -330,18 +330,22 @@ async fn close_cancels_every_phase() {
         .expect("the question is withdrawn");
     relay.log(KEYS_AND_PASSWORD).await.wait_for_end().await;
 
-    let mute = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = mute.local_addr().unwrap().port();
-    let handshake = request("127.0.0.1", port, password());
-    let session = TestSession::start(handshake, keys, Arc::new(TrustAll));
-    let (mut server_side, _) = mute.accept().await.unwrap();
-    sleep(pause).await;
-    assert_close_is_quick(session, "handshake").await;
-    let mut greeting = Vec::new();
-    match timeout(pause, server_side.read_to_end(&mut greeting)).await {
-        Ok(Ok(_)) => {}
-        Ok(Err(error)) if error.kind() == ErrorKind::ConnectionReset => {}
-        other => panic!("the connection stays open: {other:?}"),
+    // russh continues in a task of its own once it knows the server's version.
+    for (version, phase) in [("", "greeting"), ("SSH-2.0-mute\r\n", "key exchange")] {
+        let mute = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = mute.local_addr().unwrap().port();
+        let handshake = request("127.0.0.1", port, password());
+        let session = TestSession::start(handshake, keys.clone(), Arc::new(TrustAll));
+        let (mut server_side, _) = mute.accept().await.unwrap();
+        server_side.write_all(version.as_bytes()).await.unwrap();
+        sleep(pause).await;
+        assert_close_is_quick(session, phase).await;
+        let mut sent = Vec::new();
+        match timeout(pause, server_side.read_to_end(&mut sent)).await {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) if error.kind() == ErrorKind::ConnectionReset => {}
+            other => panic!("{phase}: the connection stays open: {other:?}"),
+        }
     }
 }
 
