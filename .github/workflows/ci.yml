@@ -159,7 +159,7 @@ jobs:
           fi
           check_tag() {
             local commit
-            commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq .sha)"
+            commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)"
             [[ "$commit" == "$GITHUB_SHA" ]] || fail "The tag $TAG was moved to another commit."
           }
           check_tag
