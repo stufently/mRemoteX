@@ -13,8 +13,8 @@ use mrx_core::{
     SecretSource,
 };
 use mrx_store::{
-    Content, DataKey, KeyProtector, KeySlot, Opened, Part, Problem, ProtectError, Recovery, Store,
-    Warning, seal,
+    Content, DataKey, Kdf, KeyProtector, KeySlot, Opened, Part, Problem, ProtectError, Recovery,
+    Store, Warning, seal,
 };
 use secrecy::{ExposeSecret, SecretString};
 use zeroize::Zeroizing;
@@ -177,7 +177,12 @@ pub fn example() -> (Document, NodeId) {
 
 /// A sign of a vault that nobody can open.
 pub fn vault() -> Vec<u8> {
-    let slot = KeySlot::Dpapi { blob: vec![1; 40] };
+    let slot = KeySlot::Argon2id {
+        kdf: Kdf::MIN,
+        salt: [1; 16],
+        nonce: [1; 12],
+        wrapped: [1; 48],
+    };
     let key = DataKey::random().unwrap();
     seal(Content::Vault, &slot, &key, b"{}").unwrap()
 }

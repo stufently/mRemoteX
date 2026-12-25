@@ -13,7 +13,7 @@ use crate::files::DataFile;
 use crate::leftovers::OpenFiles;
 use crate::store::{
     Folder, Loaded, LockedStore, OpenError, Opened, Problem, Recovery, SecretsKey, Seen, Store,
-    Warning, clean_up, load_vault, missing_secrets, open_folder, vault_has_copy,
+    Warning, clean_up, load_vault, missing_secrets, open_locked, vault_has_copy,
 };
 
 /// `vault.mrx` is damaged or missing. The open files are no way out: they can be old.
@@ -88,7 +88,7 @@ impl LockedStore {
 
     /// Puts the previous copy in the place of the vault, which stays as
     /// `vault.mrx.damaged-<time>`. If the files have changed since the damage was found, this
-    /// changes nothing by itself and opens the folder again.
+    /// changes nothing by itself and looks at the folder again. The result is always `Locked`.
     pub fn use_previous_copy(self: Box<Self>) -> Result<Opened, OpenError> {
         let Self {
             folder,
@@ -99,7 +99,7 @@ impl LockedStore {
             Some((problem, seen)) => {
                 Box::new(Recovery::new(folder, problem, seen, warnings)).use_previous_copy()
             }
-            None => open_folder(folder, warnings),
+            None => open_locked(folder, warnings),
         }
     }
 

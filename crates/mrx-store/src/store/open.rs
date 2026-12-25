@@ -46,12 +46,31 @@ pub fn open_on(disk: Box<dyn Disk>, protector: Arc<dyn KeyProtector>) -> Result<
 }
 
 /// Reads everything first. If something is wrong, the folder stays as it is.
-pub(crate) fn open_folder(
+pub(super) fn open_folder(folder: Folder, warnings: Vec<Warning>) -> Result<Opened, OpenError> {
+    open_again(folder, warnings, false)
+}
+
+/// The same for a folder that had a vault. It stays `Locked` whatever happened to the files:
+/// the open ones can be old, and nobody has given the password.
+pub(crate) fn open_locked(folder: Folder, warnings: Vec<Warning>) -> Result<Opened, OpenError> {
+    open_again(folder, warnings, true)
+}
+
+fn open_again(
     mut folder: Folder,
     mut warnings: Vec<Warning>,
+    had_vault: bool,
 ) -> Result<Opened, OpenError> {
     let seen = Seen::all(folder.disk.as_ref(), DataFile::Vault);
     match load_vault(folder.disk.as_ref())? {
+        Loaded::Absent if had_vault => {
+            let problem = Problem::Damaged {
+                file: DataFile::Vault,
+                previous_copy: false,
+            };
+            let locked = LockedStore::damaged(folder, warnings, problem, seen);
+            return Ok(Opened::Locked(Box::new(locked)));
+        }
         Loaded::Absent => {}
         Loaded::Good(..) => {
             clean_up(&mut folder, DataFile::Vault, &mut warnings)?;

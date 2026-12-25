@@ -113,6 +113,63 @@ fn a_vault_that_changes_is_looked_at_again() {
     assert_eq!(waiting.damage(), Some(VaultDamage { previous_copy }));
 }
 
+/// The open files next to it are old. Only the next start of the program may read them.
+#[test]
+fn a_vault_that_vanishes_does_not_open_the_tree() {
+    let good = files(interrupted().0.path())["vault.mrx"].clone();
+    let inside = bad_inside();
+    for content in [
+        Some(b"damaged".as_slice()),
+        None,
+        Some(&good),
+        Some(&inside),
+    ] {
+        let (dir, _) = with_copy(content);
+        let mut waiting = locked(start(dir.path()));
+        if content == Some(&inside) {
+            waiting = waiting.unlock(&MASTER.into()).err().unwrap().0;
+            assert!(waiting.damage().is_some());
+        }
+        for name in ["vault.mrx", "vault.mrx.bak"] {
+            let _ = fs::remove_file(dir.path().join(name));
+        }
+        let before = files(dir.path());
+        let previous_copy = false;
+        let damage = Some(VaultDamage { previous_copy });
+        let waiting = locked(waiting.use_previous_copy().unwrap());
+        assert_eq!(waiting.damage(), damage);
+        let (waiting, failure) = waiting.unlock(&MASTER.into()).err().unwrap();
+        assert!(matches!(failure, UnlockFailure::Damaged(found) if Some(found) == damage));
+        assert_eq!(waiting.damage(), damage);
+        assert!(waiting.use_previous_copy().is_err());
+        assert!(files(dir.path()) == before);
+    }
+}
+
+/// No password opens it, so nobody is asked for one.
+#[test]
+fn a_vault_with_a_key_of_windows_is_damaged() {
+    let slot = mrx_store::KeySlot::Dpapi { blob: vec![1; 40] };
+    let key = mrx_store::DataKey::random().unwrap();
+    let content = mrx_store::Content::Vault;
+    let strange = mrx_store::seal(content, &slot, &key, br#"{"version": 1}"#).unwrap();
+    for previous_copy in [true, false] {
+        let (dir, _) = with_copy(Some(&strange));
+        if !previous_copy {
+            fs::write(dir.path().join("vault.mrx.bak"), &strange).unwrap();
+        }
+        let waiting = locked(start(dir.path()));
+        assert_eq!(waiting.damage(), Some(VaultDamage { previous_copy }));
+    }
+    // The same for a copy that is looked at after the password.
+    let (dir, _) = with_copy(Some(&bad_inside()));
+    fs::write(dir.path().join("vault.mrx.bak"), &strange).unwrap();
+    let failure = unlock(start(dir.path())).err().unwrap();
+    let previous_copy = false;
+    let damage = VaultDamage { previous_copy };
+    assert!(matches!(failure, UnlockFailure::Damaged(found) if found == damage));
+}
+
 #[test]
 fn without_damage_the_copy_is_not_used() {
     let (dir, document) = vault_folder();

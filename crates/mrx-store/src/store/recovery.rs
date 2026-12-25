@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 use super::aside::set_aside;
 use super::load::{Loaded, load_vault};
-use super::open::{open_folder, read_files};
+use super::open::{open_folder, open_locked, read_files};
 use super::{Folder, OpenError, Opened, Problem, Warning, add_leftovers};
 use crate::disk::{Disk, copy_name, finish, new_name};
 use crate::files::DataFile;
@@ -16,7 +16,7 @@ use crate::files::DataFile;
 ///
 /// Meanwhile a synchronization can change the folder. If it would not open with the same
 /// problem any more, an answer changes nothing by itself and opens the folder again: the
-/// result can be anything that `open` gives.
+/// result can be anything that `open` gives. For a problem of the vault it is always `Locked`.
 pub struct Recovery {
     folder: Folder,
     problem: Problem,
@@ -131,8 +131,13 @@ impl Recovery {
             || matches!(load_vault(folder.disk.as_ref())?, Loaded::Absent)
                 && read_files(&folder)?.err() == Some(problem))
             && Seen::all(folder.disk.as_ref(), file) == seen;
+        let open = if file == DataFile::Vault {
+            open_locked
+        } else {
+            open_folder
+        };
         if !same {
-            return open_folder(folder, warnings);
+            return open(folder, warnings);
         }
         let failed = |error| OpenError::Io(file, error);
         if impossible {
@@ -146,7 +151,7 @@ impl Recovery {
         }
         add_leftovers(&mut warnings, left);
         change(&mut folder, file).map_err(failed)?;
-        open_folder(folder, warnings)
+        open(folder, warnings)
     }
 }
 

@@ -5,7 +5,7 @@ use std::io;
 use mrx_core::Secrets;
 
 use super::{OpenError, Problem};
-use crate::container::{Content, DataKey, KeySlot, read_header};
+use crate::container::{Content, DataKey, KeySlot, Sealed, read_header};
 use crate::disk::{Disk, copy_name, new_name};
 use crate::error::{FileError, Place};
 use crate::files::{DataFile, secrets_from_json};
@@ -102,7 +102,16 @@ pub(crate) fn vault_has_copy(disk: &dyn Disk) -> Result<bool, OpenError> {
 }
 
 fn check_vault(bytes: &[u8]) -> Result<(), FileError> {
-    read_header(bytes)?.expect(Content::Vault).map(|_| ())
+    read_vault(bytes).map(|_| ())
+}
+
+/// Only a master password opens a vault. One with a key from Windows is not ours.
+pub(crate) fn read_vault(bytes: &[u8]) -> Result<Sealed<'_>, FileError> {
+    let sealed = read_header(bytes)?.expect(Content::Vault)?;
+    match sealed.slot() {
+        KeySlot::Argon2id { .. } => Ok(sealed),
+        KeySlot::Dpapi { .. } => Err(FileError::Damaged(Place::Header)),
+    }
 }
 
 pub(super) fn read_secrets(

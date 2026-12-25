@@ -4,13 +4,13 @@ use mrx_core::Document;
 use secrecy::SecretString;
 
 use crate::container::{
-    Content, DataKey, Kdf, KeySlot, SealError, UnlockError, read_header, seal,
-    unwrap_with_password, wrap_with_password,
+    Content, DataKey, Kdf, KeySlot, SealError, UnlockError, seal, unwrap_with_password,
+    wrap_with_password,
 };
-use crate::error::{FileError, Place};
+use crate::error::FileError;
 use crate::files::{DataFile, Sums, vault_from_json, vault_to_json};
 use crate::leftovers::any_left;
-use crate::store::{Part, Store, StoreError, Value, Warning, seal_failed, used};
+use crate::store::{Part, Store, StoreError, Value, Warning, read_vault, seal_failed, used};
 
 /// How to write `vault.mrx` again without the password.
 pub(crate) struct Vault {
@@ -51,11 +51,8 @@ impl Vault {
         bytes: &[u8],
         password: &SecretString,
     ) -> Result<(Self, Document), VaultError> {
-        let sealed = read_header(bytes)?.expect(Content::Vault)?;
+        let sealed = read_vault(bytes)?;
         let slot = sealed.slot().clone();
-        if !matches!(slot, KeySlot::Argon2id { .. }) {
-            return Err(FileError::Damaged(Place::Header).into());
-        }
         let key = unwrap_with_password(&slot, password).map_err(|error| match error {
             UnlockError::WrongPassword => VaultError::WrongPassword,
             UnlockError::NoMemory => VaultError::NoMemory,
