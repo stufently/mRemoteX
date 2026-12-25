@@ -7,6 +7,7 @@ use gpui_kit::{
 
 use super::Fixture;
 
+mod copying;
 mod program;
 mod selection;
 mod wheel;

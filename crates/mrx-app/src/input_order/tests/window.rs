@@ -19,17 +19,19 @@ thread_local! {
     static SEEN: RefCell<Vec<(HWND, String)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Notes keys and letters like GPUI, which drops control characters.
+/// Notes keys and letters like GPUI, which drops control characters. Half of a pair is
+/// noted as a number.
 unsafe extern "system" fn record(
     window: HWND,
     message: u32,
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    let letter = char::from_u32(wparam as u32).filter(|c| !c.is_control());
+    let letter = char::from_u32(wparam as u32);
     let event = match (message, letter) {
         (WM_KEYDOWN, _) if wparam == usize::from(VK_RETURN) => Some("key enter".to_owned()),
-        (WM_CHAR, Some(letter)) => Some(format!("char {letter}")),
+        (WM_CHAR, None) => Some(format!("char {wparam:x}")),
+        (WM_CHAR, Some(letter)) if !letter.is_control() => Some(format!("char {letter}")),
         _ => None,
     };
     if let Some(event) = event {

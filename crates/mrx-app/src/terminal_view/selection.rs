@@ -2,11 +2,12 @@
 
 use std::sync::atomic::Ordering;
 
-use gpui_kit::{ClipboardItem, Context};
+use gpui_kit::{Context, Window};
 use mrx_term::SelectionKind;
 
 use super::TerminalView;
 use super::mouse::Place;
+use crate::clipboard;
 
 /// The left button is held and selects.
 #[derive(Clone, Copy)]
@@ -68,18 +69,23 @@ impl TerminalView {
         self.shared.dirty.store(true, Ordering::Release);
     }
 
-    pub(super) fn finish_selection(&mut self, place: Place, cx: &mut Context<Self>) {
+    pub(super) fn finish_selection(
+        &mut self,
+        place: Place,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.extend_selection(place);
         if self.mouse.selecting.take().is_some() {
-            self.copy_selection(cx);
+            self.copy_selection(window, cx);
         }
     }
 
     /// Leaves the clipboard alone if nothing is selected.
-    pub(super) fn copy_selection(&self, cx: &mut Context<Self>) {
+    pub(super) fn copy_selection(&self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.shared.model.lock().selected_text();
         if let Some(text) = text {
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            clipboard::copy(text, window, cx, |_, _| {});
         }
     }
 

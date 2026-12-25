@@ -1,4 +1,5 @@
 mod load;
+mod no_scan_code;
 mod several_windows;
 mod window;
 

@@ -76,12 +76,14 @@ fn mouse_listeners(view: &Entity<TerminalView>, hitbox: Hitbox, window: &mut Win
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
         if phase == DispatchPhase::Capture {
             let hovered = hitbox.is_hovered(window);
-            moved.update(cx, |view, cx| view.on_mouse_move(event, hovered, cx));
+            moved.update(cx, |view, cx| {
+                view.on_mouse_move(event, hovered, window, cx)
+            });
         }
     });
-    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
         if phase == DispatchPhase::Capture {
-            released.update(cx, |view, cx| view.on_mouse_up(event, cx));
+            released.update(cx, |view, cx| view.on_mouse_up(event, window, cx));
         }
     });
 }

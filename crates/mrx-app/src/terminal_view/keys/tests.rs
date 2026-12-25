@@ -1,3 +1,5 @@
+mod digits;
+
 use gpui_kit::Modifiers;
 
 use super::*;
@@ -161,9 +163,6 @@ fn russian_layout_has_the_control_keys_of_digits_and_slash() {
 
 #[test]
 fn the_scan_code_only_helps_keys_without_a_control_character() {
-    // Ctrl+6 and Ctrl+2 send nothing in a US layout.
-    assert_eq!(sent_with_ctrl(false, "6", 0x07), None);
-    assert_eq!(sent_with_ctrl(false, "2", 0x03), None);
     // Z of Dvorak is the slash key of the US layout, and "/" of a German layout is
     // Shift+7.
     assert_eq!(

@@ -3,13 +3,13 @@
 use std::time::Instant;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{ClipboardItem, Context, Window};
+use gpui_kit::{Context, Window};
 
 use super::MainWindow;
 use crate::load_test::{self, Flood, Report};
 use crate::memory::memory_usage;
 use crate::session_tab::SessionTab;
-use crate::{strings, system};
+use crate::{clipboard, strings, system};
 
 impl MainWindow {
     fn is_flooding(&self) -> bool {
@@ -64,8 +64,9 @@ impl MainWindow {
         self.settle_tabs(cx);
         self.memory = memory_usage();
         let report = self.report(window.scale_factor()).to_string();
-        cx.write_to_clipboard(ClipboardItem::new_string(report));
-        window.push_notification(strings::REPORT_COPIED, cx);
+        clipboard::copy(report, window, cx, |window, cx| {
+            window.push_notification(strings::REPORT_COPIED, cx);
+        });
         cx.notify();
     }
 }

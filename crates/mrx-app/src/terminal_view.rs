@@ -150,7 +150,7 @@ impl TerminalView {
         let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
         match key_action(&event.keystroke, shift, scan_code, self.current_mode()) {
             KeyAction::Send(bytes) => self.send(bytes),
-            KeyAction::Copy => self.copy_selection(cx),
+            KeyAction::Copy => self.copy_selection(window, cx),
             KeyAction::Paste => self.paste_clipboard(window, cx),
             KeyAction::Pass => return,
         }

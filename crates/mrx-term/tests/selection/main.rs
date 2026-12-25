@@ -1,4 +1,5 @@
 mod copied;
+mod links;
 mod words;
 
 use mrx_term::SelectionKind::{Cells, Lines, Words};

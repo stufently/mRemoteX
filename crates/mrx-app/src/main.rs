@@ -1,6 +1,7 @@
 // Release builds must not open a console window next to the GUI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod clipboard;
 mod connect_form;
 mod fatal;
 mod host_keys;

@@ -99,13 +99,14 @@ impl TerminalView {
         &mut self,
         event: &MouseMoveEvent,
         hovered: bool,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let place = self.place(event.position);
         let held = self.mouse.reported.last().copied();
         if event.pressed_button.is_none() && (held.is_some() || self.mouse.selecting.is_some()) {
             // The release went to another window.
-            self.finish_selection(place, cx);
+            self.finish_selection(place, window, cx);
             self.release_all(place, event.modifiers);
             return;
         }
@@ -121,10 +122,15 @@ impl TerminalView {
         }
     }
 
-    pub(super) fn on_mouse_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
+    pub(super) fn on_mouse_up(
+        &mut self,
+        event: &MouseUpEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let place = self.place(event.position);
         if event.button == Button::Left {
-            self.finish_selection(place, cx);
+            self.finish_selection(place, window, cx);
         }
         if let Some(button) = known_button(event.button) {
             self.release(button, place, event.modifiers);
