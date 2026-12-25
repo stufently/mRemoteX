@@ -80,7 +80,9 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 - `mrx-app` needs GUI system libraries, so the script does not build it. The
   `windows` CI job runs clippy and tests for the whole workspace and builds the ZIP.
 - The exe has the C runtime inside (`.cargo/config.toml`). `scripts/check-imports.ps1`
-  fails in CI if the exe needs a DLL that Windows 10 does not have.
+  fails in CI if the exe needs a DLL that Windows 10 does not have. The same file tells the
+  linker that DLLs come only from System32; `scripts/check-dll-search.ps1` checks this by
+  starting the exe with foreign DLLs next to it.
 - The `licenses` CI job runs cargo-deny with `deny.toml`: licenses, sources (only
   crates.io) and advisories. A new advisory can turn it red without a change here:
   update the crate, or add the advisory to `deny.toml` with a reason.

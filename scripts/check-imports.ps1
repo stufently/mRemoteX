@@ -56,3 +56,6 @@ if ($imports -notcontains "kernel32.dll") { throw "The import list was not under
 
 $foreign = @($imports | Where-Object { $allowed -notcontains $_ })
 if ($foreign) { throw "Not a part of Windows 10, or not allowed: $($foreign -join ', ')" }
+
+# For check-dll-search.ps1.
+$imports

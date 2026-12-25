@@ -81,7 +81,8 @@
 - 2026-12-25: A second copy of the program can show the window of the first one. The start
   does not use it yet.
 - 2026-12-25: While the program runs, Windows takes DLLs that are loaded by name only from
-  System32, not from the folder of the exe or `PATH`.
+  System32, not from the folder of the exe or `PATH`. The same holds for the DLLs that the
+  exe itself needs.
 - 2026-12-25: If nobody can say whether `portable.txt` is next to the exe, the program names
   the problem and ends. It would go on with other data.
 
