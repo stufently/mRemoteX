@@ -5,6 +5,7 @@ use std::io;
 use sha2::{Digest, Sha256};
 
 use super::aside::set_aside;
+use super::load::{Loaded, load_vault};
 use super::open::{open_folder, read_files};
 use super::{Folder, OpenError, Opened, Problem, Warning, add_leftovers};
 use crate::disk::{Disk, copy_name, finish, new_name};
@@ -13,8 +14,9 @@ use crate::files::DataFile;
 /// Keeps the folder locked until there is an answer. The damaged file stays as
 /// `<name>.damaged-<time>`.
 ///
-/// Meanwhile a synchronization can change the file. Then an answer changes nothing and opens
-/// the folder again: the result is `Ready`, or a new problem to ask about.
+/// Meanwhile a synchronization can change the folder. If it would not open with the same
+/// problem any more, an answer changes nothing by itself and opens the folder again: the
+/// result can be anything that `open` gives.
 pub struct Recovery {
     folder: Folder,
     problem: Problem,
@@ -105,7 +107,11 @@ impl Recovery {
             mut warnings,
         } = self;
         let file = file_of(problem);
-        if Seen::all(folder.disk.as_ref(), file) != seen {
+        // As the start would see it: next to a vault or a newer file nothing may be moved.
+        let same = matches!(load_vault(folder.disk.as_ref())?, Loaded::Absent)
+            && read_files(&folder)?.err() == Some(problem)
+            && Seen::all(folder.disk.as_ref(), file) == seen;
+        if !same {
             return open_folder(folder, warnings);
         }
         let failed = |error| OpenError::Io(file, error);
