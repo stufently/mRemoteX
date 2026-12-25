@@ -14,7 +14,8 @@ use alacritty_terminal::term::color::Colors;
 
 use crate::model::GridSize;
 use crate::selection::{selected_columns, selected_range};
-use cells::{is_blank, is_wide, push_text, style};
+use cells::{is_blank, push_text, style};
+pub(crate) use cells::{is_wide, shows_space};
 pub(crate) use colors::indexed_color;
 pub use colors::{DEFAULT_BG, DEFAULT_FG, Rgb};
 

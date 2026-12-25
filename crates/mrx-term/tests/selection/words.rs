@@ -51,3 +51,35 @@ fn triple_click_takes_a_line_with_its_wrapped_parts() {
     assert_eq!(t.selected_text().unwrap(), "0123456789abc\nsecond");
     assert_eq!(click(&mut t, 1, 4, Lines), None, "an empty line");
 }
+
+/// Looking through all of it would hold the terminal at every movement.
+#[test]
+fn a_word_that_fills_the_scrollback_is_cut() {
+    let mut t = TerminalModel::new(GridSize::new(80, 24), 10_000);
+    t.feed("x".repeat(80 * 10_024).as_bytes());
+    t.scroll_lines(5_000);
+    let rows = |text: Option<String>| text.unwrap().len() as f32 / 80.;
+    // A hundred rows each way.
+    assert_eq!(rows(click(&mut t, 0, 10, Words)), 200. + 1. / 80.);
+    t.extend_selection(0, 12, false);
+    assert_eq!(rows(t.selected_text()), 202. + 1. / 80.);
+    // At the ends of the text.
+    t.scroll_lines(10_000);
+    assert_eq!(rows(click(&mut t, 79, 0, Words)), 101.);
+    t.scroll_lines(-20_000);
+    assert_eq!(rows(click(&mut t, 0, 23, Words)), 101.);
+}
+
+#[test]
+fn a_word_goes_on_over_wrapped_lines() {
+    let mut t = term(5, 5, "a bcd漢efgh i\r\nj");
+    for (col, row) in [(2, 0), (0, 1), (1, 1), (4, 1), (0, 2)] {
+        assert_eq!(click(&mut t, col, row, Words).unwrap(), "bcd漢efgh");
+    }
+    let mut t = term(5, 5, "abcd漢 i");
+    assert_eq!(click(&mut t, 1, 0, Words).unwrap(), "abcd漢");
+    assert_eq!(click(&mut t, 1, 1, Words).unwrap(), "abcd漢");
+    let mut t = term(5, 5, "abcde\r\nfghij");
+    assert_eq!(click(&mut t, 4, 0, Words).unwrap(), "abcde");
+    assert_eq!(click(&mut t, 0, 1, Words).unwrap(), "fghij");
+}

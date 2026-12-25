@@ -143,6 +143,8 @@ impl TerminalModel {
         };
         self.unused = self.unused.max(unused);
         self.size = size;
+        // The library can move a selection to another line if its own line goes.
+        self.clear_selection();
         self.term.resize(size);
     }
 

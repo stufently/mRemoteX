@@ -29,6 +29,7 @@ fn freeing_memory_after_a_resize_changes_nothing_else() {
     for i in 0..150 {
         text += &format!("\x1b[3{}m{i} {}漢e\u{301}\r\n", i % 8, "ab ".repeat(i % 40));
     }
+    let first = Point::new(Line(2), Column(1));
     // The cursor is in a line that wraps.
     text += &"x".repeat(55);
     let vim = "\x1b[?1049h\x1b[H\x1b[44mvim\x1b[5;7H\x1b7\x1b[3;4Hy";
@@ -43,17 +44,18 @@ fn freeing_memory_after_a_resize_changes_nothing_else() {
                     if alternate {
                         model.feed(vim.as_bytes());
                     }
-                    let point = Point::new(Line(2), Column(1));
-                    let mut selection = Selection::new(SelectionType::Simple, point, Side::Left);
-                    selection.update(Point::new(Line(3), Column(5)), Side::Right);
-                    model.term.selection = Some(selection);
                 }
                 let [freed, bare] = &mut models;
                 for size in [GridSize::new(cols, rows), start] {
                     freed.resize(size);
+                    bare.resize(size);
+                    // It can be there: the memory is freed some time after the resize.
+                    let mut selection = Selection::new(SelectionType::Simple, first, Side::Left);
+                    selection.update(Point::new(Line(3), Column(5)), Side::Right);
+                    freed.term.selection = Some(selection.clone());
+                    bare.term.selection = Some(selection);
                     assert!(freed.free_unused());
                     assert!(!freed.free_unused(), "{case}: only once");
-                    bare.resize(size);
                     assert_same(freed, bare, &case);
                 }
                 for more in ["\x1b8z\r\n", "\x1b[?1049l", "more\r\nlines\r\n"] {

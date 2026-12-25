@@ -1,6 +1,9 @@
 //! Text selected with the mouse. The library moves the selection together with the text
 //! and drops it when the text goes.
 
+mod text;
+mod words;
+
 use std::cmp::{max, min};
 use std::ops::Range;
 
@@ -8,9 +11,9 @@ use alacritty_terminal::Term;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Boundary, Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
-use alacritty_terminal::term::cell::Flags;
 
 use crate::model::TerminalModel;
+use words::word_at;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SelectionKind {
@@ -84,28 +87,15 @@ impl TerminalModel {
     }
 
     pub fn clear_selection(&mut self) {
+        self.first_word = None;
         self.term.selection = None;
     }
 
-    /// The selected text, with `\n` between its lines. `None` if there is none.
+    /// The selected text as the screen shows it, with `\n` between its lines. `None` if there is none.
     pub fn selected_text(&self) -> Option<String> {
         let term = &self.term;
-        let SelectionRange { start, mut end, .. } = selected_range(term)?;
-        // The empty cell before a wide character that did not fit. The library would
-        // add a character from the line above, which may not exist.
-        if start <= end
-            && term.grid()[end]
-                .flags
-                .contains(Flags::LEADING_WIDE_CHAR_SPACER)
-        {
-            if start == end {
-                return None;
-            }
-            end.column -= 1;
-        }
-        // Not `selection_to_string`: it does not know about that cell, and it ends
-        // whole lines with a line end, which a shell would run at once.
-        Some(term.bounds_to_string(start, end)).filter(|text| !text.is_empty())
+        let SelectionRange { start, end, .. } = selected_range(term)?;
+        Some(text::between(term, start, end)).filter(|text| !text.is_empty())
     }
 
     /// How many lines the view is above the last ones.
@@ -131,20 +121,6 @@ fn whole_cells((start, end): (Point, Point)) -> Selection {
     let mut selection = Selection::new(SelectionType::Simple, start, Side::Left);
     selection.update(end, Side::Right);
     selection
-}
-
-/// First and last cell. A character that separates words is alone.
-fn word_at<T>(term: &Term<T>, mut point: Point) -> (Point, Point) {
-    if term.grid()[point].flags.contains(Flags::WIDE_CHAR_SPACER) {
-        point.column = Column(point.column.saturating_sub(1));
-    }
-    if term.semantic_escape_chars().contains(term.grid()[point].c) {
-        return (point, point);
-    }
-    (
-        term.semantic_search_left(point),
-        term.semantic_search_right(point),
-    )
 }
 
 /// How many cells the second point is after the first one.

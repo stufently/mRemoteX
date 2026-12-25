@@ -7,11 +7,24 @@ use super::RunStyle;
 use super::colors::{DEFAULT_BG, resolve};
 
 /// Both halves must be there: a resize can cut a wide character in two.
-pub(super) fn is_wide(cells: &[Cell], col: usize) -> bool {
+pub(crate) fn is_wide(cells: &[Cell], col: usize) -> bool {
     cells[col].flags.contains(Flags::WIDE_CHAR)
         && cells
             .get(col + 1)
             .is_some_and(|next| next.flags.contains(Flags::WIDE_CHAR_SPACER))
+}
+
+/// Whether the screen shows a space and not what the cell has: the text is hidden, or the
+/// other half of a wide character is missing.
+pub(crate) fn shows_space(cells: &[Cell], col: usize) -> bool {
+    let cell = &cells[col];
+    if cell.flags.contains(Flags::HIDDEN) && (cell.c != ' ' || cell.zerowidth().is_some()) {
+        return true;
+    }
+    if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
+        return col == 0 || !is_wide(cells, col - 1);
+    }
+    cell.flags.contains(Flags::WIDE_CHAR) && !is_wide(cells, col)
 }
 
 pub(super) fn push_text(text: &mut String, cell: &Cell, wide: bool) {
