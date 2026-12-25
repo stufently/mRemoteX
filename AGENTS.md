@@ -62,8 +62,8 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 - The same job runs `scripts/third-party-licenses.py` (cargo-about, `about.toml`) for
   the license file in the ZIP. It fails if a license has no text: add the text to
   `licenses/` or a checksum to `about.toml`. Both license lists must be the same.
-  Every file in `licenses/` has its SHA-256 in the script. Copyright comments in the
-  sources of a crate are printed. A comment that points to a license file missing in
+  Every file in `licenses/` has its SHA-256 in `scripts/license_files.py`. Copyright
+  comments in the sources of a crate are printed. A comment that points to a license file missing in
   the package, a license that is not permissive or an SPDX identifier that `deny.toml`
   does not allow stops the build. Read the file, then record the decision and its
   reason in `scripts/reviewed_sources.py`, which also repeats the list of `deny.toml`.
