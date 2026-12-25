@@ -1,6 +1,6 @@
 //! Every error leaves the document as it was: `refused` checks this.
 
-use mrx_core::{Command, CommandError, Document, NodeId, SecretKind, SecretSource};
+use mrx_core::{Command, CommandError, Document, LoginChange, NodeId, SecretKind, SecretSource};
 
 use crate::common::{
     folder, move_to, password_id, refused, run, save_password, secret, server, set_host, set_props,
@@ -94,6 +94,9 @@ fn folder_cannot_move_into_its_child() {
     let eu = folder(&mut doc, Some(prod), "EU");
     let inner = folder(&mut doc, Some(eu), "Inner");
     for target in [prod, eu, inner] {
+        // First without the check of the logins, which never ends in a tree with a loop.
+        let moved = doc.apply(move_to(prod, Some(target)), LoginChange::Allow);
+        assert_eq!(moved, Err(CommandError::IntoItself));
         let moved = refused(&mut doc, move_to(prod, Some(target)));
         assert_eq!(moved, CommandError::IntoItself);
     }
