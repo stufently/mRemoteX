@@ -12,7 +12,8 @@ use crate::props::Props;
 pub use load::BadNode;
 
 /// How many nodes can be on the way from the top to a node, with the node itself.
-pub const MAX_DEPTH: usize = 64;
+/// Nested JSON takes two levels for each, and serde_json reads at most 127.
+pub const MAX_DEPTH: usize = 32;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
 pub struct NodeId(Uuid);

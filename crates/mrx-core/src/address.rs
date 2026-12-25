@@ -25,19 +25,21 @@ pub enum AddressError {
 
 /// Reads `user@host:port`. The user and the port can be missing. IPv6 with a port needs
 /// brackets: `[::1]:22`. The user is everything before the last `@`.
+/// A user with a colon is refused: `user:password@host` would put a password where it is
+/// shown and saved. Blanks are allowed only around the whole text.
 pub fn parse_address(text: &str) -> Result<Address, AddressError> {
-    let text = text.trim();
+    let text = text.trim_matches(is_gap);
     let (user, rest) = match text.rsplit_once('@') {
         Some((user, rest)) => (Some(user), rest),
         None => (None, text),
     };
-    if user.is_some_and(|user| user.is_empty() || has_gaps(user)) {
+    if user.is_some_and(|user| user.is_empty() || user.contains(':') || has_gaps(user)) {
         return Err(AddressError::BadUser);
     }
     let (host, port) = split_port(rest);
     Ok(Address {
         user: user.map(str::to_owned),
-        host: clean_host(host).ok_or(AddressError::BadHost)?,
+        host: exact_host(host).ok_or(AddressError::BadHost)?,
         port: match port {
             Some(port) => parse_port(port).ok_or(AddressError::BadPort)?,
             None => DEFAULT_PORT,
@@ -65,9 +67,12 @@ fn parse_port(text: &str) -> Option<u16> {
     text.parse().ok().filter(|&port| digits && port != 0)
 }
 
-/// The host as it is kept: without spaces around it and brackets. None: not a host.
+/// The host as it is kept: without blanks around it and brackets. None: not a host.
 pub(crate) fn clean_host(text: &str) -> Option<String> {
-    let text = text.trim();
+    exact_host(text.trim_matches(is_gap))
+}
+
+fn exact_host(text: &str) -> Option<String> {
     let bare = text
         .strip_prefix('[')
         .and_then(|rest| rest.strip_suffix(']'));
@@ -83,11 +88,16 @@ pub(crate) fn clean_host(text: &str) -> Option<String> {
 /// With an optional zone: `fe80::1%eth0`.
 fn is_ipv6(text: &str) -> bool {
     let (address, zone) = text.split_once('%').unwrap_or((text, "0"));
-    address.parse::<Ipv6Addr>().is_ok() && !zone.is_empty()
+    let in_zone = |c: char| c.is_ascii_alphanumeric() || "._-~".contains(c);
+    address.parse::<Ipv6Addr>().is_ok() && !zone.is_empty() && zone.chars().all(in_zone)
 }
 
 fn has_gaps(text: &str) -> bool {
-    text.contains(|c: char| c.is_whitespace() || c.is_control())
+    text.contains(is_gap)
+}
+
+fn is_gap(c: char) -> bool {
+    c.is_whitespace() || c.is_control()
 }
 
 /// The name as it is kept: control characters, such as the line break of a paste,

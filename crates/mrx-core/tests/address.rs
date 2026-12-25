@@ -24,7 +24,21 @@ fn addresses() {
             "root@[fe80::1%eth0]:23",
             address(Some("root"), "fe80::1%eth0", 23),
         ),
+        ("\n\u{7}root@web:23\t", address(Some("root"), "web", 23)),
+        ("fe80::1%Az9._-~", address(None, "fe80::1%Az9._-~", 22)),
         ("", Err(AddressError::BadHost)),
+        ("root@ web", Err(AddressError::BadHost)),
+        ("root@\nweb", Err(AddressError::BadHost)),
+        ("root@\u{7}web", Err(AddressError::BadHost)),
+        ("web :22", Err(AddressError::BadHost)),
+        ("web\t:22", Err(AddressError::BadHost)),
+        ("[::1] :22", Err(AddressError::BadHost)),
+        ("[ ::1]:22", Err(AddressError::BadHost)),
+        ("fe80::1%eth0/x", Err(AddressError::BadHost)),
+        ("fe80::1%eth0]", Err(AddressError::BadHost)),
+        ("[fe80::1%eth0]]:22", Err(AddressError::BadHost)),
+        ("fe80::1%a%b", Err(AddressError::BadHost)),
+        ("fe80::1%э", Err(AddressError::BadHost)),
         ("root@", Err(AddressError::BadHost)),
         (":22", Err(AddressError::BadHost)),
         ("we b", Err(AddressError::BadHost)),
@@ -38,6 +52,10 @@ fn addresses() {
         ("@web", Err(AddressError::BadUser)),
         ("ro ot@web", Err(AddressError::BadUser)),
         ("ro\u{7}ot@web", Err(AddressError::BadUser)),
+        ("root @web", Err(AddressError::BadUser)),
+        ("root\n@web", Err(AddressError::BadUser)),
+        ("web: 22", Err(AddressError::BadPort)),
+        ("web:\t22", Err(AddressError::BadPort)),
         ("web:", Err(AddressError::BadPort)),
         ("web:0", Err(AddressError::BadPort)),
         ("web:+22", Err(AddressError::BadPort)),
@@ -45,5 +63,20 @@ fn addresses() {
         ("[::1]:", Err(AddressError::BadPort)),
     ] {
         assert_eq!(parse_address(text), expected, "{text:?}");
+    }
+}
+
+#[test]
+fn a_password_is_not_a_part_of_the_user() {
+    for text in [
+        "root:hunter2@web",
+        "root:hunter2@web:22",
+        "root:hunter2@x@web",
+        ":hunter2@web",
+        "root:@web",
+    ] {
+        let error = parse_address(text).unwrap_err();
+        assert_eq!(error, AddressError::BadUser);
+        assert!(!format!("{error} {error:?}").contains("hunter2"));
     }
 }

@@ -76,7 +76,8 @@ fn a_move_counts_the_index_without_the_moved_node() {
 }
 
 #[test]
-fn a_tree_is_at_most_64_levels_deep() {
+fn a_tree_is_at_most_32_levels_deep() {
+    assert_eq!(MAX_DEPTH, 32);
     let mut doc = Document::default();
     let mut chain = vec![folder(&mut doc, None, "f")];
     while chain.len() < MAX_DEPTH {
@@ -123,6 +124,7 @@ fn a_tree_is_not_rebuilt_from_bad_nodes() {
     check(0, &|list| list[0].name = String::from(" "));
     check(0, &|list| list[0].name = String::from("a\nb"));
     check(1, &|list| set_host_of(&mut list[1], "a b"));
+    check(1, &|list| set_host_of(&mut list[1], "fe80::1%eth0/x"));
     check(1, &|list| list[1].own.port = Some(0));
     check(4, &|list| list[4].own.passphrase = list[3].own.password);
     check(3, &|list| list[3].own.passphrase = list[3].own.password);

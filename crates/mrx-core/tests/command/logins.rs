@@ -50,6 +50,45 @@ fn saved_password_does_not_move_to_another_port() {
 }
 
 #[test]
+fn a_moved_folder_asks_for_the_servers_inside() {
+    let mut doc = Document::default();
+    let old = folder(&mut doc, None, "old");
+    let other_port = folder(&mut doc, None, "port");
+    let other_user = folder(&mut doc, None, "user");
+    let same = folder(&mut doc, None, "same");
+    for (id, user, port) in [
+        (old, "admin", 22),
+        (other_port, "admin", 2222),
+        (other_user, "root", 22),
+        (same, "admin", 22),
+    ] {
+        set_props(&mut doc, id, |own| {
+            own.user = Some(user.into());
+            own.port = Some(port);
+        });
+    }
+    let moved = folder(&mut doc, Some(old), "moved");
+    let inner = folder(&mut doc, Some(moved), "inner");
+    let web = server(&mut doc, Some(inner), "web");
+    save_password(&mut doc, web, "one");
+    let keyed = server(&mut doc, Some(moved), "keyed");
+    use_key(&mut doc, keyed, "own.key");
+    run(&mut doc, secret(keyed, SecretKind::Passphrase, Some("two")));
+    server(&mut doc, Some(moved), "asking");
+    // Nothing of its login is inherited.
+    let own = server(&mut doc, Some(moved), "own");
+    set_props(&mut doc, own, |own| {
+        own.user = Some("me".into());
+        own.port = Some(23);
+    });
+    save_password(&mut doc, own, "three");
+
+    asks(&doc, || move_to(moved, Some(other_port)), &[web, keyed]);
+    asks(&doc, || move_to(moved, Some(other_user)), &[web, keyed]);
+    asks_nothing(&doc, move_to(moved, Some(same)));
+}
+
+#[test]
 fn one_rule_for_every_command() {
     let mut doc = Document::default();
     let prod = folder(&mut doc, None, "Prod");

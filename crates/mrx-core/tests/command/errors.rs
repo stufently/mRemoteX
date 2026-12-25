@@ -75,6 +75,7 @@ fn failed_command_changes_nothing() {
         (set_host(web, "a\u{1b}b"), BadHost),
         (set_host(web, "web:22"), BadHost),
         (set_host(web, "root@web"), BadHost),
+        (set_host(web, "fe80::1%eth0/x"), BadHost),
         (port, BadPort),
         (add_server(Some(web), "x", "x"), ParentIsServer),
         (move_to(prod, Some(prod)), IntoItself),
