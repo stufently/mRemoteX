@@ -44,10 +44,7 @@ pub(super) fn key_action(
         shift: modifiers.shift,
     };
     let bytes = encode_key(&press, mode).or_else(|| {
-        // The name may still work in another layout, so it comes first.
-        if !modifiers.control || modifiers.alt {
-            return None;
-        }
+        // The name comes first: "/" of a German layout is Shift+7.
         let key = us_key_by_scan_code(scan_code?)?;
         let key = if shift { us_shifted(key) } else { key };
         encode_key(&KeyPress { key, ..press }, mode)

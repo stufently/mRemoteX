@@ -176,12 +176,15 @@ fn the_scan_code_only_helps_keys_without_a_control_character() {
     );
     // The comma of a French layout is the M key. Ctrl+M would be Enter.
     assert_eq!(sent_with_ctrl(false, ",", 0x32), None);
-    // Text of AltGr stays text.
-    let keystroke = Keystroke {
-        modifiers: Modifiers { alt: true, ..CTRL },
-        key: ".".into(),
-        key_char: Some("/".into()),
-    };
-    let action = key_action(&keystroke, false, Some(0x35), InputMode::default());
-    assert!(matches!(action, KeyAction::Pass));
+    // Text stays text, also with AltGr.
+    let alt_gr = Modifiers { alt: true, ..CTRL };
+    for modifiers in [Modifiers::none(), alt_gr] {
+        let keystroke = Keystroke {
+            modifiers,
+            key: ".".into(),
+            key_char: Some(".".into()),
+        };
+        let action = key_action(&keystroke, false, Some(0x35), InputMode::default());
+        assert!(matches!(action, KeyAction::Pass));
+    }
 }
