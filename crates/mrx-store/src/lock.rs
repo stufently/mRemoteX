@@ -14,7 +14,15 @@ const PID: &str = "instance.pid";
 /// Held as long as this lives. The system ends it when the program dies. The file stays:
 /// if it was deleted, two programs could lock two files with the same name.
 pub(crate) struct FolderLock {
-    _file: File,
+    file: File,
+}
+
+/// Closing the file is not enough: on Unix a process that is just being started can have it
+/// too, and the lock would stay until that process runs its own program.
+impl Drop for FolderLock {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 pub(crate) enum LockError {
@@ -41,7 +49,7 @@ impl FolderLock {
         if write_pid(dir).is_err() {
             let _ = fs::remove_file(dir.join(PID));
         }
-        Ok(Self { _file: file })
+        Ok(Self { file })
     }
 }
 
