@@ -6,20 +6,35 @@ mod connect_form;
 mod fatal;
 mod host_keys;
 mod input_order;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the start of task 12 calls it on `InUse`")
+)]
+mod instance;
 mod load_test;
 mod main_window;
 mod memory;
 mod session_tab;
+#[cfg(all(test, windows))]
+mod start_tests;
 mod strings;
 mod system;
 mod tabs;
 mod terminal_view;
+#[cfg(all(test, windows))]
+mod test_program;
 
 use gpui_kit::*;
 use main_window::MainWindow;
 
 fn main() {
+    // Nothing may come before this: it could load a DLL.
+    let only_system_dlls = system::only_system_dlls();
     fatal::install_panic_hook();
+    if let Err(error) = only_system_dlls {
+        fatal::show_error(&strings::no_dll_rule(error));
+        std::process::exit(1);
+    }
     // Terminals parse the output on these threads. One of them can hold a thread
     // for a while, so a single one would not do.
     let runtime = tokio::runtime::Builder::new_multi_thread()

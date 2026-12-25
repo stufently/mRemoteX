@@ -17,6 +17,7 @@ $allowed = @(
     "bcryptprimitives.dll"
     "combase.dll"
     "comctl32.dll"
+    "crypt32.dll"
     "d3d11.dll"
     "dcomp.dll"
     "dwmapi.dll"

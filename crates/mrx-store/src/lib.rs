@@ -7,6 +7,8 @@
 
 mod container;
 mod disk;
+#[cfg(windows)]
+mod dpapi;
 mod error;
 mod files;
 mod leftovers;
@@ -22,6 +24,8 @@ pub use container::{
 pub use disk::{
     Disk, Erased, FailingDisk, Leftovers, MAX_FILE, RealDisk, copy_name, finish, new_name, replace,
 };
+#[cfg(windows)]
+pub use dpapi::Dpapi;
 pub use error::{FileError, Place};
 pub use files::{
     DataFile, Sums, connections_from_json, connections_to_json, known_hosts_from_json,

@@ -1,25 +1,32 @@
 //! What the program needs to know about the system it runs on.
 
+mod data_dir;
+mod dll_search;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 
 #[cfg(windows)]
 use crate::strings;
+pub use data_dir::data_dir;
+pub use dll_search::only_system_dlls;
+#[cfg(all(test, windows))]
+pub use dll_search::tests as dll_tests;
 
-/// `%APPDATA%\mRemoteX\known_hosts.json`. `None` if the system does not say where
-/// programs keep their data.
+/// `known_hosts.json` in the data folder. `None` if there is no such folder.
 pub fn known_hosts_path() -> Option<PathBuf> {
-    let dir = data_dir().filter(|dir| !dir.is_empty())?;
-    Some(PathBuf::from(dir).join("mRemoteX").join("known_hosts.json"))
+    let exe = std::env::current_exe().ok()?;
+    let dir = data_dir(&exe, app_data().as_deref()).ok()?;
+    Some(dir.path.join("known_hosts.json"))
 }
 
 #[cfg(windows)]
-fn data_dir() -> Option<OsString> {
+fn app_data() -> Option<OsString> {
     std::env::var_os("APPDATA")
 }
 
 #[cfg(not(windows))]
-fn data_dir() -> Option<OsString> {
+fn app_data() -> Option<OsString> {
     std::env::var_os("XDG_CONFIG_HOME").or_else(|| {
         let home = std::env::var_os("HOME")?;
         Some(PathBuf::from(home).join(".config").into_os_string())
