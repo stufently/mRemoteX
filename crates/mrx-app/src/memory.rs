@@ -115,11 +115,16 @@ mod tests {
         assert!(before.private_bytes > 0, "{before:?}");
         assert!(before.working_set > 0, "{before:?}");
 
-        // Touched pages count in both numbers.
-        let block = std::hint::black_box(vec![1_u8; 64 << 20]);
-        let after = memory_usage().unwrap();
-        drop(block);
-        assert!(after.private_bytes >= before.private_bytes + 32 * MB);
-        assert!(after.working_set >= before.working_set + 32 * MB);
+        // Touched pages count in both numbers. Other tests can free as much between the
+        // two measurements, but not every time.
+        let grew = (0..10).any(|_| {
+            let before = memory_usage().unwrap();
+            let block = std::hint::black_box(vec![1_u8; 64 << 20]);
+            let after = memory_usage().unwrap();
+            drop(block);
+            after.private_bytes >= before.private_bytes + 32 * MB
+                && after.working_set >= before.working_set + 32 * MB
+        });
+        assert!(grew);
     }
 }
