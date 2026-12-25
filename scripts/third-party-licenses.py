@@ -16,6 +16,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import source_notices
+
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = "crates/mrx-app/Cargo.toml"
 TARGET = "x86_64-pc-windows-msvc"
@@ -57,6 +59,9 @@ RUNTIME_SENTENCES = (
     'href="https://learn.microsoft.com/en-us/legal/windows-sdk/license"',
 )
 
+# The Independent JPEG Group asks for this sentence, see the notice of the crate image.
+IJG_SENTENCE = "This software is based in part on the work of the Independent JPEG Group."
+
 NOTICE_NAME = re.compile(
     r"licen[sc]e|copying|copyright|notice|authors|credits|patents|third.?party|^ofl", re.I
 )
@@ -94,12 +99,16 @@ def require(sentences, text, what):
         fail(f"{what} does not say {missing}")
 
 
-def mit_body():
+def mit_text():
     """The MIT license without its copyright line, from our own file LICENSE."""
-    text = normalized((ROOT / "LICENSE").read_text("utf-8"))
-    if MIT_START not in text or not text.endswith(MIT_END):
+    text = (ROOT / "LICENSE").read_text("utf-8").strip()
+    if MIT_START not in text or not normalized(text).endswith(MIT_END):
         fail("LICENSE is not the MIT license")
     return text[text.index(MIT_START) :]
+
+
+def mit_body():
+    return normalized(mit_text())
 
 
 def check_mit(crate, text, what):
@@ -158,16 +167,17 @@ def check_complete(crates):
         fail(f"cargo-about left out {sorted(missing) or 'everything'}")
 
 
-def notices_in(package):
+def files_in(package):
     for path in sorted(package.rglob("*")):
         inside = path.relative_to(package)
-        if (
-            path.is_file()
-            and NOTICE_NAME.search(path.name)
-            and path.suffix.lower() not in NOT_A_NOTICE
-            and not any(UNUSED_DIRECTORY.match(part) for part in inside.parts[:-1])
-        ):
-            yield inside.as_posix(), path.read_text("utf-8", errors="replace")
+        if path.is_file() and not any(UNUSED_DIRECTORY.match(part) for part in inside.parts[:-1]):
+            yield path
+
+
+def notices_in(package, files):
+    for path in files:
+        if NOTICE_NAME.search(path.name) and path.suffix.lower() not in NOT_A_NOTICE:
+            yield path.relative_to(package).as_posix(), path.read_text("utf-8", errors="replace")
 
 
 def standard_library():
@@ -224,9 +234,15 @@ def collect(data):
             notices.setdefault(normalized(text), (text, []))[1].append((crate, "added by mRemoteX"))
         if info["incomplete"] and not license_text:
             fail(f"no text of {sorted(info['incomplete'])} for {crate}: see about.toml and licenses/")
-        for name, text in notices_in(info["root"]):
+        files = list(files_in(info["root"]))
+        license_files = list(notices_in(info["root"], files))
+        for name, text in license_files:
             if not ALTERNATIVE_NAME.match(name) and normalized(text) not in texts:
                 notices.setdefault(normalized(text), (text, []))[1].append((crate, name))
+        own = [text for _, text in license_files]
+        for name, text in source_notices.notices(crate, info["root"], files, own, mit_text()):
+            notices.setdefault(normalized(text), (text, []))[1].append((crate, name))
+    source_notices.check_known(crates)
     runtime = microsoft_runtime(added)
     check_icons(crates, [*texts, *notices])
     if added:
@@ -248,6 +264,7 @@ def render(crates, texts, notices, runtime):
         "</head>\n<body>\n<h1>mRemoteX: third-party licenses</h1>",
         "<p>mRemoteX itself has the MIT license, see the file LICENSE. mRemoteX.exe is built "
         "from it, the crates below, the Lucide icons and the Rust standard library.</p>",
+        f"<p>{IJG_SENTENCE}</p>",
         '<ul><li><a href="#crates">Crates</a></li><li><a href="#texts">License texts</a></li>'
         '<li><a href="#notices">Further notices</a></li>'
         '<li><a href="#rust">Rust standard library</a></li></ul>',
@@ -300,7 +317,10 @@ def main():
             "--config", "about.toml", "--manifest-path", MANIFEST,
         )  # fmt: skip
     )
-    crates, texts, notices, runtime = collect(data)
+    try:
+        crates, texts, notices, runtime = collect(data)
+    except source_notices.UnknownNotice as problem:
+        fail(problem)
     check_complete(crates)
     Path(sys.argv[2]).write_text(render(crates, texts, notices, runtime), "utf-8")
     print(f"{len(crates)} crates, {len(texts)} license texts, {len(notices)} further notices")
