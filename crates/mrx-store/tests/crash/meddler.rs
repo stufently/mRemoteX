@@ -6,7 +6,8 @@ use std::io;
 
 pub type Meddle = Box<dyn FnMut(&Shared, &str) -> io::Result<()> + Send>;
 
-/// Calls `meddle` once, right after this operation, such as "rename vault.mrx".
+/// Calls `meddle` once, right after this operation, such as "rename vault.mrx". A star at
+/// the end stands for the rest of the name.
 struct Meddler {
     disk: Shared,
     after: &'static str,
@@ -15,9 +16,12 @@ struct Meddler {
 
 impl Meddler {
     fn done(&mut self, operation: &str, name: &str) -> io::Result<()> {
-        if format!("{operation} {name}") == self.after
-            && let Some(mut meddle) = self.meddle.take()
-        {
+        let now = format!("{operation} {name}");
+        let is_it = match self.after.strip_suffix('*') {
+            Some(start) => now.starts_with(start),
+            None => now == self.after,
+        };
+        if is_it && let Some(mut meddle) = self.meddle.take() {
             return meddle(&self.disk, name);
         }
         Ok(())

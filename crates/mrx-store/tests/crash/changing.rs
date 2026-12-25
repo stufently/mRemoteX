@@ -96,6 +96,8 @@ fn errors_during_a_change_hide_no_save() {
                     let is_old = opens(&after.files()[&name], MASTER);
                     assert_eq!(is_old, warnings.contains(&warning), "{context}: {name}");
                     named += usize::from(is_old);
+                    // After one error there is at least no copy.
+                    assert!(!is_old || a != b, "{context}: {name}");
                 }
                 done += 1;
                 NEW

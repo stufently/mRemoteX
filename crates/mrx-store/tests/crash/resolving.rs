@@ -113,10 +113,17 @@ fn an_answer_works_after_errors() {
                 assert!(read == *expected, "{context}");
                 let after = look(&disk);
                 assert!(finish(&after, keep, &context).0 == *expected, "{context}");
-                for (name, content) in &before.files() {
-                    if name.starts_with("vault") != is_vault {
-                        assert!(has(&after, content), "{context}: {name}");
-                    }
+                let others = before.files().into_iter();
+                let others = others.filter(|(name, _)| name.starts_with("vault") != is_vault);
+                let others: Vec<_> = others.collect();
+                for (name, content) in &others {
+                    assert!(has(&after, content), "{context}: {name}");
+                }
+                if a == b {
+                    // Not once more for every attempt.
+                    let kept = after.files().into_keys();
+                    let kept = kept.filter(|name| name.contains(".outside-"));
+                    assert_eq!(kept.count(), others.len(), "{context}");
                 }
             }
         }

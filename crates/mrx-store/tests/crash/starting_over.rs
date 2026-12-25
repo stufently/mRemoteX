@@ -79,23 +79,31 @@ fn start_over_never_opens_leftovers() {
 #[test]
 fn errors_leave_the_vault_in_place() {
     for (kind, before) in interrupted().into_iter().enumerate() {
+        // Cut while it was written: no data, but still readable.
+        let mut files = before.files();
+        files.insert("session.json.new".to_owned(), b"{ a.example".to_vec());
+        let before = FailingDisk::new(files);
         let vault = vault_in(&before);
         let (first, end) = operations(&before, start, |opened| {
             over(opened).map(drop).unwrap();
         });
-        for failed in first..end {
-            let context = format!("{kind}: failed {failed}");
-            let disk = share(before.clone().fail([failed]));
-            let result = over(start(&disk));
-            let after = look(&disk);
-            let open = |name: &String| !name.starts_with("vault");
-            if with_content(&after).iter().any(open) {
-                assert!(result.is_err(), "{context}");
-                assert!(vault_in(&after) == vault, "{context}");
-            }
-            assert_eq!(check(&after, &vault, &context), result.is_ok(), "{context}");
-            if result.is_err() {
-                assert!(check(&look(&disk), &vault, &context) || over(start(&disk)).is_ok());
+        for a in first..end {
+            for b in a..=end {
+                let context = format!("{kind}: failed {a} and {b}");
+                let disk = share(before.clone().fail([a, b]));
+                let result = over(start(&disk));
+                let after = look(&disk);
+                let open = |name: &String| !name.starts_with("vault");
+                if with_content(&after).iter().any(open) {
+                    assert!(result.is_err(), "{context}");
+                    assert!(vault_in(&after) == vault, "{context}");
+                }
+                assert_eq!(check(&after, &vault, &context), result.is_ok(), "{context}");
+                if result.is_err() {
+                    // The other error can meet the second try.
+                    let done = (0..2).any(|_| over(start(&disk)).is_ok());
+                    assert!(done, "{context}");
+                }
             }
         }
     }

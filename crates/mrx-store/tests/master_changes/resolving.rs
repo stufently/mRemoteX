@@ -1,6 +1,7 @@
 //! An answer counts only for what was asked.
 
 use super::*;
+use sha2::{Digest, Sha256};
 
 const TREE: &str = r#"{"version": 1, "nodes": []}"#;
 const ANSWERS: [Keep; 2] = [Keep::OpenFiles, Keep::Vault];
@@ -123,6 +124,27 @@ fn every_kind_of_open_file_is_put_away() {
     let trees = named(&after, "connections.json.outside-");
     assert!(trees.len() == 2);
     assert!(trees.contains(&TREE.into()) && trees.contains(&b"older".to_vec()));
+}
+
+/// It has the list of the open files, but it would put other content in the place of the
+/// vault. Only the end of turning off does that, with the same content.
+#[test]
+fn an_unfinished_vault_with_other_content_is_no_answer() {
+    let (dir, _, newer) = returned();
+    let before = files(dir.path());
+    let sealed = mrx_store::read_header(&before["vault.mrx"]).unwrap();
+    let key = mrx_store::unwrap_with_password(sealed.slot(), &MASTER.into()).unwrap();
+    let open = before.iter().filter(|(name, _)| !name.starts_with("vault"));
+    let sums = open
+        .map(|(name, content)| (name.clone(), Sha256::digest(content).into()))
+        .collect();
+    let json = mrx_store::vault_to_json(&newer, &sums).unwrap();
+    let content = mrx_store::Content::Vault;
+    let other = mrx_store::seal(content, sealed.slot(), &key, &json).unwrap();
+    fs::write(dir.path().join("vault.mrx.new"), other).unwrap();
+    let before = files(dir.path());
+    conflict(start(dir.path()));
+    assert!(files(dir.path()) == before);
 }
 
 /// A damaged open file is a question of its own, and both vaults are kept.

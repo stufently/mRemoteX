@@ -53,6 +53,16 @@ fn an_error_after_the_work_is_done_is_success() {
     }
 }
 
+#[test]
+fn a_new_start_does_not_believe_an_error_either() {
+    let (old, document) = two_documents();
+    let before = vault_of(&[&old, &document]);
+    let (disk, opened) = meddled(&before, "rename vault.mrx.locked-*", lies());
+    let (_, read, _) = ready(locked(opened).start_over(&[]).ok().unwrap());
+    assert!(read == Document::default());
+    assert_eq!(look(&disk).files().len(), 2);
+}
+
 /// Their tree appears while the key is made, and their vault while the files are written.
 #[test]
 fn turning_off_takes_nothing_from_others() {
