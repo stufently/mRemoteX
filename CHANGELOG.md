@@ -74,6 +74,8 @@
   and are not erased. A damaged vault never opens old open files; its previous copy can be
   used. A copy or a vault that a synchronization brings meanwhile stops the switch and is
   not erased, and names in other letters than ours are found on Windows.
+- 2026-12-25: `mrx-store` protects the key of the saved passwords with the user account
+  of Windows (DPAPI), not in the window yet.
 
 ### Fixed
 
