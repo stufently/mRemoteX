@@ -12,6 +12,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))  # Python does not do this with -I.
 
+import license_page  # noqa: E402
 import source_notices  # noqa: E402
 
 CRATE = ("example", "1.0.0")
@@ -61,7 +62,12 @@ class SourceNotices(unittest.TestCase):
             ("EUPL-1.2", "EUPL-1.2"),
             ("MIT AND Foo-1.0", "Foo-1.0"),
             ("(MIT OR Apache-2.0) AND Foo-1.0", "Foo-1.0"),
-            ("Apache-2.0 WITH Foo-exception", "Foo-exception"),
+            ("Apache-2.0 WITH Foo-exception", "WITH Foo-exception"),
+            ("Apache-2.0 WITH MIT", "WITH MIT"),
+            ("Apache-2.0 WITH", "WITH"),
+            ("LLVM-exception", "LLVM-exception"),
+            ("MIT OR LLVM-exception", "LLVM-exception"),
+            ("Apache-2.0 WITH LLVM-exception LLVM-exception", "'LLVM-exception'"),
             # Which license is used is a choice that a person writes into READ.
             ("GPL-2.0 OR MIT", "GPL-2.0"),
         ):
@@ -85,6 +91,7 @@ class SourceNotices(unittest.TestCase):
             ("// SPDX-Licenser-Identifier: MIT", {"MIT"}),
             ("// spdx-license-identifier: MIT/ISC.", {"MIT", "ISC"}),
             ('// SPDX-License-Identifier: "SSPL-1.0"', {"SSPL-1.0"}),
+            ("// SPDX-License-Identifier: Apache-2.0 with Foo OR ISC", {"Apache-2.0", "WITH Foo", "ISC"}),
             ('write("// SPDX-License-Identifier: SSPL-1.0"); next', {"SSPL-1.0"}),
             ("// The MIT license", set()),
         ):
@@ -119,6 +126,11 @@ class SourceNotices(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(len(look(name, text, (file,))), 1)
 
+    def test_only_the_name_of_the_file_may_differ_in_case(self):
+        text = "// see the LICENSE file\n"
+        self.assertEqual(len(look("vendor/x/a.c", text, ("vendor/x/License.TXT",))), 1)
+        self.assert_stops("vendor/x/a.c", text, "vendor/x/LICENSE", license_files=("vendor/X/LICENSE",))
+
     def test_pointer_does_not_look_below_or_beside(self):
         text = "// see the LICENSE file\n"
         self.assert_stops("src/a.c", text, "src/LICENSE", license_files=("src/x/LICENSE", "doc/LICENSE"))
@@ -130,6 +142,20 @@ class SourceNotices(unittest.TestCase):
 
     def test_license_text_outside_of_a_comment_names_the_line(self):
         self.assert_stops("a.rs", 'fn a() {}\nlet s = "Permission is hereby granted";\n', "a.rs:2 ")
+
+    def test_attributions_must_be_printed(self):
+        notices = [
+            (f"{line}\nAll rights reserved.", [(CRATE, "other.c"), (crate, name)])
+            for crate, names in license_page.ATTRIBUTIONS.items()
+            for name, line in names.items()
+        ]
+        self.assertEqual(len(notices), 2)
+        license_page.check_attributions(notices)
+        for number, (text, sources) in enumerate(notices):
+            for changed in ([], [("Copyright", sources)], [(text, sources[:1])]):
+                with self.subTest(sources=sources, changed=changed):
+                    with self.assertRaisesRegex(SystemExit, "Joshua E. Hill"):
+                        license_page.check_attributions(notices[:number] + changed + notices[number + 1 :])
 
     def test_accepted_licenses_are_those_of_deny_toml(self):
         deny = tomllib.loads((SCRIPTS.parent / "deny.toml").read_text("utf-8"))

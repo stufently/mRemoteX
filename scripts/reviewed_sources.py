@@ -10,8 +10,8 @@ ACCEPTED_SPDX = frozenset({
     "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "MPL-2.0", "0BSD",
     "Unicode-3.0", "CC0-1.0", "BSL-1.0",
 })  # fmt: skip
-# What may follow WITH. This one only takes away duties of the Apache license.
-ACCEPTED_EXCEPTIONS = frozenset({"LLVM-exception"})
+# This exception only takes away duties of the Apache license.
+ACCEPTED_EXCEPTIONS = frozenset({"WITH LLVM-exception"})
 
 # Files whose license a person has read and chosen: {crate: {files: reason}}.
 READ = {
@@ -29,7 +29,8 @@ READ = {
 NO_SUCH_FILE = {
     ("aws-lc-sys", "0.48.0"): {
         "aws-lc/third_party/jitterentropy/jitterentropy-library/src/LICENSE":
-            "LICENSE of the crate has its copyright line and the text of the BSD license",
+            "LICENSE of the crate has the BSD license and the line of Stephan Mueller. It lacks "
+            "Joshua E. Hill: the comments of the sources are printed, see ATTRIBUTIONS",
         "aws-lc/third_party/s2n-bignum/LICENSE":
             "s2n-bignum_aws-lc.h is under Apache-2.0, and LICENSE of the crate has the text",
     },

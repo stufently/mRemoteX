@@ -15,6 +15,7 @@ from reviewed_sources import (
     ACCEPTED_EXCEPTIONS, ACCEPTED_SPDX, GET_IT, NO_SUCH_FILE, NOT_COMPILED, READ, READ_IT, listed,
 )  # fmt: skip
 from source_comments import line_of, plain, split
+from spdx import spdx_ids
 
 SOURCE = {
     ".rs", ".c", ".cc", ".cpp", ".h", ".hpp", ".inc", ".s", ".asm", ".hlsl", ".wgsl", ".glsl",
@@ -27,8 +28,6 @@ LICENSE_TEXT = re.compile(
     r"|GNU (Lesser |Library |Affero )?General Public|Mozilla Public License",
     re.I,
 )
-SPDX_TAG = re.compile(r"SPDX-Licen[\w-]*\s*:?", re.I)
-SPDX_OPERATORS = {"AND", "OR", "WITH"}
 # These stop the build, except for the files that were read.
 NOT_PERMISSIVE = re.compile(
     r"\b[AL]?GPL|General Public|Mozilla Public|\bMPL\b|\bCC[- ]BY[- ](SA|NC|ND)|share.?alike|non-?commercial",
@@ -96,8 +95,10 @@ def must_print(comment, license_files, known):
     return not holders(comment) <= known or bool(LICENSE_WORD.search(SPDX.sub("", comment)))
 
 
-def file_key(name):
-    return re.sub(r"\.(txt|md)$", "", name.lower())
+def file_key(path):
+    """The path with its folders as they are and the name without its case, .txt and .md."""
+    folder, slash, name = path.rpartition("/")
+    return folder + slash + re.sub(r"\.(txt|md)$", "", name.lower())
 
 
 def pointers(comment, folder):
@@ -117,20 +118,6 @@ def is_present(pointer, present):
         if folder.name.lower() in FOREIGN:
             break
     return False
-
-
-def spdx_ids(line):
-    """All licenses and exceptions of the SPDX expressions in a line. It does not matter how
-    they are combined: each of them must be known."""
-    before, *expressions = SPDX_TAG.split(line)
-    found, quotes = set(), before.count('"')
-    for text in expressions:
-        expression = text.split("*/")[0]
-        if quotes % 2:  # Inside a string, which ends before the next code.
-            expression = expression.split('"')[0]
-        quotes += text.count('"')
-        found |= {word.rstrip(".") for word in re.findall(r"[A-Za-z0-9][\w.:+-]*", expression)}
-    return {word for word in found if word.upper() not in SPDX_OPERATORS}
 
 
 def check_spdx(crate, name, source):

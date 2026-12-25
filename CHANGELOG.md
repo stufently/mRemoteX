@@ -113,7 +113,7 @@
 - 2026-12-25: The license check of the sources also stops at a license name in a file
   without a copyright line, at every SPDX identifier that `deny.toml` does not allow, and
   at a vendored folder whose license file is missing. It names the file, the line and what
-  to do.
+  to do. An exception counts only after WITH, and folder names are compared with their case.
 - 2026-12-25: The tester's confirmation of build a13bc8d in `docs/prototype-gate.md`.
 - 2026-12-25: Decision after the prototype: the GPUI stack stays.
 - 2026-12-25: The tester's confirmation of v0.1.0-test.2 (150 % scaling, a real graphics

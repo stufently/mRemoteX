@@ -8,6 +8,25 @@ from license_common import fail, mit_body, normalized, output_of
 
 # The Independent JPEG Group asks for this sentence, see the notice of the crate image.
 IJG_SENTENCE = "This software is based in part on the work of the Independent JPEG Group."
+# These holders are named only in the sources of the crate and not in its license files:
+# {crate: {file: line}}.
+ATTRIBUTIONS = {
+    ("aws-lc-sys", "0.48.0"): {
+        f"aws-lc/third_party/jitterentropy/jitterentropy-library/src/{name}":
+            "Copyright (C) 2021 - 2025, Joshua E. Hill"
+        for name in ("jitterentropy-gcd.c", "jitterentropy-health.c")
+    },
+}  # fmt: skip
+
+
+def check_attributions(notices):
+    for crate, names in ATTRIBUTIONS.items():
+        for name, line in names.items():
+            if not any(line in text and (crate, name) in sources for text, sources in notices):
+                fail(
+                    f'"{line}" from {name} of {crate} is not in the page: read the file, then print '
+                    "the line or update ATTRIBUTIONS in scripts/license_page.py"
+                )
 
 
 def standard_library():
@@ -28,6 +47,7 @@ def link(crate):
 
 
 def render(crates, texts, notices, runtime):
+    check_attributions(notices)
     page = [
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">',
         "<title>mRemoteX: third-party licenses</title>",

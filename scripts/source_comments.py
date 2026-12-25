@@ -20,10 +20,10 @@ def split(source):
             lines.append("")
             continue
         if not inside:
-            if match := re.match(r"/\*|//|;|#+( |$)", start):
+            if re.match(r"/\*|//|;|#+( |$)", start):
                 now = "documentation" if re.match(r"//[/!]|/\*[*!](?!/)", start) else "comment"
             else:
-                now, match = None, None
+                now = None
                 code.append((number, line))
             if now != kind:
                 found.append((first, lines))
