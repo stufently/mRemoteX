@@ -46,8 +46,9 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 
 ## Checks
 
-- `scripts/test-linux.sh`: formatting for the whole workspace, clippy and tests
-  for `mrx-term` and `mrx-ssh`. Needs only Docker. Caches stay in `target/`.
+- `scripts/test-linux.sh`: tests of the license check, formatting for the whole
+  workspace, clippy and tests for `mrx-term` and `mrx-ssh`. Needs only Docker.
+  Caches stay in `target/`.
 - The same script starts the sshd servers of `tests/fixture` for the tests in
   `crates/mrx-ssh/tests` marked `#[ignore = "needs tests/fixture"]`. Keys and
   passwords are made for each run, no port is published, everything is removed.
@@ -63,7 +64,9 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
   `licenses/` or a checksum to `about.toml`. Both license lists must be the same.
   Every file in `licenses/` has its SHA-256 in the script. Copyright comments in the
   sources of a crate are printed. A comment that points to a license file missing in
-  the package, or names a license that is not permissive, stops the build.
+  the package, a license that is not permissive or an SPDX identifier that `deny.toml`
+  does not allow stops the build. Read the file, then record the decision and its
+  reason in `scripts/reviewed_sources.py`, which also repeats the list of `deny.toml`.
 - CI runs on every push. The artifact is `mRemoteX-windows-x64.zip` with
   `mRemoteX.exe`, `LICENSE` and `THIRD-PARTY-LICENSES.html`.
 - Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it

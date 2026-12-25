@@ -47,6 +47,7 @@ cleanup() {
 mkdir -p target
 
 in_rust --name "mrx-test-linux-$$" -- bash -euc '
+    python3 -I -B scripts/test_source_notices.py
     cargo fmt --all --check
     cargo clippy -p mrx-term -p mrx-ssh --all-targets --locked -- -D warnings
     cargo test -p mrx-term -p mrx-ssh --locked --no-run

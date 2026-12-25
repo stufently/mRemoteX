@@ -206,12 +206,15 @@ def check_icons(crates, texts):
 
 
 def check_accepted():
-    """about.toml and deny.toml must allow the same licenses."""
+    """about.toml, deny.toml and reviewed_sources.py must allow the same licenses."""
     about = tomllib.loads((ROOT / "about.toml").read_text("utf-8"))
     deny = tomllib.loads((ROOT / "deny.toml").read_text("utf-8"))
     difference = set(about["accepted"]) ^ set(deny["licenses"]["allow"])
     if difference:
         fail(f"about.toml and deny.toml differ in {sorted(difference)}")
+    difference = source_notices.ACCEPTED_SPDX ^ set(deny["licenses"]["allow"])
+    if difference:
+        fail(f"ACCEPTED_SPDX in reviewed_sources.py and deny.toml differ in {sorted(difference)}")
 
 
 def check_complete(crates):

@@ -2,14 +2,19 @@
 
 Some files come from other projects, and no license file of the crate says so. Every
 comment that names a copyright holder or a license is printed, unless it only repeats
-the license files of the crate. A comment that points to a license file which is neither
-in the package nor in licenses/ stops the build: get the file from the repository of the
-crate and add it as licenses/<crate>-<version>.<name of the file>. So does a license that is
-not permissive.
+the license files of the crate. The build stops at a comment that points to a license file
+which is neither in the package nor in licenses/, at a license that is not permissive and at
+an SPDX identifier that is not in ACCEPTED_SPDX. The message says what to do.
 """
 
 import re
 from fnmatch import fnmatch
+from pathlib import PurePosixPath
+
+from reviewed_sources import (
+    ACCEPTED_EXCEPTIONS, ACCEPTED_SPDX, GET_IT, NO_SUCH_FILE, NOT_COMPILED, READ, READ_IT, listed,
+)  # fmt: skip
+from source_comments import line_of, plain, split
 
 SOURCE = {
     ".rs", ".c", ".cc", ".cpp", ".h", ".hpp", ".inc", ".s", ".asm", ".hlsl", ".wgsl", ".glsl",
@@ -22,27 +27,23 @@ LICENSE_TEXT = re.compile(
     r"|GNU (Lesser |Library |Affero )?General Public|Mozilla Public License",
     re.I,
 )
+SPDX_TAG = re.compile(r"SPDX-Licen[\w-]*\s*:?", re.I)
+SPDX_OPERATORS = {"AND", "OR", "WITH"}
 # These stop the build, except for the files that were read.
 NOT_PERMISSIVE = re.compile(
     r"\b[AL]?GPL|General Public|Mozilla Public|\bMPL\b|\bCC[- ]BY[- ](SA|NC|ND)|share.?alike|non-?commercial",
     re.I,
 )
-READ = {
-    # Used under its BSD license and not under the GPL, as LICENSE of the crate says.
-    ("aws-lc-sys", "0.48.0"): "aws-lc/third_party/jitterentropy/*",
-    ("ignore", "0.4.35"): "src/default_types.rs",  # Names of license files to search for.
-    # Only the paper about the algorithm has such a license.
-    ("ryu", "1.0.23"): "src/lib.rs",
-}
 COPYRIGHT = re.compile(r"copyright|\(c\) ?\d{4}|©", re.I)
 CODE_COPYRIGHT = re.compile(r"(copyright|\(c\)|©)\W.*\b(19|20)\d\d\b", re.I)
 LICENSE_WORD = re.compile(r"licen[sc]e", re.I)
 # A quick look before the searches above, which need the comments.
 MAYBE = re.compile(
-    rb"licen[sc]e|copyright|\(c\)|\xc2\xa9|permission|redistribution|jpeg|as-is|copying|notice", re.I
+    rb"licen[sc]e|copyright|\(c\)|\xc2\xa9|permission|redistribution|jpeg|as-is|copying|notice|spdx|"
+    + NOT_PERMISSIVE.pattern.encode(),
+    re.I,
 )
 SPDX = re.compile(r"^.*SPDX-Licen[sc]e.*$", re.M | re.I)
-COMMENT_SIGNS = re.compile(r"^[\s/*#;!]+", re.M)
 
 # The name of a license file.
 POINTER = re.compile(
@@ -55,46 +56,12 @@ WELL_KNOWN = re.compile(r"\S*\b(apache|boost|opensource|llvm)\.org/\S*")
 # which are printed, have them.
 FROM_RUST = re.compile(r"The Rust Project Developers\. See the COPYRIGHT|github\.com/rust-lang/rust/")
 RUST_FILES = {"copyright", "license-apache", "license-mit"}
-NO_SUCH_FILE = {
-    ("cursor-icon", "1.2.0"): ({"license", "notice", "patents"}, "words of the W3C license"),
-    ("string_cache", "0.8.9"): ({"copyright"}, "its repository does not have it either"),
-}
-NOT_COMPILED = {("qoi", "0.4.1"): "ext/qoi/*"}  # The C original.
+# Folders with the work of others: a license file above them is not about what is inside.
+FOREIGN = {"third_party", "vendor", "external"}
 
 
 class UnknownNotice(Exception):
     pass
-
-
-def plain(text):
-    return " ".join(COMMENT_SIGNS.sub("", text).split())
-
-
-def split(source):
-    """The comments of a file and the lines of code. Blank lines do not end a comment, a
-    change between documentation and other comments does."""
-    found, code, lines, inside, kind = [], [], [], False, None
-    for line in source.splitlines():
-        start = line.strip()
-        if not inside and not start:
-            lines.append("")
-            continue
-        if not inside:
-            if match := re.match(r"/\*|//|;|#+( |$)", start):
-                now = "documentation" if re.match(r"//[/!]|/\*[*!](?!/)", start) else "comment"
-            else:
-                now, match = None, None
-                code.append(line)
-            if now != kind:
-                found.append(lines)
-                lines, kind = [], now
-        if inside or start.startswith("/*"):
-            lines.append(re.sub(r"^\s*(/\*+!?|\*(?!/))? ?|\s*\*+/\s*$", "", line))
-            inside = "*/" not in line
-        elif kind:
-            lines.append(re.sub(r"^\s*(//[/!]?|;+|#+) ?", "", line))
-    found.append(lines)
-    return ["\n".join(lines).strip("\n") for lines in found if any(lines)], code
 
 
 def holder(line):
@@ -133,9 +100,62 @@ def file_key(name):
     return re.sub(r"\.(txt|md)$", "", name.lower())
 
 
-def pointers(comment):
-    names = {file_key(match[0]) for match in POINTER.finditer(WELL_KNOWN.sub(" ", comment))}
-    return names - RUST_FILES if FROM_RUST.search(plain(comment)) else names
+def pointers(comment, folder):
+    """The license files that a comment in this folder names, as paths in the package."""
+    names = {match[0] for match in POINTER.finditer(WELL_KNOWN.sub(" ", comment))}
+    if FROM_RUST.search(plain(comment)):
+        names = {name for name in names if file_key(name) not in RUST_FILES}
+    return {(PurePosixPath(folder) / name).as_posix() for name in names}
+
+
+def is_present(pointer, present):
+    """Whether the file is there or in a folder above, but not outside of a FOREIGN one."""
+    path = PurePosixPath(pointer)
+    for folder in path.parents:
+        if file_key((folder / path.name).as_posix()) in present:
+            return True
+        if folder.name.lower() in FOREIGN:
+            break
+    return False
+
+
+def spdx_ids(line):
+    """All licenses and exceptions of the SPDX expressions in a line. It does not matter how
+    they are combined: each of them must be known."""
+    before, *expressions = SPDX_TAG.split(line)
+    found, quotes = set(), before.count('"')
+    for text in expressions:
+        expression = text.split("*/")[0]
+        if quotes % 2:  # Inside a string, which ends before the next code.
+            expression = expression.split('"')[0]
+        quotes += text.count('"')
+        found |= {word.rstrip(".") for word in re.findall(r"[A-Za-z0-9][\w.:+-]*", expression)}
+    return {word for word in found if word.upper() not in SPDX_OPERATORS}
+
+
+def check_spdx(crate, name, source):
+    for number, line in enumerate(source.splitlines(), 1):
+        if unknown := spdx_ids(line) - ACCEPTED_SPDX - ACCEPTED_EXCEPTIONS:
+            raise UnknownNotice(
+                f"{name}:{number} of {crate} has the SPDX license {sorted(unknown)}, which is not "
+                f"accepted: {READ_IT}"
+            )
+
+
+def check_comment(crate, name, first, comment, present):
+    """Stops at a pointer to a missing file and at a license that is not permissive."""
+    for pointer in sorted(pointers(comment, PurePosixPath(name).parent.as_posix())):
+        if is_present(pointer, present) or listed(NO_SUCH_FILE, crate, pointer):
+            continue
+        number = line_of(re.compile(re.escape(PurePosixPath(pointer).name)), first, comment)
+        raise UnknownNotice(
+            f"{name}:{number} of {crate} points to {pointer}, which is not in the package: {GET_IT}"
+        )
+    if NOT_PERMISSIVE.search(plain(comment)) and not listed(READ, crate, name):
+        number = line_of(NOT_PERMISSIVE, first, comment)
+        raise UnknownNotice(
+            f"{name}:{number} of {crate} names a license that is not permissive: {READ_IT}"
+        )
 
 
 def notices(crate, root, files, license_files, mit):
@@ -143,8 +163,7 @@ def notices(crate, root, files, license_files, mit):
     license_files are the names and texts from the package and from licenses/."""
     texts = [text for _, text in license_files]
     known = set().union(*map(holders, texts)) - {""}
-    present = {file_key(name.rsplit("/", 1)[-1]) for name, _ in license_files}
-    present |= NO_SUCH_FILE.get(crate, (set(),))[0]
+    present = {file_key(name) for name, _ in license_files}
     has_mit = any(plain(mit) in plain(text) for text in texts)
     for path in files:
         name = path.relative_to(root).as_posix()
@@ -153,19 +172,21 @@ def notices(crate, root, files, license_files, mit):
         data = path.read_bytes()
         if not MAYBE.search(data):
             continue
-        comments, code = split(data.decode("utf-8", errors="replace"))
-        if LICENSE_TEXT.search(plain("\n".join(code))):
-            raise UnknownNotice(f"{name} of {crate} has a license text outside of a comment: read it")
+        source = data.decode("utf-8", errors="replace")
+        if not listed(READ, crate, name):
+            check_spdx(crate, name, source)
+        comments, code = split(source)
+        code_text = "\n".join(line for _, line in code)
+        if LICENSE_TEXT.search(plain(code_text)):
+            number = next((n for n, line in code if LICENSE_TEXT.search(line)), code[0][0])
+            raise UnknownNotice(
+                f"{name}:{number} of {crate} has a license text outside of a comment: read it and "
+                "teach scripts/source_notices.py to print it"
+            )
         # A copyright line behind code or in a string.
-        comments += [line.strip() for line in code if CODE_COPYRIGHT.search(line)]
-        for comment in comments:
-            if missing := pointers(comment) - present:
-                raise UnknownNotice(
-                    f"{name} of {crate} points to {sorted(missing)}, which is not in the package: "
-                    "add the file to licenses/"
-                )
-            if NOT_PERMISSIVE.search(plain(comment)) and not fnmatch(name, READ.get(crate, "")):
-                raise UnknownNotice(f"{name} of {crate} names a license that is not permissive: read it")
+        comments += [(number, line.strip()) for number, line in code if CODE_COPYRIGHT.search(line)]
+        for first, comment in comments:
+            check_comment(crate, name, first, comment, present)
             if must_print(comment, texts, known):
                 only_named = re.search(r"\bMIT\b", comment) and not LICENSE_TEXT.search(plain(comment))
                 yield name, f"{comment}\n\n{mit}" if only_named and not has_mit else comment
@@ -174,4 +195,4 @@ def notices(crate, root, files, license_files, mit):
 def check_known(crates):
     gone = (NO_SUCH_FILE.keys() | NOT_COMPILED.keys() | READ.keys()) - set(crates)
     if gone:
-        raise UnknownNotice(f"scripts/source_notices.py knows {sorted(gone)}: was it updated?")
+        raise UnknownNotice(f"scripts/reviewed_sources.py knows {sorted(gone)}: was it updated?")
