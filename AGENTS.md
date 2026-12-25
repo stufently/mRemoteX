@@ -3,12 +3,12 @@
 Native SSH connection manager for Windows 10 and 11 (x64) with an mRemoteNG-like
 layout. The goal is to show the state of remote AI agents in the connection tree.
 
-State: stage 0 is done. The prototype (SSH tabs and a load test) passed the memory and flood
-limits on a real Windows 11 x64: a virtual machine over remote desktop, without a real
-graphics card. The tester confirmed login, Cyrillic input, paste, vim, htop and tmux
-on build a13bc8d. The GPUI stack
-stays: the decision and what is not checked yet are in
-[docs/prototype-gate.md](docs/prototype-gate.md). Next: the plan of stage 1.
+State: stage 0 is done. The prototype (SSH tabs and a load test) passed the memory
+and flood limits on a real Windows 11 x64: a virtual machine over remote desktop,
+without a real graphics card. The tester confirmed login, Cyrillic input, paste, vim,
+htop and tmux on build a13bc8d. The GPUI stack stays: the decision and what is not
+checked yet are in [docs/prototype-gate.md](docs/prototype-gate.md). Next: the plan
+of stage 1.
 
 - Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
 - Stage 0 plan: [docs/superpowers/plans/2026-12-24-stage0-prototype.md](docs/superpowers/plans/2026-12-24-stage0-prototype.md)
@@ -55,8 +55,13 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 - The `licenses` CI job runs cargo-deny with `deny.toml`: licenses, sources (only
   crates.io) and advisories. A new advisory can turn it red without a change here:
   update the crate, or add the advisory to `deny.toml` with a reason.
+- The same job runs `scripts/third-party-licenses.py` (cargo-about, `about.toml`) for
+  the license file in the ZIP. It fails if a license has no text: add the text to
+  `licenses/` or a checksum to `about.toml`. Both license lists must be the same.
 - CI runs on every push. The artifact is `mRemoteX-windows-x64.zip` with
-  `mRemoteX.exe` and `LICENSE`.
+  `mRemoteX.exe`, `LICENSE` and `THIRD-PARTY-LICENSES.html`.
+- Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it
+  publishes its ZIP as a pre-release. A published tag is never reused: take the next N.
 
 ## Rules
 

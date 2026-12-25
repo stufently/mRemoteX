@@ -143,8 +143,8 @@ Wine — это не Windows: он выполняет программы для 
 
 ## 1. Запуск
 
-1. Возьмите `mRemoteX-windows-x64.zip` из присланного сообщения или на GitHub:
-   Actions → последний зелёный запуск CI → Artifacts (нужен вход в GitHub).
+1. Откройте [страницу сборок](https://github.com/stufently/mRemoteX/releases) и
+   скачайте из верхней файл `mRemoteX-…-windows-x64.zip`. Вход в GitHub не нужен.
 2. Распакуйте в новую папку и запустите `mRemoteX.exe`.
 3. Windows может показать синее окно SmartScreen, потому что у программы нет
    платной подписи: `More info` → `Run anyway` («Подробнее» → «Выполнить в
