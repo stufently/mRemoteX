@@ -102,6 +102,33 @@ fn a_power_loss_while_turning_on_loses_nothing() {
     assert!(seen[0] > 5 && seen[1] > 100, "{seen:?}");
 }
 
+/// It is whole and there is no other, but the store does not know it as saved.
+#[test]
+fn a_first_save_that_failed_stops_the_switch() {
+    let (document, _) = example();
+    let save = |store: &mut Store| store.save(connections(&document));
+    let empty = FailingDisk::new::<String>([]);
+    let (first, _) = operations(&empty, store, |mut store| {
+        save(&mut store).unwrap();
+    });
+    // The passwords take three operations, then the tree is written and renamed.
+    let disk = share(empty.fail([first + 4]));
+    let mut store = store(&disk);
+    save(&mut store).unwrap_err();
+    let before = look(&disk).files();
+    assert!(before.contains_key("connections.json.new"));
+    let error = turn_on(&mut store, &[]).unwrap_err();
+    let file = mrx_store::DataFile::Connections;
+    assert!(
+        matches!(error, MasterError::Store(StoreError::Io(named, _)) if named == file),
+        "{error:?}"
+    );
+    assert!(look(&disk).files() == before);
+    save_all(&mut store, &document);
+    turn_on(&mut store, &[]).unwrap();
+    assert!(check(&look(&disk), &document, "after another save"));
+}
+
 /// The program goes on after one or two errors. Whatever it said, the next save is found.
 #[test]
 fn errors_while_turning_on_hide_no_save() {

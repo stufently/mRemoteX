@@ -96,6 +96,13 @@ impl Store {
         let found = OpenFiles::find(self.folder.disk.as_ref());
         let sums = found.and_then(|found| found.sums());
         let mut sums = sums.map_err(|(file, error)| StoreError::Io(file, error))?;
+        // A first save whose rename has failed. What is in it was not saved, so it is not in
+        // the vault either.
+        if let Some(name) = sums.keys().find(|name| name.ends_with(".new")) {
+            let file = split(name).map_or(DataFile::Connections, |(file, _)| file);
+            let error = io::Error::other("the last save is not finished");
+            return Err(StoreError::Io(file, error));
+        }
         // The vault is made from these bytes, whatever is on the disk by now.
         for (file, bytes) in &self.files {
             sums.insert(file.name().to_owned(), Sha256::digest(bytes).into());
