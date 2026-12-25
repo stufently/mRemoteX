@@ -23,8 +23,9 @@ pub(super) fn create(path: &Path) -> io::Result<File> {
     File::options().write(true).create_new(true).open(path)
 }
 
-/// Unlike `fs::rename`, asks Windows to wait for the disk. An antivirus or a program that
-/// synchronizes the folder can hold the file for a moment, so this tries again.
+/// Unlike `fs::rename`, asks Windows to wait for the disk. Also unlike it, this replaces no
+/// file that is open, however it was opened. An antivirus or a program that synchronizes
+/// the folder can have it open for a moment, so this tries again.
 pub(super) fn rename(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (wide(from), wide(to));
     let mut pause = Duration::from_millis(1);

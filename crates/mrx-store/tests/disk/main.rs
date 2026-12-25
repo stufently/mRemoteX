@@ -11,6 +11,7 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use mrx_store::{
     Content, DataFile, DataKey, Disk, Erased, FailingDisk, KeySlot, Leftovers, MAX_FILE, RealDisk,
@@ -143,14 +144,21 @@ fn reader_never_sees_a_missing_file() {
                 let content = disk.read(TREE.name()).unwrap().expect("a missing file");
                 assert!(contents.contains(&content), "a file of two halves");
                 reads += 1;
+                // Windows replaces no file that somebody has open. Without a pause this
+                // thread could keep it open at every attempt.
+                if cfg!(windows) {
+                    thread::sleep(Duration::from_millis(1));
+                }
             }
             reads
         });
-        for turn in 0..1000 {
-            disk.write_new(TREE.name(), &contents[turn % 2]).unwrap();
-            disk.rename("connections.json.new", TREE.name()).unwrap();
-        }
+        let written = (0..1000).try_for_each(|turn| {
+            disk.write_new(TREE.name(), &contents[turn % 2])?;
+            disk.rename("connections.json.new", TREE.name())
+        });
+        // Also after an error, or the reader would never end.
         done.store(true, Ordering::Relaxed);
         assert!(reader.join().unwrap() > 0);
+        written.unwrap();
     });
 }
