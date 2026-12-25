@@ -155,10 +155,14 @@ jobs:
           # Drafts are in this list too.
           releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
           if grep -Fxq -- "$TAG" <<< "$releases"; then
-            fail "The release $TAG exists. Use the next number."
+            fail "The release $TAG exists, maybe as a draft. Use the next number or delete the draft."
           fi
-          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq .sha)"
-          [[ "$commit" == "$GITHUB_SHA" ]] || fail "The tag $TAG was moved to another commit."
+          check_tag() {
+            local commit
+            commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq .sha)"
+            [[ "$commit" == "$GITHUB_SHA" ]] || fail "The tag $TAG was moved to another commit."
+          }
+          check_tag
 
           zip="mRemoteX-$VERSION-windows-x64.zip"
           mv mRemoteX-windows-x64.zip "$zip"
@@ -180,6 +184,15 @@ jobs:
           - Commit: $GITHUB_SHA
           EOF
 
+          left="The run stopped after it began a draft of $TAG. If the Releases page shows"
+          left="$left a draft, it is not public: delete it before the next try."
+          trap 'echo "::error::$left"' EXIT
           gh release create "$TAG" "$zip" "$zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --latest=false \
             --title "mRemoteX $VERSION" --notes-file notes.md
+          # The upload takes time, so look at the tag again. GitHub cannot check the tag
+          # and publish in one step: a moment between these two commands remains.
+          check_tag
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --tag "$TAG" --verify-tag \
+            --draft=false --prerelease --latest=false
+          trap - EXIT
