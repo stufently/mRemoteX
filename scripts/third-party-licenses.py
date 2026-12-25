@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Writes the licenses of everything inside mRemoteX.exe into one HTML file.
+
+Usage: third-party-licenses.py CARGO_ABOUT OUTPUT.html
+
+cargo-about finds the crates of the Windows build and the texts of their
+licenses. It is silent about what it did not find, so this script adds the
+notices that it misses and fails if a license still has no text.
+"""
+
+import html
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = "crates/mrx-app/Cargo.toml"
+TARGET = "x86_64-pc-windows-msvc"
+
+# Texts for crates whose package lacks them, as <crate>-<version>.txt. The version
+# makes sure that somebody looks again after an update.
+ADDED = ROOT / "licenses"
+
+# The canonical text of any other license has a blank instead of the copyright line.
+COMPLETE_WITHOUT_CRATE_TEXT = {"Apache-2.0"}
+
+NOTICE_NAME = re.compile(
+    r"licen[sc]e|copying|copyright|notice|authors|credits|patents|third.?party|^ofl", re.I
+)
+# Files that have such a name but are code, data or pictures.
+NOT_A_NOTICE = {
+    ".bin", ".c", ".cc", ".css", ".go", ".h", ".js", ".json", ".lib", ".pl", ".png",
+    ".py", ".rs", ".sh", ".snap", ".svg", ".toml", ".ts", ".yaml", ".yml",
+}  # fmt: skip
+# Not compiled into the exe.
+UNUSED_DIRECTORY = re.compile(r"^(.*[-_])?(tests?|examples?|bench(es)?|fuzz)$", re.I)
+# The other half of "MIT OR Apache-2.0", when the first half is already there.
+ALTERNATIVE_NAME = re.compile(
+    r"^(unlicense|licen[sc]e[-_.]?(mit|apache.*|zlib|boost|bsd|0bsd|cc0))(\.(md|txt))?$", re.I
+)
+
+
+def fail(message):
+    sys.exit(f"error: {message}")
+
+
+def output_of(*command):
+    result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8")
+    if result.returncode != 0:
+        fail(f"{Path(command[0]).name} failed, see above")
+    return result.stdout
+
+
+def normalized(text):
+    return " ".join(text.split())
+
+
+def check_accepted():
+    """about.toml and deny.toml must allow the same licenses."""
+    about = tomllib.loads((ROOT / "about.toml").read_text("utf-8"))
+    deny = tomllib.loads((ROOT / "deny.toml").read_text("utf-8"))
+    difference = set(about["accepted"]) ^ set(deny["licenses"]["allow"])
+    if difference:
+        fail(f"about.toml and deny.toml differ in {sorted(difference)}")
+
+
+def check_complete(crates):
+    """Cargo itself must not know a crate that cargo-about left out."""
+    tree = output_of(
+        "cargo", "tree", "--locked", "--manifest-path", MANIFEST, "--target", TARGET,
+        "--edges", "normal", "--prefix", "none", "--format", "{p}",
+    )  # fmt: skip
+    expected = set()
+    for line in filter(None, tree.splitlines()):
+        name, version, *rest = line.split()
+        if not any(part.startswith(f"({ROOT}") for part in rest):
+            expected.add((name, version.removeprefix("v")))
+    missing = expected - set(crates)
+    if not expected or missing:
+        fail(f"cargo-about left out {sorted(missing) or 'everything'}")
+
+
+def notices_in(package):
+    for path in sorted(package.rglob("*")):
+        inside = path.relative_to(package)
+        if (
+            path.is_file()
+            and NOTICE_NAME.search(path.name)
+            and path.suffix.lower() not in NOT_A_NOTICE
+            and not any(UNUSED_DIRECTORY.match(part) for part in inside.parts[:-1])
+        ):
+            yield inside.as_posix(), path.read_text("utf-8", errors="replace")
+
+
+def standard_library():
+    """The notices that Rust ships for its standard library, a part of every exe."""
+    sysroot = Path(output_of("rustc", "--print", "sysroot").strip())
+    page = (sysroot / "share/doc/rust/COPYRIGHT-library.html").read_text("utf-8")
+    body = re.search(r"<body>(.*)</body>", page, re.S)
+    if not body or "Copyright" not in body[1]:
+        fail("the notices of the Rust standard library were not understood")
+    return body[1]
+
+
+def collect(data):
+    """Returns the crates, the license texts and the further notices."""
+    crates = {}
+    for entry in data["crates"]:
+        package = entry["package"]
+        crates[package["name"], package["version"]] = {
+            "root": Path(package["manifest_path"]).parent,
+            "expression": entry["license"],
+            "used": set(),
+            "incomplete": set(),
+        }
+
+    texts = {}  # normalized text: (text, licenses, crates)
+    for entry in data["licenses"]:
+        users = {(user["crate"]["name"], user["crate"]["version"]) for user in entry["used_by"]}
+        for user in users:
+            crates[user]["used"].add(entry["id"])
+        if not entry["source_path"] and entry["id"] not in COMPLETE_WITHOUT_CRATE_TEXT:
+            for user in users:
+                crates[user]["incomplete"].add(entry["id"])
+            continue
+        text = texts.setdefault(normalized(entry["text"]), (entry["text"], set(), set()))
+        text[1].add(entry["id"])
+        text[2].update(users)
+
+    notices = {}  # normalized text: (text, [(crate, file)])
+    added = {path.name: path for path in ADDED.iterdir()}
+    for crate, info in sorted(crates.items()):
+        if not info["used"]:
+            fail(f"no license was found for {crate}")
+        extra = added.pop(f"{crate[0]}-{crate[1]}.txt", None)
+        if extra:
+            text = extra.read_text("utf-8")
+            notices.setdefault(normalized(text), (text, []))[1].append((crate, "added by mRemoteX"))
+        elif info["incomplete"]:
+            fail(f"no text of {sorted(info['incomplete'])} for {crate}: see about.toml and licenses/")
+        for name, text in notices_in(info["root"]):
+            if not ALTERNATIVE_NAME.match(name) and normalized(text) not in texts:
+                notices.setdefault(normalized(text), (text, []))[1].append((crate, name))
+    if added:
+        fail(f"no crate for {sorted(added)} in licenses/: was it updated?")
+    return crates, list(texts.values()), list(notices.values())
+
+
+def link(crate):
+    name, version = crate
+    return f'<a href="https://crates.io/crates/{name}/{version}">{name} {version}</a>'
+
+
+def render(crates, texts, notices):
+    page = [
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">',
+        "<title>mRemoteX: third-party licenses</title>",
+        "<style>body { font-family: sans-serif; max-width: 60em; margin: 1em auto; padding: 0 1em }",
+        "pre { white-space: pre-wrap; background: #f4f4f4; padding: 1em }</style>",
+        "</head>\n<body>\n<h1>mRemoteX: third-party licenses</h1>",
+        "<p>mRemoteX itself has the MIT license, see the file LICENSE. mRemoteX.exe is built "
+        "from it, the crates below, the Lucide icons and the Rust standard library.</p>",
+        '<ul><li><a href="#crates">Crates</a></li><li><a href="#texts">License texts</a></li>'
+        '<li><a href="#notices">Further notices</a></li>'
+        '<li><a href="#rust">Rust standard library</a></li></ul>',
+    ]
+    mpl = sorted(crate for crate, info in crates.items() if "MPL-2.0" in info["used"])
+    if mpl:
+        page.append(
+            "<h2>Source code under the Mozilla Public License 2.0</h2>\n<p>These crates are used "
+            "without changes. Their source code is available at no charge:</p>\n<ul>"
+        )
+        for name, version in mpl:
+            source = f"https://static.crates.io/crates/{name}/{name}-{version}.crate"
+            page.append(
+                f'<li>{link((name, version))}, source code: <a href="{source}">{source}</a> '
+                "(a .tar.gz archive)</li>"
+            )
+        page.append("</ul>")
+
+    page.append(
+        '<h2 id="crates">Crates</h2>\n<table>\n'
+        "<tr><th>Crate</th><th>Its license</th><th>Used under</th></tr>"
+    )
+    for crate, info in sorted(crates.items()):
+        used = html.escape(", ".join(sorted(info["used"])))
+        page.append(
+            f"<tr><td>{link(crate)}</td><td>{html.escape(info['expression'])}</td><td>{used}</td></tr>"
+        )
+    page.append('</table>\n<h2 id="texts">License texts</h2>')
+    for text, licenses, users in sorted(texts, key=lambda entry: (sorted(entry[1]), sorted(entry[2]))):
+        page.append(f"<h3>{html.escape(', '.join(sorted(licenses)))}</h3>")
+        page.append(f"<p>For {', '.join(link(user) for user in sorted(users))}</p>")
+        page.append(f"<pre>{html.escape(text)}</pre>")
+    page.append('<h2 id="notices">Further notices</h2>')
+    for text, sources in notices:
+        names = ", ".join(f"{link(crate)}: {html.escape(name)}" for crate, name in sources)
+        page.append(f"<h3>{names}</h3>\n<pre>{html.escape(text)}</pre>")
+    page.append(f'<div id="rust">{standard_library()}</div>\n</body>\n</html>\n')
+    return "\n".join(page)
+
+
+def main():
+    if len(sys.argv) != 3:
+        fail(__doc__)
+    check_accepted()
+    data = json.loads(
+        output_of(
+            sys.argv[1], "generate", "--locked", "--fail", "--format", "json",
+            "--config", "about.toml", "--manifest-path", MANIFEST,
+        )  # fmt: skip
+    )
+    crates, texts, notices = collect(data)
+    check_complete(crates)
+    Path(sys.argv[2]).write_text(render(crates, texts, notices), "utf-8")
+    print(f"{len(crates)} crates, {len(texts)} license texts, {len(notices)} further notices")
+
+
+if __name__ == "__main__":
+    main()
