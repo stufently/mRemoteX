@@ -176,9 +176,13 @@ jobs:
 
           **Нашли ошибку?** Напишите в [Issues](https://github.com/$GITHUB_REPOSITORY/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
 
+          Лицензии и условия встроенной среды выполнения Microsoft C — в файле \`THIRD-PARTY-LICENSES.html\` в архиве.
+
           ---
 
           **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), a prototype for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
+
+          The licenses and the terms of the built-in Microsoft C runtime are in \`THIRD-PARTY-LICENSES.html\` in the ZIP.
 
           - SHA-256: \`$SHA256\`
           - Commit: $GITHUB_SHA
