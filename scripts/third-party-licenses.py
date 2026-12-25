@@ -28,16 +28,11 @@ ADDED = ROOT / "licenses"
 # The canonical text of any other license has a blank instead of the copyright line.
 COMPLETE_WITHOUT_CRATE_TEXT = {"Apache-2.0"}
 
-# What a text in licenses/ must say to count as this license. Other licenses were
-# not needed there yet: add their sentences together with the first such text.
-LICENSE_SENTENCES = {
-    "MIT": (
-        "Permission is hereby granted, free of charge, to any person obtaining a copy of this software",
-        "The above copyright notice and this permission notice shall be included in all copies "
-        "or substantial portions of the Software.",
-        'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND',
-    ),
-}
+MIT_START = "Permission is hereby granted"
+MIT_END = "DEALINGS IN THE SOFTWARE."
+# The package has no license file and its repository cannot be read, so the copyright
+# line is not known. licenses/ names the authors from the manifest instead.
+NO_COPYRIGHT_LINE = {("seahash", "4.1.0")}
 
 # The icons inside the exe are not a crate of their own. This crate brings them with
 # their licenses: ISC for Lucide and MIT for the part of it that comes from Feather.
@@ -48,13 +43,13 @@ ICONS_SENTENCES = (
     'THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES',
     "derived from the Feather project",
     "Cole Bemis",
-    *LICENSE_SENTENCES["MIT"],
 )
 
 # With +crt-static the C runtime of Microsoft is a part of the exe.
 RUNTIME_FILE = "microsoft-c-runtime.html"
 RUNTIME_SENTENCES = (
     "Owner: Microsoft Corporation.",
+    "These parts are not under the MIT license of mRemoteX.",
     "libcmt.lib",
     "libvcruntime.lib",
     "libucrt.lib",
@@ -99,6 +94,23 @@ def require(sentences, text, what):
         fail(f"{what} does not say {missing}")
 
 
+def mit_body():
+    """The MIT license without its copyright line, from our own file LICENSE."""
+    text = normalized((ROOT / "LICENSE").read_text("utf-8"))
+    if MIT_START not in text or not text.endswith(MIT_END):
+        fail("LICENSE is not the MIT license")
+    return text[text.index(MIT_START) :]
+
+
+def check_mit(crate, text, what):
+    if mit_body() not in normalized(text):
+        fail(f"{what} does not have the whole MIT license")
+    if crate not in NO_COPYRIGHT_LINE and not re.search(
+        r"^Copyright .*\w", text.split(MIT_START)[0], re.M
+    ):
+        fail(f"{what} has no copyright line")
+
+
 def microsoft_runtime(added):
     """The section about the C runtime of Microsoft, if the exe has it inside."""
     config = tomllib.loads((ROOT / ".cargo/config.toml").read_text("utf-8"))
@@ -116,7 +128,8 @@ def microsoft_runtime(added):
 def check_icons(crates, texts):
     if not any(name == ICONS_CRATE for name, _ in crates):
         fail(f"{ICONS_CRATE} is gone: where do the icons come from now?")
-    if not any(all(part in text for part in ICONS_SENTENCES) for text in texts):
+    parts = (*ICONS_SENTENCES, mit_body())
+    if not any(all(part in text for part in parts) for text in texts):
         fail(f"no license text of the Lucide and Feather icons in {ICONS_CRATE}")
 
 
@@ -200,13 +213,10 @@ def collect(data):
         license_text = added.pop(f"{crate[0]}-{crate[1]}.txt", None)
         notice = added.pop(f"{crate[0]}-{crate[1]}.NOTICE.txt", None)
         if license_text:
-            if not info["incomplete"]:
-                fail(f"licenses/{license_text.name} is not needed")
-            for license in info["incomplete"]:
-                if license not in LICENSE_SENTENCES:
-                    fail(f"LICENSE_SENTENCES has nothing about {license}, needed for {crate}")
-                text = license_text.read_text("utf-8")
-                require(LICENSE_SENTENCES[license], text, f"licenses/{license_text.name}")
+            # No other license was needed here yet.
+            if info["incomplete"] != {"MIT"}:
+                fail(f"licenses/{license_text.name}: {crate} lacks {sorted(info['incomplete'])}, not MIT")
+            check_mit(crate, license_text.read_text("utf-8"), f"licenses/{license_text.name}")
         if notice:
             require(("Copyright",), notice.read_text("utf-8"), f"licenses/{notice.name}")
         for extra in filter(None, (license_text, notice)):
