@@ -5,6 +5,7 @@ mod changes;
 #[path = "../common/mod.rs"]
 mod common;
 mod full_disk;
+mod odd_disk;
 mod power_loss;
 mod question;
 mod stops;

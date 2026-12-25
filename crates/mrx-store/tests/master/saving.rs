@@ -28,8 +28,13 @@ fn after_turning_on_saves_go_to_the_vault() {
     assert!(read_vault(&after["vault.mrx"]).1.is_empty());
 
     let id = document.tree.children(None)[0];
+    let all = document.secrets.clone();
     set_password(&mut document, id, None);
-    store.save(connections(&document)).unwrap();
+    let tree = document.tree.clone();
+    // Whatever the window gives, a password that no server uses is not kept.
+    store
+        .save(Part::Connections { tree, secrets: all })
+        .unwrap();
     let (read, _) = read_vault(&files(dir.path())["vault.mrx"]);
     assert_eq!(read.secrets.iter().count(), 2);
 }

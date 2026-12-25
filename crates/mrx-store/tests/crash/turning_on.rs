@@ -13,9 +13,16 @@ fn before() -> (FailingDisk, Document) {
     document.secrets = steps.documents[1].secrets.clone();
     let mut files = saved(&[&steps.documents[0], &document]).files();
     files.insert(EXTRA.to_owned(), b"{ a.example".to_vec());
-    // An interrupted write before that.
-    files.insert("connections.json.new".to_owned(), b"{ a.example".to_vec());
     (FailingDisk::new(files), document)
+}
+
+/// Next to the tree there is a whole one whose rename has failed. It must never count.
+fn store(disk: &Shared) -> Box<Store> {
+    let store = super::store(disk);
+    let old = look(disk).files()["connections.json.bak"].clone();
+    let mut disk = disk.lock().unwrap();
+    disk.write_new("connections.json", &old).unwrap();
+    store
 }
 
 fn act(store: &mut Store) -> Result<Vec<Warning>, MasterError> {
@@ -108,12 +115,12 @@ fn a_first_save_that_failed_stops_the_switch() {
     let (document, _) = example();
     let save = |store: &mut Store| store.save(connections(&document));
     let empty = FailingDisk::new::<String>([]);
-    let (first, _) = operations(&empty, store, |mut store| {
+    let (first, _) = operations(&empty, super::store, |mut store| {
         save(&mut store).unwrap();
     });
     // The passwords take three operations, then the tree is written and renamed.
     let disk = share(empty.fail([first + 4]));
-    let mut store = store(&disk);
+    let mut store = super::store(&disk);
     save(&mut store).unwrap_err();
     let before = look(&disk).files();
     assert!(before.contains_key("connections.json.new"));

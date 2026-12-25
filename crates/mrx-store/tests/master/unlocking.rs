@@ -63,6 +63,7 @@ fn the_vault_is_read_again_when_the_password_comes() {
     save_all(&mut store, &document);
     drop(store);
 
+    let good = fs::read(dir.path().join("vault.mrx")).unwrap();
     let waiting = locked(start(dir.path()));
     fs::remove_file(dir.path().join("vault.mrx")).unwrap();
     fs::remove_file(dir.path().join("vault.mrx.bak")).unwrap();
@@ -71,6 +72,13 @@ fn the_vault_is_read_again_when_the_password_comes() {
     let damage = VaultDamage { previous_copy };
     assert!(matches!(failure, UnlockFailure::Damaged(found) if found == damage));
     assert_eq!(waiting.damage(), Some(damage));
+
+    // It is back.
+    fs::write(dir.path().join("vault.mrx"), good).unwrap();
+    let (waiting, failure) = waiting.unlock(&"wrong".into()).err().unwrap();
+    assert!(matches!(failure, UnlockFailure::WrongPassword));
+    assert_eq!(waiting.damage(), None);
+    assert!(waiting.unlock(&MASTER.into()).ok().unwrap().1 == document);
 }
 
 /// The name of a password that is not there, as without a master password.

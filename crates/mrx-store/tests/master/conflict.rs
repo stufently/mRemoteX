@@ -10,6 +10,8 @@ fn leftovers_go_after_the_right_password() {
     fs::remove_file(path("connections.json")).unwrap();
     fs::write(path("session.json.bak"), "").unwrap();
     fs::write(path("known_hosts.json.new"), "{").unwrap();
+    // Whole, but the file itself is there: an interrupted save.
+    fs::write(path("secrets.mrx.new"), vault()).unwrap();
     fs::write(path("secrets.mrx.bak.new"), "MRX").unwrap();
     let (_, read, warnings) = unlock(start(dir.path())).unwrap();
     assert!(read == document);
