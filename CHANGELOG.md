@@ -102,3 +102,4 @@
 - 2026-12-24: `docs/prototype-gate.md` called the numbers of the first test (395.0, 400.3
   and 630.5 MB) results from Windows. They were taken under Wine and are removed.
 - 2026-12-25: The tester's confirmation of build a13bc8d in `docs/prototype-gate.md`.
+- 2026-12-25: Decision after the prototype: the GPUI stack stays.

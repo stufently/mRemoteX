@@ -3,12 +3,12 @@
 Native SSH connection manager for Windows 10 and 11 (x64) with an mRemoteNG-like
 layout. The goal is to show the state of remote AI agents in the connection tree.
 
-State: stage 0. The prototype (SSH tabs and a load test) passed the memory and flood
+State: stage 0 is done. The prototype (SSH tabs and a load test) passed the memory and flood
 limits on a real Windows 11 x64: a virtual machine over remote desktop, without a real
 graphics card. The tester confirmed login, Cyrillic input, paste, vim, htop and tmux
-on build a13bc8d. The owner's check in
-[docs/prototype-gate.md](docs/prototype-gate.md) decides whether the GPUI stack
-stays. Do not start stage 1 before the decision is written there.
+on build a13bc8d. The GPUI stack
+stays: the decision and what is not checked yet are in
+[docs/prototype-gate.md](docs/prototype-gate.md). Next: the plan of stage 1.
 
 - Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
 - Stage 0 plan: [docs/superpowers/plans/2026-12-24-stage0-prototype.md](docs/superpowers/plans/2026-12-24-stage0-prototype.md)
