@@ -61,6 +61,11 @@
   window yet: an encrypted file (AES-256-GCM, a master password through Argon2id), JSON for
   the tree, tabs, server keys and passwords, and writing that leaves the old or the new
   file after a crash. What is erased is emptied first, and links are never followed.
+- 2026-12-25: `mrx-store` opens the data folder and saves to it, not in the window yet. An
+  old address never gets a new password, wherever the program stops. Only one program uses
+  the folder. A damaged, missing or newer file is never overwritten: a person chooses the
+  previous copy or a start without the file. A file that somebody else has changed stops the
+  save. Passwords of another Windows account are kept, and the tree still opens.
 
 ### Fixed
 

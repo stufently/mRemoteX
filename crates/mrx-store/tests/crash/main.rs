@@ -1,0 +1,106 @@
+//! A stop, a power loss and a full disk at every step of the store.
+
+mod changes;
+#[path = "../common/mod.rs"]
+mod common;
+mod full_disk;
+mod power_loss;
+mod stops;
+
+use std::sync::{Arc, Mutex};
+
+use mrx_core::{Document, NodeId};
+use mrx_store::{Disk, FailingDisk, Opened, Store, StoreError, Warning, open_on};
+
+use common::*;
+
+type Shared = Arc<Mutex<FailingDisk>>;
+
+fn share(disk: FailingDisk) -> Shared {
+    Arc::new(Mutex::new(disk))
+}
+
+fn look(disk: &Shared) -> FailingDisk {
+    disk.lock().unwrap().clone()
+}
+
+fn start(disk: &Shared) -> Opened {
+    let own: Box<dyn Disk> = Box::new(disk.clone());
+    open_on(own, home()).unwrap()
+}
+
+/// The next start of the program.
+fn restart(disk: FailingDisk) -> (Box<Store>, Document, Vec<Warning>) {
+    ready(start(&share(FailingDisk::new(disk.files()))))
+}
+
+/// A disk where these documents were saved one after the other.
+fn saved(documents: &[&Document]) -> FailingDisk {
+    let disk = share(FailingDisk::new::<String>([]));
+    let (mut store, ..) = ready(start(&disk));
+    for document in documents {
+        save_all(&mut store, document);
+    }
+    FailingDisk::new(look(&disk).files())
+}
+
+/// The numbers of the first operation of `act` and of the one after its last.
+fn operations<T>(
+    before: &FailingDisk,
+    open: impl Fn(&Shared) -> T,
+    act: impl Fn(T),
+) -> (usize, usize) {
+    let disk = share(before.clone());
+    let opened = open(&disk);
+    let first = look(&disk).operations();
+    act(opened);
+    (first, look(&disk).operations())
+}
+
+fn store(disk: &Shared) -> Box<Store> {
+    ready(start(disk)).0
+}
+
+/// Nothing, each operation, each pair and all.
+fn losses(first: usize, end: usize) -> Vec<Vec<usize>> {
+    let mut losses = vec![Vec::new(), (first..end).collect()];
+    for a in first..end {
+        losses.push(vec![a]);
+        losses.extend((a + 1..end).map(|b| vec![a, b]));
+    }
+    losses
+}
+
+/// One server whose address and password change together.
+struct Steps {
+    id: NodeId,
+    /// Every document has the password of its address.
+    documents: Vec<Document>,
+}
+
+fn steps() -> Steps {
+    let mut document = Document::default();
+    let id = server(&mut document, "a.example");
+    let mut documents = Vec::new();
+    for host in ["a.example", "b.example", "c.example"] {
+        set_host(&mut document, id, host);
+        set_password(&mut document, id, Some(host));
+        documents.push(document.clone());
+    }
+    Steps { id, documents }
+}
+
+impl Steps {
+    /// Which document this is, and whether its password is there. Panics if the password
+    /// belongs to another address.
+    fn which(&self, read: &Document, context: &str) -> (usize, bool) {
+        let host = host(read, self.id);
+        let same = |document: &Document| read.tree == document.tree;
+        let step = self.documents.iter().position(same).expect(context);
+        let password = password(read, self.id);
+        if let Some(password) = password {
+            assert_eq!(password, host, "{context}");
+        }
+        (step, password.is_some())
+    }
+}
