@@ -29,10 +29,10 @@
 ## Review Focus
 
 1. Мастер-пароль или пароль сервера набран и сразу нажат Enter, пока окно занято: уходит весь пароль, а не его начало (задача 1).
-2. Питание пропало во время сохранения или включения мастер-пароля: данные целы, старый адрес не получил новый пароль (задачи 5–7).
+2. Питание пропало во время сохранения или включения мастер-пароля: данные целы, старый адрес не получил новый пароль (задачи 5–8).
 3. Папка с паролями перенесена на другой компьютер: дерево открывается, база паролей не затирается (задача 6).
-4. Сохранённый пароль после переноса или правки адреса и порта пошёл бы на другой сервер: программа спрашивает до изменения (задачи 4, 12).
-5. Сервер присылает в вопросе при входе управляющие символы или сотню вопросов: окно показывает безопасный текст, лишнее отклоняется (задача 10).
+4. Сохранённый пароль после переноса или правки адреса и порта пошёл бы на другой сервер: программа спрашивает до изменения (задачи 4, 13).
+5. Сервер присылает в вопросе при входе управляющие символы или сотню вопросов: окно показывает безопасный текст, лишнее отклоняется (задача 11).
 
 ## Буквы и Enter под нагрузкой: что показали исходники
 
@@ -111,14 +111,15 @@
 
 ### Запись
 
+0. Готовый файл больше 64 МиБ (тот же предел, что при чтении): отказ `TooLarge`, на диске ничего не изменилось. Для включения мастер-пароля то же.
 1. Новое содержимое пишется в `<имя>.new`, затем `sync_all` (на Windows это `FlushFileBuffers`).
 2. Текущий файл копируется в `.bak` через `<имя>.bak.new`.
 3. `<имя>.new` переименовывается поверх текущего. Windows: свой вызов `MoveFileExW` с `REPLACE_EXISTING` и `WRITE_THROUGH`, потому что `tempfile` второй флаг не ставит. Linux: `rename` и `fsync` папки. `ReplaceFileW` не взят: по документации при ошибке 1176 без имени копии текущий файл исчезает.
 
 **Что обещано при отключении питания.** Содержимое после `sync_all` на диске. Порядок имён обещает только Linux, через `fsync` папки. На Windows документированного способа для обычной программы нет: `WRITE_THROUGH` прямо обещает сброс только для переноса копированием. Поэтому план считает, что любое переименование или удаление последнего действия может пропасть, в любом сочетании, и держится на правилах:
 
-- **Стереть** — значит обрезать файл до нуля, `sync_all`, удалить. Пустой файл читается как отсутствующий: пропавшее удаление не возвращает данные.
-- Основного файла нет, а `<имя>.new` целый (сумма или разбор JSON сходятся): `open` заканчивает переименование. Основной есть: `.new` стирается. `.bak.new` стирается всегда.
+- **Стереть** — значит обрезать файл до нуля, `sync_all`, удалить. Пустой файл читается как отсутствующий: пропавшее удаление не возвращает данные. Обрезается только обычный файл с одной жёсткой ссылкой, проверка идёт по тому же открытому файлу. У ссылки удаляется только имя в нашей папке, с предупреждением: её содержимое лежит и в другом месте.
+- Основного файла нет, а `<имя>.new` целый (сумма или разбор JSON сходятся): `open` заканчивает переименование. Основной есть: `.new` стирается. `.bak.new` стирается всегда. Рядом с `vault.mrx` открытые файлы до верного пароля не трогаются.
 - Есть `vault.mrx` или целый `vault.mrx.new`: открытые файлы не читаются никогда.
 
 Допущение одно: сброшенный на диск файл после сбоя находится под старым или новым именем. Для Windows это не доказано документацией.
@@ -131,12 +132,17 @@
 
 | Действие | Шаги по порядку; **жирный** — точка, после которой действует новое |
 |---|---|
-| Включить | показать лишние файлы (ниже) → собрать всё из памяти в `vault.mrx.new`, прочитать и расшифровать его → **переименовать в `vault.mrx`** → прочитать и расшифровать под новым именем → стереть открытые файлы |
-| Сменить | проверить старый пароль → новые соль и ключ данных → **заменить `vault.mrx`** → тем же содержимым заменить `vault.mrx.bak`. Пропало переименование при потере питания: действует старый пароль |
-| Выключить | проверить пароль → записать `secrets.mrx`, `known_hosts.json`, `session.json`, `connections.json`, прочитать обратно → стереть `vault.mrx.bak` → **стереть `vault.mrx`** |
-| Начать заново | показать, что будет стёрто → стереть открытые файлы; не вышло — остановиться → переименовать `vault.mrx.bak`, затем **`vault.mrx`** в `….locked-<время>` |
+| Включить | показать лишние файлы (ниже) → собрать всё из памяти в `vault.mrx.new`, прочитать и расшифровать его → **переименовать в `vault.mrx`** → прочитать и расшифровать под новым именем → стереть свои остатки |
+| Сменить | показать файлы под старыми паролями (ниже) → проверить старый пароль → новые соль и ключ данных → **заменить `vault.mrx`** → тем же содержимым заменить `vault.mrx.bak`. Пропало переименование при потере питания: действует старый пароль |
+| Выключить | проверить пароль → записать в `vault.mrx` суммы будущих открытых файлов → записать `secrets.mrx`, `known_hosts.json`, `session.json`, `connections.json`, прочитать обратно → стереть `vault.mrx.bak` → **стереть `vault.mrx`** |
+| Начать заново | назвать открытые файлы, `Delete them` или `Cancel` → стереть их; не вышло или среди них ссылка — остановиться → переименовать `vault.mrx.bak`, затем **`vault.mrx`** в `….locked-<время>` |
 
-- «Открытые файлы» — `connections.json`, `session.json`, `known_hosts.json`, `secrets.mrx` и их `.bak`, `.new`, `.bak.new`, `.v<N>`. Их содержимое есть в `vault.mrx`. Стирает их одна функция: в конце включения, после каждого верного пароля и перед «начать заново». Не стёрлось — предупреждение с именем и новая попытка при запуске.
+- «Открытые файлы» — `connections.json`, `session.json`, `known_hosts.json`, `secrets.mrx` и их `.bak`, `.new`, `.v<N>`.
+- **Свои остатки.** Внутри `vault.mrx` лежат имена и SHA-256 открытых файлов, из которых он сделан или которые пишет выключение; сохранения несут список дальше, пока хоть один из них на диске. После верного пароля файлы стираются, только если **все** открытые файлы совпали со списком. Недописанный `.new` и `.bak.new` — не данные, они стираются всегда. Не стёрлось — предупреждение и новая попытка при запуске.
+- **Иначе это конфликт**, и до ответа не меняется ничего. Так бывает, когда мастер-пароль выключили, а синхронизация вернула старый `vault.mrx`. Окно называет файлы и время их изменения: `Use the open files` (сначала `vault.mrx.bak`, затем `vault.mrx` получают имя `.outside-<время>`), `Use the encrypted data` (так же откладываются открытые файлы, окно говорит, что они читаются без пароля) или `Close`.
+- «Начать заново» проверить суммы не может: пароля нет. Поэтому окно говорит, что открытые файлы могут быть новее базы и их можно сначала перенести.
+- Повреждённый `vault.mrx`: только `Use the previous copy`, `Start over` по правилам выше или `Close`. `Start without it` для него нет.
+- **Файлы под старыми паролями**: `vault.mrx.outside-*`, `.locked-*`, `.damaged-*`, `.v<N>`. Смена пароля их не перешифрует, поэтому окно называет их: `Delete these files and continue` или `Cancel`.
 - **Лишние файлы**, которых в новой базе нет. `connections.json.outside-*`, `.damaged-*` и такие же для вкладок и ключей серверов читаются без пароля: окно называет их и предлагает `Delete these files and continue` или `Cancel`, чтобы сначала их перенести. `secrets.mrx.unreadable-*`, `.damaged-*`, `.outside-*` остаются: окно говорит, что они зашифрованы учётной записью Windows, а не мастер-паролем.
 - Обещание окна: программа не оставляет в папке своих файлов, читаемых без пароля. Файлы, которые положил туда сам человек, она не трогает.
 - Включение не удалось до переименования: `vault.mrx.new` стирается. Если не стёрся и он, `Store` до перезапуска отказывает в записи: иначе при запуске старая база победила бы новые правки.
@@ -145,6 +151,8 @@
 **Забытый мастер-пароль.** В окне входа есть `Forgot the password?`: восстановить нельзя, можно начать заново. `Start over` оставляет зашифрованную базу под другим именем: пароль могут вспомнить **[решение автора]**.
 
 **Чего защита не даёт.** Программа под той же учётной записью Windows может прочитать базу без мастер-пароля и память работающей программы. Стёртые файлы могут остаться в резервных копиях и на SSD. Скопированный пароль видят другие программы, пока он в буфере обмена. Поле ввода GPUI держит набранный пароль в своей памяти без затирания. Окно включения мастер-пароля говорит о резервных копиях, README — обо всём.
+
+Ещё три предела. Кто под той же учётной записью изменит `connections.json` при закрытой программе, направит сохранённый пароль на другой уже известный сервер. Ключ сервера, удалённый из файла на диске, перестаёт действовать после перезапуска программы. `WM_CHAR`, который другая программа положила после Enter с тем же скан-кодом, что у предыдущей клавиши, встанет перед Enter.
 
 ## Библиотеки
 
@@ -169,7 +177,7 @@ ChaCha20-Poly1305 не взят: это ещё один crate без выигр�
 | `crates/mrx-term/src/{mouse,selection}.rs` | мышь для программ, выделение |
 | `crates/mrx-core/src/{tree,props,command,document}.rs` | дерево, наследование, команды, всё содержимое |
 | `crates/mrx-store/src/{container,disk,files}.rs` | шифрованный файл, атомарная запись, JSON и версии |
-| `crates/mrx-store/src/{store,master,lock,protect}.rs` | открытие и сохранение, мастер-пароль, блокировка, DPAPI |
+| `crates/mrx-store/src/{store,master,leftovers,lock,protect}.rs` | открытие и сохранение, мастер-пароль, остатки перехода, блокировка, DPAPI |
 | `crates/mrx-ssh/src/{hostkey,login}.rs` | доверенные ключи без диска, вопросы при входе |
 | `crates/mrx-local/src/{shells,session}.rs` | список оболочек, локальный shell |
 | `crates/mrx-app/src/{saver,unlock,tree_view,properties,login_dialog,password_clipboard,settings}.rs` | поток записи и новые части окна |
@@ -357,7 +365,7 @@ impl Document {
     pub fn apply(&mut self, command: Command, logins: LoginChange) -> Result<Option<NodeId>, CommandError>; // Some: созданный узел
 }
 pub enum LoginChange { Refuse, Allow } // Allow: человек уже согласился
-pub enum CommandError { NoSuchNode, EmptyName, BadHost, BadPort, IntoItself, ParentIsServer, TooDeep, UnknownSecret, LoginChanges(Vec<NodeId>) }
+pub enum CommandError { NoSuchNode, EmptyName, BadHost, BadPort, IntoItself, ParentIsServer, TooDeep, UnknownSecret, BadPassword, LoginChanges(Vec<NodeId>) }
 pub struct Document { pub tree: Tree, pub secrets: Secrets, pub known_hosts: Vec<HostRecord>, pub session: SessionState }
 pub struct Secrets { /* BTreeMap<SecretId, SecretString>; без Debug и Serialize */ }
 pub struct HostRecord { pub host: String, pub port: u16, pub key: String }
@@ -389,9 +397,10 @@ pub fn parse_address(text: &str) -> Result<Address, AddressError>; // user@host:
 #[test] fn folder_cannot_move_into_its_child() { assert_eq!(moved, Err(CommandError::IntoItself)); assert!(before == after); }
 ```
 
-  Плюс: `duplicate_copies_secrets_and_not_ids` (копия стоит следом с именем `web-01 (copy)`, у её пароля свой номер); `remove_takes_secrets_of_the_whole_branch`; `one_rule_for_every_command` (`Move`, `SetHost`, `SetProps` сервера и папки, удаление своего пароля: меняются адрес, порт, пользователь, ключ, унаследованный пароль; без сохранённого пароля и ключа вопроса нет); `new_password_gets_a_new_id`; `failed_command_changes_nothing` для каждой ошибки; `find_ignores_case_in_cyrillic` (имя и адрес; порядок дерева); `addresses` (`root@web`, `web:2222`, `[::1]:22`, `::1`; отказ на `web:0`, `@web`, пробел и управляющий символ внутри).
+  Плюс: `duplicate_copies_secrets_and_not_ids` (копия стоит следом с именем `web-01 (copy)`, у её пароля свой номер); `remove_takes_secrets_of_the_whole_branch`; `one_rule_for_every_command` (`Move`, `SetHost`, `SetProps` сервера и папки, удаление своего пароля: меняются адрес, порт, пользователь, ключ, унаследованный пароль; без сохранённого пароля и ключа вопроса нет); `new_password_gets_a_new_id`; `password_with_a_line_break_is_refused` (`\n`, `\r`, `\t`, U+0085, 4097 байт → `BadPassword`, дерево прежнее); `failed_command_changes_nothing` для каждой ошибки; `find_ignores_case_in_cyrillic` (имя и адрес; порядок дерева); `addresses` (`root@web`, `web:2222`, `[::1]:22`, `::1`; отказ на `web:0`, `@web`, пробел и управляющий символ внутри).
 - [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Значения по умолчанию: порт 22, вход по паролю с вопросом, пользователя и команды нет, keepalive 30 секунд, `0` выключает. Глубина не больше 64, имя и адрес без управляющих символов. Парольная фраза берётся от узла, который дал ключ **[решение автора]**. Ключ и пароль наследуются независимо от пользователя, как в mRemoteNG.
   **Одно правило для пароля [решение автора, продолжает решение 4].** `Move`, `SetHost` и `SetProps` сначала применяются к копии дерева. Для каждого сервера сравниваются до и после: адрес, порт, пользователь, способ входа, ключ, номера пароля и фразы. Что-то изменилось, и сервер после этого входит без вопроса (сохранённый пароль или файл ключа) — `LoginChanges`. Если пароля нет, сервер и пользователя и так покажет окно входа. Так же проверяется `SetSecret` с `None`: после удаления своего пароля сервер взял бы сохранённый пароль папки. `AddServer`, `Duplicate` и новый пароль не спрашивают: человек только что сам выбрал папку или ввёл его. `SetProps` с чужим номером секрета — `UnknownSecret`.
+  **Сохраняемый пароль** — без переносов строк и управляющих знаков, до 4096 байт; проверяет `SetSecret`, позже и импорт. Поэтому предпросмотр вставки никогда не покажет скопированный пароль: на одну короткую строку он не открывается.
   Описания узла на этом этапе нет: в спеке оно появляется с импортом (этап 2), вместе с полем и поиском по нему.
 - [ ] **Step 4:** Expected: PASS. **Commit.** `git commit -m "Add connection tree and commands"`
 
@@ -425,9 +434,11 @@ pub trait Disk: Send { // RealDisk и FailingDisk для тестов
     fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>>; // пустой файл: None
     fn write_new(&mut self, name: &str, bytes: &[u8]) -> io::Result<()>; // <name>.new и sync_all
     fn rename(&mut self, from: &str, to: &str) -> io::Result<()>; // Windows: WRITE_THROUGH
-    fn erase(&mut self, name: &str) -> io::Result<()>; // обрезать до нуля, sync_all, удалить
+    fn erase(&mut self, name: &str) -> io::Result<Erased>; // обрезать до нуля, sync_all, удалить
     fn sync_dir(&mut self) -> io::Result<()>; // Windows: ничего не обещает
     fn list(&self) -> io::Result<Vec<String>>; }
+pub enum Erased { Data, LinkOnly } // LinkOnly: удалено только имя
+pub const MAX_FILE: usize = 64 << 20; // и чтение, и запись
 /// Остановка после операции n; lost: переименования и удаления, которые «не дошли до диска».
 pub struct FailingDisk { /* stop_after: usize, lost: Vec<usize>, dir_sync_works: bool */ }
 ```
@@ -440,6 +451,7 @@ pub struct FailingDisk { /* stop_after: usize, lost: Vec<usize>, dir_sync_works:
   - `secrets_file_is_not_a_vault`: `Content` другого рода → `Damaged`.
   - `two_seals_differ`: nonce и соль не повторяются.
   - `version_1_vector_still_opens`: файл, созданный один раз и сохранённый в тесте base64, открывается всегда. Он ловит нечаянную смену формата.
+  - `erase_spares_the_target_of_a_link`: символическая и жёсткая ссылка на файл вне папки → `LinkOnly`, тот файл побайтно прежний (Linux и Windows CI).
   - `lost_erase_leaves_no_data`: удаление пропало, `read` даёт `None`; `whole_new_file_is_finished` и `cut_new_file_is_ignored`.
   - `replace_keeps_the_previous_copy`; `reader_never_sees_a_missing_file` (второй поток читает во время 1000 замен); `json_error_hides_the_value` (`"port": "hunter2"`: в тексте ошибки и `Debug` нет `hunter2`); `unknown_field_is_an_error`; `known_hosts_of_the_prototype_is_read`.
 - [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация** по разделу «Хранение». Тесты берут `Kdf` с минимумом 19 МиБ; отдельный тест проверяет, что новые файлы пишутся с `Kdf::DEFAULT`. Длина открытого текста считается заранее, и буфер выделяется один раз: рост `Vec` оставил бы копии без затирания.
@@ -463,8 +475,9 @@ pub enum ProtectError { Refused { code: u32 }, Unavailable }
 pub enum Opened { Ready(Box<Store>, Document, Vec<Warning>), Locked(Box<LockedStore>), Problem(Box<Recovery>) }
 pub fn open(dir: &Path, protector: Arc<dyn KeyProtector>) -> Result<Opened, OpenError>;
 pub enum OpenError { InUse { pid: Option<u32> }, Newer { file: DataFile, version: u32 }, Io(DataFile, io::Error) }
+/// Только обычные файлы: повреждённый или пропавший vault.mrx открывается как Locked.
 pub enum Problem { Damaged { file: DataFile, previous_copy: bool }, Missing { file: DataFile } }
-pub enum Warning { SecretsUnreadable, SecretMissing(NodeId, SecretKind), NotDeleted(String), OpenFileLeft(String) }
+pub enum Warning { SecretsUnreadable, SecretMissing(NodeId, SecretKind), NotDeleted(String), OpenFileLeft(String), LinkRemoved(String) }
 /// Держит блокировку папки, пока человек решает. Прежний файл остаётся как ….damaged-<время>.
 pub struct Recovery { /* блокировка, Disk */ }
 impl Recovery { pub fn problem(&self) -> &Problem;
@@ -477,7 +490,7 @@ impl Store { // хранит последнее записанное; ошибк
     pub fn start_new_secrets(&mut self) -> io::Result<()>;
     /// Ответ Keep mine. Для KnownHosts всегда ошибка.
     pub fn keep_mine(&mut self, file: DataFile) -> Result<(), StoreError>; }
-pub enum StoreError { Io(DataFile, io::Error), ChangedOutside(DataFile), RestartNeeded, SecretsUnreadable, Protect(ProtectError) }
+pub enum StoreError { Io(DataFile, io::Error), ChangedOutside(DataFile), TooLarge(DataFile), RestartNeeded, SecretsUnreadable, Protect(ProtectError) }
 ```
 
 - [ ] **Step 1: Падающие тесты** (`FakeProtector`: XOR и имя «учётной записи»)
@@ -487,52 +500,83 @@ pub enum StoreError { Io(DataFile, io::Error), ChangedOutside(DataFile), Restart
   - `empty_folder_is_a_fresh_start`; `saved_mark_without_a_secret_asks` (`SecretMissing`, значение ведёт себя как `Ask`).
   - `second_open_is_refused`: второй процесс (тест запускает сам себя) получает `InUse`; после `kill` первого папка открывается. `recovery_keeps_the_folder_locked`: пока первый держит `Problem`, второй получает `InUse`; после `use_previous_copy` тоже.
   - `outside_change_stops_the_save`: `connections.json` изменён снаружи, `save` → `ChangedOutside`, папка побайтно прежняя; после `keep_mine` и `save` чужая версия в `.outside-…`, `.bak` не испорчен. `revoked_host_key_does_not_come_back`: ключ удалён из `known_hosts.json` снаружи; сохранение другого ключа и `keep_mine` отказывают, файл прежний; `vault.mrx`, изменённый снаружи, сохранение дерева не трогает.
-  - `crash.rs`: `every_stop_leaves_old_or_new`. `FailingDisk` останавливается после операции n; для каждого n сохранение дерева с добавленным, заменённым и удалённым паролем, затем `open`: дерево целиком старое или новое, у каждого `Saved` есть запись. `host_and_password_change_together`: сервер A с паролем 1 становится B с паролем 2; после любой остановки пара (адрес, пароль) — только (A, 1) или (B, 2). `power_loss_never_mixes`: для каждого n пропадает каждая одна, каждая пара и все операции с именами, с работающим `sync_dir` и без; пара та же или (B, спросить). Отдельно полный диск (ошибка без остановки): `save` возвращает `Io`, следующий `save` проходит.
+  - `crash.rs`: `every_stop_leaves_old_or_new`. `FailingDisk` останавливается после операции n; для каждого n сохранение дерева с добавленным, заменённым и удалённым паролем, затем `open`: дерево целиком старое или новое, у каждого `Saved` есть запись. `host_and_password_change_together`: сервер A с паролем 1 становится B с паролем 2; после любой остановки пара (адрес, пароль) — только (A, 1) или (B, 2). `power_loss_never_mixes`: для каждого n пропадает каждая одна, каждая пара и все операции с именами, с работающим `sync_dir` и без; пара та же или (B, спросить). Отдельно полный диск (ошибка без остановки): `save` возвращает `Io`, следующий `save` проходит. `too_large_file_is_never_written`: `TooLarge`, папка побайтно прежняя, программа открывает её снова.
 - [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Блокировка — `File::try_lock` на `instance.lock` всё время работы, файл не удаляется. PID пишется в отдельный файл: занятую часть файла Windows читать не даёт. Не на Windows настоящего `KeyProtector` нет: `Unavailable`, пароли не сохраняются, запасного открытого хранения нет.
 - [ ] **Step 4:** Expected: PASS. **Commit.** `git commit -m "Add store with crash-safe saves"`
 
-### Task 7: Мастер-пароль
+### Task 7: Мастер-пароль: включение и вход
 
 **Files:**
-- Create: `crates/mrx-store/src/master.rs`
+- Create: `crates/mrx-store/src/master.rs`, `crates/mrx-store/src/leftovers.rs`
 - Test: `crates/mrx-store/tests/master.rs`, дополнение `crash.rs`
 
 **Interfaces:**
+- Consumes: `Store`, `Disk`, `Opened` из задач 5 и 6.
 - Produces:
 
 ```rust
 impl LockedStore {
-    pub fn unlock(self: Box<Self>, password: &SecretString) -> Result<(Box<Store>, Document, Vec<Warning>), (Box<LockedStore>, UnlockFailure)>;
-    pub fn use_previous_copy(self: Box<Self>) -> Result<Opened, OpenError>; // только после Damaged
-    pub fn open_leftovers(&self) -> io::Result<Vec<String>>; // показать перед start_over
-    pub fn start_over(self: Box<Self>) -> Result<Opened, (Box<LockedStore>, io::Error)>; } // всё под той же блокировкой
-pub enum UnlockFailure { WrongPassword, NoMemory, Damaged { previous_copy: bool }, Newer { version: u32 } }
-pub struct ExtraFiles { pub readable: Vec<String>, pub encrypted: Vec<String> }
+    /// Some: vault.mrx испорчен или пропал; previous_copy — есть ли целая копия.
+    pub fn damage(&self) -> Option<VaultDamage>;
+    pub fn use_previous_copy(self: Box<Self>) -> Result<Opened, OpenError>;
+    pub fn unlock(self: Box<Self>, password: &SecretString) -> Result<(Box<Store>, Document, Vec<Warning>), (Box<LockedStore>, UnlockFailure)>; }
+pub struct VaultDamage { pub previous_copy: bool }
+pub enum UnlockFailure { WrongPassword, NoMemory, Damaged(VaultDamage), Newer { version: u32 }, Conflict { files: Vec<String> } }
+pub struct ExtraFiles { pub readable: Vec<String>, pub encrypted: Vec<String>, pub older_password: Vec<String> }
 impl Store {
     pub fn has_master_password(&self) -> bool;
     pub fn extra_files(&self) -> io::Result<ExtraFiles>;
-    /// delete: файлы из readable, на удаление которых человек согласился. Есть другие: OpenFilesLeft.
-    pub fn set_master_password(&mut self, new: &SecretString, delete: &[String]) -> Result<Vec<Warning>, MasterError>;
-    pub fn change_master_password(&mut self, old: &SecretString, new: &SecretString) -> Result<Vec<Warning>, MasterError>;
-    pub fn remove_master_password(&mut self, old: &SecretString) -> Result<Vec<Warning>, MasterError>; }
-pub enum MasterError { TooShort, WrongPassword, SecretsUnreadable, NoMemory, OpenFilesLeft(Vec<String>), Store(StoreError) }
+    /// delete: файлы из readable, на удаление которых человек согласился. Есть другие: FilesLeft.
+    pub fn set_master_password(&mut self, new: &SecretString, delete: &[String]) -> Result<Vec<Warning>, MasterError>; }
+pub enum MasterError { TooShort, WrongPassword, SecretsUnreadable, NoMemory, FilesLeft(Vec<String>), Store(StoreError) }
 ```
 
 - [ ] **Step 1: Падающие тесты**
-  - `turning_on_leaves_no_open_copies`: в дереве имя `secret-name`, адрес, пользователь, команда входа, вкладка, ключ сервера и пароль; до этого несколько сохранений, чужая правка, `connections.json.damaged-…` и `connections.json.new` от прерванной записи. Без согласия на удаление — `OpenFilesLeft` с именами, папка прежняя. После согласия и включения в папке только `settings.json`, `vault.mrx` и файлы блокировки, ни одной из этих строк в них нет.
+  - `turning_on_leaves_no_open_copies`: в дереве имя `secret-name`, адрес, пользователь, команда входа, вкладка, ключ сервера и пароль; до этого несколько сохранений, чужая правка, `connections.json.damaged-…` и `connections.json.new` от прерванной записи. Без согласия на удаление — `FilesLeft` с именами, папка прежняя. После согласия и включения в папке только `settings.json`, `vault.mrx` и файлы блокировки, ни одной из этих строк в них нет.
   - `unreadable_base_survives_turning_on`: `secrets.mrx.unreadable-…` побайтно прежний и назван в `encrypted`.
+  - `changed_open_file_is_a_conflict`: включение прервано до стирания, один открытый файл изменён; `unlock` → `Conflict` с именами, папка побайтно прежняя. Без изменения остатки стёрты.
+  - `damaged_vault_never_opens_the_tree`: включение прервано до стирания, `vault.mrx` испорчен или пропал при целом `.bak`: `open` даёт `Locked` с `damage()`, не `Problem` и не `Ready`.
   - `newer_document_inside_the_vault`: контейнер версии 1, внутри документ версии 2 → `Newer`, копия не предлагается, папка прежняя; то же внутри `secrets.mrx` → `OpenError::Newer`.
   - `after_turning_on_saves_go_to_the_vault`: сохранить каждую `Part`, открыть заново, всё на месте, открытых файлов нет.
-  - `old_password_opens_nothing_after_a_change`: ни `vault.mrx`, ни `.bak`.
-  - `round_trip_keeps_everything`: включить, сменить, выключить; `Document` равен исходному.
-  - `unreadable_secrets_stop_the_switch`: `SecretsUnreadable`, папка побайтно прежняя: иначе пароли пропали бы без предупреждения.
-  - `wrong_old_password_changes_nothing`; `short_password_is_refused` (7 символов нет, 8 есть; считаются символы, не байты) **[решение автора]**.
-  - `start_over_keeps_the_locked_file`: данные пусты, старый файл открывается прежним паролем. `start_over_never_opens_leftovers`: включение и выключение прерваны на каждом шаге, затем `start_over`, тоже с остановкой на каждом шаге и потерей удалений; ни дерево, ни пароли, ни ключи серверов без мастер-пароля не открываются. Файл не стирается: ошибка, `vault.mrx` на месте.
-  - `crash.rs`: остановка после каждой операции включения, смены и выключения. `open` и верный пароль дают весь `Document`; после успешного `unlock` нет открытых остатков и копии под старым паролем. То же с потерей питания (одна, пара и все операции с именами): весь `Document` на месте.
+  - `too_much_data_stops_the_switch`: части меньше предела, вместе больше → `TooLarge`; `unreadable_secrets_stop_the_switch`: `SecretsUnreadable`. В обоих случаях папка побайтно прежняя.
+  - `short_password_is_refused` (7 символов нет, 8 есть; считаются символы, не байты) **[решение автора]**.
+  - `crash.rs`: остановка после каждой операции включения и потеря имён (одна, пара, все). `open` (с верным паролем, если есть база) даёт весь `Document`; после `unlock` открытых остатков нет.
 - [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация** по таблице «Переходы». Содержимое берётся из `Store`. Окно перед переходом записывает дерево и вкладки; если запись не удалась, переход не начинается.
-- [ ] **Step 4:** Expected: PASS. Мутации: стирать открытые файлы до записи `vault.mrx.new`; не заканчивать переименование целого `.new`; удалять без обрезания; не заменять `.bak` при смене. Все обязаны уронить тесты. **Commit.** `git commit -m "Add master password"`
+- [ ] **Step 4:** Expected: PASS. Мутации: стирать открытые файлы до записи `vault.mrx.new`; не заканчивать переименование целого `.new`; удалять без обрезания; не сверять суммы. Все обязаны уронить тесты. **Commit.** `git commit -m "Add master password"`
 
-### Task 8: Windows: DPAPI, папка данных, вторая копия программы
+### Task 8: Мастер-пароль: смена, выключение, начать заново
+
+**Files:**
+- Modify: `crates/mrx-store/src/{master,leftovers}.rs`
+- Test: `crates/mrx-store/tests/master_changes.rs`, дополнение `crash.rs`
+
+**Interfaces:**
+- Consumes: всё из задачи 7.
+- Produces:
+
+```rust
+impl Store {
+    /// delete: согласие на файлы из older_password. Есть другие: FilesLeft.
+    pub fn change_master_password(&mut self, old: &SecretString, new: &SecretString, delete: &[String]) -> Result<Vec<Warning>, MasterError>;
+    pub fn remove_master_password(&mut self, old: &SecretString) -> Result<Vec<Warning>, MasterError>; }
+pub enum Keep { OpenFiles, Vault }
+impl LockedStore { // всё под той же блокировкой
+    /// Ответ на Conflict; пароль проверяется снова.
+    pub fn resolve(self: Box<Self>, password: &SecretString, keep: Keep) -> Result<Opened, (Box<LockedStore>, UnlockFailure)>;
+    pub fn open_files(&self) -> io::Result<Vec<String>>; // показать перед start_over
+    pub fn start_over(self: Box<Self>, delete: &[String]) -> Result<Opened, (Box<LockedStore>, MasterError)>; }
+```
+
+- [ ] **Step 1: Падающие тесты**
+  - `returned_old_vault_destroys_nothing`: копия `vault.mrx`, выключить мастер-пароль, добавить сервер, пароль и ключ сервера, вернуть старый `vault.mrx`, ввести старый пароль → `Conflict`, папка побайтно прежняя. `Keep::OpenFiles`: новое дерево, пароль и ключ на месте. `Keep::Vault`: они целы в `.outside-…`.
+  - `old_password_opens_nothing_after_a_change`: в папке есть `vault.mrx.outside-…` и `.locked-…`; без согласия `FilesLeft` с именами и прежняя папка; после согласия старый пароль не открывает ни один файл.
+  - `round_trip_keeps_everything`: включить, сменить, выключить; `Document` равен исходному. `wrong_old_password_changes_nothing`.
+  - `start_over_keeps_the_locked_file`: данные пусты, старый файл открывается прежним паролем. `start_over_never_opens_leftovers`: включение и выключение прерваны на каждом шаге, затем `start_over` с согласием, тоже с остановкой на каждом шаге и потерей удалений; ни дерево, ни пароли, ни ключи серверов без мастер-пароля не открываются. Без согласия, при ссылке или если файл не стирается — ошибка, `vault.mrx` на месте.
+  - `crash.rs`: остановка после каждой операции смены, выключения и `resolve`. `open` и верный пароль дают весь `Document`, копии под старым паролем после `unlock` нет. При потере имён допустим и `Conflict`: любой ответ на него даёт тот же `Document`.
+- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация** по таблице «Переходы».
+- [ ] **Step 4:** Expected: PASS. Мутации: не заменять `.bak` при смене; при выключении не записать суммы заранее; `start_over` без проверки согласия. Все обязаны уронить тесты. **Commit.** `git commit -m "Add master password changes"`
+
+### Task 9: Windows: DPAPI, папка данных, вторая копия программы
 
 **Files:**
 - Create: `crates/mrx-store/src/dpapi.rs` (`cfg(windows)`), `crates/mrx-app/src/instance.rs`
@@ -556,14 +600,14 @@ pub fn show_running_copy(pid: u32) -> bool;
   - `store_with_dpapi_survives_a_restart`: `open`, пароль, `save`, новый процесс теста открывает и читает его;
   - `portable_file_wins`, `empty_app_data_is_an_error` (обычные тесты путей).
 
-  Отказ под **другой** учётной записью CI не проверяет: второго пользователя с профилем там нет. Поведение программы при отказе проверено на Linux через `FakeProtector`, сам отказ Windows — пункт ручной проверки (задача 16).
+  Отказ под **другой** учётной записью CI не проверяет: второго пользователя с профилем там нет. Поведение программы при отказе проверено на Linux через `FakeProtector`, сам отказ Windows — пункт ручной проверки (задача 17).
 - [ ] **Step 2:** Push. Expected: `windows` красный на этих тестах.
 - [ ] **Step 3: Реализация.** `CryptProtectData` и `CryptUnprotectData` с `CRYPTPROTECT_UI_FORBIDDEN`, без `LOCAL_MACHINE`: ключ доступен только этой учётной записи. Дополнительные байты — постоянная `mRemoteX secrets v1`: они не секрет, а защита от путаницы с чужими данными. Память от Windows затирается до `LocalFree`. Любой отказ — `Refused` с кодом. Порча файла сюда не доходит, её раньше ловит SHA-256. Окно пишет: `Windows cannot open the saved passwords. This happens after a move to another computer or account.` Оно ничего не удаляет само; `start_new_secrets` — только по кнопке.
 - [ ] **Step 4: Поиск DLL.** Первая строка `main`: `SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)`. Иначе `alacritty_terminal` берёт `conpty.dll` из папки exe или из `PATH`, и чужая DLL попала бы в процесс с расшифрованными паролями. Проверить, что окно и системный выбор файла открываются.
 - [ ] **Step 5: Вторая копия (решение 1).** `InUse`: найти окно процесса из `instance.pid` с именем `mRemoteX.exe`, развернуть, вывести вперёд, выйти с кодом 0. Окно не найдено (другой компьютер, другая учётная запись): сообщение `This data folder is in use by another copy of mRemoteX`.
 - [ ] **Step 6:** Expected: CI зелёный. **Commit.** `git commit -m "Protect secrets with DPAPI"`
 
-### Task 9: Доверенные ключи в хранилище и замена ключа
+### Task 10: Доверенные ключи в хранилище и замена ключа
 
 **Files:**
 - Modify: `crates/mrx-ssh/{Cargo.toml,src/hostkey.rs,src/transport.rs,src/lib.rs}`, `crates/mrx-ssh/tests/{hostkey,common/mod}.rs`, `crates/mrx-app/src/main_window/known_keys.rs`
@@ -588,10 +632,10 @@ impl KnownHostsFile for Saver { .. }
 
 - [ ] **Step 1: Падающие тесты:** `replace_needs_both_fingerprints` (сервер успел показать третий ключ: отказ, список прежний); `replace_without_a_refused_connection_is_refused`; `not_saved_means_not_trusted` и `not_saved_means_not_replaced`; `replaced_key_connects_without_a_restart` (настоящий sshd со вторым ключом); `trusting_a_trusted_key_writes_nothing`; `outside_change_is_a_conflict` (`trust` и `replace` → `Conflict`, ключ не принят, соединения нет); `tree_save_keeps_a_key_trusted_meanwhile` (хранилище с мастер-паролем: дерево взято, ключ сервера A принят, ключ B заменён, затем дерево записано; после открытия A и B на месте; то же в обратном порядке). Прежние проверки `is_err()` сравнивают с `Changed`. Тест `a_save_that_hangs_holds_up_no_other_tab` остаётся.
 - [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Ключами серверов владеет только `HostKeyStore`: при запуске он забирает `Document::known_hosts`, и никто другой не посылает `Part::KnownHosts`. Каждая запись несёт одну часть, остальные `Store` берёт из последнего записанного, поэтому дерево не может вернуть старые ключи. Нынешнее слияние с файлом уходит: папку держит одна копия, а любое чужое изменение — `Conflict` и совет перезапустить программу. Проверяет это `Store`, один раз для `known_hosts.json` и `vault.mrx`. `HostKeyStore` больше не знает пути, формата и блокировки: формат перешёл в `mrx-store`, папку держит одна программа. Отвергнутый ключ хранится в памяти до закрытия программы, чтобы `replace` записал именно его. Окно пока открывает хранилище без мастер-пароля: включить его ещё негде.
-- [ ] **Step 4: Окно [решение автора].** В сообщении `The key of the server has changed` остаётся только `Close`. Замена — пункт `Replace server key…` в меню вкладки (в меню сервера он появится в задаче 12): оба отпечатка, причина для осторожности, по умолчанию `Cancel`. Она не запускает подключение сама. Совет править `known_hosts.json` руками убирается.
+- [ ] **Step 4: Окно [решение автора].** В сообщении `The key of the server has changed` остаётся только `Close`. Замена — пункт `Replace server key…` в меню вкладки (в меню сервера он появится в задаче 13): оба отпечатка, причина для осторожности, по умолчанию `Cancel`. Она не запускает подключение сама. Совет править `known_hosts.json` руками убирается.
 - [ ] **Step 5:** Expected: PASS, CI зелёный. **Commit.** `git commit -m "Allow an explicit host key change"`
 
-### Task 10: Вход: вопросы сервера, ключи, время ожидания
+### Task 11: Вход: вопросы сервера, ключи, время ожидания
 
 **Files:**
 - Create: `crates/mrx-ssh/src/login.rs`
@@ -622,10 +666,10 @@ pub fn spawn_session(rt: &Handle, request: ConnectRequest, keys: Arc<HostKeyStor
   - `time_of_the_human_does_not_count`: ответ через срок `auth` плюс секунда, вход удался; `closing_the_tab_ends_the_question`: получатель закрыт;
   - `hostile_prompts_are_cut`: больше 10 вопросов → `Protocol`; текст до 500 символов, без управляющих знаков и знаков направления письма;
   - `silent_server_is_noticed`: keepalive 1 с, соединение идёт через TCP-посредника внутри теста, который после входа перестаёт передавать байты, но не закрывает сокеты → `ConnectionLost` за 5 с; `key_file_on_a_dead_disk_times_out` (именованный канал).
-- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Правило автоответа не меняется: один раз за вход, только на единственный скрытый вопрос, где `is_password_prompt` истинно. `partial_success` продолжает вход следующим методом сервера. `keepalive_max` 3, `None` выключает. Ответ `None` или закрытое окно — новая ошибка `SshError::LoginCancelled`. До задачи 13 окно передаёт `NoLogin`: программа собирается и работает как раньше.
+- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Правило автоответа не меняется: один раз за вход, только на единственный скрытый вопрос, где `is_password_prompt` истинно. `partial_success` продолжает вход следующим методом сервера. `keepalive_max` 3, `None` выключает. Ответ `None` или закрытое окно — новая ошибка `SshError::LoginCancelled`. До задачи 14 окно передаёт `NoLogin`: программа собирается и работает как раньше.
 - [ ] **Step 4:** Expected: PASS. **Commit.** `git commit -m "Ask the user during login"`
 
-### Task 11: Запуск программы и сохранение
+### Task 12: Запуск программы и сохранение
 
 **Files:**
 - Create: `crates/mrx-app/src/unlock.rs`, `crates/mrx-app/src/start.rs`
@@ -644,11 +688,11 @@ impl Workspace { /// Единственный путь для правок: ко
     pub fn unsaved(&self) -> Option<&SharedString>; }
 ```
 
-- [ ] **Step 1: Падающие тесты:** `locked_window_shows_nothing_of_the_data` (ни дерева, ни вкладок, ни имён в заголовке); `wrong_password_keeps_the_window_and_clears_the_field`; `enter_unlocks_once` (два Enter подряд, одна проверка); `newer_file_offers_only_close` (и `UnlockFailure::Newer`); `outside_change_offers_restart` (у ключей серверов нет `Keep mine`); `start_over_names_what_it_deletes`; `panic_text_reaches_nobody`; `damaged_file_asks_before_using_the_copy`; `failed_save_stays_visible_until_a_save_works`; `closing_waits_for_the_last_save` (не дольше 5 с, затем вопрос); `second_main_thread_panic_is_shown`.
-- [ ] **Step 2:** Push. Expected: `windows` красный. **Step 3: Реализация.** Чтение, Argon2 и запись идут вне потока окна. Повреждённый файл: `Use the previous copy` (с временем копии), `Start without it`, `Close`; выбирает человек, сама программа ничего не подменяет **[решение автора]**. Для `known_hosts.json` сказано: без него все серверы станут неизвестными. `fatal.rs`: ветка `verbose` убирается, отладочная сборка тоже пишет только место паники. `panic_text_reaches_nobody` запускает сам себя отдельным процессом с настоящим `install_panic_hook`, паника с `hunter2-Щука` в главном и в другом потоке; в stdout и stderr этих байтов нет, место есть. Ошибка записи — красная полоса `Changes are not saved: …` с кнопкой `Try again`.
+- [ ] **Step 1: Падающие тесты:** `locked_window_shows_nothing_of_the_data` (ни дерева, ни вкладок, ни имён в заголовке); `wrong_password_keeps_the_window_and_clears_the_field`; `enter_unlocks_once` (два Enter подряд, одна проверка); `newer_file_offers_only_close` (и `UnlockFailure::Newer`); `outside_change_offers_restart` (у ключей серверов нет `Keep mine`); `start_over_names_what_it_deletes`; `damaged_vault_offers_no_start_without_it`; `conflict_closes_without_changes` (по умолчанию `Close`); `panic_text_reaches_nobody`; `damaged_file_asks_before_using_the_copy`; `failed_save_stays_visible_until_a_save_works`; `closing_waits_for_the_last_save` (не дольше 5 с, затем вопрос); `second_main_thread_panic_is_shown`.
+- [ ] **Step 2:** Push. Expected: `windows` красный. **Step 3: Реализация.** Чтение, Argon2 и запись идут вне потока окна. Повреждённый файл: `Use the previous copy` (с временем копии), `Start without it`, `Close`; у `vault.mrx` вместо второго `Start over`; выбирает человек, сама программа ничего не подменяет **[решение автора]**. Для `known_hosts.json` сказано: без него все серверы станут неизвестными. `fatal.rs`: ветка `verbose` убирается, отладочная сборка тоже пишет только место паники. `panic_text_reaches_nobody` запускает сам себя отдельным процессом с настоящим `install_panic_hook`, паника с `hunter2-Щука` в главном и в другом потоке; в stdout и stderr этих байтов нет, место есть. Ошибка записи — красная полоса `Changes are not saved: …` с кнопкой `Try again`.
 - [ ] **Step 4:** Expected: CI зелёный. **Commit.** `git commit -m "Open the store and unlock it"`
 
-### Task 12: Дерево и свойства в окне
+### Task 13: Дерево и свойства в окне
 
 **Files:**
 - Create: `crates/mrx-app/src/password_clipboard.rs`, `crates/mrx-app/src/tree_view.rs`, `crates/mrx-app/src/tree_view/{drag,menu}.rs`, `crates/mrx-app/src/properties.rs`, `crates/mrx-app/src/properties/fields.rs`
@@ -680,7 +724,7 @@ pub enum CopyError { NothingSaved, Busy, Failed } // без текста
   - Промежуточный UTF-16 затирается. После аварийного завершения пароль останется в буфере: это сказано в README.
 - [ ] **Step 6:** Expected: CI зелёный. **Commit.** `git commit -m "Add connection tree and properties"`
 
-### Task 13: Подключение из дерева и вкладки
+### Task 14: Подключение из дерева и вкладки
 
 **Files:**
 - Create: `crates/mrx-app/src/login_dialog.rs`, `crates/mrx-app/src/main_window/{connect,restore}.rs`
@@ -691,16 +735,17 @@ pub enum CopyError { NothingSaved, Busy, Failed } // без текста
 - Consumes: `Resolved`, `Secrets`, `LoginPrompt`, `SavedTab`, `parse_address`.
 - Produces: `pub fn request_for(document: &Document, id: NodeId, size: PtySize) -> Result<ConnectRequest, ConnectProblem>`; `pub enum ConnectProblem { NoUser, NoKeyFile }`; `TabState::Waiting` (вернулась при запуске, ждёт щелчка); `TabList::move_tab(from, to)`.
 
-- [ ] **Step 1: Падающие тесты:** `request_takes_inherited_values`; `double_click_opens_another_tab`; `moved_tabs_keep_ctrl_tab_order`; `enter_reconnects_only_a_finished_tab` (прокрутка остаётся; Enter в живой вкладке уходит серверу); `key_and_login_errors_do_not_reconnect_by_themselves`; `login_command_runs_once_after_connect`; `password_is_saved_only_after_the_server_took_it` (флажок `Save`, вход не удался — ничего не записано); `deleted_server_keeps_its_open_tab`; `restored_ssh_tabs_wait_for_a_click` (ни одного соединения); `tab_of_a_deleted_server_is_not_restored`.
+- [ ] **Step 1: Падающие тесты:** `request_takes_inherited_values`; `double_click_opens_another_tab`; `moved_tabs_keep_ctrl_tab_order`; `enter_reconnects_only_a_finished_tab` (прокрутка остаётся; Enter в живой вкладке уходит серверу); `key_and_login_errors_do_not_reconnect_by_themselves`; `login_command_runs_once_after_connect`; `password_is_saved_only_after_the_server_took_it` (флажок `Save`, вход не удался — ничего не записано); `password_is_not_saved_for_a_changed_server` (во время входа меняются адрес, порт папки, пользователь или сервер удалён: `SetSecret` не посылается, окно говорит об этом); `deleted_server_keeps_its_open_tab`; `restored_ssh_tabs_wait_for_a_click` (ни одного соединения); `tab_of_a_deleted_server_is_not_restored`.
 - [ ] **Step 2:** Push. Expected: красный. **Step 3: Реализация.**
   - Быстрое подключение `user@host:port` (решение 6): окно входа с паролем или ключом, флажок `Save to the tree` выключен.
   - Окно входа показывает сервер и пользователя, вопросы идут по одному. Поля скрыты, если сервер не разрешил показ. Флажок `Save password` выключен, его нет у вопросов самого сервера: одноразовый код не сохраняется.
+  - Введённый пароль сохраняется, только если узел сейчас даёт те же адрес, порт и пользователя, что в начале этого входа (для фразы ещё и тот же файл ключа). Иначе `Password not saved: the server was changed during login.`
   - Обрыв: последняя строка `Connection lost. Press Enter to reconnect.` Сохранённый пароль снова отправляется не больше одного раза за вход.
   - Команда после входа отправляется после `Connected` как набранный текст с Enter.
   - `session.json` пишется через секунду после изменения вкладок и при выходе. Возвращаются SSH и локальные вкладки; tmux — этап 3 **[решение автора]**.
 - [ ] **Step 4:** Expected: CI зелёный. **Commit.** `git commit -m "Connect from the tree"`
 
-### Task 14: Локальная вкладка
+### Task 15: Локальная вкладка
 
 **Files:**
 - Create: `crates/mrx-local/{Cargo.toml,src/lib.rs,src/shells.rs,src/session.rs}`
@@ -725,7 +770,7 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 - [ ] **Step 4: Окно.** Меню `+` у вкладок. Без записи в дереве. Shell закончился: код выхода, Enter запускает заново.
 - [ ] **Step 5:** Expected: PASS, CI зелёный. **Commit.** `git commit -m "Add local shell tabs"`
 
-### Task 15: Настройки, темы и окна мастер-пароля
+### Task 16: Настройки, темы и окна мастер-пароля
 
 **Files:**
 - Create: `crates/mrx-app/src/settings.rs`, `crates/mrx-app/src/settings/{view,master}.rs`, `crates/mrx-store/src/settings.rs`
@@ -735,11 +780,11 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 **Interfaces:**
 - Produces: `pub struct Settings { pub theme: ThemeChoice, pub right_click_pastes: bool, pub scrollback: u32, pub connect_timeout_secs: u16, pub window: Option<WindowPlace>, pub tree_width: u16 }`; `enum ThemeChoice { System, Light, Dark }`; `load_settings(dir) -> (Settings, Option<Warning>)`, `save_settings(dir, &Settings)`.
 
-- [ ] **Step 1: Падающие тесты:** `settings_have_no_connection_data` (список полей закреплён тестом: файл открыт и с мастер-паролем); `damaged_settings_become_defaults_and_are_kept`; `newer_settings_are_not_overwritten`; `scrollback_is_limited` (от 100 до 100 000, действует для новых вкладок); `window_outside_all_screens_is_centered`; `master_dialog_needs_two_equal_passwords`; `turning_on_warns_about_loss_first`; `turning_on_names_extra_files` (без согласия ничего не меняется).
+- [ ] **Step 1: Падающие тесты:** `settings_have_no_connection_data` (список полей закреплён тестом: файл открыт и с мастер-паролем); `damaged_settings_become_defaults_and_are_kept`; `newer_settings_are_not_overwritten`; `scrollback_is_limited` (от 100 до 100 000, действует для новых вкладок); `window_outside_all_screens_is_centered`; `master_dialog_needs_two_equal_passwords`; `turning_on_warns_about_loss_first`; `turning_on_names_extra_files` и `changing_names_files_with_older_passwords` (без согласия ничего не меняется).
 - [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Тема через `Theme::sync_system_appearance` и `observe_window_appearance`; терминал тёмный в обеих темах (решение 5). Срок подключения заменяет `Timeouts::tcp`. Мастер-пароль: `Set…`, `Change…`, `Remove…`; перед включением текст `If you forget it, the server list and all passwords are lost. Nobody can restore them.` и флажок `I understand`, строка о резервных копиях. После закрытия окна поля очищаются. `Load test` виден только при запуске с `--load-test` (решение 7).
 - [ ] **Step 4:** Expected: CI зелёный. **Commit.** `git commit -m "Add settings and master password dialogs"`
 
-### Task 16: Приёмка этапа
+### Task 17: Приёмка этапа
 
 **Files:**
 - Create: `docs/stage1-check.md`
@@ -754,7 +799,7 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 
 ## Отложенные замечания этапа 0
 
-**Взяты в этот план:** порядок ввода; Ctrl+/ и Ctrl+Shift+6 на русской раскладке (1); четыре замечания о лицензиях (2); мышь, знаки на одной ячейке без предела, обрезанный посреди буквы заголовок, предпросмотр вставки, огромная вставка, текст IME при потере фокуса, размер `terminal_view.rs` и `paint.rs` (3); замена ключа без перезапуска, лишняя запись, слабые проверки и длина `hostkey.rs` (9); одноразовый код, файл ключа на мёртвом диске, размер `transport.rs` (10); вторая паника главного потока, размер `main_window.rs` (11).
+**Взяты в этот план:** порядок ввода; Ctrl+/ и Ctrl+Shift+6 на русской раскладке (1); четыре замечания о лицензиях (2); мышь, знаки на одной ячейке без предела, обрезанный посреди буквы заголовок, предпросмотр вставки, огромная вставка, текст IME при потере фокуса, размер `terminal_view.rs` и `paint.rs` (3); замена ключа без перезапуска, лишняя запись, слабые проверки и длина `hostkey.rs` (10); одноразовый код, файл ключа на мёртвом диске, размер `transport.rs` (11); вторая паника главного потока, размер `main_window.rs` (12).
 
 **Закрыты ещё на этапе 0:** лицензии в ZIP, запуск exe на Windows, долгий `CSI b`, Ctrl+[ и соседние клавиши, причина несохранённого ключа, нулевая ширина ячейки, изменение размера всех вкладок разом, тест окна о смене ключа, влияние чужих паник на тест. Комментарий о пределе OSC и строки старого плана правятся вместе с OSC 52 или не нужны.
 
@@ -788,7 +833,7 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 | № | Вопрос | Решение |
 |---|---|---|
 | 1 | Программу запустили второй раз с теми же данными | Показать уже открытое окно, данные пишет одна копия |
-| 2 | Сменили мастер-пароль: что с предыдущей копией | Сразу заменить: старый пароль ничего не открывает. Если забыт новый, копия не поможет |
+| 2 | Сменили мастер-пароль: что с предыдущей копией | Сразу заменить: старый пароль не открывает ни базу, ни её копию. Отложенные раньше файлы под старыми паролями программа называет и меняет пароль только после согласия их удалить. Если забыт новый пароль, копия не поможет |
 | 3 | Можно ли посмотреть сохранённый пароль | Скопировать в буфер обмена после вопроса. На экране не показывать никогда |
 | 4 | Сервер перетащили в папку, где другие логин или пароль | Спросить, только если вход меняется |
 | 5 | Терминал в светлой теме | Остаётся тёмным |
@@ -797,6 +842,6 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 
 ## Проверка плана
 
-- **Спека.** Раздел 4: задачи 3, 12, 13, 15. Раздел 5: 3, 13, 14, 15. Раздел 6: 9, 10, 13. Раздел 9: 5–8, 11, 13, 15. Раздел 12: команды и `Protocol` в 4, единый путь правок в 11. Раздел 13, сценарии этапа: неверный пароль и одноразовый код (10), неизвестный и изменённый ключ (9), .ppk версий 2 и 3 (уже есть в `session.rs`, остаются), включение мастер-пароля без открытых копий (7).
-- **Осознанные пробелы.** Настоящий отказ DPAPI под чужой учётной записью, IME под нагрузкой и вид окна проверяет человек (16). Воспроизвести порядок ввода на Windows может не получиться (1). Потерю питания проверяет только `FailingDisk`: сохранность имён на NTFS документация не обещает (5).
-- **Риски.** Перехват сообщений и ограничение поиска DLL меняют поведение всего процесса: если сломается системное окно или IME, отступление для первого — вариант Б, для второго — своя обёртка ConPTY без поиска `conpty.dll`. Переход к мастер-паролю стирает открытые файлы, поэтому задача 7 не принимается без теста на каждую точку сбоя и на потерю имён. Правило скан-кода опирается на то, что `TranslateMessage` повторяет его в `WM_CHAR`; первый прогон теста на Windows это подтвердит или отменит.
+- **Спека.** Раздел 4: задачи 3, 13, 14, 16. Раздел 5: 3, 14, 15, 16. Раздел 6: 10, 11, 14. Раздел 9: 5–9, 12, 14, 16. Раздел 12: команды и `Protocol` в 4, единый путь правок в 12. Раздел 13, сценарии этапа: неверный пароль и одноразовый код (11), неизвестный и изменённый ключ (10), .ppk версий 2 и 3 (уже есть в `session.rs`, остаются), включение мастер-пароля без открытых копий (7).
+- **Осознанные пробелы.** Настоящий отказ DPAPI под чужой учётной записью, IME под нагрузкой и вид окна проверяет человек (17). Воспроизвести порядок ввода на Windows может не получиться (1). Потерю питания проверяет только `FailingDisk`: сохранность имён на NTFS документация не обещает (5).
+- **Риски.** Перехват сообщений и ограничение поиска DLL меняют поведение всего процесса: если сломается системное окно или IME, отступление для первого — вариант Б, для второго — своя обёртка ConPTY без поиска `conpty.dll`. Переход к мастер-паролю стирает открытые файлы, поэтому задачи 7 и 8 не принимаются без теста на каждую точку сбоя и на потерю имён. Правило скан-кода опирается на то, что `TranslateMessage` повторяет его в `WM_CHAR`; первый прогон теста на Windows это подтвердит или отменит.
