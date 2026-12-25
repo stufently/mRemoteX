@@ -52,7 +52,8 @@ impl Process {
         let access = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE;
         // SAFETY: the function only takes numbers.
         let handle = unsafe { OpenProcess(access, 0, pid) };
-        (!handle.is_null()).then_some(Self(handle))
+        // Not `then_some`: it would build a value for no handle too, and drop it.
+        (!handle.is_null()).then(|| Self(handle))
     }
 
     fn is_mremotex(&self) -> bool {

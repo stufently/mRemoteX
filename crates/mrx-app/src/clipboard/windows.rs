@@ -67,7 +67,8 @@ struct OpenedClipboard;
 impl OpenedClipboard {
     fn open(owner: HWND) -> Option<Self> {
         // SAFETY: a window that is gone makes this fail.
-        (unsafe { OpenClipboard(owner) } != 0).then_some(Self)
+        // Not `then_some`: a value that is only built and dropped closes the clipboard too.
+        (unsafe { OpenClipboard(owner) } != 0).then(|| Self)
     }
 
     fn sequence(&self) -> u32 {
