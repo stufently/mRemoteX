@@ -8,11 +8,12 @@ and flood limits on a real Windows 11 x64: a virtual machine over remote desktop
 without a real graphics card. The tester confirmed login, Cyrillic input, paste, vim,
 htop and tmux on build a13bc8d, and 150 % scaling and a real graphics card on d30b083,
 without memory figures. The GPUI stack stays: the decision and what is not
-checked yet are in [docs/prototype-gate.md](docs/prototype-gate.md). Next: the plan
-of stage 1.
+checked yet are in [docs/prototype-gate.md](docs/prototype-gate.md). Now: stage 1,
+the connection manager.
 
 - Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
 - Stage 0 plan: [docs/superpowers/plans/2026-12-24-stage0-prototype.md](docs/superpowers/plans/2026-12-24-stage0-prototype.md)
+- Stage 1 plan: [docs/superpowers/plans/2026-12-25-stage1-connections.md](docs/superpowers/plans/2026-12-25-stage1-connections.md)
 - History of changes: [CHANGELOG.md](CHANGELOG.md)
 
 ## Crates
