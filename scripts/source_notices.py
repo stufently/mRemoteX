@@ -39,6 +39,13 @@ PRINTED = {
     ("sha1_smol", "1.0.1"): ["src/simd.rs"],
 }
 NOT_PRINTED = {
+    ("encoding_rs", "0.8.44"): {
+        "src/data.rs": "the text of LICENSE-WHATWG, which is printed",
+        "src/lib.rs": "the same",
+    },
+    ("pxfm", "0.2.3"): {
+        "src/bessel/j1f_coeffs.rs": "only the license of pxfm, a later (c) is code and not a copyright",
+    },
     ("qoi", "0.4.1"): {"ext/qoi/*": "the C original, not compiled"},
 }
 # Files that only name the license. The search does not find these: they come from
@@ -83,23 +90,28 @@ def comments(source):
             lines.append("")
 
 
+def holder(line):
+    """What is left of a copyright line without the word itself, the years and the rest."""
+    line = re.sub(
+        r"\bcopyright\b|\(c\)|©|\ball rights reserved\b|\b(\d{1,2}/)?\d{4}\b", " ", line, flags=re.I
+    )
+    return " ".join(line.split()).strip(" .,-")
+
+
 def repeats(comment, license_files):
-    """Whether the comment is only the license of the crate itself."""
+    """Whether the comment is only the license of the crate itself: the same text, with
+    nothing before it but the copyright line of a holder that the license files name."""
     comment = plain(comment)
-    known = words(" ".join(license_files))
+    lines = [line for text in license_files for line in text.splitlines()]
+    holders = {holder(plain(line)) for line in lines if "copyright" in line.lower()} - {""}
     for text in map(plain, license_files):
         found = LICENSE_TEXT.search(text)
         if not found or text[found.start() :] not in comment:
             continue
-        rest = comment.replace(text[found.start() :], "", 1)
-        holders = " ".join(re.findall(r"Copyright[^.]*", rest))
-        if not LICENSE_TEXT.search(rest) and words(holders) <= known:
-            return True
+        before, after = comment.split(text[found.start() :], 1)
+        if holder(before) in holders and not re.search(r"copyright|\(c\)|©", after, re.I):
+            return not LICENSE_TEXT.search(after)
     return False
-
-
-def words(text):
-    return set(re.findall(r"[^\W\d_]{2,}", text.lower()))
 
 
 def notices(crate, root, files, license_files, mit):
