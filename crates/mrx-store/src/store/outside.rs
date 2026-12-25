@@ -8,6 +8,7 @@ use super::aside::set_aside;
 use super::{SecretsKey, Store, StoreError};
 use crate::disk::{copy_name, new_name};
 use crate::files::DataFile;
+use crate::leftovers::{OpenFiles, old_versions, split};
 
 impl Store {
     /// After `ChangedOutside`: puts back what this program wrote last. The other version
@@ -19,10 +20,35 @@ impl Store {
         }
         match self.check(file) {
             Err(StoreError::ChangedOutside(_)) => {}
+            Ok(()) if self.vault.is_none() && self.has_foreign_copy(file)? => {}
             unchanged => return unchanged,
         }
         self.put_back(file)
             .map_err(|error| StoreError::Io(file, error))
+    }
+
+    fn has_foreign_copy(&self, file: DataFile) -> Result<bool, StoreError> {
+        let found = OpenFiles::find(self.folder.disk.as_ref());
+        let found = found.map_err(|(file, error)| StoreError::Io(file, error))?;
+        Ok(self.foreign_copies(&found).contains(&file))
+    }
+
+    /// Files of which this store has nothing, but there is a copy with data. The `.new` of
+    /// its own failed first save does not count.
+    pub(crate) fn foreign_copies(&self, found: &OpenFiles) -> Vec<DataFile> {
+        let disk = self.folder.disk.as_ref();
+        let is_own = |name: &str, file: DataFile| {
+            let own = self.attempts.get(&file).map(|(own, _)| own);
+            name == new_name(file.name())
+                && own.is_some()
+                && disk.read(name).is_ok_and(|now| now.as_ref() == own)
+        };
+        let names = found.data().into_iter();
+        let foreign = names.filter_map(|name| {
+            let (file, _) = split(&name)?;
+            (!self.files.contains_key(&file) && !is_own(&name, file)).then_some(file)
+        });
+        foreign.collect()
     }
 
     fn put_back(&mut self, file: DataFile) -> io::Result<()> {
@@ -35,7 +61,10 @@ impl Store {
             disk.rename(&new_name(name), name)?;
         } else {
             // There was no such file. A copy alone would count as a missing file.
-            for other in [copy_name(name), new_name(name), name.to_owned()] {
+            let mut others = vec![copy_name(name), new_name(name)];
+            others.extend(old_versions(disk, file)?);
+            others.push(name.to_owned());
+            for other in others {
                 set_aside(disk, &other, file, "outside")?;
             }
         }

@@ -7,7 +7,7 @@ use crate::disk::Disk;
 use crate::files::DataFile;
 
 /// Whether there is anything with this name. An empty file is nothing.
-pub(super) fn exists(disk: &dyn Disk, name: &str) -> io::Result<bool> {
+pub(crate) fn exists(disk: &dyn Disk, name: &str) -> io::Result<bool> {
     match disk.read(name) {
         Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Ok(true),
         found => Ok(found?.is_some()),

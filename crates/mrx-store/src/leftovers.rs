@@ -4,6 +4,8 @@
 //! every open file that is there matches the list, they are leftovers of this program and
 //! go. Otherwise they can be newer than the vault, and a person decides.
 
+mod extra;
+
 use std::collections::BTreeMap;
 use std::io;
 
@@ -12,6 +14,8 @@ use sha2::{Digest, Sha256};
 use crate::disk::{Disk, Erased, copy_name, new_name};
 use crate::files::{DataFile, Sums};
 use crate::store::Warning;
+pub use extra::ExtraFiles;
+pub(crate) use extra::extra_files;
 
 const OPEN: [DataFile; 4] = [
     DataFile::Connections,
@@ -19,17 +23,6 @@ const OPEN: [DataFile; 4] = [
     DataFile::KnownHosts,
     DataFile::Secrets,
 ];
-
-/// Files that were kept under another name, with the reason and the time.
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct ExtraFiles {
-    /// The tree, tabs and server keys: anybody can read them.
-    pub readable: Vec<String>,
-    /// Passwords, encrypted for a Windows account and not with a master password.
-    pub encrypted: Vec<String>,
-    /// Vaults that a former master password can open.
-    pub older_password: Vec<String>,
-}
 
 /// The open files of a folder. Looking for them needs no password and changes nothing.
 pub(crate) struct OpenFiles {
@@ -125,35 +118,11 @@ pub(crate) fn any_left(disk: &dyn Disk, list: &Sums) -> bool {
     names.any(|name| has_content(disk, &name))
 }
 
-/// Files that a transition does not take along.
-pub(crate) fn extra_files(disk: &dyn Disk) -> io::Result<ExtraFiles> {
-    let mut extra = ExtraFiles::default();
-    for name in disk.list()? {
-        let Some((file, end)) = split(&name) else {
-            continue;
-        };
-        let aside = |reasons: &[&str]| reasons.iter().any(|reason| end.starts_with(reason));
-        let list = match file {
-            DataFile::Secrets if aside(&[".outside-", ".damaged-", ".unreadable-"]) => {
-                &mut extra.encrypted
-            }
-            DataFile::Vault
-                if aside(&[".outside-", ".damaged-", ".locked-"]) || is_old_version(end) =>
-            {
-                &mut extra.older_password
-            }
-            DataFile::Connections | DataFile::Session | DataFile::KnownHosts
-                if aside(&[".outside-", ".damaged-"]) =>
-            {
-                &mut extra.readable
-            }
-            _ => continue,
-        };
-        if has_content(disk, &name) {
-            list.push(name);
-        }
-    }
-    Ok(extra)
+/// Files from before an upgrade.
+pub(crate) fn old_versions(disk: &dyn Disk, file: DataFile) -> io::Result<Vec<String>> {
+    let mut names = disk.list()?;
+    names.retain(|name| name.strip_prefix(file.name()).is_some_and(is_old_version));
+    Ok(names)
 }
 
 /// Which file a name belongs to, and what comes after the name of that file.

@@ -27,6 +27,7 @@ use crate::files::DataFile;
 use crate::lock::FolderLock;
 use crate::master::Vault;
 use crate::protect::{KeyProtector, ProtectError};
+pub(crate) use aside::exists;
 pub(crate) use load::{Loaded, load_vault, vault_has_copy};
 pub(crate) use open::{clean_up, open_folder};
 pub use open::{open, open_on};

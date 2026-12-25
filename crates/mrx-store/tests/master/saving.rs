@@ -69,6 +69,17 @@ fn a_vault_changed_outside_stops_the_save() {
     assert!(unlock(start(dir.path())).unwrap().1 == document);
 }
 
+/// The next start asks about it. Under another name nobody would ask.
+#[test]
+fn an_open_copy_next_to_the_vault_keeps_its_name() {
+    let (dir, _) = vault_folder();
+    let (mut store, ..) = unlock(start(dir.path())).unwrap();
+    fs::write(dir.path().join("session.json.bak"), "{}").unwrap();
+    let before = files(dir.path());
+    store.keep_mine(DataFile::Session).unwrap();
+    assert!(files(dir.path()) == before);
+}
+
 #[test]
 fn a_vault_that_would_be_too_large_is_not_written() {
     let (dir, document) = vault_folder();

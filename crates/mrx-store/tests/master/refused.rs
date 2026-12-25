@@ -87,6 +87,56 @@ fn a_change_from_outside_stops_the_switch() {
     }
 }
 
+/// This store has never had such a file, so nobody knows what is in it.
+#[test]
+fn a_copy_without_its_file_stops_the_switch() {
+    let json = br#"{"version": 1, "nodes": []}"#;
+    let (theirs, _) = folder();
+    let theirs = files(theirs.path());
+    for file in [
+        DataFile::Connections,
+        DataFile::Session,
+        DataFile::KnownHosts,
+        DataFile::Secrets,
+    ] {
+        for end in [".bak", ".new", ".v1"] {
+            let dir = tempfile::tempdir().unwrap();
+            let (mut store, ..) = open(dir.path());
+            let name = format!("{}{end}", file.name());
+            fs::write(dir.path().join(&name), &theirs[file.name()]).unwrap();
+            let error = assert_refused(dir.path(), &mut store, MASTER);
+            assert!(
+                matches!(error, MasterError::Store(StoreError::ChangedOutside(named)) if named == file),
+                "{name}: {error:?}"
+            );
+            if file == DataFile::KnownHosts {
+                assert!(store.keep_mine(file).is_err());
+                continue;
+            }
+            // The answer puts it away, and then it is a file to agree about.
+            store.keep_mine(file).unwrap();
+            let start = format!("{}.outside-", file.name());
+            assert_eq!(
+                named(&files(dir.path()), &start),
+                [theirs[file.name()].clone()]
+            );
+            let extra = store.extra_files().unwrap();
+            assert_eq!(extra.readable.len() + extra.encrypted.len(), 1);
+            turn_on(&mut store, &extra.readable).unwrap();
+        }
+    }
+    // The file itself is not enough: each one counts for its own copies.
+    let dir = tempfile::tempdir().unwrap();
+    let (mut store, document, _) = open(dir.path());
+    store.save(connections(&document)).unwrap();
+    fs::write(dir.path().join("session.json.bak"), json).unwrap();
+    let error = assert_refused(dir.path(), &mut store, MASTER);
+    assert!(matches!(
+        error,
+        MasterError::Store(StoreError::ChangedOutside(DataFile::Session))
+    ));
+}
+
 /// Its sum would not be known, so nobody could tell later whether it may go.
 #[test]
 fn a_copy_that_is_too_long_stops_the_switch() {

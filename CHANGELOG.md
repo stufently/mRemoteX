@@ -72,7 +72,8 @@
   the open files are erased, wherever the program stops. Copies that would stay readable
   are named first. Open files that are not the ones the vault was made from are a question
   and are not erased. A damaged vault never opens old open files; its previous copy can be
-  used.
+  used. A copy or a vault that a synchronization brings meanwhile stops the switch and is
+  not erased.
 
 ### Fixed
 

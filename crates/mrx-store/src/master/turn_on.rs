@@ -9,10 +9,10 @@ use sha2::{Digest, Sha256};
 use super::vault::{Vault, VaultError};
 use super::{MIN_CHARACTERS, MasterError, failed};
 use crate::container::Kdf;
-use crate::disk::{Erased, new_name};
+use crate::disk::{Erased, copy_name, new_name};
 use crate::files::{DataFile, Sums};
 use crate::leftovers::{OpenFiles, extra_files, split};
-use crate::store::{SecretsKey, Store, StoreError, Warning, used};
+use crate::store::{SecretsKey, Store, StoreError, Warning, exists, used};
 
 impl Store {
     /// Encrypts what was saved last. Save the tree and the tabs before.
@@ -93,9 +93,13 @@ impl Store {
 
     /// What the vault replaces, with sums.
     fn open_files(&self) -> Result<Sums, StoreError> {
-        let found = OpenFiles::find(self.folder.disk.as_ref());
-        let sums = found.and_then(|found| found.sums());
-        let mut sums = sums.map_err(|(file, error)| StoreError::Io(file, error))?;
+        let io = |(file, error)| StoreError::Io(file, error);
+        let found = OpenFiles::find(self.folder.disk.as_ref()).map_err(io)?;
+        // It came after the start, and nobody has read what is in it.
+        if let Some(&file) = self.foreign_copies(&found).first() {
+            return Err(StoreError::ChangedOutside(file));
+        }
+        let mut sums = found.sums().map_err(io)?;
         // A first save whose rename has failed. What is in it was not saved, so it is not in
         // the vault either.
         if let Some(name) = sums.keys().find(|name| name.ends_with(".new")) {
@@ -150,6 +154,20 @@ impl Store {
     }
 
     fn put_vault_in_place(&mut self, bytes: &[u8]) -> Result<(), MasterError> {
+        // The key took a while, and a synchronization can have brought another vault.
+        for theirs in [
+            DataFile::Vault.name().to_owned(),
+            copy_name(DataFile::Vault.name()),
+        ] {
+            match exists(self.folder.disk.as_ref(), &theirs) {
+                Ok(false) => {}
+                Ok(true) => {
+                    let changed = StoreError::ChangedOutside(DataFile::Vault);
+                    return Err(self.give_up(changed.into()));
+                }
+                Err(error) => return Err(self.give_up(failed(error))),
+            }
+        }
         let (disk, name) = (self.folder.disk.as_mut(), DataFile::Vault.name());
         let renamed = disk.rename(&new_name(name), name);
         // No error: the content is on the disk, and the next start finds it under either name.
