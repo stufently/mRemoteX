@@ -58,8 +58,9 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 - The same job runs `scripts/third-party-licenses.py` (cargo-about, `about.toml`) for
   the license file in the ZIP. It fails if a license has no text: add the text to
   `licenses/` or a checksum to `about.toml`. Both license lists must be the same.
-  It also fails on an unknown license text inside a source file of a crate: read it,
-  then list it in `scripts/source_notices.py`.
+  Every file in `licenses/` has its SHA-256 in the script. Copyright comments in the
+  sources of a crate are printed. A comment that points to a license file missing in
+  the package, or names a license that is not permissive, stops the build.
 - CI runs on every push. The artifact is `mRemoteX-windows-x64.zip` with
   `mRemoteX.exe`, `LICENSE` and `THIRD-PARTY-LICENSES.html`.
 - Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it

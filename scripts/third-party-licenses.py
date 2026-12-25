@@ -8,6 +8,7 @@ licenses. It is silent about what it did not find, so this script adds the
 notices that it misses and fails if a license still has no text.
 """
 
+import hashlib
 import html
 import json
 import re
@@ -23,29 +24,96 @@ MANIFEST = "crates/mrx-app/Cargo.toml"
 TARGET = "x86_64-pc-windows-msvc"
 
 # Texts for crates whose package lacks them: <crate>-<version>.txt is the license,
-# <crate>-<version>.NOTICE.txt a notice next to it. The version makes sure that
-# somebody looks again after an update.
+# <crate>-<version>.NOTICE.txt a notice next to it, <crate>-<version>.<name> a file that the
+# sources point to. The version makes sure that somebody looks again after an update.
 ADDED = ROOT / "licenses"
 
 # The canonical text of any other license has a blank instead of the copyright line.
 COMPLETE_WITHOUT_CRATE_TEXT = {"Apache-2.0"}
 
-# The notices that must be there, with the last sentence of each license text in them. It
-# shows that the file was not cut off. The last one is the end of the file.
-REQUIRED_NOTICES = {
-    "aws-lc-rs-1.20.0": ("Amazon.com, Inc. or its affiliates. All Rights Reserved.", "Copyright Brian Smith"),
-    "aws-lc-sys-0.48.0": ("Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.",),
-    "read-fonts-0.41.0": ("and the license of Adobe are in the notice of skrifa.",),
-    "resvg-0.49.0": ("EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",),
-    "skrifa-0.44.0": ("--- end of FTL.TXT ---", "Copyright 2007-2014 Adobe", "and you accept them fully."),
+# The SHA-256 of every file in licenses/, so that none is cut or changed unseen. The files
+# with an address are copied from there byte for byte.
+PINNED = {
+    # github.com/AccessKit/accesskit, LICENSE-APACHE at a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969
+    "accesskit-0.24.1.LICENSE-APACHE":
+        "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    # github.com/AccessKit/accesskit, LICENSE-MIT at a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969
+    "accesskit-0.24.1.LICENSE-MIT":
+        "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    # github.com/AccessKit/accesskit, LICENSE.chromium at a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969
+    "accesskit-0.24.1.LICENSE.chromium":
+        "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+    # github.com/AccessKit/accesskit, LICENSE-APACHE at c88605b96d04431f9c3c792464a0f2f253480e94
+    "accesskit_consumer-0.38.0.LICENSE-APACHE":
+        "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    # github.com/AccessKit/accesskit, LICENSE-MIT at c88605b96d04431f9c3c792464a0f2f253480e94
+    "accesskit_consumer-0.38.0.LICENSE-MIT":
+        "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    # github.com/AccessKit/accesskit, LICENSE.chromium at c88605b96d04431f9c3c792464a0f2f253480e94
+    "accesskit_consumer-0.38.0.LICENSE.chromium":
+        "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+    # github.com/AccessKit/accesskit, LICENSE-APACHE at c88605b96d04431f9c3c792464a0f2f253480e94
+    "accesskit_windows-0.34.0.LICENSE-APACHE":
+        "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    # github.com/AccessKit/accesskit, LICENSE-MIT at c88605b96d04431f9c3c792464a0f2f253480e94
+    "accesskit_windows-0.34.0.LICENSE-MIT":
+        "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    # github.com/AccessKit/accesskit, LICENSE.chromium at c88605b96d04431f9c3c792464a0f2f253480e94
+    "accesskit_windows-0.34.0.LICENSE.chromium":
+        "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+    "aws-lc-rs-1.20.0.NOTICE.txt":
+        "38959e06d4e48e85ff548e145c944ea8094d227d8ce7fb8cdba0de478de128a5",
+    "aws-lc-sys-0.48.0.NOTICE.txt":
+        "2ee0ea477fa1b4ff8d8c5a07855c734adcde9db6d95a24ed38651a29fa2f6349",
+    # github.com/dtolnay/thiserror, LICENSE-APACHE at 2.0.3
+    "derive_more-2.1.1.LICENSE-APACHE":
+        "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    # github.com/dtolnay/thiserror, LICENSE-MIT at 2.0.3
+    "derive_more-2.1.1.LICENSE-MIT":
+        "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    # github.com/servo/html5ever, COPYRIGHT at 28f2d2f3ba4c2dd96da0bafe4c935cc4dd65f7a1
+    "html5ever-0.27.0.COPYRIGHT":
+        "c6b91503fc0a9852e688b56eef715dba9a1ab4b074e86875af2471ce0163b2e5",
+    # github.com/servo/html5ever, COPYRIGHT at 9089fc7ad88aa2021a9e1222769a80d0976736bc
+    "markup5ever-0.12.1.COPYRIGHT":
+        "c6b91503fc0a9852e688b56eef715dba9a1ab4b074e86875af2471ce0163b2e5",
+    # github.com/servo/html5ever, COPYRIGHT at 28f2d2f3ba4c2dd96da0bafe4c935cc4dd65f7a1
+    "markup5ever_rcdom-0.3.0.COPYRIGHT":
+        "c6b91503fc0a9852e688b56eef715dba9a1ab4b074e86875af2471ce0163b2e5",
+    "microsoft-c-runtime.html":
+        "973cdece66ea69348997ae5810caf2cf8f0b590be34a89652a2ef4bb35d4f62e",
+    "read-fonts-0.41.0.NOTICE.txt":
+        "6ad2c8a8f6acfda312eebe0cf7c8670dd88d4e9f6f0acb34e4f0a888d0cef828",
+    "resvg-0.49.0.NOTICE.txt":
+        "dfc1d59cc47181de1710e2933cfdd51085157346e6a6584b8b67ea0298c4ef4b",
+    # github.com/rust-scraper/ego-tree, LICENSE at v0.6.2
+    "roxmltree-0.21.3.NOTICE.txt":
+        "89330566bd22652fe92a5e0c577e92ee873850b7cd057a8ea30650dc2f6db7cf",
+    "rust-i18n-macro-4.2.4.txt":
+        "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5",
+    "rust-i18n-support-4.2.4.txt":
+        "d6fde6c28ecbccfc7f6d97c0badbb14bbea2cc8f5e81a8c1537204bdfed9a6d5",
+    # The package has no license file and its repository cannot be read, so the copyright
+    # line is not known. This file names the authors from the manifest instead.
+    "seahash-4.1.0.txt":
+        "324db45ca7d9f5135a3f86847030667f5d3b30c9aaa2d13b306d50d1fd3aed57",
+    "skrifa-0.44.0.NOTICE.txt":
+        "487cc9d969f9bbaf1c8bdafa339070bf3f3c20566a78461410e3ef7a5a4eaae2",
+    "taffy-0.16.1.txt":
+        "f97daf1a0124413dccf399a4e6626b4b74acd05282f80b6d64ac82225650b77a",
+    # github.com/Lokathor/wide, LICENSE-ZLIB.md at v0.7.24
+    "tiny-skia-0.12.0.NOTICE.txt":
+        "c43b9a9b1387ed53d2c49263838261129a010e280e3a174a792242c3e2c98db9",
+    # github.com/uuid-rs/uuid, COPYRIGHT at 168eb39ed1e20b7d5c45c2e1ee4570015d6e11ca
+    "uuid-1.30.0.COPYRIGHT":
+        "b4b2c0de2a05de3372d5c828128413ce82bb7dba2272487b7729f09cc3d3519d",
+    # github.com/servo/html5ever, COPYRIGHT at 17f3d6356a9f50aa6c35272c99c15db1c8c2ef6e
+    "xml5ever-0.18.1.COPYRIGHT":
+        "c6b91503fc0a9852e688b56eef715dba9a1ab4b074e86875af2471ce0163b2e5",
 }
 
 MIT_START = "Permission is hereby granted"
 MIT_END = "DEALINGS IN THE SOFTWARE."
-# The package has no license file and its repository cannot be read, so the copyright
-# line is not known. licenses/ names the authors from the manifest instead.
-NO_COPYRIGHT_LINE = {("seahash", "4.1.0")}
-
 # The icons inside the exe are not a crate of their own. This crate brings them with
 # their licenses: ISC for Lucide and MIT for the part of it that comes from Feather.
 ICONS_CRATE = "gpui-kit-assets"
@@ -59,15 +127,6 @@ ICONS_SENTENCES = (
 
 # With +crt-static the C runtime of Microsoft is a part of the exe.
 RUNTIME_FILE = "microsoft-c-runtime.html"
-RUNTIME_SENTENCES = (
-    "Owner: Microsoft Corporation.",
-    "These parts are not under the MIT license of mRemoteX.",
-    "libcmt.lib",
-    "libvcruntime.lib",
-    "libucrt.lib",
-    'href="https://aka.ms/VisualStudioLicenses"',
-    'href="https://learn.microsoft.com/en-us/legal/windows-sdk/license"',
-)
 
 # The Independent JPEG Group asks for this sentence, see the notice of the crate image.
 IJG_SENTENCE = "This software is based in part on the work of the Independent JPEG Group."
@@ -103,12 +162,6 @@ def normalized(text):
     return " ".join(text.split())
 
 
-def require(sentences, text, what):
-    missing = [sentence for sentence in sentences if sentence not in normalized(text)]
-    if missing:
-        fail(f"{what} does not say {missing}")
-
-
 def mit_text():
     """The MIT license without its copyright line, from our own file LICENSE."""
     text = (ROOT / "LICENSE").read_text("utf-8").strip()
@@ -121,21 +174,15 @@ def mit_body():
     return normalized(mit_text())
 
 
-def check_mit(crate, text, what):
-    if mit_body() not in normalized(text):
-        fail(f"{what} does not have the whole MIT license")
-    if crate not in NO_COPYRIGHT_LINE and not re.search(
-        r"^Copyright .*\w", text.split(MIT_START)[0], re.M
-    ):
-        fail(f"{what} has no copyright line")
-
-
-def check_notice(path):
-    text = path.read_text("utf-8")
-    sentences = REQUIRED_NOTICES[path.name.removesuffix(".NOTICE.txt")]
-    require(("Copyright", *sentences), text, f"licenses/{path.name}")
-    if not normalized(text).endswith(sentences[-1]):
-        fail(f"licenses/{path.name} does not end with {sentences[-1]!r}")
+def added_files():
+    """The files in licenses/ by name, after a check that they are the pinned ones."""
+    added = {path.name: path.read_bytes() for path in ADDED.iterdir()}
+    if difference := PINNED.keys() ^ added.keys():
+        fail(f"PINNED and licenses/ differ in {sorted(difference)}")
+    for name, data in added.items():
+        if hashlib.sha256(data).hexdigest() != PINNED[name]:
+            fail(f"licenses/{name} was changed: read it, then update its SHA-256 in PINNED")
+    return {name: data.decode("utf-8") for name, data in added.items()}
 
 
 def microsoft_runtime(added):
@@ -144,11 +191,9 @@ def microsoft_runtime(added):
     flags = config.get("target", {}).get(TARGET, {}).get("rustflags", [])
     if "+crt-static" not in str(flags):
         return ""
-    path = added.pop(RUNTIME_FILE, None)
-    if not path:
+    text = added.pop(RUNTIME_FILE, None)
+    if not text:
         fail(f"the exe has the C runtime of Microsoft inside, but there is no licenses/{RUNTIME_FILE}")
-    text = path.read_text("utf-8")
-    require(RUNTIME_SENTENCES, text, f"licenses/{RUNTIME_FILE}")
     return text
 
 
@@ -203,7 +248,9 @@ def standard_library():
     sysroot = Path(output_of("rustc", "--print", "sysroot").strip())
     page = (sysroot / "share/doc/rust/COPYRIGHT-library.html").read_text("utf-8")
     body = re.search(r"<body>(.*)</body>", page, re.S)
-    if not body or "Copyright" not in body[1]:
+    # The sources that are copied from Rust need these two licenses, see source_notices.py.
+    parts = ("Copyright", mit_body(), "Apache License")
+    if not body or not all(part in normalized(html.unescape(body[1])) for part in parts):
         fail("the notices of the Rust standard library were not understood")
     return body[1]
 
@@ -234,26 +281,17 @@ def collect(data):
         text[2].update(users)
 
     notices = {}  # normalized text: (text, [(crate, file)])
-    added = {path.name: path for path in ADDED.iterdir()}
-    difference = {f"{name}.NOTICE.txt" for name in REQUIRED_NOTICES} ^ {
-        name for name in added if name.endswith(".NOTICE.txt")
-    }
-    if difference:
-        fail(f"REQUIRED_NOTICES and licenses/ differ in {sorted(difference)}")
+    added = added_files()
     for crate, info in sorted(crates.items()):
         if not info["used"]:
             fail(f"no license was found for {crate}")
-        license_text = added.pop(f"{crate[0]}-{crate[1]}.txt", None)
-        notice = added.pop(f"{crate[0]}-{crate[1]}.NOTICE.txt", None)
-        if license_text:
-            # No other license was needed here yet.
-            if info["incomplete"] != {"MIT"}:
-                fail(f"licenses/{license_text.name}: {crate} lacks {sorted(info['incomplete'])}, not MIT")
-            check_mit(crate, license_text.read_text("utf-8"), f"licenses/{license_text.name}")
-        if notice:
-            check_notice(notice)
-        for extra in filter(None, (license_text, notice)):
-            text = extra.read_text("utf-8")
+        prefix = f"{crate[0]}-{crate[1]}."
+        own = {name.removeprefix(prefix): added.pop(name) for name in list(added) if name.startswith(prefix)}
+        license_text = own.get("txt")
+        # No other license was needed here yet.
+        if license_text and info["incomplete"] != {"MIT"}:
+            fail(f"licenses/{prefix}txt: {crate} lacks {sorted(info['incomplete'])}, not MIT")
+        for text in own.values():
             notices.setdefault(normalized(text), (text, []))[1].append((crate, "added by mRemoteX"))
         if info["incomplete"] and not license_text:
             fail(f"no text of {sorted(info['incomplete'])} for {crate}: see about.toml and licenses/")
@@ -262,8 +300,8 @@ def collect(data):
         for name, text in license_files:
             if not ALTERNATIVE_NAME.match(name) and normalized(text) not in texts:
                 notices.setdefault(normalized(text), (text, []))[1].append((crate, name))
-        own = [text for _, text in license_files]
-        for name, text in source_notices.notices(crate, info["root"], files, own, mit_text()):
+        license_files += [("" if name in ("txt", "NOTICE.txt") else name, text) for name, text in own.items()]
+        for name, text in source_notices.notices(crate, info["root"], files, license_files, mit_text()):
             notices.setdefault(normalized(text), (text, []))[1].append((crate, name))
     source_notices.check_known(crates)
     runtime = microsoft_runtime(added)

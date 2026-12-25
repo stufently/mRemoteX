@@ -1,8 +1,11 @@
-"""Finds license texts inside the source files of a crate.
+"""Finds copyright notices and license texts inside the source files of a crate.
 
-Some files come from other projects and have their own license in a comment, which
-no license file repeats. Every such text must be known here: it is printed, or there
-is a reason why not. An unknown one stops the build: read it, then add it.
+Some files come from other projects, and no license file of the crate says so. Every
+comment that names a copyright holder or a license is printed, unless it only repeats
+the license files of the crate. A comment that points to a license file which is neither
+in the package nor in licenses/ stops the build: get the file from the repository of the
+crate and add it as licenses/<crate>-<version>.<name of the file>. So does a license that is
+not permissive.
 """
 
 import re
@@ -11,57 +14,52 @@ from fnmatch import fnmatch
 SOURCE = {
     ".rs", ".c", ".cc", ".cpp", ".h", ".hpp", ".inc", ".s", ".asm", ".hlsl", ".wgsl", ".glsl",
 }  # fmt: skip
+# The terms of the Independent JPEG Group, W3C, Sun (libm, crypto-primes) and NeuQuant
+# (color_quant) were read and accepted: they only ask to keep the notice.
 LICENSE_TEXT = re.compile(
     r"Redistribution and use in source and binary|Permission is hereby granted"
     r"|Permission to (use, )?copy, modify|Independent JPEG Group|provided 'as-is'"
     r"|GNU (Lesser |Library |Affero )?General Public|Mozilla Public License",
     re.I,
 )
-# A quick look before the search above, which needs the text without line breaks.
-MAYBE = re.compile(rb"permission|redistribution|jpeg|provided|public", re.I)
+# These stop the build, except for the files that were read.
+NOT_PERMISSIVE = re.compile(
+    r"\b[AL]?GPL|General Public|Mozilla Public|\bMPL\b|\bCC[- ]BY[- ](SA|NC|ND)|share.?alike|non-?commercial",
+    re.I,
+)
+READ = {
+    # Used under its BSD license and not under the GPL, as LICENSE of the crate says.
+    ("aws-lc-sys", "0.48.0"): "aws-lc/third_party/jitterentropy/*",
+    ("ignore", "0.4.35"): "src/default_types.rs",  # Names of license files to search for.
+    # Only the paper about the algorithm has such a license.
+    ("ryu", "1.0.23"): "src/lib.rs",
+}
+COPYRIGHT = re.compile(r"copyright|\(c\) ?\d{4}|©", re.I)
+CODE_COPYRIGHT = re.compile(r"(copyright|\(c\)|©)\W.*\b(19|20)\d\d\b", re.I)
+LICENSE_WORD = re.compile(r"licen[sc]e", re.I)
+# A quick look before the searches above, which need the comments.
+MAYBE = re.compile(
+    rb"licen[sc]e|copyright|\(c\)|\xc2\xa9|permission|redistribution|jpeg|as-is|copying|notice", re.I
+)
+SPDX = re.compile(r"^.*SPDX-Licen[sc]e.*$", re.M | re.I)
 COMMENT_SIGNS = re.compile(r"^[\s/*#;!]+", re.M)
 
-# Crate and version: the files whose license text is printed. The version makes sure
-# that somebody looks again after an update. The terms of the Independent JPEG Group, W3C,
-# Sun (libm, crypto-primes) and NeuQuant (color_quant) were read and accepted: they only ask
-# to keep the notice. They are not in about.toml because cargo-about does not see them.
-PRINTED = {
-    # Used under its BSD license and not under the GPL, as LICENSE of the crate says.
-    ("aws-lc-sys", "0.48.0"): ["aws-lc/third_party/jitterentropy/*"],
-    ("color_quant", "1.1.0"): ["src/lib.rs"],
-    ("crypto-primes", "0.7.2"): ["src/hazmat/libm.rs"],
-    # The names of the cursors come from a W3C document.
-    ("cursor-icon", "1.2.0"): ["src/lib.rs"],
-    ("futures-channel", "0.3.34"): ["src/mpsc/queue.rs"],
-    ("image", "0.25.10"): ["src/codecs/jpeg/transform.rs"],
-    ("libm", "0.2.16"): ["src/math/*"],
-    ("schemars", "1.2.3"): ["src/_private/regex_syntax.rs"],
-    ("sha1_smol", "1.0.1"): ["src/simd.rs"],
+# The name of a license file.
+POINTER = re.compile(
+    r"(?<![\w.-])((UN)?LICEN[SC]E|COPYING|COPYRIGHT(?! (HOLDER|OWNER))|NOTICE|PATENTS)"
+    r"([-_.][A-Za-z0-9]+)*(?![\w-])|\bLicense\.(txt|md|html)\b"
+)
+# These sites have the well-known texts, which are printed.
+WELL_KNOWN = re.compile(r"\S*\b(apache|boost|opensource|llvm)\.org/\S*")
+# Files copied from Rust point to its license files. The notices of the standard library,
+# which are printed, have them.
+FROM_RUST = re.compile(r"The Rust Project Developers\. See the COPYRIGHT|github\.com/rust-lang/rust/")
+RUST_FILES = {"copyright", "license-apache", "license-mit"}
+NO_SUCH_FILE = {
+    ("cursor-icon", "1.2.0"): ({"license", "notice", "patents"}, "words of the W3C license"),
+    ("string_cache", "0.8.9"): ({"copyright"}, "its repository does not have it either"),
 }
-NOT_PRINTED = {
-    ("encoding_rs", "0.8.44"): {
-        "src/data.rs": "the text of LICENSE-WHATWG, which is printed",
-        "src/lib.rs": "the same",
-    },
-    ("pxfm", "0.2.3"): {
-        "src/bessel/j1f_coeffs.rs": "only the license of pxfm, a later (c) is code and not a copyright",
-    },
-    ("qoi", "0.4.1"): {"ext/qoi/*": "the C original, not compiled"},
-}
-# Files that only name the license. The search does not find these: they come from
-# reading the comments about the origin of code.
-SHORT = {
-    ("aws-lc-sys", "0.48.0"): {
-        "aws-lc/third_party/jitterentropy/jitterentropy-library/src/jitterentropy-gcd.c": [
-            "Joshua E. Hill",
-        ],
-    },
-    ("gpui", "0.3.0"): {"src/platform.rs": ["Copyright (c) Microsoft Corporation."]},
-    ("gpui_renderer_d3d11", "0.3.0"): {
-        "src/shaders.hlsl": ["Copyright (c) 2017 Eric Lengyel.", "Copyright (c) Microsoft Corporation."],
-    },
-    ("libm", "0.2.16"): {"src/math/cbrt.rs": ["Alexei Sibidanov."]},
-}
+NOT_COMPILED = {("qoi", "0.4.1"): "ext/qoi/*"}  # The C original.
 
 
 class UnknownNotice(Exception):
@@ -72,22 +70,31 @@ def plain(text):
     return " ".join(COMMENT_SIGNS.sub("", text).split())
 
 
-def comments(source):
-    """The comments of a file. Blank lines do not end one, documentation does."""
-    lines, inside = [], False
-    for line in [*source.splitlines(), "end"]:
+def split(source):
+    """The comments of a file and the lines of code. Blank lines do not end a comment, a
+    change between documentation and other comments does."""
+    found, code, lines, inside, kind = [], [], [], False, None
+    for line in source.splitlines():
         start = line.strip()
-        if inside or start.startswith("/*"):
-            lines.append(re.sub(r"^\s*(/\*+|\*(?!/))? ?|\s*\*+/\s*$", "", line))
-            inside = "*/" not in line
-        elif re.match(r"//(?![/!])|;|#+( |$)", start):
-            lines.append(re.sub(r"^\s*(//|;+|#+) ?", "", line))
-        elif start:
-            if any(lines):
-                yield "\n".join(lines).strip("\n")
-            lines = []
-        else:
+        if not inside and not start:
             lines.append("")
+            continue
+        if not inside:
+            if match := re.match(r"/\*|//|;|#+( |$)", start):
+                now = "documentation" if re.match(r"//[/!]|/\*[*!](?!/)", start) else "comment"
+            else:
+                now, match = None, None
+                code.append(line)
+            if now != kind:
+                found.append(lines)
+                lines, kind = [], now
+        if inside or start.startswith("/*"):
+            lines.append(re.sub(r"^\s*(/\*+!?|\*(?!/))? ?|\s*\*+/\s*$", "", line))
+            inside = "*/" not in line
+        elif kind:
+            lines.append(re.sub(r"^\s*(//[/!]?|;+|#+) ?", "", line))
+    found.append(lines)
+    return ["\n".join(lines).strip("\n") for lines in found if any(lines)], code
 
 
 def holder(line):
@@ -98,60 +105,73 @@ def holder(line):
     return " ".join(line.split()).strip(" .,-")
 
 
-def repeats(comment, license_files):
+def holders(text):
+    return {holder(plain(line)) for line in text.splitlines() if COPYRIGHT.search(line)}
+
+
+def repeats(comment, license_files, known):
     """Whether the comment is only the license of the crate itself: the same text, with
     nothing before it but the copyright line of a holder that the license files name."""
     comment = plain(comment)
-    lines = [line for text in license_files for line in text.splitlines()]
-    holders = {holder(plain(line)) for line in lines if "copyright" in line.lower()} - {""}
     for text in map(plain, license_files):
         found = LICENSE_TEXT.search(text)
         if not found or text[found.start() :] not in comment:
             continue
         before, after = comment.split(text[found.start() :], 1)
-        if holder(before) in holders and not re.search(r"copyright|\(c\)|©", after, re.I):
+        if holder(before) in known and not COPYRIGHT.search(after):
             return not LICENSE_TEXT.search(after)
     return False
 
 
+def must_print(comment, license_files, known):
+    if LICENSE_TEXT.search(plain(comment)):
+        return not repeats(comment, license_files, known)
+    return not holders(comment) <= known or bool(LICENSE_WORD.search(SPDX.sub("", comment)))
+
+
+def file_key(name):
+    return re.sub(r"\.(txt|md)$", "", name.lower())
+
+
+def pointers(comment):
+    names = {file_key(match[0]) for match in POINTER.finditer(WELL_KNOWN.sub(" ", comment))}
+    return names - RUST_FILES if FROM_RUST.search(plain(comment)) else names
+
+
 def notices(crate, root, files, license_files, mit):
-    """Yields (file, text) for everything in the sources of the crate that must be printed."""
-    wanted = set(PRINTED.get(crate, ()))
-    unused = set(NOT_PRINTED.get(crate, ()))
-    short = dict(SHORT.get(crate, {}))
-    missing = wanted | unused
+    """Yields (file, text) for everything in the sources of the crate that must be printed.
+    license_files are the names and texts from the package and from licenses/."""
+    texts = [text for _, text in license_files]
+    known = set().union(*map(holders, texts)) - {""}
+    present = {file_key(name.rsplit("/", 1)[-1]) for name, _ in license_files}
+    present |= NO_SUCH_FILE.get(crate, (set(),))[0]
+    has_mit = any(plain(mit) in plain(text) for text in texts)
     for path in files:
         name = path.relative_to(root).as_posix()
-        if path.suffix.lower() not in SOURCE:
+        if path.suffix.lower() not in SOURCE or fnmatch(name, NOT_COMPILED.get(crate, "")):
             continue
         data = path.read_bytes()
-        if name in short:
-            for holder in short.pop(name):
-                text = next((c for c in comments(data.decode("utf-8")) if holder in c), None)
-                if not text:
-                    raise UnknownNotice(f"{name} of {crate} does not name {holder} any more")
-                yield name, f"{text}\n\n{mit}" if re.search(r"\bMIT\b", text) else text
         if not MAYBE.search(data):
             continue
-        source = data.decode("utf-8", errors="replace")
-        if not LICENSE_TEXT.search(plain(source)):
-            continue
-        found = [c for c in comments(source) if LICENSE_TEXT.search(plain(c))]
-        if found and all(repeats(comment, license_files) for comment in found):
-            continue
-        listed = {pattern for pattern in wanted | unused if fnmatch(name, pattern)}
-        if not listed or not found:
-            raise UnknownNotice(
-                f"{name} of {crate} has a license text: read it and add it to scripts/source_notices.py"
-            )
-        missing -= listed
-        if listed & wanted:
-            yield from ((name, comment) for comment in found)
-    if missing or short:
-        raise UnknownNotice(f"no license text in {sorted(missing | set(short))} of {crate} any more")
+        comments, code = split(data.decode("utf-8", errors="replace"))
+        if LICENSE_TEXT.search(plain("\n".join(code))):
+            raise UnknownNotice(f"{name} of {crate} has a license text outside of a comment: read it")
+        # A copyright line behind code or in a string.
+        comments += [line.strip() for line in code if CODE_COPYRIGHT.search(line)]
+        for comment in comments:
+            if missing := pointers(comment) - present:
+                raise UnknownNotice(
+                    f"{name} of {crate} points to {sorted(missing)}, which is not in the package: "
+                    "add the file to licenses/"
+                )
+            if NOT_PERMISSIVE.search(plain(comment)) and not fnmatch(name, READ.get(crate, "")):
+                raise UnknownNotice(f"{name} of {crate} names a license that is not permissive: read it")
+            if must_print(comment, texts, known):
+                only_named = re.search(r"\bMIT\b", comment) and not LICENSE_TEXT.search(plain(comment))
+                yield name, f"{comment}\n\n{mit}" if only_named and not has_mit else comment
 
 
 def check_known(crates):
-    gone = (PRINTED.keys() | NOT_PRINTED.keys() | SHORT.keys()) - set(crates)
+    gone = (NO_SUCH_FILE.keys() | NOT_COMPILED.keys() | READ.keys()) - set(crates)
     if gone:
         raise UnknownNotice(f"scripts/source_notices.py knows {sorted(gone)}: was it updated?")
