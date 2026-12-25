@@ -22,9 +22,9 @@ MAYBE = re.compile(rb"permission|redistribution|jpeg|provided|public", re.I)
 COMMENT_SIGNS = re.compile(r"^[\s/*#;!]+", re.M)
 
 # Crate and version: the files whose license text is printed. The version makes sure
-# that somebody looks again after an update. To be printed does not mean accepted:
-# the terms of the Independent JPEG Group, W3C, Sun (libm, crypto-primes) and NeuQuant
-# (color_quant) are not in about.toml.
+# that somebody looks again after an update. The terms of the Independent JPEG Group, W3C,
+# Sun (libm, crypto-primes) and NeuQuant (color_quant) were read and accepted: they only ask
+# to keep the notice. They are not in about.toml because cargo-about does not see them.
 PRINTED = {
     # Used under its BSD license and not under the GPL, as LICENSE of the crate says.
     ("aws-lc-sys", "0.48.0"): ["aws-lc/third_party/jitterentropy/*"],
