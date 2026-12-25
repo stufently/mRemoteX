@@ -9,8 +9,11 @@ use gpui_kit::{AnyWindowHandle, Context, Global, TestAppContext, Window, WindowO
 
 use super::*;
 
+mod held;
 #[cfg(windows)]
 mod system;
+
+pub use self::held::HeldClipboard;
 
 type Try = dyn FnMut(&str) -> Attempt;
 
@@ -30,43 +33,19 @@ impl TestClipboard {
     }
 }
 
-/// A clipboard that another program can hold.
-#[derive(Clone, Default)]
-pub struct HeldClipboard {
-    pub held: Rc<Cell<bool>>,
-    changed: Rc<Cell<bool>>,
-    /// Everything that was copied.
-    pub copied: Rc<RefCell<Vec<String>>>,
-}
-
-impl HeldClipboard {
-    pub fn install(cx: &mut TestAppContext) -> Self {
-        let clipboard = Self::default();
-        clipboard.held.set(true);
-        let used = clipboard.clone();
-        TestClipboard::install(
-            move |text| {
-                if used.held.get() {
-                    return Attempt::Busy;
-                }
-                if used.changed.get() {
-                    return Attempt::Changed;
-                }
-                used.copied.borrow_mut().push(text.to_owned());
-                Attempt::Done
-            },
-            cx,
-        );
-        clipboard
-    }
-}
-
 pub fn wait(milliseconds: u64, cx: &mut TestAppContext) {
     // Step by step: every try waits for a timer of its own.
     for _ in 0..milliseconds / 10 {
         cx.executor().advance_clock(Duration::from_millis(10));
         cx.run_until_parked();
     }
+}
+
+/// The window thread does nothing for so long, and then everything at once.
+fn block(milliseconds: u64, cx: &mut TestAppContext) {
+    let clock = cx.dispatcher.scheduler().clock();
+    clock.advance(Duration::from_millis(milliseconds));
+    cx.run_until_parked();
 }
 
 pub fn notices(window: AnyWindowHandle, cx: &mut TestAppContext) -> usize {
@@ -132,6 +111,34 @@ async fn a_clipboard_that_stays_busy_is_reported(cx: &mut TestAppContext) {
     wait(2000, cx);
     assert!(clipboard.copied.borrow().is_empty());
     assert_eq!(done.get(), 0);
+}
+
+/// The window was blocked. Nobody expects this text in the clipboard any more.
+#[gpui_kit::test]
+async fn there_is_no_try_after_the_limit(cx: &mut TestAppContext) {
+    let (window, done) = (open(cx).await, Rc::default());
+    let clipboard = HeldClipboard::install(cx);
+    copy_in(window, "text", &done, cx);
+    clipboard.held.set(false);
+    block(3000, cx);
+    assert!(clipboard.copied.borrow().is_empty());
+    assert_eq!(done.get(), 0);
+    assert_eq!(notices(window, cx), 1);
+}
+
+#[gpui_kit::test]
+async fn the_limit_counts_from_the_copy(cx: &mut TestAppContext) {
+    let window = open(cx).await;
+    let clipboard = HeldClipboard::install(cx);
+    let start = |_, window: &mut Window, cx: &mut App| {
+        copy("text".into(), window, cx, |_, _| {});
+    };
+    cx.update_window(window, start).unwrap();
+    // Nothing else has run since the first try.
+    block(900, cx);
+    wait(200, cx);
+    assert_eq!(notices(window, cx), 1);
+    assert!(clipboard.copied.borrow().is_empty());
 }
 
 #[gpui_kit::test]

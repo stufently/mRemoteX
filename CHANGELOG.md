@@ -157,6 +157,7 @@
   nothing.
 - 2026-12-25: Copying a selection or the report waits up to a second for another program
   that has the clipboard open, and says so if it fails. Before, the old text stayed there
-  without a word. Newer text of another program is not replaced.
+  without a word. Newer text of another program is not replaced, also if it comes while
+  a long selection is prepared. After that second nothing is copied any more.
 - 2026-12-25: Letters that a program types without scan codes, as some password managers
   do, also stay before the next key or click.

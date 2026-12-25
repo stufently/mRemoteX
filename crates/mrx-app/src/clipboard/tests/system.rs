@@ -1,113 +1,50 @@
 //! The clipboard of Windows. There is one for all programs, so this is a single test.
+//!
+//! It overwrites and clears the clipboard of the desktop that it runs on. A failure must
+//! not print what is there: it can be a password that somebody has copied.
 
-use std::io;
-use std::ptr::{null, null_mut};
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::thread::{self, JoinHandle, sleep};
+mod holder;
+
+use std::ptr::null_mut;
+use std::thread::{self, sleep};
 use std::time::Instant;
 
-use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard,
-};
-use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
-use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_POPUP};
-use windows_sys::w;
+use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData};
+use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 
+use self::holder::{Holder, TestWindow};
 use super::*;
 use crate::clipboard::windows::{CF_UNICODETEXT, SystemClipboard};
 
-struct TestWindow(HWND);
-
-impl TestWindow {
-    fn new() -> Self {
-        // SAFETY: the class belongs to the system, and the strings end with NUL.
-        let window = unsafe {
-            CreateWindowExW(
-                0,
-                w!("STATIC"),
-                w!("mRemoteX test"),
-                WS_POPUP,
-                0,
-                0,
-                1,
-                1,
-                null_mut(),
-                null_mut(),
-                null_mut(),
-                null(),
-            )
-        };
-        assert!(!window.is_null(), "{}", io::Error::last_os_error());
-        Self(window)
-    }
-
-    /// Another program, such as a clipboard manager, can be faster.
-    fn open_clipboard(&self) {
-        let start = Instant::now();
-        // SAFETY: the window belongs to this thread.
-        while unsafe { OpenClipboard(self.0) } == 0 {
-            assert!(start.elapsed().as_secs() < 5, "the clipboard stays busy");
-            sleep(Duration::from_millis(5));
-        }
-    }
-}
-
-impl Drop for TestWindow {
-    fn drop(&mut self) {
-        // SAFETY: the window belongs to this thread.
-        unsafe { DestroyWindow(self.0) };
-    }
-}
-
-/// Another program: a thread with a window that has the clipboard open.
-struct Holder {
-    /// `true`: empty the clipboard before closing it.
-    close: Sender<bool>,
-    thread: JoinHandle<()>,
-}
-
-impl Holder {
-    fn open() -> Self {
-        let (close, wait) = channel();
-        let (opened, is_open): (_, Receiver<()>) = channel();
-        let thread = thread::spawn(move || {
-            let window = TestWindow::new();
-            window.open_clipboard();
-            opened.send(()).unwrap();
-            if wait.recv().unwrap() {
-                // SAFETY: this thread has the clipboard open.
-                unsafe { EmptyClipboard() };
-            }
-            // SAFETY: as above.
-            unsafe { CloseClipboard() };
-        });
-        is_open.recv().unwrap();
-        Self { close, thread }
-    }
-
-    fn close(self, empty: bool) {
-        self.close.send(empty).unwrap();
-        self.thread.join().unwrap();
-    }
-}
-
-fn text() -> Option<String> {
+/// Tells if the clipboard has this text, or none. The text stays in here.
+fn clipboard_has(expected: Option<&str>) -> bool {
     let window = TestWindow::new();
     window.open_clipboard();
-    // SAFETY: the clipboard is open, and Windows ends this text with a zero.
-    unsafe {
+    // SAFETY: the clipboard is open. The memory has `size` bytes and is read while it is
+    // locked.
+    let (found, readable) = unsafe {
         let data = GetClipboardData(CF_UNICODETEXT);
-        let text = (!data.is_null()).then(|| {
-            let start = GlobalLock(data).cast::<u16>().cast_const();
-            let length = (0..).take_while(|&at| *start.add(at) != 0).count();
-            let text = String::from_utf16_lossy(std::slice::from_raw_parts(start, length));
+        let start = if data.is_null() {
+            null_mut()
+        } else {
+            GlobalLock(data)
+        };
+        let found = (!start.is_null()).then(|| {
+            let size = GlobalSize(data);
+            let units = std::slice::from_raw_parts(start.cast::<u16>(), size / 2);
+            let text: Vec<u16> = units
+                .iter()
+                .copied()
+                .take_while(|unit| *unit != 0)
+                .collect();
             GlobalUnlock(data);
             text
         });
         CloseClipboard();
-        text
-    }
+        (found, data.is_null() || !start.is_null())
+    };
+    assert!(readable, "the text cannot be read");
+    found == expected.map(|text| text.encode_utf16().collect())
 }
 
 /// Goes on until `done`, with the time of the test as fast as the real one.
@@ -145,7 +82,7 @@ async fn copying_survives_another_program_with_the_clipboard(cx: &mut TestAppCon
     // The time of the test stands still here, so the first try has to do it.
     copy_in(window, "a\nb\r\nc\0d", &done, cx);
     run(cx, |_, _| done.get() == 1);
-    assert_eq!(text().unwrap(), "a\r\nb\r\nc d");
+    assert!(clipboard_has(Some("a\r\nb\r\nc d")), "another text");
 
     // Held for 80 ms.
     let mut holder = Some(Holder::open());
@@ -161,7 +98,7 @@ async fn copying_survives_another_program_with_the_clipboard(cx: &mut TestAppCon
         }
         done.get() == 2
     });
-    assert_eq!(text().unwrap(), "held щ🙂");
+    assert!(clipboard_has(Some("held щ🙂")), "another text");
     assert_eq!(notices(window, cx), 0);
 
     // Held for too long.
@@ -170,7 +107,7 @@ async fn copying_survives_another_program_with_the_clipboard(cx: &mut TestAppCon
     run(cx, |cx, _| notices(window, cx) == 1);
     holder.close(false);
     wait(2000, cx);
-    assert_eq!(text().unwrap(), "held щ🙂");
+    assert!(clipboard_has(Some("held щ🙂")), "another text");
 
     // The other program has put something else there.
     drop(owner);
@@ -180,6 +117,25 @@ async fn copying_survives_another_program_with_the_clipboard(cx: &mut TestAppCon
     copy_in(window, "older", &done, cx);
     holder.close(true);
     wait(2000, cx);
-    assert_eq!(text(), None);
+    assert!(clipboard_has(None), "there is a text");
     assert_eq!(done.get(), 2);
+
+    // It does so while this copy still converts a long text. A busy computer can start the
+    // copy after the change, but not every time.
+    drop(owner);
+    let long = "x".repeat(4 << 20);
+    let kept = (0..5).any(|_| {
+        // A new one every time, because of the message to the owner.
+        let owner = TestWindow::new();
+        let holder = Holder::open();
+        let change = thread::spawn(move || {
+            sleep(Duration::from_millis(10));
+            holder.close(true);
+        });
+        let attempt = SystemClipboard::new(owner.0, &long).attempt();
+        change.join().unwrap();
+        !matches!(attempt, Attempt::Done)
+    });
+    assert!(kept, "it replaced newer text");
+    assert!(clipboard_has(None), "there is a text");
 }

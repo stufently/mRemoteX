@@ -48,6 +48,8 @@ pub fn copy(
     cx: &mut App,
     copied: impl FnOnce(&mut Window, &mut App) + 'static,
 ) {
+    let clock = cx.background_executor().clone();
+    let start = clock.now();
     // Before the first try: the old text must never come over the new one.
     cx.set_global(Tries::default());
     let mut attempt = attempts(text, window, cx);
@@ -56,17 +58,18 @@ pub fn copy(
         Attempt::Changed => return tell_failure(window, cx),
         Attempt::Busy => {}
     }
-    let clock = cx.background_executor().clone();
     // Ends without a result if the window closes.
     let task = window.spawn(cx, async move |cx| {
-        let start = clock.now();
         loop {
             clock.timer(PAUSE).await;
-            let in_time = clock.now() - start < LIMIT;
+            // The window can be blocked for longer than that. Nobody expects the text then.
+            if clock.now() - start >= LIMIT {
+                return cx.update(tell_failure).ok();
+            }
             match cx.update(|_, cx| attempt(cx)).ok()? {
                 Attempt::Done => return cx.update(copied).ok(),
-                Attempt::Busy if in_time => {}
-                Attempt::Busy | Attempt::Changed => return cx.update(tell_failure).ok(),
+                Attempt::Busy => {}
+                Attempt::Changed => return cx.update(tell_failure).ok(),
             }
         }
     });

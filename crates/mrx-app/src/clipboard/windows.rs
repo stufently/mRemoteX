@@ -33,14 +33,16 @@ pub struct SystemClipboard {
 impl SystemClipboard {
     /// `owner` is a window of this thread.
     pub fn new(owner: HWND, text: &str) -> Self {
+        // Before the work on the text, which can be long: another program may copy meanwhile.
+        // SAFETY: the function takes nothing.
+        let sequence = unsafe { GetClipboardSequenceNumber() };
         // The first zero would end the text, and other programs expect these line ends.
         let text = text.replace('\0', " ").replace("\r\n", "\n");
         let text = text.replace('\n', "\r\n");
         Self {
             owner,
             text: text.encode_utf16().chain([0]).collect(),
-            // SAFETY: the function takes nothing.
-            sequence: unsafe { GetClipboardSequenceNumber() },
+            sequence,
         }
     }
 
