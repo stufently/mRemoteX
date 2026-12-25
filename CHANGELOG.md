@@ -76,6 +76,8 @@
   not erased, and names in other letters than ours are found on Windows.
 - 2026-12-25: `mrx-store` protects the key of the saved passwords with the user account
   of Windows (DPAPI), not in the window yet.
+- 2026-12-25: While the program runs, Windows takes DLLs that are loaded by name only from
+  System32, not from the folder of the exe or `PATH`.
 
 ### Fixed
 
