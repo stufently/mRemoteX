@@ -149,3 +149,6 @@
   clicked. Any other colon still separates words.
 - 2026-12-25: Ctrl+2 to Ctrl+8 send the same control characters as in xterm. Ctrl+6 sent
   nothing.
+- 2026-12-25: Copying a selection or the report waits up to a second for another program
+  that has the clipboard open, and says so if it fails. Before, the old text stayed there
+  without a word. Newer text of another program is not replaced.

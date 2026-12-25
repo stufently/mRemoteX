@@ -85,6 +85,7 @@ pub const LOAD_TEST_WARNING: &str = "Load test types commands into the shells of
 pub const FILL_SCROLLBACK: &str = "Fill scrollback (all connected tabs)";
 pub const FLOOD: &str = "Flood active tab 60 s";
 pub const COPY_REPORT: &str = "Copy report";
+pub const COPY_FAILED: &str = "Could not copy: another program is using the clipboard";
 pub const REPORT_COPIED: &str =
     "The report is on the clipboard. It has no addresses or user names.";
 

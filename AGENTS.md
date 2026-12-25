@@ -47,7 +47,8 @@ Where to look:
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
   takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`,
   `paint.rs`, `blocks.rs` (block elements), `keys.rs`, `ime.rs`, `mouse.rs`,
-  `selection.rs`, `wheel.rs`, `paste.rs`. `input_order.rs`
+  `selection.rs`, `wheel.rs`, `paste.rs`. `clipboard.rs` is the only way to copy text:
+  it tries again while another program has the clipboard. `input_order.rs`
   keeps typed letters before the next key (a message hook on Windows); `memory.rs`,
   `system.rs` and `fatal.rs` talk to the system.
 
