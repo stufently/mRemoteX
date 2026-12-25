@@ -15,6 +15,8 @@ use mrx_store::{Dpapi, KeyProtector, ProtectError};
 use common::*;
 
 const KEY: [u8; 32] = *b"0123456789abcdefghijklmnopqrstuv";
+/// Long enough to never appear by chance in random bytes.
+const PASSWORD: &str = "a password of the DPAPI test";
 /// The folder for the second process.
 const FOLDER: &str = "MRX_TEST_FOLDER";
 
@@ -63,12 +65,16 @@ fn something_else_is_refused_with_a_code() {
 #[test]
 fn store_with_dpapi_survives_a_restart() {
     let dir = tempfile::tempdir().unwrap();
-    let (document, _) = example();
+    let (mut document, id) = example();
+    set_password(&mut document, id, Some(PASSWORD));
     let (mut store, ..) = ready(mrx_store::open(dir.path(), Arc::new(Dpapi)).unwrap());
     save_all(&mut store, &document);
     drop(store);
     let secrets = &files(dir.path())["secrets.mrx"];
-    assert!(!contains(secrets, b"one"), "the password can be read");
+    assert!(
+        !contains(secrets, PASSWORD.as_bytes()),
+        "the password can be read"
+    );
 
     let second = Command::new(env::current_exe().unwrap())
         .args(["--exact", "the_second_process", "--ignored"])
@@ -91,5 +97,8 @@ fn the_second_process() {
     let [SavedTab::Server(id)] = document.session.tabs[..] else {
         panic!("another session");
     };
-    assert!(password(&document, id) == Some("one"), "another password");
+    assert!(
+        password(&document, id) == Some(PASSWORD),
+        "another password"
+    );
 }
