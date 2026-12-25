@@ -7,7 +7,7 @@
 
 **Goal:** ZIP для Windows, с которым можно работать каждый день: дерево серверов со свойствами и наследованием, вкладки, сохранённые пароли, мастер-пароль, проверка ключа сервера, локальная вкладка.
 
-**Architecture:** К трём crate добавляются три без GUI. `mrx-core` хранит дерево, наследование и команды и ничего не знает о диске. `mrx-store` читает и пишет файлы, шифрует и блокирует папку данных. `mrx-local` запускает локальный shell. Окно меняет данные только командами `mrx-core`, а диск работает в отдельном потоке. DPAPI спрятан за trait, поэтому всё, кроме самого вызова Windows, проверяется на Linux.
+**Architecture:** К трём crate добавляются три без GUI. `mrx-core` хранит дерево, наследование и команды и ничего не знает о диске. `mrx-store` читает и пишет файлы, шифрует и блокирует папку данных. `mrx-local` запускает локальный shell. `mrx-store` и `mrx-ssh` зависят от `mrx-core`, но не друг от друга. Окно меняет данные только командами `mrx-core`, а диск работает в отдельном потоке. DPAPI спрятан за trait, поэтому всё, кроме самого вызова Windows, проверяется на Linux.
 
 **Tech Stack:** Rust 1.100.1, gpui-kit 1.1.0, alacritty_terminal 0.26.0, russh 0.67.1, argon2 0.6.0, aes-gcm 0.11.1, windows-sys 0.61.2, GitHub Actions, Docker.
 
@@ -105,7 +105,7 @@
 
 ### Запись
 
-1. Новое содержимое во временный файл рядом, `sync_all`.
+1. Новое содержимое во временный файл рядом с именем `.tmp-mrx-<случайное>`, `sync_all`. Оставшиеся от сбоя `.tmp-mrx-*` удаляются при запуске, когда папка заблокирована, и при включении мастер-пароля.
 2. Текущий файл копируется в `.bak`, тоже через временный файл. Копия делается, только если на диске то, что программа сама читала или писала последним.
 3. Временный файл заменяет текущий. Основной файл не пропадает ни на миг.
 
@@ -117,7 +117,7 @@
 
 | Действие | Шаги по порядку; **жирный** — точка, после которой действует новое |
 |---|---|
-| Включить | собрать всё из памяти → записать временный файл, прочитать и расшифровать его → **переименовать в `vault.mrx`** → удалить открытые файлы, `secrets.mrx`, их `.bak`, `.v*`, `.outside-*`, `.damaged-*`, `.unreadable-*` |
+| Включить | собрать всё из памяти → записать временный файл, прочитать и расшифровать его → **переименовать в `vault.mrx`** → удалить открытые файлы, `secrets.mrx`, их `.bak`, `.v*`, `.outside-*`, `.damaged-*`, `.unreadable-*`, `.tmp-mrx-*` |
 | Сменить | проверить старый пароль → новые соль и ключ данных → **заменить `vault.mrx`** → тем же содержимым заменить `vault.mrx.bak` |
 | Выключить | проверить пароль → записать `secrets.mrx`, `known_hosts.json`, `session.json`, `connections.json`, прочитать обратно → удалить `vault.mrx.bak` → **удалить `vault.mrx`** |
 
@@ -209,13 +209,15 @@ fn us_key_by_scan_code(code: u16) -> Option<&'static str>;
 - Produces: `ACCEPTED_SPDX: frozenset[str]`; `spdx_ids(line: str) -> set[str]`; `pointers(comment, folder) -> set[str]` с путями от корня пакета.
 
 - [ ] **Step 1: Падающие тесты** (временный «crate» из одного файла, вызывается `notices`):
-  - `gpl_header_without_copyright_stops`: `// This program is under the GNU General Public License` без строки copyright → `UnknownNotice`;
+  - `gpl_header_without_copyright_stops`: `// Distributed under the terms of the GNU GPL v3` → `UnknownNotice`. Сегодня проходит: быстрый отбор `MAYBE` не знает слова GPL и пропускает файл целиком;
   - `spdx_behind_code_is_read`: `int x; /* SPDX-License-Identifier: GPL-2.0 */` → `UnknownNotice`; та же строка с `MIT` проходит;
-  - `unknown_spdx_id_stops`: `LicenseRef-Foo`, `SSPL-1.0`, `MIT AND Foo-1.0` → `UnknownNotice`; `GPL-2.0 OR MIT` проходит: можно выбрать MIT;
+  - `unknown_spdx_id_stops`: `LicenseRef-Foo`, `SSPL-1.0`, `EUPL-1.2`, `MIT AND Foo-1.0` → `UnknownNotice`; `GPL-2.0 OR MIT` останавливает, как и сегодня: выбор лицензии записывает человек в `READ`;
   - `pointer_in_a_subfolder_needs_that_file`: `third_party/x/a.c` со словами `see the LICENSE file` при одном `LICENSE` в корне → `UnknownNotice` с путём `third_party/x/LICENSE`; после добавления этого файла проходит;
-  - `spdx_text_in_a_string_is_not_a_license`: `let s = "SPDX-License-Identifier: ";` проходит.
+  - `spdx_text_in_a_string_is_not_a_license`: `let s = "SPDX-License-Identifier: ";` проходит (и сегодня, это защита от перегиба).
+
+  Входы прогнаны через нынешний скрипт: первый, SPDX за кодом, четыре неизвестных ID и указатель из подпапки сейчас проходят без остановки.
 - [ ] **Step 2:** Run: `python3 -I scripts/test_source_notices.py` в том же образе из `test-linux.sh`. Expected: FAIL.
-- [ ] **Step 3: Реализация.** Выражение SPDX разбирается по `OR`, `AND`, `WITH` и скобкам; `ACCEPTED_SPDX` совпадает со списком `allow` в `deny.toml`, это проверяет `check_accepted`. Указатель ищется сначала в папке файла, затем выше до корня; файл выше засчитывается, только если между ними нет своей папки `third_party`, `vendor` или `external`. Разобранные исключения добавляются в `READ` и `NO_SUCH_FILE` с причиной.
+- [ ] **Step 3: Реализация.** Из строки SPDX берутся все ID, и каждый должен быть в списке; разбирать `OR` и `AND` не нужно. Исключения после `WITH` перечислены там же. `MAYBE` дополняется словами `NOT_PERMISSIVE` и `SPDX`. `ACCEPTED_SPDX` совпадает со списком `allow` в `deny.toml`, это проверяет `check_accepted`. Указатель ищется сначала в папке файла, затем выше до корня; файл выше засчитывается, только если между ними нет своей папки `third_party`, `vendor` или `external`. Разобранные исключения добавляются в `READ` и `NO_SUCH_FILE` с причиной.
 - [ ] **Step 4:** Expected: PASS, задание `licenses` зелёное на настоящем дереве.
 - [ ] **Step 5: Commit.** `git commit -m "Close gaps in the source license check"`
 
@@ -362,6 +364,7 @@ pub fn parse_address(text: &str) -> Result<Address, AddressError>; // user@host:
 
 **Files:**
 - Create: `crates/mrx-store/{Cargo.toml,src/lib.rs,src/container.rs,src/disk.rs,src/files.rs}`
+- Modify: `Cargo.toml`, `scripts/test-linux.sh`
 - Test: модульные тесты `container.rs`, `crates/mrx-store/tests/{files,disk}.rs`
 
 **Interfaces:**
@@ -421,9 +424,9 @@ pub enum Warning { SecretsUnreadable, SecretMissing(SecretId), NotDeleted(String
 /// Явные ответы пользователя на Damaged и Missing. Прежний файл остаётся как ….damaged-<время>.
 pub fn use_previous_copy(dir: &Path, file: DataFile) -> io::Result<()>;
 pub fn set_aside(dir: &Path, file: DataFile) -> io::Result<()>;
-pub enum Part { Connections, KnownHosts, Session }
-impl Store {
-    pub fn save(&mut self, document: &Document, part: Part) -> Result<Vec<Warning>, StoreError>;
+pub enum Part { Connections { tree: Tree, secrets: Secrets }, KnownHosts(Vec<HostRecord>), Session(SessionState) }
+impl Store { // хранит последнее записанное; ошибка записи его не меняет
+    pub fn save(&mut self, part: Part) -> Result<Vec<Warning>, StoreError>;
     /// Только после SecretsUnreadable: старая база остаётся как ….unreadable-<время>.
     pub fn start_new_secrets(&mut self) -> io::Result<()>; }
 pub enum StoreError { Io(DataFile, io::Error), SecretsUnreadable, Protect(ProtectError) }
@@ -456,14 +459,14 @@ impl LockedStore {
 pub enum UnlockFailure { WrongPassword, NoMemory, Damaged { previous_copy: bool } }
 impl Store {
     pub fn has_master_password(&self) -> bool;
-    pub fn set_master_password(&mut self, document: &Document, new: &SecretString) -> Result<Vec<Warning>, MasterError>;
-    pub fn change_master_password(&mut self, document: &Document, old: &SecretString, new: &SecretString) -> Result<Vec<Warning>, MasterError>;
-    pub fn remove_master_password(&mut self, document: &Document, old: &SecretString) -> Result<Vec<Warning>, MasterError>; }
+    pub fn set_master_password(&mut self, new: &SecretString) -> Result<Vec<Warning>, MasterError>;
+    pub fn change_master_password(&mut self, old: &SecretString, new: &SecretString) -> Result<Vec<Warning>, MasterError>;
+    pub fn remove_master_password(&mut self, old: &SecretString) -> Result<Vec<Warning>, MasterError>; }
 pub enum MasterError { TooShort, WrongPassword, SecretsUnreadable, NoMemory, Store(StoreError) }
 ```
 
 - [ ] **Step 1: Падающие тесты**
-  - `turning_on_leaves_no_open_copies`: в дереве имя `secret-name`, адрес, пользователь, команда входа, вкладка, ключ сервера и пароль; до этого несколько сохранений, чужая правка и `.damaged-…`. После включения в папке только `settings.json`, `vault.mrx` и файлы блокировки, ни одной из этих строк в них нет.
+  - `turning_on_leaves_no_open_copies`: в дереве имя `secret-name`, адрес, пользователь, команда входа, вкладка, ключ сервера и пароль; до этого несколько сохранений, чужая правка, `.damaged-…` и `.tmp-mrx-…` с открытым деревом от прерванной записи. После включения в папке только `settings.json`, `vault.mrx` и файлы блокировки, ни одной из этих строк в них нет.
   - `after_turning_on_saves_go_to_the_vault`: сохранить каждую `Part`, открыть заново, всё на месте, открытых файлов нет.
   - `old_password_opens_nothing_after_a_change`: ни `vault.mrx`, ни `.bak`.
   - `round_trip_keeps_everything`: включить, сменить, выключить; `Document` равен исходному.
@@ -471,7 +474,7 @@ pub enum MasterError { TooShort, WrongPassword, SecretsUnreadable, NoMemory, Sto
   - `wrong_old_password_changes_nothing`; `short_password_is_refused` (7 символов нет, 8 есть; считаются символы, не байты) **[решение автора]**.
   - `start_over_keeps_the_locked_file`: новая папка пуста, старый файл открывается прежним паролем.
   - `crash.rs`: остановка после каждой операции включения, смены и выключения. `open` и верный пароль дают весь `Document`; после успешного `unlock` нет открытых остатков и копии под старым паролем.
-- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация** по таблице «Переходы».
+- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация** по таблице «Переходы». Содержимое берётся из `Store`. Окно перед переходом записывает дерево и вкладки; если запись не удалась, переход не начинается.
 - [ ] **Step 4:** Expected: PASS. Мутации: поменять местами удаление открытых файлов и переименование; не заменять `.bak` при смене. Обе обязаны уронить тесты. **Commit.** `git commit -m "Add master password"`
 
 ### Task 8: Windows: DPAPI, папка данных, вторая копия программы
@@ -508,7 +511,7 @@ pub fn show_running_copy(pid: u32) -> bool;
 ### Task 9: Доверенные ключи в хранилище и замена ключа
 
 **Files:**
-- Modify: `crates/mrx-ssh/src/{hostkey,transport,lib}.rs`, `crates/mrx-ssh/tests/{hostkey,common/mod}.rs`, `crates/mrx-app/src/main_window/known_keys.rs`
+- Modify: `crates/mrx-ssh/{Cargo.toml,src/hostkey.rs,src/transport.rs,src/lib.rs}`, `crates/mrx-ssh/tests/{hostkey,common/mod}.rs`, `crates/mrx-app/src/main_window/known_keys.rs`
 - Create: `crates/mrx-app/src/saver.rs`
 
 **Interfaces:**
@@ -523,12 +526,12 @@ impl HostKeyStore {
     pub fn replace(&self, host: &HostId, old: &str, new: &str) -> Result<(), HostKeyError>; }
 // saver.rs: один поток владеет Store; порядок заданий сохраняется.
 pub struct Saver { /* канал */ }
-impl Saver { pub fn save(&self, document: Document, part: Part) -> oneshot::Receiver<Result<Vec<Warning>, StoreError>>; }
+impl Saver { pub fn save(&self, part: Part) -> oneshot::Receiver<Result<Vec<Warning>, StoreError>>; }
 impl KnownHostsFile for Saver { .. }
 ```
 
-- [ ] **Step 1: Падающие тесты:** `replace_needs_both_fingerprints` (сервер успел показать третий ключ: отказ, список прежний); `replace_without_a_refused_connection_is_refused`; `not_saved_means_not_trusted` и `not_saved_means_not_replaced`; `replaced_key_connects_without_a_restart` (настоящий sshd со вторым ключом); `trusting_a_trusted_key_writes_nothing`. Прежние проверки `is_err()` сравнивают с `Changed`. Тест `a_save_that_hangs_holds_up_no_other_tab` остаётся.
-- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** `HostKeyStore` больше не знает пути, формата и блокировки: формат перешёл в `mrx-store`, папку держит одна программа. Отвергнутый ключ хранится в памяти до закрытия программы, чтобы `replace` записал именно его. Окно пока открывает хранилище без мастер-пароля: включить его ещё негде.
+- [ ] **Step 1: Падающие тесты:** `replace_needs_both_fingerprints` (сервер успел показать третий ключ: отказ, список прежний); `replace_without_a_refused_connection_is_refused`; `not_saved_means_not_trusted` и `not_saved_means_not_replaced`; `replaced_key_connects_without_a_restart` (настоящий sshd со вторым ключом); `trusting_a_trusted_key_writes_nothing`; `tree_save_keeps_a_key_trusted_meanwhile` (хранилище с мастер-паролем: дерево взято, ключ сервера A принят, ключ B заменён, затем дерево записано; после открытия A и B на месте; то же в обратном порядке). Прежние проверки `is_err()` сравнивают с `Changed`. Тест `a_save_that_hangs_holds_up_no_other_tab` остаётся.
+- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Ключами серверов владеет только `HostKeyStore`: при запуске он забирает `Document::known_hosts`, и никто другой не посылает `Part::KnownHosts`. Каждая запись несёт одну часть, остальные `Store` берёт из последнего записанного, поэтому дерево не может вернуть старые ключи. `HostKeyStore` больше не знает пути, формата и блокировки: формат перешёл в `mrx-store`, папку держит одна программа. Отвергнутый ключ хранится в памяти до закрытия программы, чтобы `replace` записал именно его. Окно пока открывает хранилище без мастер-пароля: включить его ещё негде.
 - [ ] **Step 4: Окно [решение автора].** В сообщении `The key of the server has changed` остаётся только `Close`. Замена — пункт `Replace server key…` в меню вкладки (в меню сервера он появится в задаче 12): оба отпечатка, причина для осторожности, по умолчанию `Cancel`. Она не запускает подключение сама. Совет править `known_hosts.json` руками убирается.
 - [ ] **Step 5:** Expected: PASS, CI зелёный. **Commit.** `git commit -m "Allow an explicit host key change"`
 
@@ -536,7 +539,7 @@ impl KnownHostsFile for Saver { .. }
 
 **Files:**
 - Create: `crates/mrx-ssh/src/login.rs`
-- Modify: `crates/mrx-ssh/src/{auth,session,transport,error}.rs`, `tests/fixture/*`
+- Modify: `crates/mrx-ssh/src/{auth,session,transport,error,lib}.rs`, `crates/mrx-ssh/tests/common/mod.rs`, `crates/mrx-app/src/{connect_form,session_tab}.rs`, `tests/fixture/*`
 - Test: `crates/mrx-ssh/tests/{login_rules,prompts}.rs`
 
 **Interfaces:**
@@ -550,6 +553,7 @@ pub enum LoginQuestion { // без секретов, тексты уже без�
     Server { host: HostId, name: String, instructions: String, prompts: Vec<ServerPrompt> } }
 pub struct ServerPrompt { pub text: String, pub echo: bool }
 pub trait LoginPrompt: Send + Sync + 'static { fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>>; }
+pub struct NoLogin; impl LoginPrompt for NoLogin { .. } // всегда None
 pub fn spawn_session(rt: &Handle, request: ConnectRequest, keys: Arc<HostKeyStore>, prompt: Arc<dyn HostKeyPrompt>,
     login: Arc<dyn LoginPrompt>, sink: Box<dyn SessionSink>) -> SessionHandle;
 ```
@@ -561,8 +565,8 @@ pub fn spawn_session(rt: &Handle, request: ConnectRequest, keys: Arc<HostKeyStor
   - `wrong_passphrase_asks_before_connecting`; `second_key_is_tried`;
   - `time_of_the_human_does_not_count`: ответ через срок `auth` плюс секунда, вход удался; `closing_the_tab_ends_the_question`: получатель закрыт;
   - `hostile_prompts_are_cut`: больше 10 вопросов → `Protocol`; текст до 500 символов, без управляющих знаков и знаков направления письма;
-  - `silent_server_is_noticed`: keepalive 1 с, контейнер на паузе → `ConnectionLost` за 5 с; `key_file_on_a_dead_disk_times_out` (именованный канал).
-- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Правило автоответа не меняется: один раз за вход, только на единственный скрытый вопрос, где `is_password_prompt` истинно. `partial_success` продолжает вход следующим методом сервера. `keepalive_max` 3, `None` выключает. Ответ `None` или закрытое окно — новая ошибка `SshError::LoginCancelled`. До задачи 13 окно передаёт `NoLogin`, который всегда отвечает `None`: программа собирается и работает как раньше.
+  - `silent_server_is_noticed`: keepalive 1 с, соединение идёт через TCP-посредника внутри теста, который после входа перестаёт передавать байты, но не закрывает сокеты → `ConnectionLost` за 5 с; `key_file_on_a_dead_disk_times_out` (именованный канал).
+- [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** Правило автоответа не меняется: один раз за вход, только на единственный скрытый вопрос, где `is_password_prompt` истинно. `partial_success` продолжает вход следующим методом сервера. `keepalive_max` 3, `None` выключает. Ответ `None` или закрытое окно — новая ошибка `SshError::LoginCancelled`. До задачи 13 окно передаёт `NoLogin`: программа собирается и работает как раньше.
 - [ ] **Step 4:** Expected: PASS. **Commit.** `git commit -m "Ask the user during login"`
 
 ### Task 11: Запуск программы и сохранение
@@ -644,6 +648,7 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 ```
 
 - [ ] **Step 1: Падающие тесты** (Linux, `/bin/sh`): `echo_and_exit_code` (вывод до конца, затем `Exited(Some(3))`); `resize_reaches_the_program` (`stty size`); `close_ends_the_shell` (PID исчез за 2 с, в том числе во время `yes`); `slow_window_stops_the_flood` (как `slow_reader_stops_the_server`); `missing_program_is_an_error`. `shells.rs`: `wsl_names_are_read` (UTF-16, `\r\n`, имя с пробелом; `docker-desktop` скрыт); `no_wsl_is_no_error`. Windows CI: `cmd_runs_from_a_path_with_spaces`, `powershell_echoes_cyrillic`.
+  Контейнеру тестов в `test-linux.sh` добавляются `USER=tester` и `SHELL=/bin/sh`: у его пользователя нет записи в `passwd`, и без них `tty` не запускает shell.
 - [ ] **Step 2:** Expected: FAIL. **Step 3: Реализация.** `alacritty_terminal::tty::new` и один поток на вкладку с `Poller`. Чтение на Windows даёт 0 и при пустом канале, и в конце, поэтому конец — это `ChildEvent::Exited` плюс вычитанный остаток. Программы берутся по полным путям из `System32` и `Program Files`, не из `PATH`; путь передаётся сразу в кавычках, потому что `tty` сам их не ставит. Список WSL читается вне потока окна не дольше 5 с.
 - [ ] **Step 4: Окно.** Меню `+` у вкладок. Без записи в дереве. Shell закончился: код выхода, Enter запускает заново.
 - [ ] **Step 5:** Expected: PASS, CI зелёный. **Commit.** `git commit -m "Add local shell tabs"`
@@ -677,7 +682,9 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 
 ## Отложенные замечания этапа 0
 
-**Взяты в этот план:** порядок ввода; Ctrl+/ и Ctrl+Shift+6 на русской раскладке (1); четыре замечания о лицензиях (2); мышь, знаки на одной ячейке без предела, обрезанный посреди буквы заголовок, предпросмотр вставки, огромная вставка, текст IME при потере фокуса, размер `terminal_view.rs` (3); замена ключа без перезапуска, лишняя запись, слабые проверки и длина `hostkey.rs` (9); одноразовый код, файл ключа на мёртвом диске (10); вторая паника главного потока (11).
+**Взяты в этот план:** порядок ввода; Ctrl+/ и Ctrl+Shift+6 на русской раскладке (1); четыре замечания о лицензиях (2); мышь, знаки на одной ячейке без предела, обрезанный посреди буквы заголовок, предпросмотр вставки, огромная вставка, текст IME при потере фокуса, размер `terminal_view.rs` и `paint.rs` (3); замена ключа без перезапуска, лишняя запись, слабые проверки и длина `hostkey.rs` (9); одноразовый код, файл ключа на мёртвом диске, размер `transport.rs` (10); вторая паника главного потока, размер `main_window.rs` (11).
+
+**Закрыты ещё на этапе 0:** лицензии в ZIP, запуск exe на Windows, долгий `CSI b`, Ctrl+[ и соседние клавиши, причина несохранённого ключа, нулевая ширина ячейки, изменение размера всех вкладок разом, тест окна о смене ключа, влияние чужих паник на тест. Комментарий о пределе OSC и строки старого плана правятся вместе с OSC 52 или не нужны.
 
 | Не берём | Почему |
 |---|---|
@@ -696,6 +703,8 @@ pub fn spawn_local(shell: &LocalShell, cols: u16, rows: u16, sink: Box<dyn Local
 | Счётчики раз в секунду берут замки терминалов | Паузы под нагрузкой: 0,00 с |
 | Единицы измерения собираются вне `strings.rs`; тихий `Flood` без данных о памяти | Только нагрузочный тест, он скрыт |
 | Комментарий о раскладке в `input.rs`; Ctrl+Alt+Space; тесты Alt+Tab и Alt+Escape | Эти сочетания забирает Windows |
+| Символическая ссылка вместо файла данных заменяется обычным файлом | Замена через переименование иначе не атомарна; перенаправить можно всю папку |
+| `is_password_prompt` принимает и `Password for user@host:` | Так спрашивает PAM во FreeBSD, это обычный пароль |
 | Очередь ввода без предела | Её заполняет только сам пользователь; вставка теперь ограничена |
 
 **Не входит в этап:** импорт (2); tmux, его вкладки и режим двойного щелчка с сессиями (3); статусы и «следующий ждущий агент» (4); поиск по прокрутке, OSC 52 с пределом 4096 байт, ссылки (5).
