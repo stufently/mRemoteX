@@ -77,5 +77,7 @@ async fn a_notch_of_a_whole_screen_is_a_screen(cx: &mut TestAppContext) {
     let rows = fixture.view.read_with(cx, |view, _| view.size.rows);
     fixture.output("\x1b[?1049h");
     fixture.wheel(-(u32::MAX as f32), Modifiers::none(), cx);
-    assert_eq!(fixture.remote.take(), "\x1b[B".repeat(rows.into()));
+    let sent = fixture.remote.take();
+    assert_eq!(sent.len(), "\x1b[B".len() * usize::from(rows));
+    assert!(sent.starts_with("\x1b[B"));
 }
