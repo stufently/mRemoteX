@@ -1,0 +1,17 @@
+The names of the TrueType instructions in src/tables/glyf/bytecode/opcode.rs of read-fonts are
+taken from FreeType, and other files refer to its code.
+
+This software is based in part of the work of the FreeType Team (https://freetype.org).
+Portions of this software are copyright © 2023 The FreeType Project (www.freetype.org).
+All rights reserved.
+
+The FreeType files with other copyright holders that read-fonts refers to:
+
+  src/truetype/ttgxvar.c: Copyright (C) 2004-2023 by David Turner, Robert Wilhelm, Werner Lemberg, and George Williams.
+  src/psaux/psblues.h: Copyright 2009-2013 Adobe Systems Incorporated.
+  src/psaux/psft.c: Copyright 2013-2014 Adobe Systems Incorporated.
+  src/psaux/pshints.c: Copyright 2007-2014 Adobe Systems Incorporated.
+  src/psaux/psintrp.c: Copyright 2007-2014 Adobe Systems Incorporated.
+  src/psaux/psstack.c: Copyright 2007-2013 Adobe Systems Incorporated.
+
+The FreeType License and the license of Adobe are in the notice of skrifa.

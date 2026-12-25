@@ -30,6 +30,16 @@ ADDED = ROOT / "licenses"
 # The canonical text of any other license has a blank instead of the copyright line.
 COMPLETE_WITHOUT_CRATE_TEXT = {"Apache-2.0"}
 
+# The notices that must be there, with the last sentence of each license text in them. It
+# shows that the file was not cut off. The last one is the end of the file.
+REQUIRED_NOTICES = {
+    "aws-lc-rs-1.20.0": ("Amazon.com, Inc. or its affiliates. All Rights Reserved.", "Copyright Brian Smith"),
+    "aws-lc-sys-0.48.0": ("Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.",),
+    "read-fonts-0.41.0": ("and the license of Adobe are in the notice of skrifa.",),
+    "resvg-0.49.0": ("EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",),
+    "skrifa-0.44.0": ("--- end of FTL.TXT ---", "Copyright 2007-2014 Adobe", "and you accept them fully."),
+}
+
 MIT_START = "Permission is hereby granted"
 MIT_END = "DEALINGS IN THE SOFTWARE."
 # The package has no license file and its repository cannot be read, so the copyright
@@ -118,6 +128,14 @@ def check_mit(crate, text, what):
         r"^Copyright .*\w", text.split(MIT_START)[0], re.M
     ):
         fail(f"{what} has no copyright line")
+
+
+def check_notice(path):
+    text = path.read_text("utf-8")
+    sentences = REQUIRED_NOTICES[path.name.removesuffix(".NOTICE.txt")]
+    require(("Copyright", *sentences), text, f"licenses/{path.name}")
+    if not normalized(text).endswith(sentences[-1]):
+        fail(f"licenses/{path.name} does not end with {sentences[-1]!r}")
 
 
 def microsoft_runtime(added):
@@ -217,6 +235,11 @@ def collect(data):
 
     notices = {}  # normalized text: (text, [(crate, file)])
     added = {path.name: path for path in ADDED.iterdir()}
+    difference = {f"{name}.NOTICE.txt" for name in REQUIRED_NOTICES} ^ {
+        name for name in added if name.endswith(".NOTICE.txt")
+    }
+    if difference:
+        fail(f"REQUIRED_NOTICES and licenses/ differ in {sorted(difference)}")
     for crate, info in sorted(crates.items()):
         if not info["used"]:
             fail(f"no license was found for {crate}")
@@ -228,7 +251,7 @@ def collect(data):
                 fail(f"licenses/{license_text.name}: {crate} lacks {sorted(info['incomplete'])}, not MIT")
             check_mit(crate, license_text.read_text("utf-8"), f"licenses/{license_text.name}")
         if notice:
-            require(("Copyright",), notice.read_text("utf-8"), f"licenses/{notice.name}")
+            check_notice(notice)
         for extra in filter(None, (license_text, notice)):
             text = extra.read_text("utf-8")
             notices.setdefault(normalized(text), (text, []))[1].append((crate, "added by mRemoteX"))
