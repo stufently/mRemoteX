@@ -35,6 +35,8 @@ fn a_link_begins_with_its_scheme() {
     assert_eq!(clicks_on(line, "https://example.com/a").len(), 1);
     assert_eq!(clicks_on(line, "a.txt"), ["a.txt"]);
     assert_eq!(clicks_on(line, "12"), ["12"]);
+    let line = "://https://example.com/a";
+    assert_eq!(clicks_on(line, "example"), ["https://example.com/a"]);
     // Neither has a scheme.
     assert_eq!(clicks_on("x ://example.com", "example"), ["//example.com"]);
     assert_eq!(clicks_on("1://example.com", "example"), ["//example.com"]);
