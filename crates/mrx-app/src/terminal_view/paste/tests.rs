@@ -11,3 +11,19 @@ fn preview_is_short_and_shows_hidden_characters() {
     assert_eq!(preview[5], "…");
     assert_eq!(super::preview("one\ntwo\n"), ["one", "two"]);
 }
+
+#[test]
+fn preview_shows_tag_characters() {
+    for hidden in [
+        '\u{ad}',
+        '\u{61c}',
+        '\u{feff}',
+        '\u{e0000}',
+        '\u{e0041}',
+        '\u{e007f}',
+    ] {
+        let preview = preview(&format!("a{hidden}b"));
+        assert_eq!(preview, ["a\u{fffd}b"], "{hidden:?}");
+    }
+    assert_eq!(preview("a\u{e0080}b"), ["a\u{e0080}b"]);
+}

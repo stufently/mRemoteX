@@ -1,4 +1,5 @@
 mod ime;
+mod mouse;
 mod paste;
 
 use std::cell::RefCell;

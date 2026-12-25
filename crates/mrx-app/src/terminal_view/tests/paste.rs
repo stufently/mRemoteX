@@ -81,3 +81,35 @@ async fn confirmed_paste_uses_the_mode_of_that_moment(cx: &mut TestAppContext) {
     fixture.output("\x1b[?2004h");
     assert_eq!(fixture.press(&["tab", "space"], cx), whole);
 }
+
+#[gpui_kit::test]
+async fn huge_paste_is_confirmed_even_with_bracketed_paste(cx: &mut TestAppContext) {
+    use gpui_kit::component::WindowExt as _;
+
+    const MB: usize = 1024 * 1024;
+    let fixture = Fixture::new(cx).await;
+    fixture.output("\x1b[?2004h");
+    // The size counts and not the lines: there are none.
+    for (size, asks, pasted) in [
+        (MB, false, true),
+        (MB + 1, true, true),
+        (16 * MB, true, true),
+        (16 * MB + 1, true, false),
+    ] {
+        cx.write_to_clipboard(ClipboardItem::new_string("x".repeat(size)));
+        let brackets = "\x1b[200~\x1b[201~".len();
+        let sent = fixture.press(&["ctrl-shift-v"], cx);
+        assert_eq!(sent.len(), if asks { 0 } else { size + brackets }, "{size}");
+        let dialog = |cx: &mut TestAppContext| {
+            fixture.update(cx, |_, window, cx| window.has_active_dialog(cx))
+        };
+        assert_eq!(dialog(cx), asks, "{size}");
+        if asks {
+            // The first button only closes the dialog. There may be no other one.
+            let sent = fixture.press(&["tab", "space"], cx);
+            let expected = if pasted { size + brackets } else { 0 };
+            assert_eq!(sent.len(), expected, "{size}");
+        }
+        assert!(!dialog(cx), "{size}");
+    }
+}

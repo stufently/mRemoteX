@@ -36,3 +36,26 @@ async fn composed_text_is_sent_only_when_ready(cx: &mut TestAppContext) {
         assert_eq!(fixture.remote.take(), "");
     });
 }
+
+#[gpui_kit::test]
+async fn preedit_goes_with_the_focus(cx: &mut TestAppContext) {
+    for other_program in [false, true] {
+        let fixture = Fixture::new(cx).await;
+        fixture.update(cx, |view, window, cx| {
+            let bounds = Bounds::new(Default::default(), size(px(800.), px(600.)));
+            let handler = ElementInputHandler::new(bounds, view.clone());
+            TestInput::new(handler, window).compose_text(None, "に", None, cx);
+            assert_eq!(view.read(cx).preedit, "に");
+        });
+        if other_program {
+            fixture.visual(cx).deactivate_window();
+        } else {
+            fixture.update(cx, |_, window, cx| window.blur(cx));
+        }
+        assert_eq!(
+            fixture.view.read_with(cx, |view, _| view.preedit.clone()),
+            ""
+        );
+        assert_eq!(fixture.remote.take(), "", "it was not ready");
+    }
+}
