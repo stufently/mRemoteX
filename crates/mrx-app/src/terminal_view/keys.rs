@@ -50,32 +50,23 @@ pub(super) fn key_action(
     };
     let bytes = encode_key(&press, mode).or_else(|| {
         // The name comes first: "/" of a German layout is Shift+7.
-        let key = us_key_by_scan_code(scan_code?)?;
-        let key = if shift { us_shifted(key) } else { key };
+        let key = us_key_by_scan_code(scan_code?, shift)?;
         encode_key(&KeyPress { key, ..press }, mode)
     });
     bytes.map_or(KeyAction::Pass, KeyAction::Send)
 }
 
 /// Name in the US layout of the key with this scan code (set 1). Only the keys that
-/// have a control character there and another name in Cyrillic layouts. With more keys,
-/// Ctrl+, of a French layout would be Ctrl+M, which is Enter.
-fn us_key_by_scan_code(code: u16) -> Option<&'static str> {
-    Some(match code {
-        0x03 => "2",
-        0x07 => "6",
-        0x35 => "/",
+/// have a control character there and another name in Cyrillic layouts: digits have the
+/// same name. With more keys, Ctrl+, of a French layout would be Ctrl+M, which is Enter.
+fn us_key_by_scan_code(code: u16, shift: bool) -> Option<&'static str> {
+    Some(match (code, shift) {
+        (0x03, true) => "@",
+        (0x07, true) => "^",
+        (0x35, false) => "/",
+        (0x35, true) => "?",
         _ => return None,
     })
-}
-
-fn us_shifted(key: &'static str) -> &'static str {
-    match key {
-        "2" => "@",
-        "6" => "^",
-        "/" => "?",
-        _ => key,
-    }
 }
 
 /// Name in the US layout of a key that a Russian or Ukrainian layout names with

@@ -124,15 +124,22 @@ fn encode_character(key: &KeyPress<'_>) -> Option<Vec<u8>> {
         if key.shift && matches!(c, 'c' | 'v') {
             return None;
         }
+        // AltGr looks like Ctrl+Alt, and with a digit it is a dead key in many layouts.
+        if key.alt && c.is_ascii_digit() {
+            return None;
+        }
         return Some(with_alt(key.alt, &[control_byte(c)?]));
     }
     let c = if key.shift { c.to_ascii_uppercase() } else { c };
     Some(with_alt(true, c.encode_utf8(&mut [0; 4]).as_bytes()))
 }
 
+/// As in xterm, which takes this from `XkbToControl` in libX11.
 fn control_byte(c: char) -> Option<u8> {
     match c {
-        ' ' => Some(0x00),
+        ' ' | '2' => Some(0x00),
+        '3'..='7' => Some(c as u8 - b'3' + 0x1b),
+        '8' => Some(0x7f),
         '/' => Some(0x1f),
         '?' => Some(0x7f),
         '@'..='_' | 'a'..='z' => Some(c as u8 & 0x1f),

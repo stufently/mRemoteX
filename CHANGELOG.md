@@ -147,3 +147,5 @@
   Shift or a change of the program's mode.
 - 2026-12-25: A double click takes a whole link, with `https:` and a port, wherever it is
   clicked. Any other colon still separates words.
+- 2026-12-25: Ctrl+2 to Ctrl+8 send the same control characters as in xterm. Ctrl+6 sent
+  nothing.
