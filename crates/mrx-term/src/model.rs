@@ -1,6 +1,7 @@
 //! `TerminalModel`: server output, size and scrolling.
 
 mod events;
+mod output;
 mod unused;
 
 use alacritty_terminal::Term;
@@ -8,9 +9,12 @@ use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::term::{Config, MIN_COLUMNS, MIN_SCREEN_LINES, Osc52, TermMode};
 use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb};
 
+use crate::mouse::MouseMode;
 use crate::screen::{self, Screen};
+use crate::selection::FirstWord;
 use crate::stream::StreamFilter;
 use events::{Listener, NoSyncBuffering, Reply};
+use output::Output;
 use unused::Unused;
 
 /// Size of the visible part, in cells.
@@ -49,11 +53,18 @@ impl Dimensions for GridSize {
 pub struct InputMode {
     pub app_cursor: bool,
     pub bracketed_paste: bool,
+    pub mouse: MouseMode,
+    /// How mouse events are encoded. Without both, as the first terminals did it.
+    pub sgr_mouse: bool,
+    pub utf8_mouse: bool,
+    /// The wheel moves the cursor: the alternate screen has nothing to scroll.
+    pub alternate_scroll: bool,
 }
 
 /// A terminal without a window: takes server output, gives screen snapshots.
 pub struct TerminalModel {
-    term: Term<Listener>,
+    pub(crate) term: Term<Listener>,
+    pub(crate) first_word: Option<FirstWord>,
     parser: Processor<NoSyncBuffering>,
     filter: StreamFilter,
     listener: Listener,
@@ -75,6 +86,7 @@ impl TerminalModel {
         let listener = Listener::default();
         Self {
             term: Term::new(config, &size, listener.clone()),
+            first_word: None,
             parser: Processor::new(),
             filter: StreamFilter::new(),
             listener,
@@ -93,7 +105,7 @@ impl TerminalModel {
             ..
         } = self;
         let grid = (term.columns(), term.screen_lines());
-        filter.push(bytes, grid, |piece| parser.advance(term, piece));
+        filter.push(bytes, grid, &mut Output { term, parser });
         // Scrolling a region while the view is scrolled back can move the view
         // above the oldest line, where the grid panics. This clamps it again.
         if term.grid().display_offset() > term.grid().history_size() {
@@ -161,6 +173,18 @@ impl TerminalModel {
         InputMode {
             app_cursor: mode.contains(TermMode::APP_CURSOR),
             bracketed_paste: mode.contains(TermMode::BRACKETED_PASTE),
+            mouse: if mode.contains(TermMode::MOUSE_MOTION) {
+                MouseMode::Motion
+            } else if mode.contains(TermMode::MOUSE_DRAG) {
+                MouseMode::Drag
+            } else if mode.contains(TermMode::MOUSE_REPORT_CLICK) {
+                MouseMode::Click
+            } else {
+                MouseMode::Off
+            },
+            sgr_mouse: mode.contains(TermMode::SGR_MOUSE),
+            utf8_mouse: mode.contains(TermMode::UTF8_MOUSE),
+            alternate_scroll: mode.contains(TermMode::ALT_SCREEN | TermMode::ALTERNATE_SCROLL),
         }
     }
 

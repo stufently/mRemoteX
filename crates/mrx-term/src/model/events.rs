@@ -29,7 +29,7 @@ pub(super) struct Events {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Listener(Arc<Mutex<Events>>);
+pub(crate) struct Listener(Arc<Mutex<Events>>);
 
 impl Listener {
     pub(super) fn events(&self) -> MutexGuard<'_, Events> {

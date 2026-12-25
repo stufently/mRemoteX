@@ -1,6 +1,9 @@
 //! `Screen`: a snapshot of the visible part for drawing.
 
+mod cells;
 mod colors;
+
+use std::ops::Range;
 
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::Row;
@@ -10,13 +13,10 @@ use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
 
 use crate::model::GridSize;
+use crate::selection::{selected_columns, selected_range};
+use cells::{is_blank, is_wide, push_text, style};
 pub(crate) use colors::indexed_color;
-use colors::resolve;
 pub use colors::{DEFAULT_BG, DEFAULT_FG, Rgb};
-
-/// Combining marks drawn per cell. A server can add any number of them to one
-/// cell, and the snapshot is built for every frame.
-const MAX_COMBINING: usize = 16;
 
 /// Final look of a cell: inverse, dim and palette colors are already applied.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,6 +28,8 @@ pub struct RunStyle {
     /// Every kind of underline.
     pub underline: bool,
     pub strikethrough: bool,
+    /// The colors are still the ones without a selection.
+    pub selected: bool,
 }
 
 /// Neighboring cells of one style. A wide character has `width` 2 and a run of
@@ -41,7 +43,8 @@ pub struct Run {
 }
 
 /// The visible part of the terminal. The runs of a line follow each other from
-/// column 0 without gaps; empty cells at the end of a line are left out.
+/// column 0 without gaps; empty cells at the end of a line are left out, unless they
+/// are selected.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Screen {
     pub size: GridSize,
@@ -67,8 +70,13 @@ impl Screen {
 pub(crate) fn snapshot<T>(term: &Term<T>, size: GridSize) -> Screen {
     let grid = term.grid();
     let offset = grid.display_offset() as i32;
+    let selected = selected_range(term);
     let lines = (0..i32::from(size.rows))
-        .map(|row| line_runs(&grid[Line(row - offset)], term.colors()))
+        .map(|row| {
+            let line = Line(row - offset);
+            let selected = selected_columns(selected.as_ref(), line, size.cols.into());
+            line_runs(&grid[line], term.colors(), selected)
+        })
         .collect();
     Screen {
         size,
@@ -98,12 +106,13 @@ fn cursor<T>(term: &Term<T>, size: GridSize) -> Option<(u16, u16)> {
     Some((col as u16, row as u16))
 }
 
-fn line_runs(row: &Row<Cell>, colors: &Colors) -> Vec<Run> {
+fn line_runs(row: &Row<Cell>, colors: &Colors, selected: Range<usize>) -> Vec<Run> {
     let cells = &row[..];
     let used = cells
         .iter()
         .rposition(|cell| !is_blank(cell, colors))
-        .map_or(0, |last| last + 1);
+        .map_or(0, |last| last + 1)
+        .max(selected.end);
 
     let mut runs: Vec<Run> = Vec::new();
     // Whether the next cell may join the last run.
@@ -111,8 +120,10 @@ fn line_runs(row: &Row<Cell>, colors: &Colors) -> Vec<Run> {
     let mut col = 0;
     while col < used {
         let cell = &cells[col];
-        let style = style(cell, colors);
         let wide = is_wide(cells, col);
+        let mut style = style(cell, colors);
+        // Half of a wide character selects all of it.
+        style.selected = selected.contains(&col) || wide && selected.contains(&(col + 1));
         let width = if wide { 2 } else { 1 };
         match runs.last_mut() {
             Some(run) if open && !wide && run.style == style => {
@@ -134,70 +145,4 @@ fn line_runs(row: &Row<Cell>, colors: &Colors) -> Vec<Run> {
         col += usize::from(width);
     }
     runs
-}
-
-/// Both halves must be there: a resize can cut a wide character in two.
-fn is_wide(cells: &[Cell], col: usize) -> bool {
-    cells[col].flags.contains(Flags::WIDE_CHAR)
-        && cells
-            .get(col + 1)
-            .is_some_and(|next| next.flags.contains(Flags::WIDE_CHAR_SPACER))
-}
-
-fn push_text(text: &mut String, cell: &Cell, wide: bool) {
-    let c = visible_char(cell);
-    if cell.flags.contains(Flags::WIDE_CHAR) && !wide {
-        // Half of a wide character has no glyph that fits.
-        text.push(' ');
-        return;
-    }
-    text.push(c);
-    if !cell.flags.contains(Flags::HIDDEN) {
-        text.extend(combining_marks(cell).iter().take(MAX_COMBINING));
-    }
-}
-
-fn visible_char(cell: &Cell) -> char {
-    // The grid keeps the tab character in the cell where a tab started.
-    if cell.c == '\t' || cell.flags.contains(Flags::HIDDEN) {
-        ' '
-    } else {
-        cell.c
-    }
-}
-
-fn combining_marks(cell: &Cell) -> &[char] {
-    cell.zerowidth().unwrap_or_default()
-}
-
-/// Whether the cell looks the same as one that was never written.
-fn is_blank(cell: &Cell, colors: &Colors) -> bool {
-    let empty = visible_char(cell) == ' '
-        && (combining_marks(cell).is_empty() || cell.flags.contains(Flags::HIDDEN))
-        && !cell.flags.contains(Flags::WIDE_CHAR_SPACER);
-    if !empty {
-        return false;
-    }
-    let style = style(cell, colors);
-    style.bg == DEFAULT_BG && !style.underline && !style.strikethrough
-}
-
-fn style(cell: &Cell, colors: &Colors) -> RunStyle {
-    let flags = cell.flags;
-    let mut fg = resolve(cell.fg, colors);
-    let mut bg = resolve(cell.bg, colors);
-    if flags.contains(Flags::DIM) {
-        fg = fg.dimmed();
-    }
-    if flags.contains(Flags::INVERSE) {
-        std::mem::swap(&mut fg, &mut bg);
-    }
-    RunStyle {
-        fg,
-        bg,
-        bold: flags.contains(Flags::BOLD),
-        italic: flags.contains(Flags::ITALIC),
-        underline: flags.intersects(Flags::ALL_UNDERLINES),
-        strikethrough: flags.contains(Flags::STRIKEOUT),
-    }
 }

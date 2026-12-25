@@ -1,4 +1,4 @@
-use mrx_term::{GridSize, Rgb, TerminalModel};
+use mrx_term::{GridSize, Rgb, SelectionKind, TerminalModel};
 
 fn term() -> TerminalModel {
     TerminalModel::new(GridSize::new(80, 24), 10_000)
@@ -168,6 +168,30 @@ fn title_is_bounded() {
     let title = t.title().expect("a long title is cut, not dropped");
     assert!(title.starts_with('я') && title.len() <= 4096);
     assert_eq!(t.screen().line_text(0), "after");
+}
+
+#[test]
+fn long_title_is_cut_at_a_letter() {
+    // The limit falls on every byte of a letter in turn.
+    for start in ["", "a", "ab", "abc"] {
+        for letter in ["я", "漢", "🙂"] {
+            let text = format!("{start}{}", letter.repeat(3_000));
+            let output = format!("\x1b]2;{text}\x07after");
+            let mut whole = term();
+            whole.feed(output.as_bytes());
+            let mut bytes = term();
+            for byte in output.as_bytes() {
+                bytes.feed(&[*byte]);
+            }
+            for t in [whole, bytes] {
+                let title = t.title().expect("the title is not empty");
+                assert!(text.starts_with(title));
+                // With "2;", less than one letter is missing.
+                assert!((4091..=4094).contains(&title.len()), "{}", title.len());
+                assert_eq!(t.screen().line_text(0), "after");
+            }
+        }
+    }
 }
 
 #[test]
@@ -446,8 +470,18 @@ fn hostile_output_does_not_panic() {
             match next(6) {
                 0 => t.resize(GridSize::new(next(14) as u16, next(8) as u16)),
                 1 => t.scroll_lines(next(9) as i32 - 4),
+                2 => {
+                    let kind = [
+                        SelectionKind::Cells,
+                        SelectionKind::Words,
+                        SelectionKind::Lines,
+                    ][next(3)];
+                    t.select(next(14) as u16, next(8) as u16, next(2) == 0, kind);
+                }
+                3 => t.extend_selection(next(14) as u16, next(8) as u16, next(2) == 0),
                 _ => {}
             }
+            t.selected_text();
             let s = t.screen();
             assert_eq!(s.lines.len(), usize::from(s.size.rows));
             for line in &s.lines {
