@@ -1,23 +1,20 @@
+mod fixture;
+mod frame;
 mod ime;
 mod mouse;
 mod paste;
 
-use std::cell::RefCell;
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use gpui_kit::prelude::*;
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
-    AnyWindowHandle, Entity, Modifiers, MouseButton, Point, TestAppContext, VisualTestContext,
-    WindowOptions, px, size,
-};
+use gpui_kit::{MouseButton, Point, ScrollDelta, ScrollEvent, TestAppContext};
 use mrx_ssh::{SessionEvent, SessionSink};
 use mrx_term::TerminalModel;
 
 use super::grid::grid_size;
 use super::paint::Cursor;
 use super::*;
+use fixture::Fixture;
 
 #[test]
 fn grid_size_rounds_down_and_clamps() {
@@ -105,114 +102,6 @@ fn wheel_collects_parts_of_a_line() {
     assert_eq!(wheel.turn(f32::NAN), 0);
 }
 
-#[derive(Clone, Default)]
-struct Recorder {
-    sent: Rc<RefCell<Vec<u8>>>,
-    sizes: Rc<RefCell<Vec<PtySize>>>,
-}
-
-impl Remote for Recorder {
-    fn send(&self, bytes: Vec<u8>) {
-        self.sent.borrow_mut().extend(bytes);
-    }
-
-    fn resize(&self, size: PtySize) {
-        self.sizes.borrow_mut().push(size);
-    }
-}
-
-impl Recorder {
-    fn take(&self) -> String {
-        String::from_utf8(self.sent.take()).unwrap()
-    }
-}
-
-/// A focused view in a window with the same root as in the application.
-struct Fixture {
-    window: AnyWindowHandle,
-    view: Entity<TerminalView>,
-    shared: Arc<SharedTerminal>,
-    remote: Recorder,
-}
-
-impl Fixture {
-    /// A point in the terminal.
-    const INSIDE: Point<Pixels> = Point {
-        x: px(50.),
-        y: px(50.),
-    };
-
-    async fn new(cx: &mut TestAppContext) -> Self {
-        let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(80, 24), 100));
-        let remote = Recorder::default();
-        let session = Box::new(remote.clone());
-        let model = shared.clone();
-        let opened = cx.update(|cx| {
-            gpui_kit::init(cx);
-            init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
-                window.activate_window();
-                cx.new(|cx| TerminalView::with_remote(model, session, cx))
-            })
-        });
-        let (window, view) = opened.await.unwrap();
-        let fixture = Self {
-            window,
-            view,
-            shared,
-            remote,
-        };
-        cx.run_until_parked();
-        fixture.update(cx, |view, window, cx| {
-            view.update(cx, |view, cx| view.focus.focus(window, cx));
-            window.render_frame(cx);
-        });
-        fixture
-    }
-
-    fn update<R>(
-        &self,
-        cx: &mut TestAppContext,
-        f: impl FnOnce(&Entity<TerminalView>, &mut Window, &mut App) -> R,
-    ) -> R {
-        let update = |_, window: &mut Window, cx: &mut App| f(&self.view, window, cx);
-        let result = cx.update_window(self.window, update).unwrap();
-        cx.run_until_parked();
-        result
-    }
-
-    /// Presses the keys and returns what the session got.
-    fn press(&self, keys: &[&str], cx: &mut TestAppContext) -> String {
-        for key in keys {
-            self.update(cx, |_, window, cx| window.press(key, cx));
-        }
-        self.remote.take()
-    }
-
-    fn visual(&self, cx: &TestAppContext) -> VisualTestContext {
-        VisualTestContext::from_window(self.window, cx)
-    }
-
-    fn click(&self, button: MouseButton, cx: &TestAppContext) {
-        let mut cx = self.visual(cx);
-        cx.simulate_mouse_down(Self::INSIDE, button, Modifiers::none());
-        cx.simulate_mouse_up(Self::INSIDE, button, Modifiers::none());
-    }
-
-    fn output(&self, text: &str) {
-        ViewSink::new(self.shared.clone())
-            .0
-            .on_output(text.as_bytes());
-    }
-
-    /// Runs one frame of the display. Returns the first line on the screen.
-    fn frame(&self, cx: &mut TestAppContext) -> String {
-        std::thread::sleep(Pace::FRAME);
-        self.update(cx, |_, window, cx| window.simulate_next_frame(cx));
-        self.view.read_with(cx, |view, _| view.screen.line_text(0))
-    }
-}
-
 #[gpui_kit::test]
 async fn control_keys_pass_the_root_of_the_window(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
@@ -243,94 +132,6 @@ async fn keys_follow_the_current_mode_and_not_the_drawn_one(cx: &mut TestAppCont
     fixture.frame(cx);
     fixture.output("\x1b[?1l");
     assert_eq!(fixture.press(&keys, cx), "\x1b[A\x1b[H\x1b[F");
-}
-
-#[gpui_kit::test]
-async fn new_size_is_sent_only_when_the_grid_changes(cx: &mut TestAppContext) {
-    let fixture = Fixture::new(cx).await;
-    let resize = |width: f32, height: f32, cx: &mut TestAppContext| {
-        cx.simulate_window_resize(fixture.window, size(px(width), px(height)));
-        fixture.update(cx, |_, window, cx| window.render_frame(cx));
-        fixture.remote.sizes.take()
-    };
-    let cell = fixture.view.read_with(cx, |view, _| view.cell);
-    let (width, height) = (f32::from(cell.width), f32::from(cell.height));
-    resize(width * 100.5, height * 30.5, cx);
-    assert_eq!(resize(width * 100.9, height * 30.1, cx), []);
-    let expected = PtySize { cols: 90, rows: 30 };
-    assert_eq!(resize(width * 90.5, height * 30.5, cx), [expected]);
-    assert_eq!(fixture.shared.model.lock().size(), GridSize::new(90, 30));
-    let expected = PtySize { cols: 2, rows: 1 };
-    assert_eq!(resize(1., 1., cx), [expected]);
-}
-
-#[gpui_kit::test]
-async fn a_settled_terminal_keeps_no_unused_memory(cx: &mut TestAppContext) {
-    let fixture = Fixture::new(cx).await;
-    let mut settle = |size| fixture.view.update(cx, |view, _| view.settle(size));
-    let wider = GridSize::new(131, 41);
-    assert!(settle(wider));
-    assert_eq!(fixture.shared.model.lock().size(), wider);
-    assert!(!fixture.shared.model.lock().free_unused(), "free already");
-    assert!(!settle(wider), "nothing to do");
-}
-
-#[gpui_kit::test]
-async fn a_font_without_a_size_keeps_the_grid(cx: &mut TestAppContext) {
-    let fixture = Fixture::new(cx).await;
-    let area = size(px(800.), px(600.));
-    let good = size(px(8.), px(20.));
-    let fit = |cell, cx: &mut TestAppContext| {
-        let update = |view: &Entity<TerminalView>, _: &mut Window, cx: &mut App| {
-            view.update(cx, |view, cx| view.fit(area, cell, cx))
-        };
-        let drawn = fixture.update(cx, update);
-        (drawn, fixture.shared.model.lock().size())
-    };
-    let grid = GridSize::new(100, 30);
-    assert_eq!(fit(good, cx), (good, grid));
-    fixture.remote.sizes.take();
-    for bad in [
-        size(px(0.), px(20.)),
-        size(px(8.), px(0.)),
-        size(px(-8.), px(20.)),
-        size(px(f32::NAN), px(20.)),
-        size(px(8.), px(f32::INFINITY)),
-    ] {
-        assert_eq!(fit(bad, cx), (good, grid), "{bad:?}");
-    }
-    assert_eq!(fixture.remote.sizes.take(), []);
-}
-
-#[gpui_kit::test]
-async fn only_new_output_redraws_a_visible_terminal(cx: &mut TestAppContext) {
-    let fixture = Fixture::new(cx).await;
-    let redraws = Rc::new(RefCell::new(0));
-    let counter = redraws.clone();
-    let observer = |cx: &mut App| cx.observe(&fixture.view, move |_, _| *counter.borrow_mut() += 1);
-    let _subscription = cx.update(observer);
-
-    fixture.output("first");
-    assert_eq!(fixture.frame(cx), "first");
-    assert_eq!(redraws.take(), 1);
-    for _ in 0..3 {
-        fixture.frame(cx);
-    }
-    assert_eq!(redraws.take(), 0);
-
-    let set_visible = |visible, cx: &mut TestAppContext| {
-        fixture.update(cx, |view, window, cx| {
-            view.update(cx, |view, cx| view.set_visible(visible, cx));
-            window.render_frame(cx);
-        });
-    };
-    set_visible(false, cx);
-    fixture.output(" second");
-    assert_eq!(fixture.frame(cx), "first");
-    set_visible(true, cx);
-    assert_eq!(fixture.frame(cx), "first second");
-    fixture.output(" third");
-    assert_eq!(fixture.frame(cx), "first second third");
 }
 
 #[gpui_kit::test]

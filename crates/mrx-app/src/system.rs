@@ -108,6 +108,26 @@ pub fn os_version() -> String {
     std::env::consts::OS.to_owned()
 }
 
+/// How many lines one notch of the wheel scrolls. GPUI multiplies by it, and programs in
+/// the terminal count notches.
+#[cfg(windows)]
+pub fn wheel_lines() -> u32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SPI_GETWHEELSCROLLLINES, SystemParametersInfoW,
+    };
+
+    let mut lines = 3_u32;
+    // SAFETY: this setting is one u32, and the pointer to it is valid.
+    unsafe { SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, (&raw mut lines).cast(), 0) };
+    // The wheel can be turned off.
+    lines.max(1)
+}
+
+#[cfg(not(windows))]
+pub fn wheel_lines() -> u32 {
+    3
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

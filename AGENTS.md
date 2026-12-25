@@ -27,13 +27,16 @@ the connection manager.
 Where to look:
 
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
-  the terminal, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes.
+  the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
+  `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs`
   (TCP, key exchange), `hostkey.rs`, `auth.rs` and `shell.rs` (PTY); `error.rs` has
   the texts that are safe to show.
 - `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
-  takes input, with `paint.rs` and `blocks.rs` (block elements); `input_order.rs`
+  takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`,
+  `paint.rs`, `blocks.rs` (block elements), `keys.rs`, `ime.rs`, `mouse.rs`,
+  `selection.rs`, `wheel.rs`, `paste.rs`. `input_order.rs`
   keeps typed letters before the next key (a message hook on Windows); `memory.rs`,
   `system.rs` and `fatal.rs` talk to the system.
 

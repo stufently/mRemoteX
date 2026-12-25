@@ -6,6 +6,8 @@ use mrx_term::{InputMode, KeyPress, encode_key};
 pub(super) enum KeyAction {
     /// Bytes for the program.
     Send(Vec<u8>),
+    /// Copy the selection to the clipboard.
+    Copy,
     /// Paste the clipboard.
     Paste,
     /// Not for the terminal: the application handles the key, or it types text,
@@ -35,6 +37,9 @@ pub(super) fn key_action(
     let paste = if modifiers.control { "v" } else { "insert" };
     if modifiers.shift && !modifiers.alt && key == paste {
         return KeyAction::Paste;
+    }
+    if modifiers.control && modifiers.shift && !modifiers.alt && key == "c" {
+        return KeyAction::Copy;
     }
     let press = KeyPress {
         key,

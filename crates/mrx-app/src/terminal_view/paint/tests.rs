@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use gpui_kit::{TextSystem, WindowTextSystem, px};
-use mrx_term::{GridSize, TerminalModel};
+use mrx_term::{GridSize, SelectionKind, TerminalModel};
 
 use super::metrics::{FONT_SIZE, installed_family, text_run};
 use super::painter::text_lines;
@@ -66,6 +66,25 @@ fn lines_of_the_text_are_where_they_belong() {
     assert_eq!(lines("4"), [at(58.)]);
     assert_eq!(lines("9"), [at(51.)]);
     assert_eq!(lines("4;9"), [at(58.), at(51.)]);
+}
+
+#[test]
+fn selected_text_has_colors_of_its_own() {
+    let mut model = TerminalModel::new(GridSize::new(80, 1), 0);
+    // Inverse text and text in the color of the background.
+    model.feed(b"\x1b[7mab\x1b[0;30;40mcd");
+    model.select(1, 0, false, SelectionKind::Cells);
+    model.extend_selection(2, 0, true);
+    let mut screen = model.screen();
+    let before = screen.lines[0].clone();
+    highlight(&mut screen);
+    let line = &screen.lines[0];
+    let texts: Vec<_> = line.iter().map(|run| run.text.as_str()).collect();
+    assert_eq!(texts, ["a", "b", "c", "d"]);
+    for run in &line[1..3] {
+        assert_eq!((run.style.fg, run.style.bg), (SELECTED_FG, SELECTED_BG));
+    }
+    assert!(line[0] == before[0] && line[3] == before[3]);
 }
 
 #[test]

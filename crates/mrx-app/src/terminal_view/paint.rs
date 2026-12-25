@@ -17,6 +17,9 @@ pub(super) use metrics::{Metrics, font_family};
 use painter::Painter;
 use pieces::{Kind, Piece};
 
+const SELECTED_FG: Rgb = Rgb(0xff, 0xff, 0xff);
+const SELECTED_BG: Rgb = Rgb(0x26, 0x4f, 0x78);
+
 /// What to draw besides the text.
 pub(super) struct Overlay {
     pub cursor: Cursor,
@@ -62,6 +65,16 @@ pub(super) fn screen(
             painter.preedit(text, cell, bounds, window, cx);
         }
     });
+}
+
+/// Gives selected text its colors. They replace the ones of the program: any pair of
+/// those could be hard to read on the background of the selection.
+pub(super) fn highlight(screen: &mut Screen) {
+    for run in screen.lines.iter_mut().flatten() {
+        if run.style.selected {
+            (run.style.fg, run.style.bg) = (SELECTED_FG, SELECTED_BG);
+        }
+    }
 }
 
 /// Bounds of a cell in the window.

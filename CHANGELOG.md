@@ -48,6 +48,12 @@
   terms of the Microsoft C runtime. CI fails if a license is not allowed or has no text.
 - 2026-12-25: Test builds on the GitHub Releases page, no account needed. Pushing a tag
   like `v0.1.0-test.1` publishes the ZIP of that CI run as a pre-release.
+- 2026-12-25: The mouse in the terminal. It selects text (double click: a word, triple
+  click: a line), and the selection is copied when the button is released;
+  Ctrl+Shift+C copies it again. Programs that ask for the mouse get it (vim, htop,
+  tmux); with Shift it still selects, pastes and scrolls. On the alternate screen
+  without a mouse (less) the wheel sends cursor keys.
+- 2026-12-25: A paste over 1 MB is always confirmed, and one over 16 MB is refused.
 
 ### Fixed
 
@@ -118,3 +124,10 @@
 - 2026-12-25: Decision after the prototype: the GPUI stack stays.
 - 2026-12-25: The tester's confirmation of v0.1.0-test.2 (150 % scaling, a real graphics
   card) in `docs/prototype-gate.md`.
+- 2026-12-25: A terminal cell keeps at most 16 combining marks. A server could fill the
+  memory with them.
+- 2026-12-25: A long title is cut between two letters. Before, a letter cut in two made
+  the terminal ignore the whole title.
+- 2026-12-25: The preview of a paste also shows soft hyphens, tags and other characters
+  that nobody sees.
+- 2026-12-25: Text that the input method is still composing goes away with the focus.

@@ -1,31 +1,34 @@
 //! A terminal in the window: a bridge from the session, drawing and input.
 
 mod blocks;
+mod frame;
 mod grid;
 mod ime;
 mod keys;
+mod mouse;
 mod pace;
 mod paint;
 mod paste;
 mod render;
+mod selection;
 mod shared;
+mod wheel;
 
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
 
 use gpui_kit::{
-    App, Bounds, Context, EventEmitter, FocusHandle, Focusable, KeyBinding, KeyDownEvent, NoAction,
-    Pixels, ScrollDelta, ScrollEvent, Size, Window,
+    App, Context, EventEmitter, FocusHandle, Focusable, KeyBinding, KeyDownEvent, NoAction, Pixels,
+    Point, Size, Subscription, Window,
 };
 use mrx_ssh::{PtySize, SessionHandle};
 use mrx_term::{GridSize, InputMode, Screen};
 
-use grid::fitting_grid;
 use keys::{KeyAction, key_action};
+use mouse::Mouse;
 use pace::Pace;
-use paint::Metrics;
+use wheel::Wheel;
 
 use crate::input_order::last_scan_code;
 
@@ -79,14 +82,19 @@ pub struct TerminalView {
     screen: Rc<Screen>,
     size: GridSize,
     cell: Size<Pixels>,
+    /// The corner of the first cell in the window.
+    origin: Point<Pixels>,
     /// Where the cursor was last visible. Programs that draw their own cursor hide
     /// the real one, and composed text still needs a place.
     last_cursor: (u16, u16),
     /// Text that the input method is still composing.
     preedit: String,
+    mouse: Mouse,
     wheel: Wheel,
     /// The view may be above the last line.
     scrolled_back: bool,
+    /// Tells when the focus or the whole window is left.
+    blur: Option<Subscription>,
 }
 
 impl TerminalView {
@@ -118,119 +126,19 @@ impl TerminalView {
             screen: Rc::new(screen),
             size,
             cell: Size::default(),
+            origin: Point::default(),
             preedit: String::new(),
+            mouse: Mouse::default(),
             wheel: Wheel::default(),
             scrolled_back: false,
+            blur: None,
         }
-    }
-
-    /// A hidden terminal goes on parsing output but does not draw.
-    pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
-        if visible && !self.visible {
-            self.refresh();
-            cx.notify();
-        }
-        self.visible = visible;
-    }
-
-    /// Changes the grid here and on the server. A visible terminal does this by
-    /// itself when its element changes.
-    pub fn resize(&mut self, size: GridSize) {
-        if size == self.size {
-            return;
-        }
-        self.size = size;
-        self.shared.model.lock().resize(size);
-        self.session.resize(PtySize {
-            cols: size.cols,
-            rows: size.rows,
-        });
-        self.refresh();
-    }
-
-    /// Takes over the size that stays for now, and frees what resizing has left in
-    /// memory. `false` means that there was nothing to do.
-    pub fn settle(&mut self, size: GridSize) -> bool {
-        let resized = size != self.size;
-        self.resize(size);
-        self.shared.model.lock().free_unused() || resized
-    }
-
-    /// Takes a new copy of the model.
-    fn refresh(&mut self) {
-        // Before the copy: output that comes later sets the flag again.
-        self.shared.dirty.store(false, Ordering::Release);
-        let screen = self.shared.model.lock().screen();
-        self.last_cursor = screen.cursor.unwrap_or(self.last_cursor);
-        self.screen = Rc::new(screen);
-    }
-
-    /// Asks for a look at the model in the next frame. This does not draw: an idle
-    /// terminal is only checked.
-    fn poll(&mut self, window: &Window, cx: &Context<Self>) {
-        if self.polling || !self.visible {
-            return;
-        }
-        self.polling = true;
-        let view = cx.weak_entity();
-        window.on_next_frame(move |window, cx| {
-            // An error means that the tab is closed.
-            let _ = view.update(cx, |view, cx| view.on_frame(window, cx));
-        });
-    }
-
-    fn on_frame(&mut self, window: &Window, cx: &mut Context<Self>) {
-        self.polling = false;
-        if !self.visible {
-            return;
-        }
-        if self.shared.dirty.load(Ordering::Acquire) && self.pace.ready(Instant::now()) {
-            self.refresh();
-            cx.notify();
-        }
-        self.poll(window, cx);
-    }
-
-    fn layout(
-        &mut self,
-        bounds: Bounds<Pixels>,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Metrics {
-        let mut metrics = Metrics::of(window);
-        metrics.cell = self.fit(bounds.size, metrics.cell, cx);
-        self.poll(window, cx);
-        metrics
-    }
-
-    /// Fits the grid into the area. Gives the cell to draw with: the last good one if
-    /// the font could not be measured. A cell without a size would make the smallest
-    /// grid and wrap the whole history to it.
-    fn fit(
-        &mut self,
-        area: Size<Pixels>,
-        cell: Size<Pixels>,
-        cx: &mut Context<Self>,
-    ) -> Size<Pixels> {
-        if let Some(size) = fitting_grid(area, cell) {
-            self.cell = cell;
-            if size != self.size {
-                self.resize(size);
-                cx.emit(GridChanged(size));
-            }
-        }
-        self.cell
-    }
-
-    /// The cell where typed text is going to appear.
-    fn input_cell(&self) -> (u16, u16) {
-        let (col, row) = self.screen.cursor.unwrap_or(self.last_cursor);
-        (col.min(self.size.cols - 1), row.min(self.size.rows - 1))
     }
 
     /// Sends user input and shows the last lines again.
     fn send(&mut self, bytes: Vec<u8>) {
         self.session.send(bytes);
+        self.clear_selection();
         if self.scrolled_back {
             self.scrolled_back = false;
             self.wheel = Wheel::default();
@@ -238,32 +146,15 @@ impl TerminalView {
         }
     }
 
-    fn scroll(&mut self, lines: i32) {
-        self.shared.model.lock().scroll_lines(lines);
-        self.shared.dirty.store(true, Ordering::Release);
-    }
-
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
         match key_action(&event.keystroke, shift, scan_code, self.current_mode()) {
             KeyAction::Send(bytes) => self.send(bytes),
+            KeyAction::Copy => self.copy_selection(cx),
             KeyAction::Paste => self.paste_clipboard(window, cx),
             KeyAction::Pass => return,
         }
         // Otherwise Windows would also turn the key into text.
-        cx.stop_propagation();
-    }
-
-    fn on_wheel(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let lines = match event.delta {
-            ScrollDelta::Lines(delta) => delta.y,
-            ScrollDelta::Pixels(delta) => delta.y / self.cell.height,
-        };
-        let lines = self.wheel.turn(lines);
-        if lines != 0 {
-            self.scrolled_back |= lines > 0;
-            self.scroll(lines);
-        }
         cx.stop_propagation();
     }
 
@@ -277,24 +168,6 @@ impl TerminalView {
 impl Focusable for TerminalView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
-    }
-}
-
-/// Collects parts of a line from precise wheels and touchpads.
-#[derive(Default)]
-struct Wheel {
-    rest: f32,
-}
-
-impl Wheel {
-    /// Whole lines to scroll. Positive is towards older lines.
-    fn turn(&mut self, lines: f32) -> i32 {
-        let total = self.rest + lines;
-        if !total.is_finite() {
-            return 0;
-        }
-        self.rest = total.fract();
-        total as i32
     }
 }
 
