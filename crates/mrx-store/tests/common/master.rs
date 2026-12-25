@@ -8,6 +8,26 @@ use mrx_store::{
 
 pub const MASTER: &str = "correct horse";
 
+/// After a change.
+pub const NEW: &str = "battery staple";
+
+pub fn change(store: &mut Store, delete: &[String]) -> Result<Vec<Warning>, MasterError> {
+    store.change_master_password_with(&MASTER.into(), &NEW.into(), delete, Kdf::MIN)
+}
+
+pub fn opens(file: &[u8], password: &str) -> bool {
+    let sealed = read_header(file);
+    sealed.is_ok_and(|sealed| unwrap_with_password(sealed.slot(), &password.into()).is_ok())
+}
+
+pub fn conflict(opened: Opened) -> Box<LockedStore> {
+    match locked(opened).unlock(&MASTER.into()) {
+        Err((waiting, UnlockFailure::Conflict { .. })) => waiting,
+        Err((_, failure)) => panic!("{failure:?}"),
+        Ok(_) => panic!("nothing was asked"),
+    }
+}
+
 pub fn turn_on(store: &mut Store, delete: &[String]) -> Result<Vec<Warning>, MasterError> {
     store.set_master_password_with(&MASTER.into(), delete, Kdf::MIN)
 }

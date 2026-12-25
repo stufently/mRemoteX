@@ -33,7 +33,7 @@ pub use files::{
     vault_from_json, vault_to_json,
 };
 pub use leftovers::ExtraFiles;
-pub use master::{MasterError, UnlockFailure, VaultDamage};
+pub use master::{Keep, MasterError, UnlockFailure, VaultDamage};
 pub use protect::{KeyProtector, NoProtector, ProtectError};
 pub use store::{
     LockedStore, OpenError, Opened, Part, Problem, Recovery, Store, StoreError, Warning, open,

@@ -87,6 +87,11 @@
   exe itself needs.
 - 2026-12-25: If nobody can say whether `portable.txt` is next to the exe, the program names
   the problem and ends. It would go on with other data.
+- 2026-12-25: Changing the master password, turning it off and starting over without it, in
+  `mrx-store`, not in the window yet. After a change the old password opens nothing in the
+  folder. An old vault that comes back next to newer open files is a question, and what is
+  not chosen stays under another name. A new start keeps the encrypted file and begins only
+  after every open file is gone.
 
 ### Fixed
 

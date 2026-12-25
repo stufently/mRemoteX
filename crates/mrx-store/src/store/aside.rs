@@ -16,7 +16,7 @@ pub(crate) fn exists(disk: &dyn Disk, name: &str) -> io::Result<bool> {
 
 /// Renames `name`, which is the file or a copy of it, to `<file>.<why>-<time>`. Replaces
 /// nothing. Does nothing if there is no such file.
-pub(super) fn set_aside(
+pub(crate) fn set_aside(
     disk: &mut dyn Disk,
     name: &str,
     file: DataFile,
@@ -25,6 +25,12 @@ pub(super) fn set_aside(
     if !exists(disk, name)? {
         return Ok(());
     }
+    let free = free_name(disk, file, why)?;
+    disk.rename(name, &free)
+}
+
+/// `<file>.<why>-<time>`, which no file has.
+pub(crate) fn free_name(disk: &dyn Disk, file: DataFile, why: &str) -> io::Result<String> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     let first = format!("{}.{why}-{}", file.name(), time(now.unwrap_or_default()));
     let taken = disk.list()?;
@@ -34,7 +40,7 @@ pub(super) fn set_aside(
         free = format!("{first}-{number}");
         number += 1;
     }
-    disk.rename(name, &free)
+    Ok(free)
 }
 
 /// In UTC, such as "2026-12-25_20-21-02". Windows allows no colon in a name.

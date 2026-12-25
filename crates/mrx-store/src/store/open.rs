@@ -5,9 +5,9 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use mrx_core::{Document, Secrets};
-
-use super::load::{Loaded, SecretsFile, load, load_vault, read_secrets};
+use super::aside::exists;
+use super::load::{Loaded, load_vault};
+use super::read::{Read, read_files};
 use super::recovery::Seen;
 use super::used::{missing_secrets, used};
 use super::{
@@ -15,7 +15,7 @@ use super::{
     add_leftovers,
 };
 use crate::disk::{Disk, RealDisk, finish};
-use crate::files::{DataFile, connections_from_json, known_hosts_from_json, session_from_json};
+use crate::files::DataFile;
 use crate::lock::{FolderLock, LockError};
 use crate::protect::KeyProtector;
 
@@ -47,60 +47,51 @@ pub fn open_on(disk: Box<dyn Disk>, protector: Arc<dyn KeyProtector>) -> Result<
 
 /// Reads everything first. If something is wrong, the folder stays as it is.
 pub(super) fn open_folder(folder: Folder, warnings: Vec<Warning>) -> Result<Opened, OpenError> {
-    open_again(folder, warnings, false)
+    reopen(folder, warnings).map_err(|(_, error)| error)
 }
 
 /// The same for a folder that had a vault. It stays `Locked` whatever happened to the files:
 /// the open ones can be old, and nobody has given the password.
 pub(crate) fn open_locked(folder: Folder, warnings: Vec<Warning>) -> Result<Opened, OpenError> {
-    open_again(folder, warnings, true)
+    open_again(folder, warnings, true).map_err(|(_, error)| error)
+}
+
+/// Gives the folder back with an error, so that it stays locked for this program. Only
+/// after a person has decided that there is no vault any more.
+pub(crate) fn reopen(
+    folder: Folder,
+    warnings: Vec<Warning>,
+) -> Result<Opened, (Folder, OpenError)> {
+    open_again(folder, warnings, false)
+}
+
+enum Found {
+    Locked(Option<(Problem, [Seen; 3])>),
+    Problem(Problem),
+    Open(Box<Read>),
 }
 
 fn open_again(
     mut folder: Folder,
     mut warnings: Vec<Warning>,
     had_vault: bool,
-) -> Result<Opened, OpenError> {
-    let seen = Seen::all(folder.disk.as_ref(), DataFile::Vault);
-    match load_vault(folder.disk.as_ref())? {
-        Loaded::Absent if had_vault => {
-            let problem = Problem::Damaged {
-                file: DataFile::Vault,
-                previous_copy: false,
-            };
-            let locked = LockedStore::damaged(folder, warnings, problem, seen);
-            return Ok(Opened::Locked(Box::new(locked)));
-        }
-        Loaded::Absent => {}
-        Loaded::Good(..) => {
-            clean_up(&mut folder, DataFile::Vault, &mut warnings)?;
-            let locked = LockedStore::new(folder, warnings);
-            return Ok(Opened::Locked(Box::new(locked)));
-        }
-        Loaded::Bad(problem) => {
-            let locked = LockedStore::damaged(folder, warnings, problem, seen);
-            return Ok(Opened::Locked(Box::new(locked)));
-        }
-    }
-    let read = match read_files(&folder)? {
-        Ok(read) => read,
-        Err(problem) => return Recovery::ask(folder, problem, warnings),
+) -> Result<Opened, (Folder, OpenError)> {
+    let found = match look(&mut folder, &mut warnings, had_vault) {
+        Ok(found) => found,
+        Err(error) => return Err((folder, error)),
     };
-    for file in [
-        DataFile::Vault,
-        DataFile::Connections,
-        DataFile::Secrets,
-        DataFile::KnownHosts,
-        DataFile::Session,
-    ] {
-        clean_up(&mut folder, file, &mut warnings)?;
-    }
-
     let Read {
         written,
         files,
         secrets_key,
-    } = read;
+    } = match found {
+        Found::Locked(problem) => {
+            let locked = LockedStore::new(folder, warnings, problem);
+            return Ok(Opened::Locked(Box::new(locked)));
+        }
+        Found::Problem(problem) => return Recovery::ask(folder, problem, warnings),
+        Found::Open(read) => *read,
+    };
     if matches!(secrets_key, SecretsKey::Unreadable) {
         warnings.push(Warning::SecretsUnreadable);
     } else {
@@ -120,59 +111,47 @@ fn open_again(
     Ok(Opened::Ready(Box::new(store), document, warnings))
 }
 
-pub(super) struct Read {
-    written: Document,
-    files: BTreeMap<DataFile, Vec<u8>>,
-    secrets_key: SecretsKey,
-}
-
-/// A newer file comes before every problem: then nothing may be written at all.
-pub(super) fn read_files(folder: &Folder) -> Result<Result<Read, Problem>, OpenError> {
-    let disk = folder.disk.as_ref();
-    let tree = load(disk, DataFile::Connections, connections_from_json)?;
-    let secrets = |bytes: &[u8]| read_secrets(folder.protector.as_ref(), bytes);
-    let secrets = load(disk, DataFile::Secrets, secrets)?;
-    let known_hosts = load(disk, DataFile::KnownHosts, known_hosts_from_json)?;
-    let session = load(disk, DataFile::Session, session_from_json)?;
-
-    let collect = || {
-        let mut files = BTreeMap::new();
-        let mut written = Document {
-            tree: take(tree, DataFile::Connections, &mut files)?.unwrap_or_default(),
-            secrets: Secrets::default(),
-            known_hosts: take(known_hosts, DataFile::KnownHosts, &mut files)?.unwrap_or_default(),
-            session: take(session, DataFile::Session, &mut files)?.unwrap_or_default(),
-        };
-        let secrets_key = match take(secrets, DataFile::Secrets, &mut files)? {
-            None => SecretsKey::None,
-            Some(SecretsFile::Unreadable) => SecretsKey::Unreadable,
-            Some(SecretsFile::Open(slot, key, secrets)) => {
-                written.secrets = secrets;
-                SecretsKey::Open(slot, key)
-            }
-        };
-        Ok(Read {
-            written,
-            files,
-            secrets_key,
-        })
-    };
-    Ok(collect())
-}
-
-fn take<T>(
-    loaded: Loaded<T>,
-    file: DataFile,
-    files: &mut BTreeMap<DataFile, Vec<u8>>,
-) -> Result<Option<T>, Problem> {
-    match loaded {
-        Loaded::Absent => Ok(None),
-        Loaded::Bad(problem) => Err(problem),
-        Loaded::Good(value, bytes) => {
-            files.insert(file, bytes);
-            Ok(Some(value))
+fn look(
+    folder: &mut Folder,
+    warnings: &mut Vec<Warning>,
+    had_vault: bool,
+) -> Result<Found, OpenError> {
+    let vault = DataFile::Vault;
+    let seen = Seen::all(folder.disk.as_ref(), vault);
+    match load_vault(folder.disk.as_ref())? {
+        Loaded::Absent if had_vault => {
+            let problem = Problem::Damaged {
+                file: vault,
+                previous_copy: false,
+            };
+            return Ok(Found::Locked(Some((problem, seen))));
         }
+        Loaded::Absent => {}
+        Loaded::Good(..) => {
+            // Next to a vault a whole `.new` can have the list of the open files, see
+            // `master/turn_off.rs`. It stays until the password is right.
+            let there = exists(folder.disk.as_ref(), vault.name());
+            if !there.map_err(|error| OpenError::Io(vault, error))? {
+                clean_up(folder, vault, warnings)?;
+            }
+            return Ok(Found::Locked(None));
+        }
+        Loaded::Bad(problem) => return Ok(Found::Locked(Some((problem, seen)))),
     }
+    let read = match read_files(folder)? {
+        Ok(read) => read,
+        Err(problem) => return Ok(Found::Problem(problem)),
+    };
+    for file in [
+        vault,
+        DataFile::Connections,
+        DataFile::Secrets,
+        DataFile::KnownHosts,
+        DataFile::Session,
+    ] {
+        clean_up(folder, file, warnings)?;
+    }
+    Ok(Found::Open(Box::new(read)))
 }
 
 /// Ends or removes what an interrupted save has left.

@@ -2,13 +2,20 @@
 
 mod answers;
 mod changes;
+mod changing;
 #[path = "../common/mod.rs"]
 mod common;
 mod full_disk;
+mod losses;
+mod meddler;
+mod meddling;
 mod odd_disk;
 mod power_loss;
 mod question;
+mod resolving;
+mod starting_over;
 mod stops;
+mod turning_off;
 mod turning_on;
 mod vault;
 

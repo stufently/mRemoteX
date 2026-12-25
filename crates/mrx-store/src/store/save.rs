@@ -8,7 +8,7 @@ use zeroize::Zeroizing;
 
 use super::load::{Loaded, load_vault};
 use super::used::{only, saved_secrets};
-use super::{OpenError, Part, SecretsKey, Store, StoreError, Value, Warning};
+use super::{Folder, OpenError, Part, SecretsKey, Store, StoreError, Value, Warning};
 use crate::container::{Content, DataKey, KeySlot, SealError, seal};
 use crate::disk::{MAX_FILE, copy_name, replace};
 use crate::files::{
@@ -124,10 +124,7 @@ impl Store {
         let failed = |error| seal_failed(file, error);
         let json = secrets_to_json(&all).map_err(|error| StoreError::Io(file, error))?;
         if !matches!(self.secrets_key, SecretsKey::Open(..)) {
-            let key = DataKey::random().map_err(failed)?;
-            let blob = self.folder.protector.protect(key.expose());
-            let blob = blob.map_err(StoreError::Protect)?;
-            self.secrets_key = SecretsKey::Open(KeySlot::Dpapi { blob }, key);
+            self.secrets_key = new_key(&self.folder)?;
         }
         let SecretsKey::Open(slot, key) = &self.secrets_key else {
             return Err(StoreError::SecretsUnreadable);
@@ -183,8 +180,19 @@ pub(crate) fn seal_failed(file: DataFile, error: SealError) -> StoreError {
     }
 }
 
+/// Protected by the system, for a `secrets.mrx` that is not there yet.
+pub(crate) fn new_key(folder: &Folder) -> Result<SecretsKey, StoreError> {
+    let key = DataKey::random().map_err(|error| seal_failed(DataFile::Secrets, error))?;
+    let blob = folder.protector.protect(key.expose());
+    let blob = blob.map_err(StoreError::Protect)?;
+    Ok(SecretsKey::Open(KeySlot::Dpapi { blob }, key))
+}
+
 /// Checked before the first file is written, so that a part is written whole or not at all.
-fn ready(file: DataFile, json: io::Result<Zeroizing<Vec<u8>>>) -> Result<Vec<u8>, StoreError> {
+pub(crate) fn ready(
+    file: DataFile,
+    json: io::Result<Zeroizing<Vec<u8>>>,
+) -> Result<Vec<u8>, StoreError> {
     let json = json.map_err(|error| StoreError::Io(file, error))?;
     if json.len() > MAX_FILE {
         return Err(StoreError::TooLarge(file));

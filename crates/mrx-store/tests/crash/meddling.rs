@@ -1,0 +1,132 @@
+//! Another program changes the folder in the middle of a transition, or the disk returns an
+//! error although the work is done.
+
+use super::losses::{two_documents, vault_of, with_content};
+use super::meddler::{brings, lies, meddled};
+use super::*;
+use mrx_store::{DataFile, Keep, MasterError, Sums, UnlockFailure, vault_to_json};
+
+fn is_changed_outside(error: &MasterError, file: DataFile) -> bool {
+    matches!(error, MasterError::Store(StoreError::ChangedOutside(named)) if *named == file)
+}
+
+const TREE: &[u8] = br#"{"version": 1, "nodes": []}"#;
+
+#[test]
+fn another_vault_is_not_replaced_by_a_change() {
+    let (old, document) = two_documents();
+    let before = vault_of(&[&old, &document]);
+    let theirs = vault_with(&vault_to_json(&old, &Sums::new()).unwrap());
+    let bring = brings("vault.mrx", theirs.clone());
+    let (disk, opened) = meddled(&before, "write vault.mrx", bring);
+    let mut store = unlock(opened).unwrap().0;
+    let error = change(&mut store, &[]).unwrap_err();
+    assert!(is_changed_outside(&error, DataFile::Vault), "{error:?}");
+    let after = look(&disk).files();
+    assert!(after["vault.mrx"] == theirs);
+    assert!(after["vault.mrx.bak"] == before.files()["vault.mrx.bak"]);
+    assert_eq!(after.len(), 2);
+    store.keep_mine(DataFile::Vault).unwrap();
+    drop(store);
+    assert!(unlock(start(&disk)).unwrap().1 == document);
+}
+
+/// Then an error is not an error.
+#[test]
+fn an_error_after_the_work_is_done_is_success() {
+    let (old, document) = two_documents();
+    let before = vault_of(&[&old, &document]);
+    for after in ["rename vault.mrx", "rename vault.mrx.bak"] {
+        let (disk, opened) = meddled(&before, after, lies());
+        assert_eq!(change(&mut unlock(opened).unwrap().0, &[]).unwrap(), []);
+        let files = look(&disk).files();
+        assert!(files.values().all(|file| opens(file, NEW)), "{after}");
+        assert_eq!(files.len(), 2);
+    }
+    for after in ["rename vault.mrx", "erase vault.mrx.bak", "erase vault.mrx"] {
+        let (disk, opened) = meddled(&before, after, lies());
+        let mut store = unlock(opened).unwrap().0;
+        let off = store.remove_master_password(&MASTER.into());
+        assert_eq!(off.unwrap(), [], "{after}");
+        assert!(!store.has_master_password());
+        assert!(ready(start(&disk)).1 == document, "{after}");
+    }
+}
+
+/// Their tree appears while the key is made, and their vault while the files are written.
+#[test]
+fn turning_off_takes_nothing_from_others() {
+    let (old, document) = two_documents();
+    let before = vault_of(&[&old, &document]);
+    let bring = brings("connections.json", TREE.to_vec());
+    let (disk, opened) = meddled(&before, "write vault.mrx", bring);
+    let mut store = unlock(opened).unwrap().0;
+    let error = store.remove_master_password(&MASTER.into()).unwrap_err();
+    assert!(
+        is_changed_outside(&error, DataFile::Connections),
+        "{error:?}"
+    );
+    let after = look(&disk).files();
+    assert!(after["connections.json"] == TREE);
+    assert_eq!(after.len(), 3);
+    drop(store);
+    conflict(start(&disk));
+
+    let theirs = vault_with(&vault_to_json(&old, &Sums::new()).unwrap());
+    let bring = brings("vault.mrx", theirs.clone());
+    let (disk, opened) = meddled(&before, "write connections.json", bring);
+    let mut store = unlock(opened).unwrap().0;
+    let error = store.remove_master_password(&MASTER.into()).unwrap_err();
+    assert!(is_changed_outside(&error, DataFile::Vault), "{error:?}");
+    assert!(store.has_master_password());
+    assert!(look(&disk).files()["vault.mrx"] == theirs);
+    drop(store);
+    // Ours is only in the open files now, so they stay.
+    let waiting = conflict(start(&disk));
+    let opened = waiting
+        .resolve(&MASTER.into(), Keep::OpenFiles)
+        .ok()
+        .unwrap();
+    assert!(ready(opened).1 == document);
+}
+
+/// It changes after it was put away: the new version is not erased.
+#[test]
+fn an_answer_erases_only_what_it_has_kept() {
+    let (old, newer) = two_documents();
+    let mut files = saved(&[&newer]).files();
+    files.extend(vault_of(&[&old]).files());
+    let bring = brings("connections.json", TREE.to_vec());
+    let (disk, opened) = meddled(&FailingDisk::new(files), "write vault.mrx", bring);
+    let waiting = conflict(opened);
+    let opened = waiting.resolve(&MASTER.into(), Keep::Vault).ok().unwrap();
+    let (_, read, warnings) = ready(opened);
+    assert!(read == old);
+    assert!(warnings.contains(&Warning::OpenFileLeft("connections.json".to_owned())));
+    assert!(look(&disk).files()["connections.json"] == TREE);
+    let failure = locked(start(&disk)).unlock(&MASTER.into()).err().unwrap().1;
+    assert!(matches!(failure, UnlockFailure::Conflict { .. }));
+}
+
+#[test]
+fn a_file_that_comes_during_the_new_start_stops_it() {
+    let (old, newer) = two_documents();
+    let mut files = saved(&[&newer]).files();
+    files.extend(vault_of(&[&old]).files());
+    let vault = files["vault.mrx"].clone();
+    let bring = brings("connections.json.bak", TREE.to_vec());
+    let (disk, opened) = meddled(&FailingDisk::new(files), "erase session.json", bring);
+    let waiting = locked(opened);
+    let shown = waiting.open_files().unwrap();
+    let (waiting, error) = waiting.start_over(&shown).err().unwrap();
+    let theirs = "connections.json.bak".to_owned();
+    assert!(matches!(&error, MasterError::FilesLeft(left) if *left == [theirs.clone()]));
+    assert!(look(&disk).files()["vault.mrx"] == vault);
+    // The error has shown it.
+    assert!(ready(waiting.start_over(&[theirs]).ok().unwrap()).1 == Document::default());
+    assert!(
+        with_content(&look(&disk))
+            .iter()
+            .all(|name| name.starts_with("vault.mrx.locked-"))
+    );
+}

@@ -9,12 +9,14 @@ mod aside;
 mod load;
 mod open;
 mod outside;
+mod read;
 mod recovery;
 mod save;
 #[cfg(test)]
 mod tests;
 mod used;
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
@@ -24,16 +26,18 @@ use mrx_core::{Document, HostRecord, NodeId, SecretKind, Secrets, SessionState, 
 use crate::container::{DataKey, KeySlot};
 use crate::disk::{Disk, Leftovers};
 use crate::files::DataFile;
+use crate::leftovers::Contents;
 use crate::lock::FolderLock;
-use crate::master::Vault;
+use crate::master::{Asked, Vault};
 use crate::protect::{KeyProtector, ProtectError};
-pub(crate) use aside::exists;
+pub(crate) use aside::{exists, free_name, set_aside};
 pub(crate) use load::{Loaded, load_vault, read_vault, vault_has_copy};
-pub(crate) use open::{clean_up, open_locked};
+pub(crate) use open::{clean_up, open_locked, reopen};
 pub use open::{open, open_on};
+pub(crate) use read::{Read, read_files};
 pub use recovery::Recovery;
 pub(crate) use recovery::Seen;
-pub(crate) use save::seal_failed;
+pub(crate) use save::{new_key, ready, seal_failed};
 pub(crate) use used::{missing_secrets, used};
 
 pub enum Opened {
@@ -77,6 +81,8 @@ pub enum Warning {
     NotDeleted(String),
     /// There is a master password, but this file can still be read without it.
     OpenFileLeft(String),
+    /// The master password was changed, but the former one still opens this file.
+    OldPasswordLeft(String),
     /// The content is still somewhere else.
     LinkRemoved(String),
 }
@@ -130,6 +136,10 @@ pub struct LockedStore {
     pub(crate) warnings: Vec<Warning>,
     /// The damage, and what it was found in.
     pub(crate) problem: Option<(Problem, [Seen; 3])>,
+    /// What the last `Conflict` was about.
+    pub(crate) asked: Option<Asked>,
+    /// The open files that a person has seen, for `start_over`.
+    pub(crate) shown: RefCell<Contents>,
 }
 
 /// The folder, for this program only.
