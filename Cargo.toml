@@ -12,7 +12,12 @@ publish = false
 
 [workspace.dependencies]
 gpui-kit = "=1.1.0"
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
 alacritty_terminal = "=0.26.0"
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize"] }
+base64 = "=0.23.1"
+getrandom = "=0.4.4"
+mrx-core = { path = "crates/mrx-core" }
 mrx-ssh = { path = "crates/mrx-ssh" }
 mrx-term = { path = "crates/mrx-term" }
 # The version that GPUI already uses, so that the binary has one copy.
@@ -21,6 +26,7 @@ russh = "=0.67.1"
 secrecy = "=0.10.3"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
+sha2 = "=0.11.3"
 tempfile = "=3.27.0"
 thiserror = "=2.0.24"
 tokio = { version = "=1.55.0", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
@@ -29,6 +35,8 @@ unicode-width = "=0.2.3"
 uuid = { version = "=1.30.0", features = ["serde", "v4"] }
 windows-sys = { version = "=0.61.2", features = [
     "Wdk_System_SystemServices",
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
     "Win32_System_ProcessStatus",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
@@ -36,6 +44,14 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+zeroize = "=1.9.2"
+
+# The key of a master password takes minutes in the tests without this.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 # A color like "#000...0" in an OSC sequence overflows a shift in vte 0.15.
 # Release builds wrap; without this, server output could panic a debug build.

@@ -21,6 +21,7 @@ the connection manager.
 | Crate | Responsibility | Knows about the GUI |
 |---|---|---|
 | `crates/mrx-core` | tree of folders and servers, inherited settings, commands | no |
+| `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
 | `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
@@ -31,6 +32,11 @@ Where to look:
   `login.rs` decides when a saved password or key needs a question, `props.rs` resolves
   inherited settings, `tree.rs` keeps the nodes, `address.rs` reads names and addresses,
   `document.rs` has everything that is saved.
+- `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master
+  password) and `container/header.rs`; `files.rs` has the names, versions and JSON of the
+  data files; `disk.rs` has the rules of writing (`replace`, `finish`), `disk/real.rs` the
+  folder and `disk/failing.rs` a disk for tests that stops and loses renames. Never write
+  a data file in another way.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
   the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
   `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
@@ -55,8 +61,8 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 ## Checks
 
 - `scripts/test-linux.sh`: tests of the license check, formatting for the whole
-  workspace, clippy and tests for `mrx-core`, `mrx-term` and `mrx-ssh`. Needs only Docker.
-  Caches stay in `target/`.
+  workspace, clippy and tests for `mrx-core`, `mrx-store`, `mrx-term` and `mrx-ssh`. Needs only
+  Docker. Caches stay in `target/`.
 - The same script starts the sshd servers of `tests/fixture` for the tests in
   `crates/mrx-ssh/tests` marked `#[ignore = "needs tests/fixture"]`. Keys and
   passwords are made for each run, no port is published, everything is removed.

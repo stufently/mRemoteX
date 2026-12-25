@@ -1,0 +1,106 @@
+//! How files are written, so that a crash or a power loss leaves the old or the new one.
+//!
+//! What was synced is on the disk. A rename or a deletion that came after it can be lost,
+//! in any combination, until `sync_dir`, and on Windows even then.
+
+mod failing;
+mod real;
+
+use std::io;
+
+use crate::files::DataFile;
+pub use failing::FailingDisk;
+pub use real::RealDisk;
+
+/// Longer files are neither read nor written.
+pub const MAX_FILE: usize = 64 << 20;
+
+/// The folder with the data. Names are names in this folder, never paths.
+pub trait Disk: Send {
+    /// None: there is no such file, or it is empty. An erased file is empty if its
+    /// deletion was lost.
+    fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>>;
+
+    /// Writes `<name>.new` and waits until it is on the disk. Never writes through a link.
+    fn write_new(&mut self, name: &str, bytes: &[u8]) -> io::Result<()>;
+
+    /// Replaces a file that has the new name.
+    fn rename(&mut self, from: &str, to: &str) -> io::Result<()>;
+
+    /// Empties the file, waits until this is on the disk and deletes it. A file that is
+    /// not there is erased already.
+    fn erase(&mut self, name: &str) -> io::Result<Erased>;
+
+    /// Makes renames and deletions last. Windows has no way to promise this.
+    fn sync_dir(&mut self) -> io::Result<()>;
+
+    /// The files in the folder, sorted.
+    fn list(&self) -> io::Result<Vec<String>>;
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Erased {
+    Data,
+    /// It was a link: only the name is gone, the content is also somewhere else.
+    LinkOnly,
+}
+
+/// What `finish` could not clean up by itself.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Leftovers {
+    /// Links that were removed. Their content is still somewhere else.
+    pub links: Vec<String>,
+    pub not_erased: Vec<String>,
+}
+
+pub fn new_name(name: &str) -> String {
+    format!("{name}.new")
+}
+
+/// The previous copy of a file.
+pub fn copy_name(name: &str) -> String {
+    format!("{name}.bak")
+}
+
+/// Replaces the file and keeps the previous one as `<name>.bak`. After an error the
+/// file is the old one; a `.new` can be left for `finish`.
+pub fn replace(disk: &mut dyn Disk, file: DataFile, bytes: &[u8]) -> io::Result<()> {
+    if bytes.len() > MAX_FILE {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    let name = file.name();
+    disk.write_new(name, bytes)?;
+    if let Some(current) = disk.read(name)? {
+        let copy = copy_name(name);
+        disk.write_new(&copy, &current)?;
+        disk.rename(&new_name(&copy), &copy)?;
+    }
+    disk.rename(&new_name(name), name)?;
+    disk.sync_dir()
+}
+
+/// Ends a `replace` that was interrupted. If there is no file but a whole `.new`, that
+/// is the file. Otherwise the `.new` is erased. The caller decides for which files: next
+/// to a `vault.mrx` the open files must not be touched before the password is right.
+pub fn finish(disk: &mut dyn Disk, file: DataFile) -> io::Result<Leftovers> {
+    let name = file.name();
+    let new = new_name(name);
+    let missing = disk.read(name)?.is_none();
+    let mut unfinished = vec![new_name(&copy_name(name))];
+    if missing && disk.read(&new)?.is_some_and(|new| file.is_whole(&new)) {
+        disk.rename(&new, name)?;
+        disk.sync_dir()?;
+    } else {
+        unfinished.push(new);
+    }
+
+    let mut left = Leftovers::default();
+    for name in unfinished {
+        match disk.erase(&name) {
+            Ok(Erased::Data) => {}
+            Ok(Erased::LinkOnly) => left.links.push(name),
+            Err(_) => left.not_erased.push(name),
+        }
+    }
+    Ok(left)
+}

@@ -414,6 +414,7 @@ dependencies = [
  "blake2",
  "cpufeatures",
  "password-hash",
+ "zeroize",
 ]
 
 [[package]]
@@ -4873,6 +4874,25 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "mrx-store"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "argon2",
+ "base64 0.23.1",
+ "getrandom 0.4.4",
+ "mrx-core",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.24",
+ "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]

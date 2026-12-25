@@ -57,6 +57,10 @@
 - 2026-12-25: The tree of connections in the new crate `mrx-core`, not in the window yet:
   folders and servers, settings inherited from folders, commands to change them. A saved
   password or a key is not used for another address, port or user without a question.
+- 2026-12-25: The files of the connection manager in the new crate `mrx-store`, not in the
+  window yet: an encrypted file (AES-256-GCM, a master password through Argon2id), JSON for
+  the tree, tabs, server keys and passwords, and writing that leaves the old or the new
+  file after a crash. What is erased is emptied first, and links are never followed.
 
 ### Fixed
 

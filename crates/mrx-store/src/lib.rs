@@ -1,0 +1,23 @@
+//! What the program keeps on the disk: the encrypted file, the JSON files and the way
+//! they are written. This crate knows nothing about the network and the GUI.
+//!
+//! Keys and saved passwords have no `Debug`. An error names a place in a file, never
+//! what is there.
+
+mod container;
+mod disk;
+mod error;
+mod files;
+
+pub use container::{
+    Content, DataKey, Kdf, KeySlot, SealError, Sealed, UnlockError, read_header, seal,
+    unwrap_with_password, wrap_with_password,
+};
+pub use disk::{
+    Disk, Erased, FailingDisk, Leftovers, MAX_FILE, RealDisk, copy_name, finish, new_name, replace,
+};
+pub use error::{FileError, Place};
+pub use files::{
+    DataFile, connections_from_json, connections_to_json, known_hosts_from_json,
+    known_hosts_to_json, secrets_from_json, secrets_to_json, session_from_json, session_to_json,
+};

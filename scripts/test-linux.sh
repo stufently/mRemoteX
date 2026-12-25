@@ -49,8 +49,8 @@ mkdir -p target
 in_rust --name "mrx-test-linux-$$" -- bash -euc '
     python3 -I -B scripts/test_source_notices.py
     cargo fmt --all --check
-    cargo clippy -p mrx-core -p mrx-term -p mrx-ssh --all-targets --locked -- -D warnings
-    cargo test -p mrx-core -p mrx-term -p mrx-ssh --locked --no-run
+    cargo clippy -p mrx-core -p mrx-store -p mrx-term -p mrx-ssh --all-targets --locked -- -D warnings
+    cargo test -p mrx-core -p mrx-store -p mrx-term -p mrx-ssh --locked --no-run
 '
 
 # Docker gets the secrets by name: values on a command line are visible to all.
@@ -86,4 +86,4 @@ in_rust \
     --env "MRX_FIXTURE_KEYS=/work/target/fixture/$run" \
     --env MRX_FIXTURE_PASSWORD \
     --env MRX_FIXTURE_PASSPHRASE \
-    -- cargo test -p mrx-core -p mrx-term -p mrx-ssh --locked --offline -- --include-ignored
+    -- cargo test -p mrx-core -p mrx-store -p mrx-term -p mrx-ssh --locked --offline -- --include-ignored
