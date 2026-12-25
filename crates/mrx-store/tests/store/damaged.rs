@@ -68,7 +68,8 @@ fn damaged_newer_and_missing_files_are_never_overwritten() {
                 Some(None) => fs::remove_file(&copy_path).unwrap(),
                 None => {}
             }
-            for unfinished in ["connections.json.new", "session.json.bak.new"] {
+            let own = format!("{}.new", file.name());
+            for unfinished in [&own, "connections.json.new", "session.json.bak.new"] {
                 fs::write(dir.path().join(unfinished), "{").unwrap();
             }
             let before = files(dir.path());

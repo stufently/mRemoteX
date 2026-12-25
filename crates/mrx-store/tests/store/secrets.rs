@@ -95,6 +95,16 @@ fn saved_mark_without_a_secret_asks() {
     assert_eq!(password(&read, id), Some("two"));
 }
 
+/// The system is asked to protect a key once, and not at every save.
+#[test]
+fn the_key_stays_the_same() {
+    let slot = |file: &[u8]| mrx_store::read_header(file).unwrap().slot().clone();
+    let (dir, _) = folder();
+    let files = files(dir.path());
+    assert!(slot(&files["secrets.mrx"]) == slot(&files["secrets.mrx.bak"]));
+    assert!(files["secrets.mrx"] != files["secrets.mrx.bak"]);
+}
+
 /// Unused passwords go with the next save, and the previous copy of the tree has its own.
 #[test]
 fn removed_passwords_leave_the_file() {

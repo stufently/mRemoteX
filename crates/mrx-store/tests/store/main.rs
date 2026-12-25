@@ -99,6 +99,24 @@ fn leftovers_are_removed_at_the_start() {
     assert_eq!(fs::read(outside.path()).unwrap(), b"theirs");
 }
 
+/// Its content belongs to somebody else.
+#[test]
+fn an_unfinished_link_is_never_the_file() {
+    let (theirs, _) = folder();
+    let dir = tempfile::tempdir().unwrap();
+    let (from, to) = (theirs.path(), dir.path());
+    fs::hard_link(
+        from.join("connections.json"),
+        to.join("connections.json.new"),
+    )
+    .unwrap();
+    let (_, read, warnings) = open(to);
+    assert!(read == Document::default());
+    let link = "connections.json.new".to_owned();
+    assert_eq!(warnings, [Warning::LinkRemoved(link)]);
+    assert!(files(to).is_empty());
+}
+
 /// Somebody keeps the file elsewhere: it is not written there, and this is said.
 #[test]
 fn a_save_names_the_link_it_replaces() {
@@ -106,13 +124,16 @@ fn a_save_names_the_link_it_replaces() {
     let elsewhere = dir.path().join("elsewhere");
     let name = dir.path().join("connections.json");
     fs::hard_link(&name, &elsewhere).unwrap();
+    let copy = dir.path().join("connections.json.bak");
+    fs::hard_link(&copy, dir.path().join("another")).unwrap();
     let before = fs::read(&elsewhere).unwrap();
     let (mut store, mut changed, _) = open(dir.path());
     server(&mut changed, "b.example");
     let warnings = store.save(connections(&changed)).unwrap();
     assert_eq!(
         warnings,
-        [Warning::LinkRemoved("connections.json".to_owned())]
+        ["connections.json", "connections.json.bak"]
+            .map(|name| Warning::LinkRemoved(name.to_owned()))
     );
     assert_eq!(fs::read(&elsewhere).unwrap(), before);
     assert_eq!(store.save(connections(&document)).unwrap(), []);

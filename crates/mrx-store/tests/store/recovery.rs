@@ -134,3 +134,16 @@ fn without_a_copy_there_is_nothing_to_use() {
     );
     assert_eq!(files(dir.path()), before);
 }
+
+/// "Start without it" means without the save that was interrupted, too.
+#[test]
+fn an_unfinished_save_does_not_come_back() {
+    let (dir, _) = folder();
+    let path = |name: &str| dir.path().join(name);
+    fs::copy(path("connections.json"), path("connections.json.new")).unwrap();
+    fs::write(path("connections.json"), "{").unwrap();
+    let recovery = recovery(mrx_store::open(dir.path(), home()).unwrap());
+    let (_, document, _) = ready(recovery.set_aside().unwrap());
+    assert!(document.tree.children(None).is_empty());
+    assert!(!path("connections.json.new").exists());
+}

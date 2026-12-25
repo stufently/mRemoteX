@@ -18,8 +18,9 @@ fn assert_changed(result: Result<impl Sized, StoreError>, file: DataFile) {
 
 #[test]
 fn outside_change_stops_the_save() {
+    let too_long = vec![b' '; mrx_store::MAX_FILE + 1];
     // Changed, emptied, deleted.
-    for foreign in [Some(foreign_tree()), Some(Vec::new()), None] {
+    for foreign in [Some(foreign_tree()), Some(too_long), Some(Vec::new()), None] {
         let (dir, old) = folder();
         let (mut store, mut document, _) = open(dir.path());
         let id = old.tree.children(None)[0];
@@ -33,7 +34,7 @@ fn outside_change_stops_the_save() {
         let before = files(dir.path());
         for _ in 0..2 {
             assert_changed(store.save(connections(&document)), DataFile::Connections);
-            assert_eq!(files(dir.path()), before);
+            assert!(files(dir.path()) == before);
         }
 
         store.keep_mine(DataFile::Connections).unwrap();
@@ -47,12 +48,12 @@ fn outside_change_stops_the_save() {
             after["connections.json.bak"],
             before["connections.json.bak"]
         );
-        assert_eq!(named(&after, "connections.json.outside-"), foreign);
+        assert!(named(&after, "connections.json.outside-") == foreign);
 
         store.save(connections(&document)).unwrap();
         let after = files(dir.path());
         assert_eq!(after["connections.json.bak"], mine);
-        assert_eq!(named(&after, "connections.json.outside-"), foreign);
+        assert!(named(&after, "connections.json.outside-") == foreign);
         drop(store);
         assert!(open(dir.path()).1 == document);
     }
@@ -141,6 +142,21 @@ fn revoked_host_key_does_not_come_back() {
     assert_eq!(files(dir.path()), before);
     drop(store);
     assert_eq!(open(dir.path()).1.known_hosts, []);
+}
+
+#[test]
+fn changed_tabs_are_not_overwritten() {
+    let (dir, document) = folder();
+    let (mut store, ..) = open(dir.path());
+    let foreign = br#"{"version": 1, "tabs": [], "active": null, "expanded": []}"#;
+    fs::write(dir.path().join("session.json"), foreign).unwrap();
+    let part = || Part::Session(document.session.clone());
+    assert_changed(store.save(part()), DataFile::Session);
+    assert_eq!(files(dir.path())["session.json"], foreign);
+    store.keep_mine(DataFile::Session).unwrap();
+    store.save(part()).unwrap();
+    let kept = named(&files(dir.path()), "session.json.outside-");
+    assert_eq!(kept, [foreign.to_vec()]);
 }
 
 /// It would hide everything that is saved from now on.

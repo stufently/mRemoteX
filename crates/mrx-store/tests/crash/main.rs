@@ -1,5 +1,6 @@
 //! A stop, a power loss and a full disk at every step of the store.
 
+mod answers;
 mod changes;
 #[path = "../common/mod.rs"]
 mod common;
@@ -59,6 +60,19 @@ fn operations<T>(
 
 fn store(disk: &Shared) -> Box<Store> {
     ready(start(disk)).0
+}
+
+/// Another program replaces the tree.
+fn write_outside(disk: &Shared, content: &[u8]) {
+    let mut disk = disk.lock().unwrap();
+    disk.write_new("connections.json", content).unwrap();
+    disk.rename("connections.json.new", "connections.json")
+        .unwrap();
+    disk.sync_dir().unwrap();
+}
+
+fn has(disk: &FailingDisk, content: &[u8]) -> bool {
+    disk.files().values().any(|file| file == content)
 }
 
 /// Nothing, each operation, each pair and all.

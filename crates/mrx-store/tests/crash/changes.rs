@@ -1,7 +1,7 @@
 //! What moves files of somebody else must never lose them.
 
 use super::*;
-use mrx_store::{DataFile, connections_to_json};
+use mrx_store::{DataFile, Problem, connections_to_json};
 
 /// Runs `act` with every stop and every loss, and gives the disk after it to `check`.
 fn everywhere<T>(
@@ -29,10 +29,6 @@ fn everywhere<T>(
     }
 }
 
-fn has(disk: &FailingDisk, content: &[u8]) -> bool {
-    disk.files().values().any(|file| file == content)
-}
-
 #[test]
 fn a_foreign_version_is_never_lost() {
     let steps = steps();
@@ -43,12 +39,7 @@ fn a_foreign_version_is_never_lost() {
     // The file changes after the program has read it.
     let open = |disk: &Shared| {
         let store = store(disk);
-        let mut disk = disk.lock().unwrap();
-        disk.write_new("connections.json", &foreign).unwrap();
-        disk.rename("connections.json.new", "connections.json")
-            .unwrap();
-        disk.sync_dir().unwrap();
-        drop(disk);
+        write_outside(disk, &foreign);
         store
     };
     let act = |mut store: Box<Store>| {
@@ -90,7 +81,11 @@ fn a_damaged_file_is_never_lost() {
                     assert_eq!(steps.which(&read, context).0, 0);
                 }
                 Opened::Ready(_, read, _) => assert!(read.tree.children(None).is_empty()),
-                Opened::Problem(_) => {}
+                Opened::Problem(recovery) => {
+                    // With a copy to use, the file only moves when the copy is ready.
+                    let missing = matches!(recovery.problem(), Problem::Missing { .. });
+                    assert!(!(use_copy && missing), "{context}");
+                }
                 Opened::Locked(_) => panic!("{context}"),
             }
         });
@@ -118,58 +113,4 @@ fn unreadable_passwords_are_never_lost() {
         // The new passwords, none, or the old ones that are unreadable here.
         steps.which(&ready(opened).1, context);
     });
-}
-
-/// An error in the middle of "keep mine": asking again finishes it.
-#[test]
-fn keep_mine_works_after_an_error() {
-    let steps = steps();
-    let before = saved(&[&steps.documents[0]]);
-    let foreign = br#"{"version": 1, "nodes": []}"#;
-    let changed = |disk: &Shared| {
-        let store = store(disk);
-        let mut disk = disk.lock().unwrap();
-        disk.write_new("connections.json", foreign).unwrap();
-        disk.rename("connections.json.new", "connections.json")
-            .unwrap();
-        drop(disk);
-        store
-    };
-    let (first, end) = operations(&before, changed, |mut store| {
-        store.keep_mine(DataFile::Connections).unwrap();
-    });
-    for failed in first..end {
-        let disk = share(before.clone().fail([failed]));
-        let mut store = changed(&disk);
-        assert!(store.keep_mine(DataFile::Connections).is_err());
-        store.keep_mine(DataFile::Connections).unwrap();
-        store.save(connections(&steps.documents[1])).unwrap();
-        let disk = look(&disk);
-        assert!(has(&disk, foreign), "failed {failed}");
-        assert!(restart(disk).1 == steps.documents[1], "failed {failed}");
-    }
-}
-
-/// The same for the passwords of another account.
-#[test]
-fn new_secrets_work_after_an_error() {
-    let steps = steps();
-    let before = saved(&[&steps.documents[0], &steps.documents[1]]);
-    let open = |disk: &Shared| {
-        let own: Box<dyn Disk> = Box::new(disk.clone());
-        ready(open_on(own, Arc::new(FakeProtector("work"))).unwrap()).0
-    };
-    let (first, end) = operations(&before, open, |mut store| {
-        store.start_new_secrets().unwrap();
-    });
-    for failed in first..end {
-        let disk = share(before.clone().fail([failed]));
-        let mut store = open(&disk);
-        if store.start_new_secrets().is_err() {
-            store.start_new_secrets().unwrap();
-        }
-        store.save(connections(&steps.documents[2])).unwrap();
-        let kept = named(&look(&disk).files(), "secrets.mrx.unreadable-");
-        assert_eq!(kept.len(), 2, "failed {failed}");
-    }
 }
