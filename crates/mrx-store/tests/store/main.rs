@@ -7,6 +7,7 @@ mod damaged;
 mod limits;
 mod lock;
 mod outside;
+mod question;
 mod recovery;
 mod secrets;
 #[cfg(windows)]

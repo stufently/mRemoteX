@@ -59,10 +59,7 @@ pub(super) fn open_folder(
     }
     let read = match read_files(&folder)? {
         Ok(read) => read,
-        Err(problem) => {
-            let recovery = Recovery::new(folder, problem, warnings);
-            return Ok(Opened::Problem(Box::new(recovery)));
-        }
+        Err(problem) => return Recovery::ask(folder, problem, warnings),
     };
     for file in [
         DataFile::Vault,
@@ -103,14 +100,14 @@ pub(super) fn open_folder(
     Ok(Opened::Ready(Box::new(store), document, warnings))
 }
 
-struct Read {
+pub(super) struct Read {
     written: Document,
     files: BTreeMap<DataFile, Vec<u8>>,
     secrets_key: SecretsKey,
 }
 
 /// A newer file comes before every problem: then nothing may be written at all.
-fn read_files(folder: &Folder) -> Result<Result<Read, Problem>, OpenError> {
+pub(super) fn read_files(folder: &Folder) -> Result<Result<Read, Problem>, OpenError> {
     let disk = folder.disk.as_ref();
     let tree = load(disk, DataFile::Connections, connections_from_json)?;
     let secrets = |bytes: &[u8]| read_secrets(folder.protector.as_ref(), bytes);

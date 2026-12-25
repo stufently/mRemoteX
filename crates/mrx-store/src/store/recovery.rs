@@ -2,28 +2,66 @@
 
 use std::io;
 
+use sha2::{Digest, Sha256};
+
 use super::aside::set_aside;
-use super::open::{clean_up, open_folder};
-use super::{Folder, OpenError, Opened, Problem, Warning};
-use crate::disk::{copy_name, new_name};
+use super::open::{open_folder, read_files};
+use super::{Folder, OpenError, Opened, Problem, Warning, add_leftovers};
+use crate::disk::{Disk, copy_name, finish, new_name};
 use crate::files::DataFile;
 
 /// Keeps the folder locked until there is an answer. The damaged file stays as
 /// `<name>.damaged-<time>`.
+///
+/// Meanwhile a synchronization can change the file. Then an answer changes nothing and opens
+/// the folder again: the result is `Ready`, or a new problem to ask about.
 pub struct Recovery {
     folder: Folder,
     problem: Problem,
+    /// What the problem was found in.
+    seen: [Seen; 3],
     warnings: Vec<Warning>,
+}
+
+/// Enough to notice that a file has changed.
+#[derive(PartialEq, Eq)]
+enum Seen {
+    Nothing,
+    Sum([u8; 32]),
+    /// Too long, or not readable now.
+    Error(io::ErrorKind),
+}
+
+impl Seen {
+    /// The file, its previous copy and its `.new`.
+    fn all(disk: &dyn Disk, file: DataFile) -> [Self; 3] {
+        let name = file.name();
+        [name.to_owned(), copy_name(name), new_name(name)].map(|name| match disk.read(&name) {
+            Ok(None) => Self::Nothing,
+            Ok(Some(bytes)) => Self::Sum(Sha256::digest(&bytes).into()),
+            Err(error) => Self::Error(error.kind()),
+        })
+    }
 }
 
 #[expect(clippy::boxed_local, reason = "`Opened` has it in a box")]
 impl Recovery {
-    pub(super) fn new(folder: Folder, problem: Problem, warnings: Vec<Warning>) -> Self {
-        Self {
+    pub(super) fn ask(
+        folder: Folder,
+        problem: Problem,
+        warnings: Vec<Warning>,
+    ) -> Result<Opened, OpenError> {
+        let seen = Seen::all(folder.disk.as_ref(), file_of(problem));
+        // Once more, after the sums: a change since the first look would pass unnoticed.
+        if read_files(&folder)?.err() != Some(problem) {
+            return open_folder(folder, warnings);
+        }
+        Ok(Opened::Problem(Box::new(Self {
             folder,
             problem,
+            seen,
             warnings,
-        }
+        })))
     }
 
     pub fn problem(&self) -> &Problem {
@@ -63,11 +101,27 @@ impl Recovery {
         let Self {
             mut folder,
             problem,
+            seen,
             mut warnings,
         } = self;
-        let (Problem::Damaged { file, .. } | Problem::Missing { file }) = problem;
-        clean_up(&mut folder, file, &mut warnings)?;
-        change(&mut folder, file).map_err(|error| OpenError::Io(file, error))?;
+        let file = file_of(problem);
+        if Seen::all(folder.disk.as_ref(), file) != seen {
+            return open_folder(folder, warnings);
+        }
+        let failed = |error| OpenError::Io(file, error);
+        let left = finish(folder.disk.as_mut(), file).map_err(failed)?;
+        // It would take the place of the file as soon as that has moved.
+        if left.not_erased.contains(&new_name(file.name())) {
+            let text = "the file of an interrupted save cannot be deleted";
+            return Err(failed(io::Error::other(text)));
+        }
+        add_leftovers(&mut warnings, left);
+        change(&mut folder, file).map_err(failed)?;
         open_folder(folder, warnings)
     }
+}
+
+fn file_of(problem: Problem) -> DataFile {
+    let (Problem::Damaged { file, .. } | Problem::Missing { file }) = problem;
+    file
 }

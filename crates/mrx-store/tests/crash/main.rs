@@ -6,6 +6,7 @@ mod changes;
 mod common;
 mod full_disk;
 mod power_loss;
+mod question;
 mod stops;
 
 use std::sync::{Arc, Mutex};

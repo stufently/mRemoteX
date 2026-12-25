@@ -94,9 +94,12 @@ pub fn replace(disk: &mut dyn Disk, file: DataFile, bytes: &[u8]) -> io::Result<
 pub fn finish(disk: &mut dyn Disk, file: DataFile) -> io::Result<Leftovers> {
     let name = file.name();
     let new = new_name(name);
-    let missing = disk.read(name)?.is_none();
+    let missing = read_or_empty(disk, name)?.is_none();
     let mut unfinished = vec![new_name(&copy_name(name))];
-    if missing && !disk.is_link(&new)? && disk.read(&new)?.is_some_and(|new| file.is_whole(&new)) {
+    if missing
+        && !disk.is_link(&new)?
+        && read_or_empty(disk, &new)?.is_some_and(|new| file.is_whole(&new))
+    {
         disk.rename(&new, name)?;
         disk.sync_dir()?;
     } else {
@@ -112,4 +115,12 @@ pub fn finish(disk: &mut dyn Disk, file: DataFile) -> io::Result<Leftovers> {
         }
     }
     Ok(left)
+}
+
+/// A file that is too long is there, but it is not whole: this program did not write it.
+fn read_or_empty(disk: &dyn Disk, name: &str) -> io::Result<Option<Vec<u8>>> {
+    match disk.read(name) {
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Ok(Some(Vec::new())),
+        found => found,
+    }
 }
