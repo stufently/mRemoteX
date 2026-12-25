@@ -128,6 +128,18 @@ fn enter_without_a_scan_code_has_no_letter() {
     assert!(window.seen().is_empty());
 }
 
+/// Only `VK_PACKET` has its letter there. This key was down before, which is one bit.
+#[test]
+fn a_usual_key_has_no_letter_in_the_place_of_the_scan_code() {
+    let window = RecordingWindow::new();
+    let _order = install().unwrap();
+    window.post(WM_KEYDOWN, VK_A.into(), AGAIN);
+    window.peek_only(WM_KEYDOWN);
+    window.post_unit(0x4000);
+    window.take_enter();
+    assert!(window.seen().is_empty());
+}
+
 /// Wine puts the letter where the scan code of other keys is.
 #[test]
 fn a_letter_in_the_place_of_the_scan_code_is_not_one() {

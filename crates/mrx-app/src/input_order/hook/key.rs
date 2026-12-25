@@ -20,8 +20,8 @@ pub(super) enum Letters {
     /// They have the scan code of the key.
     ScanCode(u16),
     /// The key came from a program that gave no scan code. Such a key types one letter,
-    /// and `TranslateMessage` copies this value to it.
-    One(LPARAM),
+    /// and `TranslateMessage` copies `lparam` to it.
+    One { lparam: LPARAM, is_packet: bool },
 }
 
 impl Key {
@@ -30,7 +30,10 @@ impl Key {
         let key = message.wParam as u16;
         let letters = match scan_code(message) {
             Some(scan_code) if key != VK_PACKET => Letters::ScanCode(scan_code),
-            _ if key == VK_PACKET || types_letter(key) => Letters::One(message.lParam),
+            _ if key == VK_PACKET || types_letter(key) => Letters::One {
+                lparam: message.lParam,
+                is_packet: key == VK_PACKET,
+            },
             _ => return None,
         };
         Some(Self {
@@ -44,14 +47,16 @@ impl Key {
             && letter.hwnd == self.window
             && match self.letters {
                 Letters::ScanCode(code) => scan_code(letter) == Some(code),
-                Letters::One(lparam) => letter.lParam == lparam || is_from_wine(letter, lparam),
+                Letters::One { lparam, is_packet } => {
+                    letter.lParam == lparam || is_packet && is_from_wine(letter, lparam)
+                }
             }
     }
 
     pub(super) fn scan_code(&self) -> Option<u16> {
         match self.letters {
             Letters::ScanCode(code) => Some(code),
-            Letters::One(_) => None,
+            Letters::One { .. } => None,
         }
     }
 }

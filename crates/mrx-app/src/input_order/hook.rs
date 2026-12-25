@@ -90,7 +90,7 @@ fn before_message(message: MSG) {
 /// The next letter without a scan code is not from the same key.
 fn took_letter(letter: &MSG) {
     if let Some(key) = LAST_KEY.get()
-        && matches!(key.letters, Letters::One(_))
+        && matches!(key.letters, Letters::One { .. })
         && key.has_typed(letter)
     {
         LAST_KEY.set(None);
@@ -114,7 +114,7 @@ fn send_letters(key: Key) {
         took_letter(&letter);
         // SAFETY: the message came from the queue of this thread.
         unsafe { DispatchMessageW(&raw const letter) };
-        if matches!(key.letters, Letters::One(_)) {
+        if matches!(key.letters, Letters::One { .. }) {
             return;
         }
     }
