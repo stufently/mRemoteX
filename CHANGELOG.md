@@ -44,8 +44,8 @@
 - 2026-12-24: CI prints the DLL imports of the exe and refuses any that Windows 10
   does not have. cargo-deny also checks sources and security advisories.
 - 2026-12-25: The ZIP has `THIRD-PARTY-LICENSES.html`: the licenses and notices of all
-  crates in the exe, of the icons and of the Rust standard library. CI fails if a
-  license is not allowed or has no text.
+  crates in the exe, of the icons and of the Rust standard library, and links to the
+  terms of the Microsoft C runtime. CI fails if a license is not allowed or has no text.
 - 2026-12-25: Test builds on the GitHub Releases page, no account needed. Pushing a tag
   like `v0.1.0-test.1` publishes the ZIP of that CI run as a pre-release.
 

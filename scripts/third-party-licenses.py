@@ -28,6 +28,40 @@ ADDED = ROOT / "licenses"
 # The canonical text of any other license has a blank instead of the copyright line.
 COMPLETE_WITHOUT_CRATE_TEXT = {"Apache-2.0"}
 
+# What a text in licenses/ must say to count as this license. Other licenses were
+# not needed there yet: add their sentences together with the first such text.
+LICENSE_SENTENCES = {
+    "MIT": (
+        "Permission is hereby granted, free of charge, to any person obtaining a copy of this software",
+        "The above copyright notice and this permission notice shall be included in all copies "
+        "or substantial portions of the Software.",
+        'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND',
+    ),
+}
+
+# The icons inside the exe are not a crate of their own. This crate brings them with
+# their licenses: ISC for Lucide and MIT for the part of it that comes from Feather.
+ICONS_CRATE = "gpui-kit-assets"
+ICONS_SENTENCES = (
+    "Lucide Icons and Contributors",
+    "Permission to use, copy, modify, and/or distribute this software for any purpose",
+    'THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES',
+    "derived from the Feather project",
+    "Cole Bemis",
+    *LICENSE_SENTENCES["MIT"],
+)
+
+# With +crt-static the C runtime of Microsoft is a part of the exe.
+RUNTIME_FILE = "microsoft-c-runtime.html"
+RUNTIME_SENTENCES = (
+    "Owner: Microsoft Corporation.",
+    "libcmt.lib",
+    "libvcruntime.lib",
+    "libucrt.lib",
+    'href="https://aka.ms/VisualStudioLicenses"',
+    'href="https://learn.microsoft.com/en-us/legal/windows-sdk/license"',
+)
+
 NOTICE_NAME = re.compile(
     r"licen[sc]e|copying|copyright|notice|authors|credits|patents|third.?party|^ofl", re.I
 )
@@ -57,6 +91,33 @@ def output_of(*command):
 
 def normalized(text):
     return " ".join(text.split())
+
+
+def require(sentences, text, what):
+    missing = [sentence for sentence in sentences if sentence not in normalized(text)]
+    if missing:
+        fail(f"{what} does not say {missing}")
+
+
+def microsoft_runtime(added):
+    """The section about the C runtime of Microsoft, if the exe has it inside."""
+    config = tomllib.loads((ROOT / ".cargo/config.toml").read_text("utf-8"))
+    flags = config.get("target", {}).get(TARGET, {}).get("rustflags", [])
+    if "+crt-static" not in str(flags):
+        return ""
+    path = added.pop(RUNTIME_FILE, None)
+    if not path:
+        fail(f"the exe has the C runtime of Microsoft inside, but there is no licenses/{RUNTIME_FILE}")
+    text = path.read_text("utf-8")
+    require(RUNTIME_SENTENCES, text, f"licenses/{RUNTIME_FILE}")
+    return text
+
+
+def check_icons(crates, texts):
+    if not any(name == ICONS_CRATE for name, _ in crates):
+        fail(f"{ICONS_CRATE} is gone: where do the icons come from now?")
+    if not any(all(part in text for part in ICONS_SENTENCES) for text in texts):
+        fail(f"no license text of the Lucide and Feather icons in {ICONS_CRATE}")
 
 
 def check_accepted():
@@ -107,7 +168,7 @@ def standard_library():
 
 
 def collect(data):
-    """Returns the crates, the license texts and the further notices."""
+    """Returns the crates, the license texts, the further notices and the Microsoft section."""
     crates = {}
     for entry in data["crates"]:
         package = entry["package"]
@@ -138,6 +199,16 @@ def collect(data):
             fail(f"no license was found for {crate}")
         license_text = added.pop(f"{crate[0]}-{crate[1]}.txt", None)
         notice = added.pop(f"{crate[0]}-{crate[1]}.NOTICE.txt", None)
+        if license_text:
+            if not info["incomplete"]:
+                fail(f"licenses/{license_text.name} is not needed")
+            for license in info["incomplete"]:
+                if license not in LICENSE_SENTENCES:
+                    fail(f"LICENSE_SENTENCES has nothing about {license}, needed for {crate}")
+                text = license_text.read_text("utf-8")
+                require(LICENSE_SENTENCES[license], text, f"licenses/{license_text.name}")
+        if notice:
+            require(("Copyright",), notice.read_text("utf-8"), f"licenses/{notice.name}")
         for extra in filter(None, (license_text, notice)):
             text = extra.read_text("utf-8")
             notices.setdefault(normalized(text), (text, []))[1].append((crate, "added by mRemoteX"))
@@ -146,9 +217,11 @@ def collect(data):
         for name, text in notices_in(info["root"]):
             if not ALTERNATIVE_NAME.match(name) and normalized(text) not in texts:
                 notices.setdefault(normalized(text), (text, []))[1].append((crate, name))
+    runtime = microsoft_runtime(added)
+    check_icons(crates, [*texts, *notices])
     if added:
         fail(f"no crate for {sorted(added)} in licenses/: was it updated?")
-    return crates, list(texts.values()), list(notices.values())
+    return crates, list(texts.values()), list(notices.values()), runtime
 
 
 def link(crate):
@@ -156,7 +229,7 @@ def link(crate):
     return f'<a href="https://crates.io/crates/{name}/{version}">{name} {version}</a>'
 
 
-def render(crates, texts, notices):
+def render(crates, texts, notices, runtime):
     page = [
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">',
         "<title>mRemoteX: third-party licenses</title>",
@@ -169,6 +242,8 @@ def render(crates, texts, notices):
         '<li><a href="#notices">Further notices</a></li>'
         '<li><a href="#rust">Rust standard library</a></li></ul>',
     ]
+    if runtime:
+        page.append(f'<h2 id="microsoft">Microsoft C runtime</h2>\n{runtime}')
     mpl = sorted(crate for crate, info in crates.items() if "MPL-2.0" in info["used"])
     if mpl:
         page.append(
@@ -215,9 +290,9 @@ def main():
             "--config", "about.toml", "--manifest-path", MANIFEST,
         )  # fmt: skip
     )
-    crates, texts, notices = collect(data)
+    crates, texts, notices, runtime = collect(data)
     check_complete(crates)
-    Path(sys.argv[2]).write_text(render(crates, texts, notices), "utf-8")
+    Path(sys.argv[2]).write_text(render(crates, texts, notices, runtime), "utf-8")
     print(f"{len(crates)} crates, {len(texts)} license texts, {len(notices)} further notices")
 
 
