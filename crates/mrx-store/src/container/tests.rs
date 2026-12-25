@@ -1,3 +1,6 @@
+mod header;
+mod password;
+
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -60,16 +63,6 @@ fn argon2id(m_kib: u32, t: u32, p: u32) -> String {
 }
 
 #[test]
-fn vault_opens_only_with_its_password() {
-    let (file, _) = vault();
-    let key = unlock(&file, PASSWORD).expect("the right password");
-    assert_eq!(*open(&file, &key).unwrap(), PLAIN);
-    for wrong in ["", "пароль hunter3", "Пароль hunter2", "пароль hunter2 "] {
-        assert_eq!(unlock(&file, wrong).err(), Some(UnlockError::WrongPassword));
-    }
-}
-
-#[test]
 fn every_changed_byte_is_noticed() {
     let (file, key) = vault();
     assert!(open(&with_new_sum(file.clone()), &key).is_ok());
@@ -90,53 +83,6 @@ fn every_changed_byte_is_noticed() {
 }
 
 #[test]
-fn a_changed_slot_does_not_give_the_key() {
-    let (file, _) = vault();
-    let slot = read_header(&file).unwrap().slot().clone();
-    let changes: [fn(&mut KeySlot); 6] = [
-        |slot| {
-            if let KeySlot::Argon2id { kdf, .. } = slot {
-                kdf.m_kib += 8
-            }
-        },
-        |slot| {
-            if let KeySlot::Argon2id { kdf, .. } = slot {
-                kdf.t += 1
-            }
-        },
-        |slot| {
-            if let KeySlot::Argon2id { kdf, .. } = slot {
-                kdf.p += 1
-            }
-        },
-        |slot| {
-            if let KeySlot::Argon2id { salt, .. } = slot {
-                salt[0] ^= 1
-            }
-        },
-        |slot| {
-            if let KeySlot::Argon2id { nonce, .. } = slot {
-                nonce[0] ^= 1
-            }
-        },
-        |slot| {
-            if let KeySlot::Argon2id { wrapped, .. } = slot {
-                wrapped[0] ^= 1
-            }
-        },
-    ];
-    for change in changes {
-        let mut changed = slot.clone();
-        change(&mut changed);
-        let result = unwrap_with_password(&changed, &password(PASSWORD));
-        assert_eq!(result.err(), Some(UnlockError::WrongPassword));
-    }
-    let dpapi = KeySlot::Dpapi { blob: vec![1] };
-    let result = unwrap_with_password(&dpapi, &password(PASSWORD));
-    assert_eq!(result.err(), Some(UnlockError::WrongPassword));
-}
-
-#[test]
 fn cut_file_is_damaged() {
     let (file, key) = vault();
     for len in 0..file.len() {
@@ -147,106 +93,6 @@ fn cut_file_is_damaged() {
             assert!(open(&cut, &key).is_err(), "{len} bytes, new sum");
         }
     }
-}
-
-#[test]
-fn newer_version_is_named_before_anything_else() {
-    let mut file = SIGNATURE.to_vec();
-    file.extend(2_u32.to_le_bytes());
-    file.extend(b"nobody knows what is here");
-    assert_eq!(
-        read_header(&file).err(),
-        Some(FileError::Newer { version: 2 })
-    );
-
-    file[8] = 0;
-    let damaged = FileError::Damaged(Place::Version);
-    assert_eq!(read_header(&file).err(), Some(damaged));
-}
-
-#[test]
-fn foreign_kdf_numbers_do_not_take_memory() {
-    let Kdf { m_kib, t, p } = Kdf::MIN;
-    let allowed = [(m_kib, t, p), (1 << 20, 16, 4)];
-    for (m_kib, t, p) in allowed {
-        assert!(read_header(&with_header(&argon2id(m_kib, t, p))).is_ok());
-    }
-    let refused = [
-        (u32::MAX, t, p),
-        ((1 << 20) + 1, t, p),
-        (m_kib - 1, t, p),
-        (m_kib, 0, p),
-        (m_kib, 17, p),
-        (m_kib, u32::MAX, p),
-        (m_kib, t, 0),
-        (m_kib, t, 5),
-    ];
-    for (m_kib, t, p) in refused {
-        let file = with_header(&argon2id(m_kib, t, p));
-        let kdf = Kdf { m_kib, t, p };
-        let slot = KeySlot::Argon2id {
-            kdf,
-            salt: [0; 16],
-            nonce: [0; NONCE],
-            wrapped: [0; 48],
-        };
-        let key = DataKey::random().unwrap();
-
-        let start = Instant::now();
-        let damaged = FileError::Damaged(Place::Header);
-        assert_eq!(read_header(&file).err(), Some(damaged), "{kdf:?}");
-        let result = unwrap_with_password(&slot, &password(PASSWORD));
-        assert_eq!(result.err(), Some(UnlockError::NoMemory));
-        assert!(start.elapsed() < Duration::from_millis(100), "{kdf:?}");
-
-        // Nor does the program write what it would not read.
-        let wrapped = wrap_with_password(&key, &password(PASSWORD), kdf);
-        assert_eq!(wrapped.err(), Some(SealError::BadSlot));
-        let sealed = seal(Content::Vault, &slot, &key, PLAIN);
-        assert_eq!(sealed.err(), Some(SealError::BadSlot));
-    }
-}
-
-#[test]
-fn a_strange_header_is_damaged() {
-    let good = argon2id(19_456, 1, 1);
-    let strange = [
-        "",
-        "{}",
-        r#"{"content":"vault"}"#,
-        r#"{"content":"other","key":{"dpapi":"AAAA"}}"#,
-        r#"{"content":"vault","key":{"dpapi":"not base64!"}}"#,
-        r#"{"content":"vault","key":{"dpapi":"AAAA"},"more":1}"#,
-        &good.replace("\"t\"", "\"more\":1,\"t\""),
-        &good.replace("AAAA==", "=="),
-        &format!("{good} x"),
-    ];
-    for json in strange {
-        let damaged = FileError::Damaged(Place::Header);
-        assert_eq!(
-            read_header(&with_header(json)).err(),
-            Some(damaged),
-            "{json}"
-        );
-    }
-    // The length of the header leads out of the file.
-    let mut file = with_header(&good);
-    file[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert!(is_damaged(read_header(&with_new_sum(file))));
-}
-
-#[test]
-fn a_header_has_a_limit() {
-    let key = DataKey::random().unwrap();
-    let slot = |len| KeySlot::Dpapi { blob: vec![0; len] };
-    let sealed = seal(Content::Secrets, &slot(49_000), &key, PLAIN).unwrap();
-    assert!(read_header(&sealed).is_ok());
-    let sealed = seal(Content::Secrets, &slot(50_000), &key, PLAIN);
-    assert_eq!(sealed.err(), Some(SealError::BadSlot));
-
-    let blob = "A".repeat(MAX_HEADER);
-    let long = format!(r#"{{"content":"secrets","key":{{"dpapi":"{blob}"}}}}"#);
-    assert!(is_damaged(read_header(&with_header(&long))));
 }
 
 #[test]
@@ -262,41 +108,6 @@ fn secrets_file_is_not_a_vault() {
     assert!(*sealed.slot() == slot);
     let sealed = sealed.expect(Content::Secrets).unwrap();
     assert_eq!(*sealed.open(&key).unwrap(), PLAIN);
-}
-
-#[test]
-fn two_seals_differ() {
-    let password = password(PASSWORD);
-    let key = DataKey::random().unwrap();
-    let wrap = || match wrap_with_password(&key, &password, Kdf::MIN) {
-        Ok(KeySlot::Argon2id { salt, nonce, .. }) => (salt, nonce),
-        _ => panic!("another slot"),
-    };
-    let (one, two) = (wrap(), wrap());
-    assert_ne!(one.0, two.0);
-    assert_ne!(one.1, two.1);
-
-    let slot = KeySlot::Dpapi { blob: vec![1] };
-    let seal = || seal(Content::Vault, &slot, &key, PLAIN).unwrap();
-    let nonce = |file: &[u8]| read_header(file).unwrap().nonce;
-    assert_ne!(nonce(&seal()), nonce(&seal()));
-    assert_ne!(key.expose(), DataKey::random().unwrap().expose());
-}
-
-#[test]
-fn new_files_get_the_default_numbers() {
-    let key = DataKey::random().unwrap();
-    let slot = wrap_with_password(&key, &password(PASSWORD), Kdf::DEFAULT).unwrap();
-    let file = seal(Content::Vault, &slot, &key, PLAIN).unwrap();
-    let written = Kdf {
-        m_kib: 131_072,
-        t: 3,
-        p: 1,
-    };
-    let sealed = read_header(&file).unwrap();
-    assert!(matches!(sealed.slot(), KeySlot::Argon2id { kdf, .. } if *kdf == written));
-    let key = unlock(&file, PASSWORD).expect("the right password");
-    assert_eq!(*open(&file, &key).unwrap(), PLAIN);
 }
 
 #[test]

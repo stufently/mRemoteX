@@ -1,5 +1,8 @@
 //! The JSON files: what is written is read back, and nothing strange is.
 
+mod secrets;
+mod tree;
+
 use mrx_core::{
     AuthKind, HostRecord, MAX_DEPTH, NodeId, NodeKind, SavedTab, SecretId, SecretSource, Secrets,
     SessionState, Tree,
@@ -52,69 +55,6 @@ fn nested(levels: usize) -> Value {
         node = json!({"id": uuid(level), "type": "folder", "name": "f", "own": own, "children": [node]});
     }
     json!([node])
-}
-
-#[test]
-fn a_tree_is_read_as_it_was_written() {
-    let tree = tree(json!([
-        {"id": uuid(1), "type": "folder", "name": "Prod",
-         "own": {"user": "admin", "password": {"saved": uuid(100)}},
-         "children": [
-            {"id": uuid(2), "type": "ssh", "name": "web-01", "host": "192.0.2.10", "own": {"port": 2222}},
-            {"id": uuid(3), "type": "folder", "name": "Пусто", "own": {}, "children": []}]},
-        {"id": uuid(4), "type": "ssh", "name": "db", "host": "db.example", "own": all_settings(101)}
-    ]))
-    .unwrap();
-
-    assert_eq!(tree.children(None), [node_id(1), node_id(4)]);
-    assert_eq!(tree.children(Some(node_id(1))), [node_id(2), node_id(3)]);
-    let folder = tree.get(node_id(1)).unwrap();
-    assert_eq!(
-        folder.own.password,
-        Some(SecretSource::Saved(secret_id(100)))
-    );
-    assert_eq!(folder.own.port, None);
-    let web = tree.get(node_id(2)).unwrap();
-    assert!(matches!(&web.kind, NodeKind::Server { host, .. } if host == "192.0.2.10"));
-    let own = &tree.get(node_id(4)).unwrap().own;
-    assert_eq!(own.port, Some(2222));
-    assert_eq!(own.user.as_deref(), Some("admin"));
-    assert_eq!(own.auth, Some(AuthKind::KeyFile));
-    assert_eq!(own.key_files.as_ref().map(Vec::len), Some(2));
-    assert_eq!(own.password, Some(SecretSource::Ask));
-    assert_eq!(own.passphrase, Some(SecretSource::Saved(secret_id(101))));
-    assert_eq!(own.login_command.as_deref(), Some("tmux a \"x\""));
-    assert_eq!(own.keepalive_secs, Some(0));
-
-    let json = connections_to_json(&tree).unwrap();
-    assert!(connections_from_json(&json).unwrap() == tree);
-    // Nothing is written for what is inherited.
-    let written: Value = serde_json::from_slice(&json).unwrap();
-    assert_eq!(
-        written["nodes"][0]["children"][0]["own"],
-        json!({"port": 2222})
-    );
-    assert!(
-        connections_from_json(&connections_to_json(&Tree::default()).unwrap()).unwrap()
-            == Tree::default()
-    );
-}
-
-#[test]
-fn a_tree_of_the_full_depth_is_read_back() {
-    let deepest = tree(nested(MAX_DEPTH)).unwrap();
-    assert!(deepest.get(node_id(MAX_DEPTH)).is_some());
-    let json = connections_to_json(&deepest).unwrap();
-    assert!(connections_from_json(&json).unwrap() == deepest);
-
-    let error = tree(nested(MAX_DEPTH + 1)).err();
-    assert_eq!(error, Some(FileError::Damaged(Place::Nodes)));
-    // Far past the limit of serde_json.
-    let error = tree(nested(500)).err();
-    assert!(matches!(
-        error,
-        Some(FileError::Damaged(Place::Json { .. }))
-    ));
 }
 
 #[test]
@@ -187,33 +127,6 @@ fn a_version_is_read_before_the_rest() {
     assert!(connections_from_json(br#"{"nodes": []}"#).is_err());
 }
 
-#[test]
-fn nodes_that_are_not_a_tree_are_damaged() {
-    let folder = json!({"id": uuid(1), "type": "folder", "name": "a"});
-    let server = json!({"id": uuid(2), "type": "ssh", "name": "a", "host": "b"});
-    assert!(tree(json!([folder, server])).is_ok());
-    let with = |node: &Value, field: &str, value: Value| {
-        let mut node = node.clone();
-        node[field] = value;
-        node
-    };
-    let saved = json!({"password": {"saved": uuid(9)}});
-    for nodes in [
-        json!([with(&folder, "host", json!("b"))]),
-        json!([with(&server, "children", json!([]))]),
-        json!([with(&server, "host", Value::Null)]),
-        json!([with(&server, "name", json!(""))]),
-        json!([server, server]),
-        json!([
-            with(&folder, "own", saved.clone()),
-            with(&server, "own", saved)
-        ]),
-    ] {
-        let error = tree(nodes.clone()).err();
-        assert_eq!(error, Some(FileError::Damaged(Place::Nodes)), "{nodes}");
-    }
-}
-
 /// Byte for byte what the prototype has written.
 #[test]
 fn known_hosts_of_the_prototype_is_read() {
@@ -263,43 +176,5 @@ fn a_session_is_read_as_it_was_written() {
     for session in [session, SessionState::default()] {
         let json = session_to_json(&session).unwrap();
         assert_eq!(session_from_json(&json).unwrap(), session);
-    }
-}
-
-#[test]
-fn secrets_are_read_as_they_were_written() {
-    let values = ["", "hunter2", "Щука \"\\\u{1}", "x\u{1F600}y"];
-    let secrets: Secrets = (1..)
-        .map(secret_id)
-        .zip(values.map(SecretString::from))
-        .collect();
-    let json = secrets_to_json(&secrets).unwrap();
-    // It never grew, so there is no copy of it in freed memory.
-    assert_eq!(json.len(), json.capacity());
-    let read = secrets_from_json(&json).unwrap();
-    assert!(read == secrets);
-    let second = read.get(secret_id(2)).unwrap();
-    assert_eq!(second.expose_secret(), "hunter2");
-}
-
-#[test]
-fn strange_secrets_are_damaged() {
-    let secret = |number, value: &str| json!({"id": uuid(number), "value": value});
-    let read = |secrets: Value| {
-        let file = json!({"version": 1, "secrets": secrets}).to_string();
-        secrets_from_json(file.as_bytes()).map(|secrets| secrets.iter().count())
-    };
-    assert_eq!(
-        read(json!([secret(1, "aHVudGVyMg=="), secret(2, "")])),
-        Ok(2)
-    );
-    for secrets in [
-        json!([secret(1, "aHVudGVyMg=="), secret(1, "")]),
-        json!([secret(1, "hunter2!")]),
-        json!([secret(1, "aHVudGVyMg")]),
-        // Not UTF-8.
-        json!([secret(1, "/w==")]),
-    ] {
-        assert_eq!(read(secrets), Err(FileError::Damaged(Place::Secrets)));
     }
 }
