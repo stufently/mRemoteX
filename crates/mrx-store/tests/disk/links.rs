@@ -55,3 +55,40 @@ fn finish_names_what_it_cannot_clean_up() {
     assert_eq!(finish(&mut disk, TREE).unwrap(), left);
     assert_eq!(fs::read(&target).unwrap(), NEW);
 }
+
+/// The content of a link belongs to somebody else, also when it is a whole file.
+#[test]
+fn a_link_is_never_finished() {
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("mine");
+    fs::write(&target, NEW).unwrap();
+    for kind in ["soft", "hard", "to nothing"] {
+        let (dir, mut disk) = real_disk();
+        let new = dir.path().join("connections.json.new");
+        match kind {
+            "soft" => link(&target, &new),
+            "hard" => fs::hard_link(&target, &new).unwrap(),
+            _ => link(&outside.path().join("gone"), &new),
+        }
+        let left = Leftovers {
+            links: vec!["connections.json.new".to_owned()],
+            not_erased: vec![],
+        };
+        assert_eq!(finish(&mut disk, TREE).unwrap(), left, "{kind}");
+        assert!(disk.list().unwrap().is_empty(), "{kind}");
+    }
+    assert_eq!(fs::read(&target).unwrap(), NEW);
+}
+
+#[test]
+fn a_file_that_is_a_link_is_read() {
+    let (dir, mut disk) = real_disk();
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("mine");
+    fs::write(&target, OLD).unwrap();
+    link(&target, &dir.path().join(TREE.name()));
+    fs::write(dir.path().join("connections.json.new"), NEW).unwrap();
+    assert_eq!(finish(&mut disk, TREE).unwrap(), Leftovers::default());
+    assert_eq!(disk.read(TREE.name()).unwrap().as_deref(), Some(OLD));
+    assert_eq!(disk.list().unwrap(), [TREE.name()]);
+}

@@ -1,6 +1,7 @@
 //! Writing files: what a crash, a power loss and links leave.
 
 mod links;
+mod model;
 mod power_loss;
 #[cfg(windows)]
 mod sharing;
@@ -100,14 +101,18 @@ fn only_names_in_the_folder_are_used() {
     let outside = dir.path().join("x");
     fs::write(&outside, OLD).unwrap();
     let mut disk = RealDisk::new(&inner);
+    fs::write(inner.join("z"), OLD).unwrap();
     let absolute = outside.to_str().unwrap();
-    for name in ["", ".", "..", "../x", "a/x", absolute] {
+    // Windows would see only the part before the NUL.
+    for name in ["", ".", "..", "../x", "a/x", absolute, "z\0", "z\0x"] {
         assert!(disk.read(name).is_err(), "{name}");
         assert!(disk.erase(name).is_err(), "{name}");
         assert!(disk.rename(name, "y").is_err(), "{name}");
+        assert!(disk.rename("z", name).is_err(), "{name}");
     }
     assert!(disk.write_new("../y", NEW).is_err());
     assert_eq!(fs::read(&outside).unwrap(), OLD);
+    assert_eq!(disk.list().unwrap(), ["z"]);
 }
 
 #[test]

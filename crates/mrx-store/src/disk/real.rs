@@ -32,7 +32,10 @@ impl RealDisk {
     fn path(&self, name: &str) -> io::Result<PathBuf> {
         let mut parts = Path::new(name).components();
         match (parts.next(), parts.next()) {
-            (Some(Component::Normal(only)), None) if only == name => Ok(self.dir.join(name)),
+            // Windows ends a name at a NUL: another file would be meant.
+            (Some(Component::Normal(only)), None) if only == name && !name.contains('\0') => {
+                Ok(self.dir.join(name))
+            }
             _ => Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "not the name of a file",
@@ -57,6 +60,13 @@ impl Disk for RealDisk {
             return Err(io::ErrorKind::FileTooLarge.into());
         }
         Ok(Some(bytes).filter(|bytes| !bytes.is_empty()))
+    }
+
+    fn is_link(&self, name: &str) -> io::Result<bool> {
+        match system::is_link(&self.path(name)?) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            link => link,
+        }
     }
 
     fn write_new(&mut self, name: &str, bytes: &[u8]) -> io::Result<()> {
@@ -105,5 +115,20 @@ impl Disk for RealDisk {
         }
         names.sort();
         Ok(names)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The functions of Rust refuse a NUL themselves. `MoveFileExW` does not.
+    #[test]
+    fn a_name_has_no_nul() {
+        let disk = RealDisk::new("folder");
+        assert!(disk.path("vault.mrx").is_ok());
+        for name in ["vault.mrx\0", "vault.mrx\0.new", "\0"] {
+            assert!(disk.path(name).is_err(), "{name:?}");
+        }
     }
 }

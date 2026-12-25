@@ -1,23 +1,26 @@
 //! A disk in memory that stops, and loses what a real one can lose. For tests.
 
+mod journal;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::{fs, io};
 
 use super::{Disk, Erased, new_name};
+use journal::{Change, Journal, Names};
 
 /// Counts the operations that change something, from 0: `write_new`, `rename`, `erase`
 /// and `sync_dir`. A lost operation works for the program, but is not there after a power
-/// loss. If a later one needs the name that a lost one has changed, the lost one has
-/// reached the disk after all: no disk has two files with one name.
+/// loss. The disk works in order for each name: if a later operation that is not lost uses
+/// a name of a lost one, the lost one has reached the disk after all, and so has all that
+/// it needs itself.
 #[derive(Clone)]
 pub struct FailingDisk {
     /// Every content that was written, also when no name leads to it now.
     contents: Vec<Vec<u8>>,
     /// What the program sees: names and indexes of `contents`.
-    names: BTreeMap<String, usize>,
-    /// What a power loss leaves.
-    kept: BTreeMap<String, usize>,
+    names: Names,
+    journal: Journal,
     done: usize,
     stop_after: usize,
     stopped: bool,
@@ -35,7 +38,7 @@ impl FailingDisk {
         let names: BTreeMap<_, _> = names.into_iter().zip(0..).collect();
         Self {
             contents,
-            kept: names.clone(),
+            journal: Journal::new(names.clone()),
             names,
             done: 0,
             stop_after: usize::MAX,
@@ -82,7 +85,7 @@ impl FailingDisk {
     /// What the next start of the program finds. This disk does not stop.
     #[must_use]
     pub fn after_power_loss(&self) -> Self {
-        Self::new(self.files_of(&self.kept))
+        Self::new(self.files_of(&self.journal.after_power_loss()))
     }
 
     /// The files that the program sees.
@@ -96,7 +99,7 @@ impl FailingDisk {
             .try_for_each(|(name, content)| fs::write(dir.join(name), content))
     }
 
-    fn files_of(&self, names: &BTreeMap<String, usize>) -> impl Iterator<Item = (String, Vec<u8>)> {
+    fn files_of(&self, names: &Names) -> impl Iterator<Item = (String, Vec<u8>)> {
         let names = names.iter();
         names.map(|(name, &index)| (name.clone(), self.contents[index].clone()))
     }
@@ -114,29 +117,9 @@ impl FailingDisk {
         (!self.stopped).then_some(()).ok_or_else(error)
     }
 
-    fn create(&mut self, name: String, content: Vec<u8>) {
-        self.settle(&name);
-        self.contents.push(content);
-        let index = self.contents.len() - 1;
-        self.names.insert(name.clone(), index);
-        self.kept.insert(name, index);
-    }
-
-    /// The lost operations that changed this name reach the disk.
-    fn settle(&mut self, name: &str) {
-        let seen = self.names.get(name).copied();
-        if self.kept.get(name).copied() == seen {
-            return;
-        }
-        if let Some(moved) = self.kept.remove(name)
-            && let Some((other, _)) = self.names.iter().find(|&(_, &index)| index == moved)
-        {
-            self.kept.insert(other.clone(), moved);
-        }
-        if let Some(seen) = seen {
-            self.kept.retain(|_, index| *index != seen);
-            self.kept.insert(name.to_owned(), seen);
-        }
+    fn change(&mut self, change: Change, lost: bool) {
+        change.apply(&mut self.names);
+        self.journal.add(change, lost);
     }
 }
 
@@ -147,6 +130,12 @@ impl Disk for FailingDisk {
         Ok(content.filter(|content| !content.is_empty()).cloned())
     }
 
+    /// There are no links here.
+    fn is_link(&self, _name: &str) -> io::Result<bool> {
+        self.running()?;
+        Ok(false)
+    }
+
     fn write_new(&mut self, name: &str, bytes: &[u8]) -> io::Result<()> {
         self.running()?;
         let started = self.start();
@@ -154,21 +143,19 @@ impl Disk for FailingDisk {
             Ok(_) => bytes,
             Err(_) => &bytes[..bytes.len() / 2],
         };
-        self.create(new_name(name), written.to_vec());
+        self.contents.push(written.to_vec());
+        let created = Change::Create(new_name(name), self.contents.len() - 1);
+        self.change(created, false);
         started.map(|_| ())
     }
 
     fn rename(&mut self, from: &str, to: &str) -> io::Result<()> {
         let operation = self.start()?;
-        let index = *self.names.get(from).ok_or(io::ErrorKind::NotFound)?;
-        if !self.lost.contains(&operation) {
-            self.settle(from);
-            self.settle(to);
-            self.kept.remove(from);
-            self.kept.insert(to.to_owned(), index);
+        if !self.names.contains_key(from) {
+            return Err(io::ErrorKind::NotFound.into());
         }
-        self.names.remove(from);
-        self.names.insert(to.to_owned(), index);
+        let renamed = Change::Rename(from.to_owned(), to.to_owned());
+        self.change(renamed, self.lost.contains(&operation));
         Ok(())
     }
 
@@ -176,11 +163,8 @@ impl Disk for FailingDisk {
         let operation = self.start()?;
         if let Some(&index) = self.names.get(name) {
             self.contents[index].clear();
-            if !self.lost.contains(&operation) {
-                self.settle(name);
-                self.kept.remove(name);
-            }
-            self.names.remove(name);
+            let removed = Change::Remove(name.to_owned());
+            self.change(removed, self.lost.contains(&operation));
         }
         Ok(Erased::Data)
     }
@@ -188,7 +172,7 @@ impl Disk for FailingDisk {
     fn sync_dir(&mut self) -> io::Result<()> {
         self.start()?;
         if self.dir_sync_works {
-            self.kept = self.names.clone();
+            self.journal = Journal::new(self.names.clone());
         }
         Ok(())
     }

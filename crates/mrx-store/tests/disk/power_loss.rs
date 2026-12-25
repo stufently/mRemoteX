@@ -131,39 +131,18 @@ fn the_first_file_is_there_or_not() {
     }
 }
 
-/// The rules of the disk for tests: the tests of the store rely on them.
+/// `sync_dir` is the last step: the new file has its name already.
 #[test]
-fn a_lost_rename_stays_lost_until_its_name_is_needed() {
-    let start = || FailingDisk::new([("a", OLD.to_vec())]).without_dir_sync();
-    let mut disk = start().lose([1]);
-    disk.write_new("a", NEW).unwrap();
-    disk.rename("a.new", "a").unwrap();
-    disk.sync_dir().unwrap();
-    assert_eq!(disk.files(), expected(&[("a", NEW)]));
-    let after = disk.after_power_loss();
-    assert_eq!(after.files(), expected(&[("a", OLD), ("a.new", NEW)]));
+fn after_a_failed_sync_the_new_file_is_there() {
+    let before = [("connections.json", OLD.to_vec())];
+    let mut disk = FailingDisk::new(before).stop_after(4);
+    assert!(replace(&mut disk, TREE, NEW).is_err());
+    assert_eq!(disk.operations(), 4);
 
-    disk.write_new("a", OLDER).unwrap();
-    let after = disk.after_power_loss();
-    assert_eq!(after.files(), expected(&[("a", NEW), ("a.new", OLDER)]));
-
-    // Both are lost: the old data is back, although it was erased under this name.
-    let mut disk = start().lose([1, 2]);
-    disk.write_new("a", NEW).unwrap();
-    disk.rename("a.new", "a").unwrap();
-    disk.erase("a").unwrap();
-    let after = disk.after_power_loss();
-    assert_eq!(after.files(), expected(&[("a", OLD), ("a.new", b"")]));
-}
-
-#[test]
-fn nothing_works_after_a_stop() {
-    let mut disk = FailingDisk::new([("a", OLD.to_vec())]).stop_after(0);
-    assert!(disk.write_new("b", NEW).is_err());
-    assert!(disk.write_new("c", NEW).is_err());
-    assert!(disk.rename("a", "d").is_err());
-    assert!(disk.erase("a").is_err());
-    assert!(disk.read("a").is_err());
-    let left = expected(&[("a", OLD), ("b.new", &NEW[..NEW.len() / 2])]);
-    assert_eq!(disk.after_power_loss().files(), left);
+    // The program goes on, and the disk works again.
+    let mut disk = FailingDisk::new(disk.files());
+    assert_eq!(disk.read(TREE.name()).unwrap().as_deref(), Some(NEW));
+    replace(&mut disk, TREE, OLDER).unwrap();
+    let left = expected(&[("connections.json", OLDER), ("connections.json.bak", NEW)]);
+    assert_eq!(disk.files(), left);
 }

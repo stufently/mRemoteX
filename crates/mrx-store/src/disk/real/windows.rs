@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT, GetFileInformationByHandle,
-    MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES,
+    GetFileInformationByHandle, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
 };
 
 use super::Found;
@@ -57,6 +57,15 @@ pub(super) fn sync_dir(_dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
+pub(super) fn is_link(path: &Path) -> io::Result<bool> {
+    let mut options = File::options();
+    // Works also while another program does not share the content.
+    options
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    leads_elsewhere(&options.open(path)?)
+}
+
 pub(super) fn open_to_erase(path: &Path) -> io::Result<Found> {
     let mut options = File::options();
     // Opens a link itself and not its target.
@@ -67,11 +76,16 @@ pub(super) fn open_to_erase(path: &Path) -> io::Result<Found> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Found::Nothing),
         file => file?,
     };
-    if file.metadata()?.is_symlink() || names(&file)? != 1 {
+    if leads_elsewhere(&file)? {
         Ok(Found::Link)
     } else {
         Ok(Found::File(file))
     }
+}
+
+/// The file must be open as a link and not as its target.
+fn leads_elsewhere(file: &File) -> io::Result<bool> {
+    Ok(file.metadata()?.is_symlink() || names(file)? != 1)
 }
 
 /// How many hard links lead to the file.

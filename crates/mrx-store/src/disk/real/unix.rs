@@ -19,6 +19,11 @@ pub(super) fn sync_dir(dir: &Path) -> io::Result<()> {
     File::open(dir)?.sync_all()
 }
 
+pub(super) fn is_link(path: &Path) -> io::Result<bool> {
+    let named = fs::symlink_metadata(path)?;
+    Ok(named.is_symlink() || (named.is_file() && named.nlink() != 1))
+}
+
 pub(super) fn open_to_erase(path: &Path) -> io::Result<Found> {
     let named = match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Found::Nothing),

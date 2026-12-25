@@ -18,8 +18,12 @@ pub const MAX_FILE: usize = 64 << 20;
 /// The folder with the data. Names are names in this folder, never paths.
 pub trait Disk: Send {
     /// None: there is no such file, or it is empty. An erased file is empty if its
-    /// deletion was lost.
+    /// deletion was lost. Follows links.
     fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>>;
+
+    /// Whether this is only another name of a file: a symbolic link, or one of several
+    /// hard links. False if there is nothing with this name.
+    fn is_link(&self, name: &str) -> io::Result<bool>;
 
     /// Writes `<name>.new` and waits until it is on the disk. Never writes through a link.
     fn write_new(&mut self, name: &str, bytes: &[u8]) -> io::Result<()>;
@@ -62,8 +66,12 @@ pub fn copy_name(name: &str) -> String {
     format!("{name}.bak")
 }
 
-/// Replaces the file and keeps the previous one as `<name>.bak`. After an error the
-/// file is the old one; a `.new` can be left for `finish`.
+/// Replaces the file and keeps the previous one as `<name>.bak`.
+///
+/// After an error the file is whole. It is the old one, unless only the last step has
+/// failed, `sync_dir`: then it is the new one, and a power loss can still bring the old one
+/// back. To know which, read it. It is safe to call this again, but if the new file was
+/// there already, it is also the new `.bak`. A `.new` can be left for `finish`.
 pub fn replace(disk: &mut dyn Disk, file: DataFile, bytes: &[u8]) -> io::Result<()> {
     if bytes.len() > MAX_FILE {
         return Err(io::ErrorKind::FileTooLarge.into());
@@ -80,14 +88,15 @@ pub fn replace(disk: &mut dyn Disk, file: DataFile, bytes: &[u8]) -> io::Result<
 }
 
 /// Ends a `replace` that was interrupted. If there is no file but a whole `.new`, that
-/// is the file. Otherwise the `.new` is erased. The caller decides for which files: next
+/// is the file. Otherwise the `.new` is erased. A link is never the file: its content
+/// belongs to somebody else, so only the name is removed. The caller decides for which files: next
 /// to a `vault.mrx` the open files must not be touched before the password is right.
 pub fn finish(disk: &mut dyn Disk, file: DataFile) -> io::Result<Leftovers> {
     let name = file.name();
     let new = new_name(name);
     let missing = disk.read(name)?.is_none();
     let mut unfinished = vec![new_name(&copy_name(name))];
-    if missing && disk.read(&new)?.is_some_and(|new| file.is_whole(&new)) {
+    if missing && !disk.is_link(&new)? && disk.read(&new)?.is_some_and(|new| file.is_whole(&new)) {
         disk.rename(&new, name)?;
         disk.sync_dir()?;
     } else {
