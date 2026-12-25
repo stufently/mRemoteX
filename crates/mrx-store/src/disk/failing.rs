@@ -1,6 +1,7 @@
 //! A disk in memory that stops, and loses what a real one can lose. For tests.
 
 mod journal;
+mod shared;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -24,6 +25,7 @@ pub struct FailingDisk {
     done: usize,
     stop_after: usize,
     stopped: bool,
+    failing: BTreeSet<usize>,
     lost: BTreeSet<usize>,
     dir_sync_works: bool,
 }
@@ -43,6 +45,7 @@ impl FailingDisk {
             done: 0,
             stop_after: usize::MAX,
             stopped: false,
+            failing: BTreeSet::new(),
             lost: BTreeSet::new(),
             dir_sync_works: true,
         }
@@ -61,6 +64,14 @@ impl FailingDisk {
     #[must_use]
     pub fn stop_after(mut self, operations: usize) -> Self {
         self.stop_after = operations;
+        self
+    }
+
+    /// The numbers of the operations that return an error, as on a full disk. The disk goes
+    /// on. A write leaves half of the file, the others change nothing.
+    #[must_use]
+    pub fn fail(mut self, operations: impl IntoIterator<Item = usize>) -> Self {
+        self.failing = operations.into_iter().collect();
         self
     }
 
@@ -109,7 +120,11 @@ impl FailingDisk {
         self.stopped = self.done >= self.stop_after;
         self.running()?;
         self.done += 1;
-        Ok(self.done - 1)
+        let operation = self.done - 1;
+        if self.failing.contains(&operation) {
+            return Err(io::ErrorKind::StorageFull.into());
+        }
+        Ok(operation)
     }
 
     fn running(&self) -> io::Result<()> {
