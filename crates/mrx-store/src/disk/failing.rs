@@ -97,9 +97,8 @@ impl FailingDisk {
     }
 
     fn files_of(&self, names: &BTreeMap<String, usize>) -> impl Iterator<Item = (String, Vec<u8>)> {
-        let content =
-            |(name, &index): (&String, &usize)| (name.clone(), self.contents[index].clone());
-        names.iter().map(content)
+        let names = names.iter();
+        names.map(|(name, &index)| (name.clone(), self.contents[index].clone()))
     }
 
     /// The number of the operation that starts now.

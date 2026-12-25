@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -71,6 +71,14 @@ fn erase_leaves_nothing() {
     assert_eq!(disk.erase("vault.mrx").unwrap(), Erased::Data);
     assert_eq!(disk.erase("vault.mrx").unwrap(), Erased::Data);
     assert!(files(dir.path()).is_empty());
+
+    // Emptied before it is deleted: whoever has it open sees nothing either.
+    fs::write(dir.path().join("vault.mrx"), OLD).unwrap();
+    let mut opened = fs::File::open(dir.path().join("vault.mrx")).unwrap();
+    disk.erase("vault.mrx").unwrap();
+    let mut left = Vec::new();
+    opened.read_to_end(&mut left).unwrap();
+    assert!(left.is_empty());
 
     fs::create_dir(dir.path().join("folder")).unwrap();
     assert!(disk.erase("folder").is_err());
@@ -146,7 +154,7 @@ fn too_large_files_are_neither_written_nor_read() {
 
     let file = fs::File::create(dir.path().join("vault.mrx")).unwrap();
     file.set_len(MAX_FILE as u64 + 1).unwrap();
-    let error = disk.read("vault.mrx").unwrap_err();
+    let error = disk.read("vault.mrx").map(|_| ()).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::FileTooLarge);
     file.set_len(MAX_FILE as u64).unwrap();
     assert_eq!(
