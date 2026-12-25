@@ -18,11 +18,18 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 thread_local! {
     /// One key is enough: the letters of earlier ones went out before it.
-    static LAST_KEY: Cell<Option<u16>> = const { Cell::new(None) };
+    static LAST_KEY: Cell<Option<Key>> = const { Cell::new(None) };
+}
+
+#[derive(Clone, Copy)]
+struct Key {
+    /// The window can be gone by now. Windows then finds no messages for it.
+    window: HWND,
+    scan_code: u16,
 }
 
 pub(super) fn last_key() -> Option<u16> {
-    LAST_KEY.get()
+    LAST_KEY.get().map(|key| key.scan_code)
 }
 
 /// The handle is a raw pointer, so the hook stays on the thread that it works for.
@@ -71,25 +78,27 @@ fn before_message(message: MSG) {
     if !is_key && !is_mouse_press(message.message) {
         return;
     }
-    // Without a window it is a message to the thread, and a search without a window
-    // would find the letters of all windows.
-    if !message.hwnd.is_null()
-        && let Some(last_key) = LAST_KEY.get()
-    {
-        send_letters(message.hwnd, last_key);
+    // The message may be for another window: its letters still come first.
+    if let Some(last_key) = LAST_KEY.get() {
+        send_letters(last_key);
     }
     if is_key {
-        LAST_KEY.set(scan_code(&message));
+        LAST_KEY.set(scan_code(&message).map(|scan_code| Key {
+            window: message.hwnd,
+            scan_code,
+        }));
     }
 }
 
-/// Gives the window the letters of `key` from the start of the queue.
-fn send_letters(window: HWND, key: u16) {
-    // Every search finds WM_QUIT too, so look first and leave it where it is.
-    while let Some(letter) = find_letter(window, PM_NOREMOVE)
+/// Gives the window of `key` its letters from the start of the queue.
+fn send_letters(key: Key) {
+    // Every search finds WM_QUIT too, so look first and leave it where it is. It also
+    // finds letters of child windows, which a dialog may want to see first.
+    while let Some(letter) = find_letter(key.window, PM_NOREMOVE)
         && letter.message == WM_CHAR
-        && scan_code(&letter) == Some(key)
-        && let Some(letter) = find_letter(window, PM_REMOVE)
+        && letter.hwnd == key.window
+        && scan_code(&letter) == Some(key.scan_code)
+        && let Some(letter) = find_letter(key.window, PM_REMOVE)
     {
         if letter.message == WM_QUIT {
             // SAFETY: the function only takes a number.

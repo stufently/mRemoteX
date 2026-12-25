@@ -6,9 +6,10 @@
 //! overtakes the letters typed before it, and a part of a password stays behind.
 //!
 //! A hook sees every message that leaves the queue. Before a key or a mouse button it
-//! gives the window the waiting letters of the previous key. It knows them by the scan
-//! code, which `TranslateMessage` copies from the key: a letter that another program has
-//! put into the queue keeps its place.
+//! gives the window of the previous key the waiting letters of that key, even if the new
+//! message is for another window. It knows them by the scan code, which
+//! `TranslateMessage` copies from the key: a letter that another program has put into the
+//! queue keeps its place.
 
 use std::io;
 
