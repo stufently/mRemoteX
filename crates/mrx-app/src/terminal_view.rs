@@ -27,6 +27,8 @@ use tokio::sync::mpsc;
 use keys::{KeyAction, key_action};
 use paint::{Cursor, Metrics, Overlay};
 
+use crate::input_order::last_scan_code;
+
 const KEY_CONTEXT: &str = "Terminal";
 
 /// Call it once, after `gpui_kit::init`.
@@ -323,7 +325,8 @@ impl TerminalView {
     }
 
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        match key_action(&event.keystroke, self.current_mode()) {
+        let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
+        match key_action(&event.keystroke, shift, scan_code, self.current_mode()) {
             KeyAction::Send(bytes) => self.send(bytes),
             KeyAction::Paste => self.paste_clipboard(window, cx),
             KeyAction::Pass => return,

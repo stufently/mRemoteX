@@ -13,7 +13,12 @@ pub(super) enum KeyAction {
     Pass,
 }
 
-pub(super) fn key_action(keystroke: &Keystroke, mode: InputMode) -> KeyAction {
+pub(super) fn key_action(
+    keystroke: &Keystroke,
+    _shift: bool,
+    _scan_code: Option<u16>,
+    mode: InputMode,
+) -> KeyAction {
     let modifiers = keystroke.modifiers;
     // Ctrl+Tab switches tabs and Alt+F4 closes the window. The Windows key is
     // for the system.
@@ -90,112 +95,4 @@ fn us_key(key: &str) -> Option<&'static str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui_kit::Modifiers;
-
-    use super::*;
-
-    const CTRL: Modifiers = Modifiers {
-        control: true,
-        alt: false,
-        shift: false,
-        platform: false,
-        function: false,
-    };
-    const ALT: Modifiers = Modifiers {
-        control: false,
-        alt: true,
-        ..CTRL
-    };
-    const CTRL_SHIFT: Modifiers = Modifiers {
-        shift: true,
-        ..CTRL
-    };
-
-    fn action(modifiers: Modifiers, key: &str, key_char: Option<&str>) -> KeyAction {
-        let keystroke = Keystroke {
-            modifiers,
-            key: key.into(),
-            key_char: key_char.map(Into::into),
-        };
-        key_action(&keystroke, InputMode::default())
-    }
-
-    fn sent(modifiers: Modifiers, key: &str) -> Option<Vec<u8>> {
-        match action(modifiers, key, None) {
-            KeyAction::Send(bytes) => Some(bytes),
-            _ => None,
-        }
-    }
-
-    #[test]
-    fn russian_layout_keeps_control_keys() {
-        let russian = "йцукенгшщзхъфывапролджэячсмитьбюё";
-        let us = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
-        assert_eq!(russian.chars().count(), us.chars().count());
-        for (cyrillic, latin) in russian.chars().zip(us.chars()) {
-            for cyrillic in [cyrillic.to_string(), cyrillic.to_uppercase().to_string()] {
-                for modifiers in [CTRL, ALT] {
-                    let expected = sent(modifiers, &latin.to_string());
-                    assert_eq!(sent(modifiers, &cyrillic), expected, "{cyrillic} {latin}");
-                }
-            }
-        }
-        assert_eq!(sent(CTRL, "с").as_deref(), Some(&b"\x03"[..]));
-        assert_eq!(sent(CTRL, "х").as_deref(), Some(&b"\x1b"[..]));
-        assert_eq!(sent(CTRL, "ъ").as_deref(), Some(&b"\x1d"[..]));
-        assert_eq!(sent(CTRL, "\\").as_deref(), Some(&b"\x1c"[..]));
-    }
-
-    #[test]
-    fn application_keys_do_not_reach_the_program() {
-        for (modifiers, key) in [
-            (ALT, "f4"),
-            (CTRL, "tab"),
-            (CTRL_SHIFT, "tab"),
-            (Modifiers::windows(), "up"),
-        ] {
-            assert!(matches!(action(modifiers, key, None), KeyAction::Pass));
-        }
-        assert!(sent(Modifiers::none(), "tab").is_some());
-        assert!(sent(Modifiers::none(), "f4").is_some());
-    }
-
-    #[test]
-    fn ctrl_shift_v_pastes_in_both_layouts() {
-        for key in ["v", "м", "М"] {
-            assert!(matches!(action(CTRL_SHIFT, key, None), KeyAction::Paste));
-        }
-        assert_eq!(sent(CTRL, "v").as_deref(), Some(&b"\x16"[..]));
-    }
-
-    #[test]
-    fn only_shift_with_insert_pastes() {
-        let paste = action(Modifiers::shift(), "insert", None);
-        assert!(matches!(paste, KeyAction::Paste));
-        let alt_shift = Modifiers { shift: true, ..ALT };
-        for (modifiers, bytes) in [
-            (Modifiers::none(), "\x1b[2~"),
-            (CTRL, "\x1b[2;5~"),
-            (CTRL_SHIFT, "\x1b[2;6~"),
-            (alt_shift, "\x1b[2;4~"),
-        ] {
-            assert_eq!(sent(modifiers, "insert").as_deref(), Some(bytes.as_bytes()));
-        }
-    }
-
-    #[test]
-    fn typed_text_is_left_to_text_input() {
-        let alt_gr = Modifiers { alt: true, ..CTRL };
-        for (modifiers, key, text) in [
-            (Modifiers::none(), "a", "a"),
-            (Modifiers::none(), "с", "с"),
-            (alt_gr, "q", "@"),
-        ] {
-            assert!(matches!(
-                action(modifiers, key, Some(text)),
-                KeyAction::Pass
-            ));
-        }
-    }
-}
+mod tests;

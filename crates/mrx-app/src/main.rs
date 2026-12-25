@@ -4,6 +4,7 @@
 mod connect_form;
 mod fatal;
 mod host_keys;
+mod input_order;
 mod load_test;
 mod main_window;
 mod memory;
@@ -31,6 +32,7 @@ fn main() {
         }
     };
     let handle = runtime.handle().clone();
+    let _input_order = input_order::install();
     // `Assets` bundles the icons that the components draw.
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
