@@ -20,26 +20,30 @@ impl Store {
         }
         match self.check(file) {
             Err(StoreError::ChangedOutside(_)) => {}
-            Ok(()) if self.vault.is_none() && self.has_foreign_copy(file)? => {}
             unchanged => return unchanged,
         }
         self.put_back(file)
             .map_err(|error| StoreError::Io(file, error))
     }
 
-    fn has_foreign_copy(&self, file: DataFile) -> Result<bool, StoreError> {
+    /// The first save of a file must not begin next to such a copy: a later one would
+    /// write over it. Next to a vault the open files are no business of a save.
+    pub(super) fn has_foreign_copy(&self, file: DataFile) -> Result<bool, StoreError> {
+        if self.vault.is_some() || self.files.contains_key(&file) {
+            return Ok(false);
+        }
         let found = OpenFiles::find(self.folder.disk.as_ref());
         let found = found.map_err(|(file, error)| StoreError::Io(file, error))?;
         Ok(self.foreign_copies(&found).contains(&file))
     }
 
-    /// Files of which this store has nothing, but there is a copy with data. The `.new` of
-    /// its own failed first save does not count.
+    /// Files of which this store has nothing, but there is a copy with data. What its own
+    /// failed first save has left does not count, under either name.
     pub(crate) fn foreign_copies(&self, found: &OpenFiles) -> Vec<DataFile> {
         let disk = self.folder.disk.as_ref();
         let is_own = |name: &str, file: DataFile| {
             let own = self.attempts.get(&file).map(|(own, _)| own);
-            name == new_name(file.name())
+            (name == file.name() || name == new_name(file.name()))
                 && own.is_some()
                 && disk.read(name).is_ok_and(|now| now.as_ref() == own)
         };

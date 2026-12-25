@@ -73,7 +73,9 @@
   are named first. Open files that are not the ones the vault was made from are a question
   and are not erased. A damaged vault never opens old open files; its previous copy can be
   used. A copy or a vault that a synchronization brings meanwhile stops the switch and is
-  not erased, and names in other letters than ours are found on Windows.
+  not erased, and names in other letters than ours are found on Windows. So does a copy of
+  a file that this program has not saved yet: the first save stops instead of a later one
+  writing over it.
 - 2026-12-25: `mrx-store` protects the key of the saved passwords with the user account
   of Windows (DPAPI), not in the window yet.
 - 2026-12-25: With a file `portable.txt` next to the exe the program keeps its data in the

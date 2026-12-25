@@ -74,3 +74,48 @@ fn another_problem_that_appears_is_asked_first() {
         assert!(files(dir.path()) == before);
     }
 }
+
+/// Of a file that this program has not saved yet. The saves after the first one would
+/// write over it, and turning the master password on would erase it.
+#[test]
+fn a_copy_that_appears_stops_the_first_save() {
+    for file in [
+        DataFile::Connections,
+        DataFile::Secrets,
+        DataFile::Session,
+        DataFile::KnownHosts,
+    ] {
+        for end in [".bak", ".new", ".v1"] {
+            let dir = tempfile::tempdir().unwrap();
+            let theirs = files(folder().0.path())[file.name()].clone();
+            let (mut store, ..) = open(dir.path());
+            fs::write(dir.path().join(format!("{}{end}", file.name())), &theirs).unwrap();
+            let before = files(dir.path());
+            let (document, _) = example();
+            let save = |store: &mut mrx_store::Store| {
+                store.save(match file {
+                    DataFile::Session => Part::Session(document.session.clone()),
+                    DataFile::KnownHosts => Part::KnownHosts(document.known_hosts.clone()),
+                    _ => connections(&document),
+                })
+            };
+            let error = save(&mut store).unwrap_err();
+            assert!(
+                matches!(error, StoreError::ChangedOutside(named) if named == file),
+                "{error:?}"
+            );
+            assert!(files(dir.path()) == before, "{file:?}{end}");
+            let kept = store.keep_mine(file);
+            if file == DataFile::KnownHosts {
+                assert!(matches!(kept, Err(StoreError::ChangedOutside(_))));
+                assert!(files(dir.path()) == before);
+                continue;
+            }
+            kept.unwrap();
+            save(&mut store).unwrap();
+            save_all(&mut store, &document);
+            let outside = format!("{}.outside-", file.name());
+            assert_eq!(named(&files(dir.path()), &outside), [theirs]);
+        }
+    }
+}

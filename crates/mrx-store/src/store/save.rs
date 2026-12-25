@@ -73,6 +73,10 @@ impl Store {
                 Ok(_) | Err(_) => changed,
             };
         }
+        if self.has_foreign_copy(file)? {
+            return changed;
+        }
+        let disk = self.folder.disk.as_mut();
         let now = match disk.read(file.name()) {
             Err(error) if error.kind() == io::ErrorKind::FileTooLarge => return changed,
             now => now.map_err(failed)?,
