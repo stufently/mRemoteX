@@ -78,6 +78,8 @@
   of Windows (DPAPI), not in the window yet.
 - 2026-12-25: With a file `portable.txt` next to the exe the program keeps its data in the
   folder `data` next to the exe and not in `%APPDATA%\mRemoteX`.
+- 2026-12-25: A second copy of the program can show the window of the first one. The start
+  does not use it yet.
 - 2026-12-25: While the program runs, Windows takes DLLs that are loaded by name only from
   System32, not from the folder of the exe or `PATH`.
 

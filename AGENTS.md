@@ -38,7 +38,8 @@ Where to look:
   folder and `disk/failing.rs` a disk for tests that stops, fails and loses renames. Never
   write a data file in another way. `store.rs` is the way in for the window: `open` and
   `Store::save`, with `store/{open,load,save,outside,recovery}.rs`; `lock.rs` keeps a
-  second copy of the program out, `protect.rs` is the protection of the key by the system.
+  second copy of the program out, `protect.rs` is the protection of the key by the system
+  and `dpapi.rs` the one of Windows.
   `master.rs` is the master password: `master/turn_on.rs` (the order of its steps keeps the
   data), `master/unlock.rs` and `master/vault.rs` (saving to `vault.mrx`); `leftovers.rs`
   finds what can be read next to a vault. Before the right password nothing there may be
@@ -56,7 +57,10 @@ Where to look:
   `selection.rs`, `wheel.rs`, `paste.rs`. `clipboard.rs` is the only way to copy text:
   it tries again while another program has the clipboard. `input_order.rs`
   keeps typed letters before the next key (a message hook on Windows); `memory.rs`,
-  `system.rs` and `fatal.rs` talk to the system.
+  `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets only DLLs
+  from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
+  the data folder. `instance.rs` shows the window of a copy that already runs.
+  `test_program.rs` starts the test program again for a test that needs its own process.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal
 library keeps up to twice the memory. `MainWindow` does this for all tabs.

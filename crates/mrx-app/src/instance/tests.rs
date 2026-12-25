@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::env;
 use std::io;
-use std::process::Stdio;
+use std::process::{self, Stdio};
 use std::ptr::{null, null_mut};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DispatchMessageW, IsIconic, MSG, PM_REMOVE, PeekMessageW, WS_MINIMIZE,
-    WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
 use windows_sys::w;
 
@@ -42,7 +42,14 @@ fn another_program() {
         return;
     };
     sleep(Duration::from_millis(time.parse().unwrap()));
-    let window = minimized_window();
+    let window = window(WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_MINIMIZE);
+    assert!(is_minimized(window));
+    // In front of it, as GPUI has one.
+    let hidden = self::window(WS_POPUP);
+    assert!(!is_minimized(hidden));
+    // Another computer can have given its copy the same number.
+    assert!(!show_running_copy(process::id()));
+    assert!(is_minimized(window));
     let start = Instant::now();
     while is_minimized(window) {
         assert!(start.elapsed().as_secs() < 30, "nobody has restored it");
@@ -57,14 +64,14 @@ fn another_program() {
     }
 }
 
-fn minimized_window() -> HWND {
+fn window(style: u32) -> HWND {
     // SAFETY: the class belongs to the system, and the strings end with NUL.
     let window = unsafe {
         CreateWindowExW(
             0,
             w!("STATIC"),
             w!("mRemoteX test"),
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_MINIMIZE,
+            style,
             0,
             0,
             200,
@@ -76,7 +83,6 @@ fn minimized_window() -> HWND {
         )
     };
     assert!(!window.is_null(), "{}", io::Error::last_os_error());
-    assert!(is_minimized(window));
     window
 }
 
@@ -118,6 +124,10 @@ fn a_copy_that_is_still_starting_gets_time() {
 #[test]
 fn a_copy_that_ends_is_not_waited_for() {
     let program = TestProgram::copy_as(test_program::NAME);
+    // Its window is not the one to look for.
+    let another = TestProgram::copy_as("other.exe");
+    let another = start(&another, Some(0));
+    wait_for_window(another.0.id());
     let copy = start(&program, None);
     let time = Instant::now();
     assert!(!show_running_copy(copy.0.id()));
@@ -137,7 +147,7 @@ fn another_program_is_left_alone() {
 
 #[test]
 fn without_a_window_there_is_a_message() {
-    for pid in [None, Some(0), Some(u32::MAX), Some(std::process::id())] {
+    for pid in [None, Some(0), Some(u32::MAX), Some(process::id())] {
         let shown = Cell::new(false);
         let code = second_copy(pid, |text| {
             let expected = "This data folder is in use by another copy of mRemoteX";
