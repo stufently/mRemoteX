@@ -16,7 +16,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::install;
-use super::window::{RecordingWindow, key_lparam, peek, process};
+use super::window::{RecordingWindow, key_lparam, peek, process, scan_bits};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -146,23 +146,21 @@ fn text_without_scan_codes_keeps_its_order_under_load() {
     assert_eq!(typed[5..], ["key enter"]);
 }
 
-/// The protection knows a letter without a scan code by this. Each half of a pair is a
-/// key of its own.
+/// The protection knows a letter without a scan code by this: it has the `lParam` of its
+/// key. Each half of a pair is a key of its own. Wine does this in another way.
 #[test]
 fn a_packet_key_has_one_letter() {
     let _keyboard = KEYBOARD.lock();
     let window = RecordingWindow::with_keyboard();
     window.send_input(&text("щ🙂"));
-    let mut messages = Vec::new();
-    for _ in 0..3 {
+    for unit in [0x449, 0xd83d, 0xde42] {
         let key = window.wait_for(WM_KEYDOWN);
+        assert_eq!(key.wParam, usize::from(VK_PACKET));
+        assert_eq!(scan_bits(key.lParam), 0);
         // SAFETY: the message came from the queue of this thread.
         assert_ne!(unsafe { TranslateMessage(&raw const key) }, 0);
         let letter = window.wait_for(WM_CHAR);
+        assert_eq!((letter.wParam, letter.lParam), (unit, key.lParam));
         assert!(peek(window.0, (WM_CHAR, WM_CHAR), PM_REMOVE).is_none());
-        messages.push([(key.wParam, key.lParam), (letter.wParam, letter.lParam)]);
     }
-    let packet = usize::from(VK_PACKET);
-    let expected = [0x449, 0xd83d, 0xde42].map(|unit| [(packet, 1), (unit, 1)]);
-    assert_eq!(messages, expected, "{messages:#x?}");
 }

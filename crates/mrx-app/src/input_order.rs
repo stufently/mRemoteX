@@ -9,7 +9,8 @@
 //! gives the window of the previous key the waiting letters of that key, even if the new
 //! message is for another window. It knows them by the scan code, which
 //! `TranslateMessage` copies from the key: a letter that another program has put into the
-//! queue keeps its place.
+//! queue keeps its place. A program can also type without scan codes. Such a key has one
+//! letter, with the same `lParam`.
 
 use std::io;
 

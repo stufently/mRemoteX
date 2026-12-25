@@ -12,6 +12,8 @@ use super::{install, last_scan_code};
 
 /// What both messages say if there is no scan code: pressed once.
 const ONCE: LPARAM = 1;
+/// The same key again. Windows sets this for the second letter of a text.
+const AGAIN: LPARAM = 0x4000_0001;
 
 impl RecordingWindow {
     /// The window takes a key that has only text. Its letter is not there yet.
@@ -58,8 +60,9 @@ fn both_halves_of_a_pair_come_before_the_next_key() {
     let _order = install().unwrap();
     window.take_packet();
     window.post_unit(0xd83d);
-    window.take_packet();
-    window.post_unit(0xde42);
+    window.post(WM_KEYDOWN, VK_PACKET.into(), AGAIN);
+    window.peek_only(WM_KEYDOWN);
+    window.post(WM_CHAR, 0xde42, AGAIN);
     window.take_enter();
     assert_eq!(window.seen(), ["char d83d", "char de42"]);
 }
@@ -100,15 +103,17 @@ fn a_packet_key_has_no_second_letter() {
 
 #[test]
 fn a_letter_that_no_key_has_typed_keeps_its_place() {
-    let window = RecordingWindow::new();
     let _order = install().unwrap();
-    window.take_packet();
-    // A key would have said "once".
-    window.post(WM_CHAR, 'x' as usize, 0);
-    window.take_enter();
-    assert!(window.seen().is_empty());
-    window.run_loop();
-    assert_eq!(window.seen(), ["char x"]);
+    for (key, letter) in [(ONCE, 0), (ONCE, AGAIN), (AGAIN, ONCE)] {
+        let window = RecordingWindow::new();
+        window.post(WM_KEYDOWN, VK_PACKET.into(), key);
+        window.peek_only(WM_KEYDOWN);
+        window.post(WM_CHAR, 'x' as usize, letter);
+        window.take_enter();
+        assert!(window.seen().is_empty());
+        window.run_loop();
+        assert_eq!(window.seen(), ["char x"]);
+    }
 }
 
 /// Enter types no letter, so this one is from somewhere else.

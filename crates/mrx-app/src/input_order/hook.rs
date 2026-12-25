@@ -1,10 +1,13 @@
 //! The `WH_GETMESSAGE` hook. Nothing here may panic: a panic cannot leave a function
 //! that Windows calls, so it would end the program.
 
+mod key;
+
 use std::cell::Cell;
 use std::io;
 use std::ptr::null_mut;
 
+use key::{Key, Letters};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -21,15 +24,8 @@ thread_local! {
     static LAST_KEY: Cell<Option<Key>> = const { Cell::new(None) };
 }
 
-#[derive(Clone, Copy)]
-struct Key {
-    /// The window can be gone by now. Windows then finds no messages for it.
-    window: HWND,
-    scan_code: u16,
-}
-
 pub(super) fn last_key() -> Option<u16> {
-    LAST_KEY.get().map(|key| key.scan_code)
+    LAST_KEY.get()?.scan_code()
 }
 
 /// The handle is a raw pointer, so the hook stays on the thread that it works for.
@@ -74,6 +70,10 @@ unsafe extern "system" fn on_message(code: i32, removal: WPARAM, message: LPARAM
 }
 
 fn before_message(message: MSG) {
+    if message.message == WM_CHAR {
+        took_letter(&message);
+        return;
+    }
     let is_key = matches!(message.message, WM_KEYDOWN | WM_SYSKEYDOWN);
     if !is_key && !is_mouse_press(message.message) {
         return;
@@ -83,10 +83,17 @@ fn before_message(message: MSG) {
         send_letters(last_key);
     }
     if is_key {
-        LAST_KEY.set(scan_code(&message).map(|scan_code| Key {
-            window: message.hwnd,
-            scan_code,
-        }));
+        LAST_KEY.set(Key::new(&message));
+    }
+}
+
+/// The next letter without a scan code is not from the same key.
+fn took_letter(letter: &MSG) {
+    if let Some(key) = LAST_KEY.get()
+        && matches!(key.letters, Letters::One(_))
+        && key.has_typed(letter)
+    {
+        LAST_KEY.set(None);
     }
 }
 
@@ -95,9 +102,7 @@ fn send_letters(key: Key) {
     // Every search finds WM_QUIT too, so look first and leave it where it is. It also
     // finds letters of child windows, which a dialog may want to see first.
     while let Some(letter) = find_letter(key.window, PM_NOREMOVE)
-        && letter.message == WM_CHAR
-        && letter.hwnd == key.window
-        && scan_code(&letter) == Some(key.scan_code)
+        && key.has_typed(&letter)
         && let Some(letter) = find_letter(key.window, PM_REMOVE)
     {
         if letter.message == WM_QUIT {
@@ -105,8 +110,13 @@ fn send_letters(key: Key) {
             unsafe { PostQuitMessage(letter.wParam as i32) };
             return;
         }
+        // Before the window gets it: it could take the next key meanwhile.
+        took_letter(&letter);
         // SAFETY: the message came from the queue of this thread.
         unsafe { DispatchMessageW(&raw const letter) };
+        if matches!(key.letters, Letters::One(_)) {
+            return;
+        }
     }
 }
 
@@ -116,12 +126,6 @@ fn find_letter(window: HWND, removal: PEEK_MESSAGE_REMOVE_TYPE) -> Option<MSG> {
     // SAFETY: the pointer is valid.
     let found = unsafe { PeekMessageW(&raw mut message, window, WM_CHAR, WM_CHAR, flags) };
     (found != 0).then_some(message)
-}
-
-/// `None` for a key that a program has sent without a scan code.
-fn scan_code(message: &MSG) -> Option<u16> {
-    let code = (message.lParam >> 16 & 0x1ff) as u16;
-    (code != 0).then_some(code)
 }
 
 fn is_mouse_press(message: u32) -> bool {
