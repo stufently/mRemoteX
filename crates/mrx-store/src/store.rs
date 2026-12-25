@@ -13,6 +13,7 @@ mod recovery;
 mod save;
 #[cfg(test)]
 mod tests;
+mod used;
 
 use std::collections::BTreeMap;
 use std::io;
@@ -24,9 +25,15 @@ use crate::container::{DataKey, KeySlot};
 use crate::disk::{Disk, Leftovers};
 use crate::files::DataFile;
 use crate::lock::FolderLock;
+use crate::master::Vault;
 use crate::protect::{KeyProtector, ProtectError};
+pub(crate) use load::{Loaded, load_vault, vault_has_copy};
+pub(crate) use open::{clean_up, open_folder};
 pub use open::{open, open_on};
 pub use recovery::Recovery;
+pub(crate) use recovery::Seen;
+pub(crate) use save::seal_failed;
+pub(crate) use used::{missing_secrets, used};
 
 pub enum Opened {
     Ready(Box<Store>, Document, Vec<Warning>),
@@ -67,6 +74,7 @@ pub enum Warning {
     /// The tree says "saved", but there is nothing. The same as a password to ask for.
     SecretMissing(NodeId, SecretKind),
     NotDeleted(String),
+    /// There is a master password, but this file can still be read without it.
     OpenFileLeft(String),
     /// The content is still somewhere else.
     LinkRemoved(String),
@@ -99,44 +107,49 @@ pub enum StoreError {
 
 /// Keeps what was written last. An error while writing does not change that.
 pub struct Store {
-    folder: Folder,
-    /// `secrets` can have more than the tree needs: also what the tree before it needed.
-    written: Document,
+    pub(crate) folder: Folder,
+    /// Without a master password `secrets` can have more than the tree needs: also what the
+    /// tree before it needed.
+    pub(crate) written: Document,
     /// The bytes of each file. No entry: there is no such file.
-    files: BTreeMap<DataFile, Vec<u8>>,
+    pub(crate) files: BTreeMap<DataFile, Vec<u8>>,
     /// What an error interrupted. It can be in place all the same.
-    attempts: BTreeMap<DataFile, (Vec<u8>, Value)>,
-    secrets_key: SecretsKey,
+    pub(crate) attempts: BTreeMap<DataFile, (Vec<u8>, Value)>,
+    pub(crate) secrets_key: SecretsKey,
+    /// Some: there is a master password, and `vault.mrx` is the only file.
+    pub(crate) vault: Option<Vault>,
+    /// The next start can find a vault that this store does not go on with.
+    pub(crate) restart_needed: bool,
 }
 
 /// `vault.mrx` before the password.
 pub struct LockedStore {
-    #[expect(
-        dead_code,
-        reason = "keeps the folder locked, and is read to unlock it"
-    )]
-    folder: Folder,
-    #[expect(dead_code, reason = "shown when the password was right")]
-    warnings: Vec<Warning>,
+    pub(crate) folder: Folder,
+    /// Shown when the password was right.
+    pub(crate) warnings: Vec<Warning>,
+    /// The damage, and what it was found in.
+    pub(crate) problem: Option<(Problem, [Seen; 3])>,
 }
 
 /// The folder, for this program only.
-struct Folder {
-    disk: Box<dyn Disk>,
+pub(crate) struct Folder {
+    pub(crate) disk: Box<dyn Disk>,
     protector: Arc<dyn KeyProtector>,
     /// None: a disk for tests.
     _lock: Option<FolderLock>,
 }
 
 /// What one file holds.
-enum Value {
+pub(crate) enum Value {
     Tree(Tree),
     Secrets(Secrets),
     KnownHosts(Vec<HostRecord>),
     Session(SessionState),
+    /// The vault.
+    All(Box<Document>),
 }
 
-enum SecretsKey {
+pub(crate) enum SecretsKey {
     /// Nothing was saved yet.
     None,
     Open(KeySlot, DataKey),

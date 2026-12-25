@@ -9,7 +9,9 @@ mod container;
 mod disk;
 mod error;
 mod files;
+mod leftovers;
 mod lock;
+mod master;
 mod protect;
 mod store;
 
@@ -22,9 +24,12 @@ pub use disk::{
 };
 pub use error::{FileError, Place};
 pub use files::{
-    DataFile, connections_from_json, connections_to_json, known_hosts_from_json,
+    DataFile, Sums, connections_from_json, connections_to_json, known_hosts_from_json,
     known_hosts_to_json, secrets_from_json, secrets_to_json, session_from_json, session_to_json,
+    vault_from_json, vault_to_json,
 };
+pub use leftovers::ExtraFiles;
+pub use master::{MasterError, UnlockFailure, VaultDamage};
 pub use protect::{KeyProtector, NoProtector, ProtectError};
 pub use store::{
     LockedStore, OpenError, Opened, Part, Problem, Recovery, Store, StoreError, Warning, open,

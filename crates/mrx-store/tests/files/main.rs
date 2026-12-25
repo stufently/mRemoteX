@@ -2,6 +2,7 @@
 
 mod secrets;
 mod tree;
+mod vault;
 
 use mrx_core::{
     AuthKind, HostRecord, MAX_DEPTH, NodeId, NodeKind, SavedTab, SecretId, SecretSource, Secrets,

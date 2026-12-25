@@ -11,7 +11,7 @@ use crate::error::{FileError, Place};
 use crate::files::{DataFile, secrets_from_json};
 use crate::protect::KeyProtector;
 
-pub(super) enum Loaded<T> {
+pub(crate) enum Loaded<T> {
     /// Neither the file nor a previous copy.
     Absent,
     /// With its bytes.
@@ -45,22 +45,28 @@ pub(super) fn load<T>(
         Some(Err(FileError::Damaged(_))) => false,
         None => true,
     };
-    let copy = read(disk, &copy_name(file.name())).map_err(failed)?;
-    let previous_copy = match copy.map(parse) {
-        Some(Ok(_)) => true,
-        Some(Err(FileError::Newer { version })) => return Err(OpenError::Newer { file, version }),
-        Some(Err(FileError::Damaged(_))) => false,
-        None if missing => return Ok(Loaded::Absent),
-        None => false,
-    };
-    Ok(Loaded::Bad(if missing && previous_copy {
-        Problem::Missing { file }
-    } else {
-        Problem::Damaged {
+    let copy = has_copy(disk, file, parse)?;
+    Ok(match (missing, copy) {
+        (true, None) => Loaded::Absent,
+        (true, Some(true)) => Loaded::Bad(Problem::Missing { file }),
+        (_, copy) => Loaded::Bad(Problem::Damaged {
             file,
-            previous_copy,
-        }
-    }))
+            previous_copy: copy.unwrap_or(false),
+        }),
+    })
+}
+
+/// None: there is no previous copy. Some(false): it is damaged.
+fn has_copy<T>(
+    disk: &dyn Disk,
+    file: DataFile,
+    parse: impl Fn(Bytes) -> Result<T, FileError>,
+) -> Result<Option<bool>, OpenError> {
+    let copy = read(disk, &copy_name(file.name())).map_err(|error| OpenError::Io(file, error))?;
+    match copy.map(parse) {
+        Some(Err(FileError::Newer { version })) => Err(OpenError::Newer { file, version }),
+        copy => Ok(copy.map(|copy| copy.is_ok())),
+    }
 }
 
 /// A whole `.new` is the file if there is no other. A link never is.
@@ -85,9 +91,18 @@ fn read(disk: &dyn Disk, name: &str) -> io::Result<Option<Bytes>> {
 }
 
 /// All that can be checked without the password.
-pub(super) fn load_vault(disk: &dyn Disk) -> Result<Loaded<()>, OpenError> {
-    let parse = |bytes: &[u8]| read_header(bytes)?.expect(Content::Vault).map(|_| ());
-    load(disk, DataFile::Vault, parse)
+pub(crate) fn load_vault(disk: &dyn Disk) -> Result<Loaded<()>, OpenError> {
+    load(disk, DataFile::Vault, check_vault)
+}
+
+/// Whether `vault.mrx.bak` can be used, as far as this shows without the password.
+pub(crate) fn vault_has_copy(disk: &dyn Disk) -> Result<bool, OpenError> {
+    let copy = has_copy(disk, DataFile::Vault, |bytes| check_vault(&bytes?))?;
+    Ok(copy.unwrap_or(false))
+}
+
+fn check_vault(bytes: &[u8]) -> Result<(), FileError> {
+    read_header(bytes)?.expect(Content::Vault).map(|_| ())
 }
 
 pub(super) fn read_secrets(

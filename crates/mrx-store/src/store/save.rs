@@ -7,7 +7,7 @@ use mrx_core::{Secrets, Tree};
 use zeroize::Zeroizing;
 
 use super::load::{Loaded, load_vault};
-use super::open::{only, saved_secrets};
+use super::used::{only, saved_secrets};
 use super::{OpenError, Part, SecretsKey, Store, StoreError, Value, Warning};
 use crate::container::{Content, DataKey, KeySlot, SealError, seal};
 use crate::disk::{MAX_FILE, copy_name, replace};
@@ -20,6 +20,9 @@ impl Store {
     /// too large. After `Io` it is safe to try again.
     pub fn save(&mut self, part: Part) -> Result<Vec<Warning>, StoreError> {
         self.check(DataFile::Vault)?;
+        if self.vault.is_some() {
+            return self.save_to_vault(part);
+        }
         let mut warnings = Vec::new();
         match part {
             Part::Connections { tree, secrets } => {
@@ -55,7 +58,10 @@ impl Store {
     }
 
     /// Is the file still what was written last?
-    pub(super) fn check(&mut self, file: DataFile) -> Result<(), StoreError> {
+    pub(crate) fn check(&mut self, file: DataFile) -> Result<(), StoreError> {
+        if self.restart_needed {
+            return Err(StoreError::RestartNeeded);
+        }
         let changed = Err(StoreError::ChangedOutside(file));
         let failed = |error| StoreError::Io(file, error);
         let disk = self.folder.disk.as_mut();
@@ -111,10 +117,7 @@ impl Store {
         }
 
         let file = DataFile::Secrets;
-        let failed = |error| match error {
-            SealError::TooLarge => StoreError::TooLarge(file),
-            error => StoreError::Io(file, io::Error::other(error)),
-        };
+        let failed = |error| seal_failed(file, error);
         let json = secrets_to_json(&all).map_err(|error| StoreError::Io(file, error))?;
         if !matches!(self.secrets_key, SecretsKey::Open(..)) {
             let key = DataKey::random().map_err(failed)?;
@@ -129,7 +132,7 @@ impl Store {
         Ok(Some((sealed, all)))
     }
 
-    fn write(
+    pub(crate) fn write(
         &mut self,
         file: DataFile,
         bytes: Vec<u8>,
@@ -164,7 +167,15 @@ impl Store {
             Value::Secrets(secrets) => self.written.secrets = secrets,
             Value::KnownHosts(records) => self.written.known_hosts = records,
             Value::Session(session) => self.written.session = session,
+            Value::All(document) => self.written = *document,
         }
+    }
+}
+
+pub(crate) fn seal_failed(file: DataFile, error: SealError) -> StoreError {
+    match error {
+        SealError::TooLarge => StoreError::TooLarge(file),
+        error => StoreError::Io(file, io::Error::other(error)),
     }
 }
 

@@ -44,18 +44,19 @@ fn an_unfinished_file_that_stays_is_not_the_answer() {
     }
 }
 
-/// Another program repairs the tree just before one of the reads.
-struct Repaired {
-    disk: Shared,
-    reads: Arc<AtomicUsize>,
-    before: usize,
-    content: Vec<u8>,
+/// Another program replaces a file just before one of the reads.
+pub struct Repaired {
+    pub disk: Shared,
+    pub name: &'static str,
+    pub reads: Arc<AtomicUsize>,
+    pub before: usize,
+    pub content: Vec<u8>,
 }
 
 impl Disk for Repaired {
     fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
         if self.reads.fetch_add(1, Ordering::Relaxed) == self.before {
-            write_outside(&self.disk, &self.content);
+            replace_outside(&self.disk, self.name, &self.content);
         }
         self.disk.read(name)
     }
@@ -98,6 +99,7 @@ fn a_repair_during_the_start_is_not_undone() {
         let reads = Arc::new(AtomicUsize::new(0));
         let own = Repaired {
             disk: disk.clone(),
+            name: "connections.json",
             reads: reads.clone(),
             before,
             content: content.clone(),

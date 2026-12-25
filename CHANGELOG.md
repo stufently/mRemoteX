@@ -67,6 +67,12 @@
   previous copy or a start without the file, and is asked again if the folder has changed
   meanwhile, also if a vault or a newer file has appeared. A file that somebody else has changed stops the
   save. Passwords of another Windows account are kept, and the tree still opens.
+- 2026-12-25: The master password in `mrx-store`, not in the window yet: turning it on and
+  unlocking. Then the tree, tabs, server keys and passwords are in one encrypted file, and
+  the open files are erased, wherever the program stops. Copies that would stay readable
+  are named first. Open files that are not the ones the vault was made from are a question
+  and are not erased. A damaged vault never opens old open files; its previous copy can be
+  used.
 
 ### Fixed
 

@@ -13,7 +13,7 @@ use super::{VERSION, from_json, to_json};
 use crate::error::{FileError, Place};
 
 #[derive(Serialize)]
-struct SecretsOut<'a> {
+pub(super) struct SecretsOut<'a> {
     version: u32,
     secrets: Vec<SecretOut<'a>>,
 }
@@ -29,7 +29,7 @@ struct SecretOut<'a> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SecretsIn<'a> {
+pub(super) struct SecretsIn<'a> {
     #[allow(dead_code)] // Checked before.
     version: u32,
     #[serde(borrow)]
@@ -45,21 +45,34 @@ struct SecretIn<'a> {
 }
 
 pub fn secrets_to_json(secrets: &Secrets) -> io::Result<Zeroizing<Vec<u8>>> {
-    let secrets = secrets.iter().map(|(id, value)| SecretOut { id, value });
-    to_json(&SecretsOut {
-        version: VERSION,
-        secrets: secrets.collect(),
-    })
+    to_json(&SecretsOut::from(secrets))
 }
 
 pub fn secrets_from_json(json: &[u8]) -> Result<Secrets, FileError> {
-    let file: SecretsIn<'_> = from_json(json)?;
-    let count = file.secrets.len();
-    let read = |secret: SecretIn<'_>| Some((secret.id, from_base64(secret.value)?));
-    let secrets: Option<Secrets> = file.secrets.into_iter().map(read).collect();
-    secrets
-        .filter(|secrets| secrets.iter().count() == count)
-        .ok_or(FileError::Damaged(Place::Secrets))
+    from_json::<SecretsIn<'_>>(json)?.try_into()
+}
+
+impl<'a> From<&'a Secrets> for SecretsOut<'a> {
+    fn from(secrets: &'a Secrets) -> Self {
+        let secrets = secrets.iter().map(|(id, value)| SecretOut { id, value });
+        Self {
+            version: VERSION,
+            secrets: secrets.collect(),
+        }
+    }
+}
+
+impl TryFrom<SecretsIn<'_>> for Secrets {
+    type Error = FileError;
+
+    fn try_from(file: SecretsIn<'_>) -> Result<Self, FileError> {
+        let count = file.secrets.len();
+        let read = |secret: SecretIn<'_>| Some((secret.id, from_base64(secret.value)?));
+        let secrets: Option<Self> = file.secrets.into_iter().map(read).collect();
+        secrets
+            .filter(|secrets| secrets.iter().count() == count)
+            .ok_or(FileError::Damaged(Place::Secrets))
+    }
 }
 
 fn as_base64<S: Serializer>(value: &&SecretString, to: S) -> Result<S::Ok, S::Error> {

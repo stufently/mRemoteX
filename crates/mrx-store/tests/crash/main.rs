@@ -8,6 +8,8 @@ mod full_disk;
 mod power_loss;
 mod question;
 mod stops;
+mod turning_on;
+mod vault;
 
 use std::sync::{Arc, Mutex};
 
@@ -65,10 +67,13 @@ fn store(disk: &Shared) -> Box<Store> {
 
 /// Another program replaces the tree.
 fn write_outside(disk: &Shared, content: &[u8]) {
+    replace_outside(disk, "connections.json", content);
+}
+
+fn replace_outside(disk: &Shared, name: &str, content: &[u8]) {
     let mut disk = disk.lock().unwrap();
-    disk.write_new("connections.json", content).unwrap();
-    disk.rename("connections.json.new", "connections.json")
-        .unwrap();
+    disk.write_new(name, content).unwrap();
+    disk.rename(&format!("{name}.new"), name).unwrap();
     disk.sync_dir().unwrap();
 }
 

@@ -39,6 +39,10 @@ Where to look:
   write a data file in another way. `store.rs` is the way in for the window: `open` and
   `Store::save`, with `store/{open,load,save,outside,recovery}.rs`; `lock.rs` keeps a
   second copy of the program out, `protect.rs` is the protection of the key by the system.
+  `master.rs` is the master password: `master/turn_on.rs` (the order of its steps keeps the
+  data), `master/unlock.rs` and `master/vault.rs` (saving to `vault.mrx`); `leftovers.rs`
+  finds what can be read next to a vault. Before the right password nothing there may be
+  read as data, moved or erased.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
   the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
   `input.rs` encodes keys and pastes, `mouse.rs` the mouse.

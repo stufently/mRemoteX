@@ -125,14 +125,18 @@ fn without_a_copy_there_is_nothing_to_use() {
     let (dir, _) = folder();
     fs::write(dir.path().join("session.json"), "{").unwrap();
     fs::remove_file(dir.path().join("session.json.bak")).unwrap();
-    let before = files(dir.path());
-    let recovery = recovery(mrx_store::open(dir.path(), home()).unwrap());
-    let error = recovery.use_previous_copy().err().unwrap();
-    assert!(
-        matches!(error, OpenError::Io(DataFile::Session, _)),
-        "{error:?}"
-    );
-    assert_eq!(files(dir.path()), before);
+    // None, or one that is damaged too.
+    for _ in 0..2 {
+        let before = files(dir.path());
+        let recovery = recovery(mrx_store::open(dir.path(), home()).unwrap());
+        let error = recovery.use_previous_copy().err().unwrap();
+        assert!(
+            matches!(error, OpenError::Io(DataFile::Session, _)),
+            "{error:?}"
+        );
+        assert_eq!(files(dir.path()), before);
+        fs::write(dir.path().join("session.json.bak"), "{").unwrap();
+    }
 }
 
 /// "Start without it" means without the save that was interrupted, too.

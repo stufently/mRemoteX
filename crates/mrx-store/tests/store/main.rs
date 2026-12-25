@@ -1,6 +1,7 @@
 //! Opening and saving a real folder.
 
 mod account;
+mod appeared;
 #[path = "../common/mod.rs"]
 mod common;
 mod damaged;

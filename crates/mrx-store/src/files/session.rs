@@ -11,7 +11,7 @@ use crate::error::FileError;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SessionJson {
+pub(super) struct SessionJson {
     version: u32,
     tabs: Vec<TabJson>,
     active: Option<usize>,
@@ -31,21 +31,32 @@ enum TabJson {
 }
 
 pub fn session_to_json(session: &SessionState) -> io::Result<Zeroizing<Vec<u8>>> {
-    to_json(&SessionJson {
-        version: VERSION,
-        tabs: session.tabs.iter().cloned().map(TabJson::from).collect(),
-        active: session.active,
-        expanded: session.expanded.clone(),
-    })
+    to_json(&SessionJson::from(session))
 }
 
 pub fn session_from_json(json: &[u8]) -> Result<SessionState, FileError> {
-    let file: SessionJson = from_json(json)?;
-    Ok(SessionState {
-        tabs: file.tabs.into_iter().map(SavedTab::from).collect(),
-        active: file.active,
-        expanded: file.expanded,
-    })
+    Ok(from_json::<SessionJson>(json)?.into())
+}
+
+impl From<&SessionState> for SessionJson {
+    fn from(session: &SessionState) -> Self {
+        Self {
+            version: VERSION,
+            tabs: session.tabs.iter().cloned().map(TabJson::from).collect(),
+            active: session.active,
+            expanded: session.expanded.clone(),
+        }
+    }
+}
+
+impl From<SessionJson> for SessionState {
+    fn from(file: SessionJson) -> Self {
+        Self {
+            tabs: file.tabs.into_iter().map(SavedTab::from).collect(),
+            active: file.active,
+            expanded: file.expanded,
+        }
+    }
 }
 
 impl From<SavedTab> for TabJson {

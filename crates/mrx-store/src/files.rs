@@ -4,6 +4,7 @@ mod connections;
 mod known_hosts;
 mod secrets;
 mod session;
+mod vault;
 
 use std::io::{self, Write};
 
@@ -16,6 +17,7 @@ pub use connections::{connections_from_json, connections_to_json};
 pub use known_hosts::{known_hosts_from_json, known_hosts_to_json};
 pub use secrets::{secrets_from_json, secrets_to_json};
 pub use session::{session_from_json, session_to_json};
+pub use vault::{Sums, vault_from_json, vault_to_json};
 
 const VERSION: u32 = 1;
 
@@ -50,13 +52,18 @@ impl DataFile {
     }
 }
 
-/// Reads the whole text, but only the version of it.
+/// All that is read of a text before its version is known.
+#[derive(Deserialize)]
+struct Versioned {
+    version: u32,
+}
+
 fn check_version(json: &[u8]) -> Result<(), FileError> {
-    #[derive(Deserialize)]
-    struct Versioned {
-        version: u32,
-    }
     let Versioned { version } = serde_json::from_slice(json).map_err(place)?;
+    known(version)
+}
+
+fn known(version: u32) -> Result<(), FileError> {
     match version {
         VERSION => Ok(()),
         // Steps from older versions will start here. There is no older version yet.

@@ -1,6 +1,8 @@
 //! Documents, accounts and folders for the tests of the store.
 #![allow(dead_code)] // Every test file uses only a part of it.
 
+mod master;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -16,6 +18,9 @@ use mrx_store::{
 };
 use secrecy::{ExposeSecret, SecretString};
 use zeroize::Zeroizing;
+
+#[allow(unused_imports)] // As above.
+pub use master::*;
 
 pub type Files = BTreeMap<String, Vec<u8>>;
 
@@ -170,6 +175,7 @@ pub fn example() -> (Document, NodeId) {
     (document, id)
 }
 
+/// A sign of a vault that nobody can open.
 pub fn vault() -> Vec<u8> {
     let slot = KeySlot::Dpapi { blob: vec![1; 40] };
     let key = DataKey::random().unwrap();

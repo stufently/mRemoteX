@@ -28,6 +28,8 @@ pub enum Place {
     /// Folders and servers that do not make a tree.
     Nodes,
     Secrets,
+    /// The list of open files in a vault.
+    OpenFiles,
 }
 
 impl fmt::Display for Place {
@@ -42,6 +44,7 @@ impl fmt::Display for Place {
             Self::Json { line, column } => return write!(f, "line {line}, column {column}"),
             Self::Nodes => "list of servers",
             Self::Secrets => "list of passwords",
+            Self::OpenFiles => "list of open files",
         };
         f.write_str(place)
     }

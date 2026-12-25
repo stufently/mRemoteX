@@ -1,13 +1,15 @@
 //! Opening the folder.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use mrx_core::{Document, NodeId, Props, SecretId, SecretKind, SecretSource, Secrets, Tree};
+use mrx_core::{Document, Secrets};
 
 use super::load::{Loaded, SecretsFile, load, load_vault, read_secrets};
+use super::recovery::Seen;
+use super::used::{missing_secrets, used};
 use super::{
     Folder, LockedStore, OpenError, Opened, Problem, Recovery, SecretsKey, Store, Warning,
     add_leftovers,
@@ -44,17 +46,21 @@ pub fn open_on(disk: Box<dyn Disk>, protector: Arc<dyn KeyProtector>) -> Result<
 }
 
 /// Reads everything first. If something is wrong, the folder stays as it is.
-pub(super) fn open_folder(
+pub(crate) fn open_folder(
     mut folder: Folder,
     mut warnings: Vec<Warning>,
 ) -> Result<Opened, OpenError> {
+    let seen = Seen::all(folder.disk.as_ref(), DataFile::Vault);
     match load_vault(folder.disk.as_ref())? {
         Loaded::Absent => {}
-        vault => {
-            if matches!(vault, Loaded::Good(..)) {
-                clean_up(&mut folder, DataFile::Vault, &mut warnings)?;
-            }
-            return Ok(Opened::Locked(Box::new(LockedStore { folder, warnings })));
+        Loaded::Good(..) => {
+            clean_up(&mut folder, DataFile::Vault, &mut warnings)?;
+            let locked = LockedStore::new(folder, warnings);
+            return Ok(Opened::Locked(Box::new(locked)));
+        }
+        Loaded::Bad(problem) => {
+            let locked = LockedStore::damaged(folder, warnings, problem, seen);
+            return Ok(Opened::Locked(Box::new(locked)));
         }
     }
     let read = match read_files(&folder)? {
@@ -76,26 +82,21 @@ pub(super) fn open_folder(
         files,
         secrets_key,
     } = read;
-    let saved = saved_secrets(&written.tree);
     if matches!(secrets_key, SecretsKey::Unreadable) {
         warnings.push(Warning::SecretsUnreadable);
     } else {
-        let missing = saved
-            .iter()
-            .filter(|(.., id)| written.secrets.get(*id).is_none());
-        warnings.extend(missing.map(|&(node, kind, _)| Warning::SecretMissing(node, kind)));
+        warnings.extend(missing_secrets(&written));
     }
     let mut document = written.clone();
-    document.secrets = only(
-        &written.secrets,
-        &saved.iter().map(|&(.., id)| id).collect(),
-    );
+    document.secrets = used(&written.tree, &written.secrets);
     let store = Store {
         folder,
         written,
         files,
         attempts: BTreeMap::new(),
         secrets_key,
+        vault: None,
+        restart_needed: false,
     };
     Ok(Opened::Ready(Box::new(store), document, warnings))
 }
@@ -156,7 +157,7 @@ fn take<T>(
 }
 
 /// Ends or removes what an interrupted save has left.
-pub(super) fn clean_up(
+pub(crate) fn clean_up(
     folder: &mut Folder,
     file: DataFile,
     warnings: &mut Vec<Warning>,
@@ -164,33 +165,4 @@ pub(super) fn clean_up(
     let left = finish(folder.disk.as_mut(), file).map_err(|error| OpenError::Io(file, error))?;
     add_leftovers(warnings, left);
     Ok(())
-}
-
-/// Every place in the tree that names a saved value.
-pub(super) fn saved_secrets(tree: &Tree) -> Vec<(NodeId, SecretKind, SecretId)> {
-    let mut found = Vec::new();
-    let mut open = tree.children(None).to_vec();
-    while let Some(id) = open.pop() {
-        open.extend(tree.children(Some(id)));
-        let Some(node) = tree.get(id) else { continue };
-        let Props {
-            password,
-            passphrase,
-            ..
-        } = &node.own;
-        for (kind, source) in [
-            (SecretKind::Password, password),
-            (SecretKind::Passphrase, passphrase),
-        ] {
-            if let Some(SecretSource::Saved(secret)) = source {
-                found.push((id, kind, *secret));
-            }
-        }
-    }
-    found
-}
-
-pub(super) fn only(secrets: &Secrets, ids: &BTreeSet<SecretId>) -> Secrets {
-    let used = secrets.iter().filter(|(id, _)| ids.contains(id));
-    used.map(|(id, value)| (id, value.clone())).collect()
 }
