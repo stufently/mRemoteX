@@ -56,6 +56,8 @@ pub fn init(cx: &mut App) {
 
 pub struct MainWindow {
     runtime: Handle,
+    /// `input_order` protects this window.
+    keys_in_order: bool,
     known_hosts: PathBuf,
     keys: KnownKeys,
     prompt: Arc<WindowPrompt>,
@@ -84,6 +86,7 @@ impl MainWindow {
     /// Starts to read the file with the known keys and does not wait for it.
     pub fn new(
         runtime: Handle,
+        keys_in_order: bool,
         known_hosts: Option<PathBuf>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -135,6 +138,7 @@ impl MainWindow {
         });
         Self {
             runtime,
+            keys_in_order,
             known_hosts: known_hosts.unwrap_or_default(),
             keys,
             prompt: Arc::new(prompt),

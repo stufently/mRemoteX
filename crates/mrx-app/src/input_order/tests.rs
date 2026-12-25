@@ -226,15 +226,12 @@ impl Drop for RecordingWindow {
 fn typed_line_keeps_its_order_under_load() {
     let window = RecordingWindow::open(WS_POPUP | WS_VISIBLE);
     window.wait_for_keyboard();
+    // Otherwise the test would show nothing.
     let unprotected = window.type_line_under_load();
-    println!("without protection: {unprotected:?}");
+    assert_eq!(unprotected, ["key enter", "char a", "char b"]);
     let _order = install().unwrap();
     let typed = window.type_line_under_load();
-    assert_eq!(
-        typed,
-        ["char a", "char b", "key enter"],
-        "without protection: {unprotected:?}"
-    );
+    assert_eq!(typed, ["char a", "char b", "key enter"]);
 }
 
 /// The protection knows a letter by this.

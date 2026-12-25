@@ -207,6 +207,7 @@ impl MainWindow {
             .child(memory)
             .child(strings::tabs_and_grid(self.tabs.len(), self.grid))
             .children(flood)
+            .children((!self.keys_in_order).then_some(strings::KEY_ORDER_OFF))
     }
 }
 

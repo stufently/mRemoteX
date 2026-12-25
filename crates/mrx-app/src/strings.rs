@@ -80,6 +80,8 @@ pub const COPY_REPORT: &str = "Copy report";
 pub const REPORT_COPIED: &str =
     "The report is on the clipboard. It has no addresses or user names.";
 
+pub const KEY_ORDER_OFF: &str = "Keyboard order protection is off";
+
 pub const NO_DATA_DIR: &str = "mRemoteX cannot keep the keys of servers, so it does not connect: \
     the variable APPDATA is not set.";
 

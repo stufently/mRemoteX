@@ -50,7 +50,7 @@ impl Fixture {
             init(cx);
             gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
                 window.activate_window();
-                cx.new(|cx| MainWindow::new(handle, Some(path), window, cx))
+                cx.new(|cx| MainWindow::new(handle, true, Some(path), window, cx))
             })
         });
         let (window, main) = opened.await.unwrap();

@@ -106,6 +106,10 @@
   cursor on a block element has a color that the cell does not have.
 - 2026-12-24: `docs/prototype-gate.md` called the numbers of the first test (395.0, 400.3
   and 630.5 MB) results from Windows. They were taken under Wine and are removed.
+- 2026-12-25: Enter, a click or Ctrl+Tab no longer overtakes letters typed just before it
+  while the window is busy: a password went out without its end. A Windows message hook
+  keeps the order. If it cannot start, the status bar says so.
+- 2026-12-25: Ctrl+/, Ctrl+Shift+/, Ctrl+Shift+2 and Ctrl+Shift+6 work in a Russian layout.
 - 2026-12-25: The tester's confirmation of build a13bc8d in `docs/prototype-gate.md`.
 - 2026-12-25: Decision after the prototype: the GPUI stack stays.
 - 2026-12-25: The tester's confirmation of v0.1.0-test.2 (150 % scaling, a real graphics

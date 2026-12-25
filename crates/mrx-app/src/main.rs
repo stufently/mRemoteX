@@ -32,11 +32,13 @@ fn main() {
         }
     };
     let handle = runtime.handle().clone();
-    let _input_order = input_order::install();
+    // It has to be there before the first window. Without it the program still works.
+    let input_order = input_order::install();
+    let keys_in_order = input_order.is_ok();
     // `Assets` bundles the icons that the components draw.
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
-        .run(|cx| {
+        .run(move |cx| {
             gpui_kit::init(cx);
             terminal_view::init(cx);
             main_window::init(cx);
@@ -50,8 +52,16 @@ fn main() {
                 }),
                 ..Default::default()
             };
-            let window = gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| MainWindow::new(handle, system::known_hosts_path(), window, cx))
+            let window = gpui_kit::open_window(options, cx, move |window, cx| {
+                cx.new(|cx| {
+                    MainWindow::new(
+                        handle,
+                        keys_in_order,
+                        system::known_hosts_path(),
+                        window,
+                        cx,
+                    )
+                })
             });
             cx.spawn(async move |_| {
                 if let Err(error) = window.await {

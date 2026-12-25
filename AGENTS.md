@@ -33,7 +33,8 @@ Where to look:
   the texts that are safe to show.
 - `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
-  takes input, with `paint.rs` and `blocks.rs` (block elements); `memory.rs`,
+  takes input, with `paint.rs` and `blocks.rs` (block elements); `input_order.rs`
+  keeps typed letters before the next key (a message hook on Windows); `memory.rs`,
   `system.rs` and `fatal.rs` talk to the system.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal

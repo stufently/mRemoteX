@@ -13,10 +13,12 @@ pub(super) enum KeyAction {
     Pass,
 }
 
+/// `shift` is the state of the Shift key. GPUI on Windows clears it in `keystroke` if the
+/// name already includes it: Shift+6 is "^" or, in a Russian layout, ":".
 pub(super) fn key_action(
     keystroke: &Keystroke,
-    _shift: bool,
-    _scan_code: Option<u16>,
+    shift: bool,
+    scan_code: Option<u16>,
     mode: InputMode,
 ) -> KeyAction {
     let modifiers = keystroke.modifiers;
@@ -41,7 +43,37 @@ pub(super) fn key_action(
         alt: modifiers.alt,
         shift: modifiers.shift,
     };
-    encode_key(&press, mode).map_or(KeyAction::Pass, KeyAction::Send)
+    let bytes = encode_key(&press, mode).or_else(|| {
+        // The name may still work in another layout, so it comes first.
+        if !modifiers.control || modifiers.alt {
+            return None;
+        }
+        let key = us_key_by_scan_code(scan_code?)?;
+        let key = if shift { us_shifted(key) } else { key };
+        encode_key(&KeyPress { key, ..press }, mode)
+    });
+    bytes.map_or(KeyAction::Pass, KeyAction::Send)
+}
+
+/// Name in the US layout of the key with this scan code (set 1). Only the keys that
+/// have a control character there and another name in Cyrillic layouts. With more keys,
+/// Ctrl+, of a French layout would be Ctrl+M, which is Enter.
+fn us_key_by_scan_code(code: u16) -> Option<&'static str> {
+    Some(match code {
+        0x03 => "2",
+        0x07 => "6",
+        0x35 => "/",
+        _ => return None,
+    })
+}
+
+fn us_shifted(key: &'static str) -> &'static str {
+    match key {
+        "2" => "@",
+        "6" => "^",
+        "/" => "?",
+        _ => key,
+    }
 }
 
 /// Name in the US layout of a key that a Russian or Ukrainian layout names with
