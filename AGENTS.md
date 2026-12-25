@@ -5,8 +5,8 @@ layout. The goal is to show the state of remote AI agents in the connection tree
 
 State: stage 0. The prototype (SSH tabs and a load test) passed the memory and flood
 limits on a real Windows 11 x64: a virtual machine over remote desktop, without a real
-graphics card. Login with the kinds of keys, paste, vim, htop, tmux and a lost
-connection were only seen under Wine. The owner's check in
+graphics card. The tester confirmed login, Cyrillic input, paste, vim, htop and tmux
+on build a13bc8d. The owner's check in
 [docs/prototype-gate.md](docs/prototype-gate.md) decides whether the GPUI stack
 stays. Do not start stage 1 before the decision is written there.
 
