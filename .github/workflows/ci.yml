@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: ["**"]
+    # A test release, see the job "release".
+    tags: ["v*-test.*"]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +12,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never stop halfway through a release.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   linux:
@@ -23,8 +26,14 @@ jobs:
       - run: scripts/test-linux.sh
 
   windows:
+    # Packs the license file of that job. If something else in it fails, such as a new
+    # advisory, the tests must still run here.
+    needs: licenses
+    if: ${{ !cancelled() }}
     runs-on: windows-2025
     timeout-minutes: 90
+    outputs:
+      sha256: ${{ steps.zip.outputs.sha256 }}
     env:
       # The runner has no NASM; aws-lc-sys ships prebuilt objects for this case.
       AWS_LC_SYS_PREBUILT_NASM: "1"
@@ -41,11 +50,18 @@ jobs:
       - name: Check that a clean Windows has every DLL
         shell: pwsh
         run: scripts/check-imports.ps1 target/release/mRemoteX.exe
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: THIRD-PARTY-LICENSES.html
       - name: Pack the ZIP
+        id: zip
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Compress-Archive -Path target/release/mRemoteX.exe, LICENSE -DestinationPath mRemoteX-windows-x64.zip
+          $files = "target/release/mRemoteX.exe", "LICENSE", "THIRD-PARTY-LICENSES.html"
+          Compress-Archive -Path $files -DestinationPath mRemoteX-windows-x64.zip
+          $hash = (Get-FileHash -Algorithm SHA256 mRemoteX-windows-x64.zip).Hash.ToLower()
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: mRemoteX-windows-x64.zip
@@ -56,15 +72,47 @@ jobs:
   licenses:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
+      CARGO_ABOUT_VERSION: 0.9.3
+      CARGO_ABOUT_SHA256: 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
       CARGO_DENY_VERSION: 0.22.3
       CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the tag of a test release
+        id: version
+        if: github.ref_type == 'tag'
+        run: |
+          cargo="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+          if [[ ! "$cargo" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::No version found in Cargo.toml."
+            exit 1
+          fi
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v"$cargo"-test\.[1-9][0-9]*$ ]]; then
+            echo "::error::Cargo.toml has version $cargo: the tag must be v$cargo-test.N."
+            exit 1
+          fi
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - name: Install the pinned toolchain
         run: rustup toolchain install
+      - name: Install cargo-about
+        run: |
+          name="cargo-about-$CARGO_ABOUT_VERSION-x86_64-unknown-linux-musl"
+          curl -fsSL -o "$RUNNER_TEMP/cargo-about.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-about/releases/download/$CARGO_ABOUT_VERSION/$name.tar.gz"
+          echo "$CARGO_ABOUT_SHA256  $RUNNER_TEMP/cargo-about.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cargo-about.tar.gz" -C "$RUNNER_TEMP" --strip-components=1 "$name/cargo-about"
+      - name: Collect the licenses for the ZIP
+        run: scripts/third-party-licenses.py "$RUNNER_TEMP/cargo-about" THIRD-PARTY-LICENSES.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: THIRD-PARTY-LICENSES.html
+          archive: false
+          if-no-files-found: error
       - name: Install cargo-deny
         run: |
           name="cargo-deny-$CARGO_DENY_VERSION-x86_64-unknown-linux-musl"
@@ -73,3 +121,65 @@ jobs:
           echo "$CARGO_DENY_SHA256  $RUNNER_TEMP/cargo-deny.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/cargo-deny.tar.gz" -C "$RUNNER_TEMP" --strip-components=1 "$name/cargo-deny"
       - run: '"$RUNNER_TEMP/cargo-deny" --locked check licenses sources advisories'
+
+  # Publishes the ZIP of this run as a pre-release. Only a pushed tag starts it. It has
+  # the only token that can write, so it checks out nothing and runs nothing from the
+  # repository or its dependencies.
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [linux, windows, licenses]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mRemoteX-windows-x64.zip
+          # Publish the file as it is, do not unpack it.
+          skip-decompress: true
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.licenses.outputs.version }}
+          SHA256: ${{ needs.windows.outputs.sha256 }}
+        run: |
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          [[ -n "$VERSION" && "$TAG" == "v$VERSION" ]] || fail "The tag was not checked."
+
+          # Drafts are in this list too.
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
+          if grep -Fxq -- "$TAG" <<< "$releases"; then
+            fail "The release $TAG exists. Use the next number."
+          fi
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq .sha)"
+          [[ "$commit" == "$GITHUB_SHA" ]] || fail "The tag $TAG was moved to another commit."
+
+          zip="mRemoteX-$VERSION-windows-x64.zip"
+          mv mRemoteX-windows-x64.zip "$zip"
+          echo "$SHA256  $zip" > "$zip.sha256"
+          sha256sum -c "$zip.sha256" || fail "This is not the ZIP of the windows job."
+
+          cat > notes.md << EOF
+          **Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Сейчас это прототип: дерева серверов и сохранённых паролей в нём ещё нет.
+
+          **Как запустить.** Скачайте \`$zip\`, распакуйте в новую папку и запустите \`mRemoteX.exe\`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
+
+          **Нашли ошибку?** Напишите в [Issues](https://github.com/$GITHUB_REPOSITORY/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
+
+          ---
+
+          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), a prototype for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
+
+          - SHA-256: \`$SHA256\`
+          - Commit: $GITHUB_SHA
+          EOF
+
+          gh release create "$TAG" "$zip" "$zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "mRemoteX $VERSION" --notes-file notes.md
