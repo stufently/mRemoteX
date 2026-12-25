@@ -109,7 +109,7 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
   permissive license and add it to `deny.toml` with an explanation. GPL, LGPL,
   AGPL or an unknown license: stop and ask the owner.
 - The interface is in English. All its strings are in
-  `crates/mrx-app/src/strings.rs`.
+  `crates/mrx-app/src/strings.rs` and `strings/`, by topic.
 - Secrets never appear in logs, `Debug` output, error texts or panics.
 - Memory budget: 10 tabs of 120 columns with 10,000 lines of scrollback take at
   most 500 MB of Private Bytes.
