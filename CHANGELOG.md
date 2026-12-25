@@ -145,3 +145,5 @@
   paste in the meantime and a shell would run it.
 - 2026-12-25: Parts of a turn of a precise wheel no longer count for something else after
   Shift or a change of the program's mode.
+- 2026-12-25: A double click takes a whole link, with `https:` and a port, wherever it is
+  clicked. Any other colon still separates words.

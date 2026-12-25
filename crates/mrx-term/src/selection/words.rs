@@ -9,25 +9,83 @@ use alacritty_terminal::term::cell::Flags;
 /// scrollback, and the search runs again whenever the pointer is over another cell.
 const MAX_ROWS: usize = 100;
 
-/// First and last cell. A character that separates words is alone.
+/// Cells that only make place for a wide character have a space.
+const EMPTY: Flags = Flags::WIDE_CHAR_SPACER.union(Flags::LEADING_WIDE_CHAR_SPACER);
+
+/// First and last cell. A character that separates words is alone. A colon is one, but
+/// not in a link.
 pub(super) fn word_at<T>(term: &Term<T>, mut point: Point) -> (Point, Point) {
     let grid = term.grid();
     if grid[point].flags.contains(Flags::WIDE_CHAR_SPACER) {
         point.column = Column(point.column.saturating_sub(1));
     }
-    if term.semantic_escape_chars().contains(grid[point].c) {
+    let separates = |c| term.semantic_escape_chars().contains(c);
+    let c = grid[point].c;
+    if separates(c) && c != ':' {
         return (point, point);
     }
-    (follow(term, point, before), follow(term, point, after))
+    let ends_link = |c| separates(c) && c != ':';
+    let cells = (
+        follow(term, point, before, ends_link),
+        follow(term, point, after, ends_link),
+    );
+    if let Some(link) = link_at(term, cells, point) {
+        return link;
+    }
+    if c == ':' {
+        return (point, point);
+    }
+    (
+        follow(term, point, before, separates),
+        follow(term, point, after, separates),
+    )
 }
 
-/// The last cell of the word in the direction of `step`.
+/// The link that `point` is in: from its scheme to the end of these cells, without
+/// colons at the end.
+fn link_at<T>(
+    term: &Term<T>,
+    (start, end): (Point, Point),
+    point: Point,
+) -> Option<(Point, Point)> {
+    // Where a scheme may have begun, and how much of "://" has come after it.
+    let (mut scheme, mut slashes) = (None, 0);
+    let mut last = start;
+    let mut next = Some(start);
+    while let Some(at) = next.filter(|at| *at <= end) {
+        next = after(term, at);
+        let cell = &term.grid()[at];
+        if cell.flags.intersects(EMPTY) {
+            continue;
+        }
+        if cell.c != ':' {
+            last = at;
+        }
+        match (slashes, cell.c) {
+            // The rest of these cells is the link.
+            (3, _) => {}
+            (0, ':') if scheme.is_some() => slashes = 1,
+            (1 | 2, '/') => slashes += 1,
+            (_, c) => {
+                let goes_on = slashes == 0 && scheme.is_some();
+                slashes = 0;
+                if !goes_on || !(c.is_ascii_alphanumeric() || "+-.".contains(c)) {
+                    scheme = c.is_ascii_alphabetic().then_some(at);
+                }
+            }
+        }
+    }
+    let scheme = scheme.filter(|_| slashes == 3)?;
+    (scheme..=last).contains(&point).then_some((scheme, last))
+}
+
+/// The last cell in the direction of `step` before a character that `ends` the word.
 fn follow<T>(
     term: &Term<T>,
     point: Point,
     step: impl Fn(&Term<T>, Point) -> Option<Point>,
+    ends: impl Fn(char) -> bool,
 ) -> Point {
-    let empty = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
     let (mut end, mut next) = (point, point);
     for _ in 0..MAX_ROWS * term.columns() {
         let Some(point) = step(term, next) else {
@@ -35,11 +93,10 @@ fn follow<T>(
         };
         next = point;
         let cell = &term.grid()[point];
-        // The cells that only make place for a wide character have a space.
-        if cell.flags.intersects(empty) {
+        if cell.flags.intersects(EMPTY) {
             continue;
         }
-        if term.semantic_escape_chars().contains(cell.c) {
+        if ends(cell.c) {
             break;
         }
         end = point;
