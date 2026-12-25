@@ -26,6 +26,7 @@ mod test_program;
 
 use gpui_kit::*;
 use main_window::MainWindow;
+use system::NoDataDir;
 
 fn main() {
     // Nothing may come before this: it could load a DLL.
@@ -35,6 +36,16 @@ fn main() {
         fatal::show_error(&strings::no_dll_rule(error));
         std::process::exit(1);
     }
+    let known_hosts = match system::known_hosts_path() {
+        Ok(path) => Some(path),
+        // The window opens and says so.
+        Err(NoDataDir::AppData) => None,
+        // The data can be somewhere else than it seems.
+        Err(error) => {
+            fatal::show_error(&strings::no_data_dir(&error));
+            std::process::exit(1);
+        }
+    };
     // Terminals parse the output on these threads. One of them can hold a thread
     // for a while, so a single one would not do.
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -69,15 +80,7 @@ fn main() {
                 ..Default::default()
             };
             let window = gpui_kit::open_window(options, cx, move |window, cx| {
-                cx.new(|cx| {
-                    MainWindow::new(
-                        handle,
-                        keys_in_order,
-                        system::known_hosts_path(),
-                        window,
-                        cx,
-                    )
-                })
+                cx.new(|cx| MainWindow::new(handle, keys_in_order, known_hosts, window, cx))
             });
             cx.spawn(async move |_| {
                 if let Err(error) = window.await {

@@ -8,16 +8,16 @@ use std::path::PathBuf;
 
 #[cfg(windows)]
 use crate::strings;
-pub use data_dir::data_dir;
+pub use data_dir::{NoDataDir, data_dir};
 pub use dll_search::only_system_dlls;
 #[cfg(all(test, windows))]
 pub use dll_search::tests as dll_tests;
 
-/// `known_hosts.json` in the data folder. `None` if there is no such folder.
-pub fn known_hosts_path() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = data_dir(&exe, app_data().as_deref()).ok()?;
-    Some(dir.path.join("known_hosts.json"))
+/// `known_hosts.json` in the data folder.
+pub fn known_hosts_path() -> Result<PathBuf, NoDataDir> {
+    let exe = std::env::current_exe().map_err(NoDataDir::Exe)?;
+    let dir = data_dir(&exe, app_data().as_deref())?;
+    Ok(dir.path.join("known_hosts.json"))
 }
 
 #[cfg(windows)]
