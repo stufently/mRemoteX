@@ -20,8 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = "crates/mrx-app/Cargo.toml"
 TARGET = "x86_64-pc-windows-msvc"
 
-# Texts for crates whose package lacks them, as <crate>-<version>.txt. The version
-# makes sure that somebody looks again after an update.
+# Texts for crates whose package lacks them: <crate>-<version>.txt is the license,
+# <crate>-<version>.NOTICE.txt a notice next to it. The version makes sure that
+# somebody looks again after an update.
 ADDED = ROOT / "licenses"
 
 # The canonical text of any other license has a blank instead of the copyright line.
@@ -135,11 +136,12 @@ def collect(data):
     for crate, info in sorted(crates.items()):
         if not info["used"]:
             fail(f"no license was found for {crate}")
-        extra = added.pop(f"{crate[0]}-{crate[1]}.txt", None)
-        if extra:
+        license_text = added.pop(f"{crate[0]}-{crate[1]}.txt", None)
+        notice = added.pop(f"{crate[0]}-{crate[1]}.NOTICE.txt", None)
+        for extra in filter(None, (license_text, notice)):
             text = extra.read_text("utf-8")
             notices.setdefault(normalized(text), (text, []))[1].append((crate, "added by mRemoteX"))
-        elif info["incomplete"]:
+        if info["incomplete"] and not license_text:
             fail(f"no text of {sorted(info['incomplete'])} for {crate}: see about.toml and licenses/")
         for name, text in notices_in(info["root"]):
             if not ALTERNATIVE_NAME.match(name) and normalized(text) not in texts:
