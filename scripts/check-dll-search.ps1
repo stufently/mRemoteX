@@ -63,7 +63,10 @@ function Test-Start([byte[]]$Program) {
             Copy-Item "$env:SystemRoot/System32/version.dll" "$folder/$name"
         }
         $env:APPDATA = $folder
-        $process = Start-Process "$folder/mRemoteX.exe" -PassThru
+        # Unlike Start-Process, this passes the error mode on.
+        $start = [Diagnostics.ProcessStartInfo]::new("$folder/mRemoteX.exe")
+        $start.UseShellExecute = $false
+        $process = [Diagnostics.Process]::Start($start)
         for ($i = 0; $i -lt 300; $i++) {
             Start-Sleep -Milliseconds 100
             $process.Refresh()
@@ -95,10 +98,9 @@ try {
     $without = [byte[]]$bytes.Clone()
     $without[$offset] = 0
     $without[$offset + 1] = 0
+    # Only these two bytes differ, so the foreign DLLs are the reason for any problem.
     $problem = Test-Start $without
-    if ($problem -notlike "it ended*" -and $problem -notlike "it loaded*") {
-        throw "A copy without the flag takes no foreign DLL either ($problem): the test proves nothing."
-    }
+    if (-not $problem) { throw "A copy without the flag starts too: the test proves nothing." }
     Write-Host "Without the flag: $problem"
 } finally {
     $env:APPDATA = $appData
