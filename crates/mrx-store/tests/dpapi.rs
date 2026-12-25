@@ -27,18 +27,24 @@ fn dpapi_round_trip() {
     assert!(*Dpapi.unprotect(&blob).unwrap() == KEY, "another key");
 }
 
-/// Which code Windows gives is not fixed, and it can also succeed with something else.
+/// Windows does not look at some bytes of the head: the key is the same then. The second half, with the encrypted key and its signature, has no
+/// such byte. In our file every changed byte is noticed earlier, by the checksum. Which code
+/// Windows gives is not fixed, and it can also succeed with something else.
 #[test]
-fn changed_blob_never_gives_the_key() {
+fn a_changed_blob_gives_no_key_or_a_code() {
     let mut blob = Dpapi.protect(&KEY).unwrap();
+    let mut ignored = Vec::new();
     for place in 0..blob.len() {
         blob[place] ^= 0xff;
         match Dpapi.unprotect(&blob) {
-            Ok(key) => assert!(*key != KEY, "byte {place} does not matter"),
+            Ok(key) if *key == KEY => ignored.push(place),
+            Ok(_) => {}
             Err(error) => assert!(matches!(error, ProtectError::Refused { .. }), "{error}"),
         }
         blob[place] ^= 0xff;
     }
+    let half = blob.len() / 2;
+    assert!(ignored.iter().all(|place| *place < half), "{ignored:?}");
     assert!(*Dpapi.unprotect(&blob).unwrap() == KEY, "another key");
 }
 
