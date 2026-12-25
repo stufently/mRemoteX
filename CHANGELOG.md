@@ -108,3 +108,5 @@
   and 630.5 MB) results from Windows. They were taken under Wine and are removed.
 - 2026-12-25: The tester's confirmation of build a13bc8d in `docs/prototype-gate.md`.
 - 2026-12-25: Decision after the prototype: the GPUI stack stays.
+- 2026-12-25: The tester's confirmation of v0.1.0-test.2 (150 % scaling, a real graphics
+  card) in `docs/prototype-gate.md`.
