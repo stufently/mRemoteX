@@ -73,7 +73,7 @@
   are named first. Open files that are not the ones the vault was made from are a question
   and are not erased. A damaged vault never opens old open files; its previous copy can be
   used. A copy or a vault that a synchronization brings meanwhile stops the switch and is
-  not erased.
+  not erased, and names in other letters than ours are found on Windows.
 
 ### Fixed
 

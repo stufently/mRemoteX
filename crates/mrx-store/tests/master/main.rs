@@ -6,6 +6,8 @@ mod conflict;
 mod damaged;
 mod refused;
 mod saving;
+#[cfg(windows)]
+mod spelling;
 mod turning_on;
 mod unlocking;
 

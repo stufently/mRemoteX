@@ -9,6 +9,7 @@ use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 use super::{Disk, Erased, MAX_FILE, new_name};
+use crate::leftovers::split;
 
 pub struct RealDisk {
     dir: PathBuf,
@@ -110,7 +111,11 @@ impl Disk for RealDisk {
             if let Ok(name) = entry.file_name().into_string()
                 && !entry.file_type()?.is_dir()
             {
-                names.push(name);
+                names.push(if cfg!(windows) {
+                    our_spelling(name)
+                } else {
+                    name
+                });
             }
         }
         names.sort();
@@ -118,9 +123,35 @@ impl Disk for RealDisk {
     }
 }
 
+/// As this program spells the names of its files. Other names stay as they are.
+/// For Windows both are the same file, and the rest of the program compares names.
+fn our_spelling(name: String) -> String {
+    let lower = name.to_ascii_lowercase();
+    let is_ours = split(&lower).is_some_and(|(_, end)| end.is_empty() || end.starts_with('.'));
+    if is_ours { lower } else { name }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn our_files_have_one_spelling() {
+        for (name, expected) in [
+            ("Connections.json", "connections.json"),
+            ("SESSION.JSON.BAK", "session.json.bak"),
+            ("Known_Hosts.json.V1", "known_hosts.json.v1"),
+            ("Secrets.MRX.Unreadable-1", "secrets.mrx.unreadable-1"),
+            ("VAULT.mrx.new", "vault.mrx.new"),
+            ("vault.mrx", "vault.mrx"),
+            // Of somebody else.
+            ("Connections.jsonX", "Connections.jsonX"),
+            ("My Connections.json", "My Connections.json"),
+            ("Щука.JSON", "Щука.JSON"),
+        ] {
+            assert_eq!(our_spelling(name.to_owned()), expected);
+        }
+    }
 
     /// The functions of Rust refuse a NUL themselves. `MoveFileExW` does not.
     #[test]
