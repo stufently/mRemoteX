@@ -1,0 +1,152 @@
+//! The only way to change connections. The window uses it now, an API can later.
+
+mod edit;
+
+use secrecy::SecretString;
+
+use crate::document::Document;
+use crate::login::changed_logins;
+use crate::props::Props;
+use crate::tree::NodeId;
+use edit::Edit;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SecretKind {
+    Password,
+    Passphrase,
+}
+
+/// No `Debug`: it can carry a password.
+pub enum Command {
+    AddFolder {
+        parent: Option<NodeId>,
+        name: String,
+    },
+    AddServer {
+        parent: Option<NodeId>,
+        name: String,
+        host: String,
+    },
+    Rename {
+        id: NodeId,
+        name: String,
+    },
+    SetHost {
+        id: NodeId,
+        host: String,
+    },
+    /// Replaces all own settings. A saved secret can stay or go, but not come from
+    /// another node.
+    SetProps {
+        id: NodeId,
+        props: Props,
+    },
+    /// Some: saved under a new id. None: removed, the folder's value counts again.
+    SetSecret {
+        id: NodeId,
+        kind: SecretKind,
+        value: Option<SecretString>,
+    },
+    /// The copy stands right after the original.
+    Duplicate {
+        id: NodeId,
+    },
+    /// With everything inside. The session is not touched: a tab can stay open.
+    Remove {
+        id: NodeId,
+    },
+    /// `index` is the place among the children of `parent` without the moved node.
+    /// Past the end means the end.
+    Move {
+        id: NodeId,
+        parent: Option<NodeId>,
+        index: usize,
+    },
+}
+
+/// What to do if a saved password or a key would be used for another login.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LoginChange {
+    /// Change nothing and return `CommandError::LoginChanges`.
+    Refuse,
+    /// Somebody has agreed.
+    Allow,
+}
+
+/// The texts name no server and quote nothing.
+#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
+pub enum CommandError {
+    /// Also for the host of a folder.
+    #[error("no such folder or server")]
+    NoSuchNode,
+    #[error("the name is empty")]
+    EmptyName,
+    #[error("the host is not valid")]
+    BadHost,
+    #[error("the port is not a number from 1 to 65535")]
+    BadPort,
+    #[error("a folder cannot move into itself")]
+    IntoItself,
+    #[error("a server cannot contain anything")]
+    ParentIsServer,
+    #[error("the folders are nested too deeply")]
+    TooDeep,
+    #[error("the saved password belongs to something else")]
+    UnknownSecret,
+    #[error("a saved password is one line of at most 4096 bytes")]
+    BadPassword,
+    /// These servers would log in differently and without a question.
+    #[error("saved passwords or keys would be used for another login")]
+    LoginChanges(Vec<NodeId>),
+}
+
+impl Document {
+    /// Some: the node that was created. After an error nothing has changed.
+    pub fn apply(
+        &mut self,
+        command: Command,
+        logins: LoginChange,
+    ) -> Result<Option<NodeId>, CommandError> {
+        let mut edit = Edit::new(self);
+        // The node whose servers can get another login that nobody has just chosen.
+        let mut check = None;
+        let mut created = None;
+        match command {
+            Command::AddFolder { parent, name } => created = Some(edit.add_folder(parent, &name)?),
+            Command::AddServer { parent, name, host } => {
+                created = Some(edit.add_server(parent, &name, &host)?);
+            }
+            Command::Rename { id, name } => edit.rename(id, &name)?,
+            Command::SetHost { id, host } => {
+                edit.set_host(id, &host)?;
+                check = Some(id);
+            }
+            Command::SetProps { id, props } => {
+                edit.set_props(id, props)?;
+                check = Some(id);
+            }
+            Command::SetSecret { id, kind, value } => {
+                // A new value was typed a moment ago. Without one a server can fall back
+                // to the password of a folder.
+                check = value.is_none().then_some(id);
+                edit.set_secret(id, kind, value)?;
+            }
+            Command::Duplicate { id } => created = Some(edit.duplicate(id)?),
+            Command::Remove { id } => edit.remove(id)?,
+            Command::Move { id, parent, index } => {
+                edit.relocate(id, parent, index)?;
+                check = Some(id);
+            }
+        }
+        let (tree, added) = edit.finish();
+        if let (LoginChange::Refuse, Some(id)) = (logins, check) {
+            let servers = changed_logins(&self.tree, &tree, id);
+            if !servers.is_empty() {
+                return Err(CommandError::LoginChanges(servers));
+            }
+        }
+        self.tree = tree;
+        self.secrets.update(added, &self.tree);
+        Ok(created)
+    }
+}

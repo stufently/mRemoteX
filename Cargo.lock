@@ -4852,6 +4852,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mrx-core"
+version = "0.1.0"
+dependencies = [
+ "secrecy",
+ "serde",
+ "thiserror 2.0.24",
+ "uuid",
+]
+
+[[package]]
 name = "mrx-ssh"
 version = "0.1.0"
 dependencies = [

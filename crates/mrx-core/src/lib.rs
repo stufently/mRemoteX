@@ -1,0 +1,18 @@
+//! Connections: the tree of folders and servers, inherited settings and the commands
+//! that change them. This crate knows nothing about the disk, the network and the GUI.
+//!
+//! `Tree`, `Props`, `Resolved` and `Command` have no `Debug`: a login command can hold
+//! what somebody should not have typed there.
+
+mod address;
+mod command;
+mod document;
+mod login;
+mod props;
+mod tree;
+
+pub use address::{Address, AddressError, parse_address};
+pub use command::{Command, CommandError, LoginChange, SecretKind};
+pub use document::{Document, HostRecord, SavedTab, Secrets, SessionState};
+pub use props::{AuthKind, Props, Resolved, Secret, SecretId, SecretSource, Source, Sourced};
+pub use tree::{BadNode, MAX_DEPTH, Node, NodeId, NodeKind, Protocol, Tree};

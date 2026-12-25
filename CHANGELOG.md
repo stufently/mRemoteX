@@ -54,6 +54,9 @@
   tmux); with Shift it still selects, pastes and scrolls. On the alternate screen
   without a mouse (less) the wheel sends cursor keys.
 - 2026-12-25: A paste over 1 MB is always confirmed, and one over 16 MB is refused.
+- 2026-12-25: The tree of connections in the new crate `mrx-core`, not in the window yet:
+  folders and servers, settings inherited from folders, commands to change them. A saved
+  password or a key is not used for another address, port or user without a question.
 
 ### Fixed
 

@@ -20,12 +20,17 @@ the connection manager.
 
 | Crate | Responsibility | Knows about the GUI |
 |---|---|---|
+| `crates/mrx-core` | tree of folders and servers, inherited settings, commands | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
 | `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
 
 Where to look:
 
+- `mrx-core/src`: `command.rs` is the only way to change connections (`Document::apply`),
+  `login.rs` decides when a saved password or key needs a question, `props.rs` resolves
+  inherited settings, `tree.rs` keeps the nodes, `address.rs` reads names and addresses,
+  `document.rs` has everything that is saved.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
   the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
   `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
@@ -50,7 +55,7 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 ## Checks
 
 - `scripts/test-linux.sh`: tests of the license check, formatting for the whole
-  workspace, clippy and tests for `mrx-term` and `mrx-ssh`. Needs only Docker.
+  workspace, clippy and tests for `mrx-core`, `mrx-term` and `mrx-ssh`. Needs only Docker.
   Caches stay in `target/`.
 - The same script starts the sshd servers of `tests/fixture` for the tests in
   `crates/mrx-ssh/tests` marked `#[ignore = "needs tests/fixture"]`. Keys and
