@@ -131,3 +131,10 @@
 - 2026-12-25: The preview of a paste also shows soft hyphens, tags and other characters
   that nobody sees.
 - 2026-12-25: Text that the input method is still composing goes away with the focus.
+- 2026-12-25: Copied text is the text on the screen: hidden characters are spaces. A new
+  size of the terminal drops the selection. A double click follows a word for at most
+  100 rows each way.
+- 2026-12-25: A large paste is asked about again if the program has turned off bracketed
+  paste in the meantime and a shell would run it.
+- 2026-12-25: Parts of a turn of a precise wheel no longer count for something else after
+  Shift or a change of the program's mode.

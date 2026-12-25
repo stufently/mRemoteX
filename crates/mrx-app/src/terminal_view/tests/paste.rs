@@ -113,3 +113,26 @@ async fn huge_paste_is_confirmed_even_with_bracketed_paste(cx: &mut TestAppConte
         assert!(!dialog(cx), "{size}");
     }
 }
+
+/// The first question was only about the size.
+#[gpui_kit::test]
+async fn a_paste_that_would_run_now_is_asked_about_again(cx: &mut TestAppContext) {
+    use gpui_kit::component::WindowExt as _;
+
+    let fixture = Fixture::new(cx).await;
+    let dialog =
+        |cx: &mut TestAppContext| fixture.update(cx, |_, window, cx| window.has_active_dialog(cx));
+    let lines = "rm a\n".repeat(300_000);
+    cx.write_to_clipboard(ClipboardItem::new_string(lines.clone()));
+    for (last_keys, size) in [(&["enter"][..], 0), (&["tab", "space"], lines.len())] {
+        fixture.output("\x1b[?2004h");
+        assert_eq!(fixture.press(&["ctrl-shift-v"], cx).len(), 0);
+        fixture.output("\x1b[?2004l");
+        assert_eq!(fixture.press(&["tab", "space"], cx).len(), 0);
+        assert!(dialog(cx), "a shell would run it");
+        // One more change is not one more question: the warning was there.
+        fixture.output("\x1b[?2004h\x1b[?2004l");
+        assert_eq!(fixture.press(last_keys, cx).len(), size);
+        assert!(!dialog(cx));
+    }
+}

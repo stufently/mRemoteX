@@ -81,3 +81,29 @@ async fn a_notch_of_a_whole_screen_is_a_screen(cx: &mut TestAppContext) {
     assert_eq!(sent.len(), "\x1b[B".len() * usize::from(rows));
     assert!(sent.starts_with("\x1b[B"));
 }
+
+/// Precise wheels and touchpads turn by parts of a line.
+#[gpui_kit::test]
+async fn parts_of_lines_and_of_notches_are_not_added_up(cx: &mut TestAppContext) {
+    let fixture = showing("", cx).await;
+    let lines: Vec<_> = (0..200).map(|line| line.to_string()).collect();
+    fixture.output(&lines.join("\r\n"));
+    let bottom = fixture.frame(cx);
+    let part = crate::system::wheel_lines() as f32 * 0.7;
+
+    fixture.output(DRAG);
+    fixture.wheel(0.7, Modifiers::shift(), cx);
+    fixture.wheel(part, Modifiers::none(), cx);
+    assert_eq!(fixture.remote.take(), "", "lines, then notches");
+    fixture.wheel(0.7, Modifiers::shift(), cx);
+    assert_eq!(fixture.frame(cx), bottom, "notches, then lines");
+
+    fixture.output("\x1b[?1002l\x1b[?1049h");
+    fixture.wheel(0.7, Modifiers::none(), cx);
+    assert_eq!(fixture.remote.take(), "", "lines, then arrows");
+    fixture.wheel(0.7, Modifiers::none(), cx);
+    assert_eq!(fixture.remote.take(), "\x1b[A", "arrows are added up");
+    fixture.output(DRAG);
+    fixture.wheel(part, Modifiers::none(), cx);
+    assert_eq!(fixture.remote.take(), "", "arrows, then notches");
+}

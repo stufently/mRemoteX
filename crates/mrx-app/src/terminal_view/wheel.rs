@@ -28,7 +28,7 @@ impl TerminalView {
         let mode = self.current_mode();
         if mode.mouse != MouseMode::Off && !shift {
             let notches = lines / system::wheel_lines() as f32;
-            let notches = self.wheel.turn(notches.clamp(-limit, limit));
+            let notches = self.wheel.turn(Unit::Notches, notches.clamp(-limit, limit));
             let action = if notches > 0 {
                 MouseAction::WheelUp
             } else {
@@ -40,12 +40,14 @@ impl TerminalView {
             }
             return;
         }
-        let lines = self.wheel.turn(lines.clamp(-limit, limit));
+        let arrows = mode.alternate_scroll && !shift;
+        let unit = if arrows { Unit::Arrows } else { Unit::Lines };
+        let lines = self.wheel.turn(unit, lines.clamp(-limit, limit));
         if lines == 0 {
             return;
         }
-        if mode.alternate_scroll && !shift {
-            self.session.send(arrows(lines, mode));
+        if arrows {
+            self.session.send(cursor_keys(lines, mode));
             return;
         }
         self.scrolled_back |= lines > 0;
@@ -60,7 +62,7 @@ impl TerminalView {
 }
 
 /// What the cursor keys send: programs such as `less` have no scrollback here.
-fn arrows(lines: i32, mode: InputMode) -> Vec<u8> {
+fn cursor_keys(lines: i32, mode: InputMode) -> Vec<u8> {
     let press = KeyPress {
         key: if lines > 0 { "up" } else { "down" },
         key_char: None,
@@ -72,16 +74,33 @@ fn arrows(lines: i32, mode: InputMode) -> Vec<u8> {
     key.repeat(lines.unsigned_abs() as usize)
 }
 
+/// What the wheel counts.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Unit {
+    /// Lines that the view scrolls.
+    #[default]
+    Lines,
+    /// Cursor keys for the program.
+    Arrows,
+    /// Events for the program.
+    Notches,
+}
+
 /// Collects parts of a line from precise wheels and touchpads.
 #[derive(Default)]
 pub(super) struct Wheel {
+    unit: Unit,
     rest: f32,
 }
 
 impl Wheel {
-    /// Whole lines to scroll. Positive is towards older lines.
-    pub(super) fn turn(&mut self, lines: f32) -> i32 {
-        let total = self.rest + lines;
+    /// Whole units to scroll. Positive is towards older lines.
+    pub(super) fn turn(&mut self, unit: Unit, amount: f32) -> i32 {
+        // Half a line is not half a notch.
+        if unit != self.unit {
+            *self = Self { unit, rest: 0. };
+        }
+        let total = self.rest + amount;
         if !total.is_finite() {
             return 0;
         }

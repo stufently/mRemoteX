@@ -1,5 +1,7 @@
 //! Selecting and copying.
 
+use mrx_term::GridSize;
+
 use super::*;
 
 #[gpui_kit::test]
@@ -87,4 +89,33 @@ async fn selection_stays_with_its_text_while_output_runs(cx: &mut TestAppContext
     fixture.up(MouseButton::Left, (5.8, 5.5), cx);
     let text = copied(cx).replace("\r\n", "\n");
     assert_eq!(text, "line-5\nline-6\nline-7");
+}
+
+/// The search for a word can be long, and it cannot find anything new.
+#[gpui_kit::test]
+async fn half_a_cell_does_not_look_for_the_word_again(cx: &mut TestAppContext) {
+    let fixture = showing("", cx).await;
+    let rows = fixture.view.read_with(cx, |view, _| view.size.rows);
+    let lines: Vec<_> = (0..rows).map(|line| format!("line-{line}")).collect();
+    fixture.output(&lines.join("\r\n"));
+    fixture.down(MouseButton::Left, (3.2, 5.5), 2, cx);
+    // Only a new search could notice that other text is here now.
+    fixture.output("\r\nmore");
+    fixture.move_to(Some(MouseButton::Left), (3.8, 5.5), cx);
+    fixture.up(MouseButton::Left, (3.2, 5.5), cx);
+    assert_eq!(copied(cx), "line-5");
+}
+
+#[gpui_kit::test]
+async fn a_new_size_ends_a_held_selection(cx: &mut TestAppContext) {
+    let fixture = showing("one\r\ntwo\r\nthree\r\nfour\r\nfive\x1b[H", cx).await;
+    fixture.down(MouseButton::Left, (0.2, 4.5), 1, cx);
+    fixture.move_to(Some(MouseButton::Left), (4.8, 4.5), cx);
+    // The line of the selection is lost.
+    fixture.view.update(cx, |view, _| {
+        view.resize(GridSize::new(view.size.cols, 3));
+    });
+    fixture.move_to(Some(MouseButton::Left), (2.8, 0.5), cx);
+    fixture.up(MouseButton::Left, (2.8, 0.5), cx);
+    assert_eq!(copied(cx), OLD);
 }

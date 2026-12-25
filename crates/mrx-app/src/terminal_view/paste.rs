@@ -1,5 +1,7 @@
 //! Pasting, with a question before what a shell would run at once.
 
+mod preview;
+
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
@@ -12,14 +14,12 @@ use mrx_term::{encode_paste, paste_needs_confirmation};
 
 use super::TerminalView;
 use crate::strings;
+use preview::preview;
 
 /// A paste above this is confirmed, whatever it is: it can take minutes.
 const LARGE_PASTE: usize = 1024 * 1024;
 /// A paste above this is refused: it waits in memory until the server takes it.
 const MAX_PASTE: usize = 16 * 1024 * 1024;
-
-const PREVIEW_LINES: usize = 5;
-const PREVIEW_CHARS: usize = 60;
 
 impl TerminalView {
     pub(super) fn paste_clipboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -43,29 +43,45 @@ impl TerminalView {
             self.send(encode_paste(&text, mode));
             return;
         }
-        let question = Question {
-            title: if large {
-                strings::large_paste_title(text.len() as u64)
-            } else {
-                strings::paste_title(unify_line_ends(&text).lines().count())
-            },
-            warning: if runs_at_once {
-                strings::PASTE_WARNING
-            } else {
-                strings::LARGE_PASTE_WARNING
-            },
-            preview: preview(&unify_line_ends(&text)),
-        };
+        self.ask(text.into(), runs_at_once, window, cx);
+    }
+
+    /// `runs_at_once`: a shell would run the text without waiting for Enter.
+    fn ask(
+        &mut self,
+        text: Rc<str>,
+        runs_at_once: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let question = Question::new(&text, runs_at_once);
         let view = cx.weak_entity();
         // The view is in use here, and the dialog has to look at the window.
         window.defer(cx, move |window, cx| {
-            confirm(question, window, cx, move |_, cx| {
+            confirm(question, window, cx, move |window, cx| {
                 // An error means that the tab is closed.
-                let _ = view.update(cx, |view, _| {
-                    view.send(encode_paste(&text, view.current_mode()));
+                let _ = view.update(cx, |view, cx| {
+                    view.paste_confirmed(text.clone(), runs_at_once, window, cx);
                 });
             });
         });
+    }
+
+    /// The program may have changed the mode while the question was open. `warned`: the
+    /// question said that the text would run. It is asked again at most once.
+    fn paste_confirmed(
+        &mut self,
+        text: Rc<str>,
+        warned: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mode = self.current_mode();
+        if paste_needs_confirmation(&text, mode) && !warned {
+            self.ask(text, true, window, cx);
+        } else {
+            self.send(encode_paste(&text, mode));
+        }
     }
 }
 
@@ -78,6 +94,25 @@ struct Question {
     title: String,
     warning: &'static str,
     preview: Vec<String>,
+}
+
+impl Question {
+    fn new(text: &str, runs_at_once: bool) -> Self {
+        let unified = unify_line_ends(text);
+        Self {
+            title: if text.len() > LARGE_PASTE {
+                strings::large_paste_title(text.len() as u64)
+            } else {
+                strings::paste_title(unified.lines().count())
+            },
+            warning: if runs_at_once {
+                strings::PASTE_WARNING
+            } else {
+                strings::LARGE_PASTE_WARNING
+            },
+            preview: preview(&unified),
+        }
+    }
 }
 
 fn refuse(window: &mut Window, cx: &mut App) {
@@ -142,38 +177,6 @@ fn confirm(
                     )),
             )
     });
-}
-
-/// The start of the text, small enough for the dialog.
-fn preview(text: &str) -> Vec<String> {
-    let mut lines = text.lines();
-    let mut preview: Vec<_> = lines.by_ref().take(PREVIEW_LINES).map(shorten).collect();
-    if lines.next().is_some() {
-        preview.push("…".into());
-    }
-    preview
-}
-
-fn shorten(line: &str) -> String {
-    let mut chars = line.chars();
-    let mut short: String = chars.by_ref().take(PREVIEW_CHARS).map(visible).collect();
-    if chars.next().is_some() {
-        short.push('…');
-    }
-    short
-}
-
-/// Nothing in the preview may hide or reorder the text around it.
-fn visible(c: char) -> char {
-    match c {
-        '\t' => ' ',
-        '\u{ad}' | '\u{61c}' | '\u{feff}' => '\u{fffd}',
-        '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' => '\u{fffd}',
-        // Tags: copies of ASCII that nobody sees.
-        '\u{e0000}'..='\u{e007f}' => '\u{fffd}',
-        c if c.is_control() => '\u{fffd}',
-        c => c,
-    }
 }
 
 #[cfg(test)]

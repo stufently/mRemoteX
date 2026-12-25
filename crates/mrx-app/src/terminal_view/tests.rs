@@ -15,6 +15,7 @@ use super::grid::grid_size;
 use super::paint::Cursor;
 use super::*;
 use fixture::Fixture;
+use wheel::Unit;
 
 #[test]
 fn grid_size_rounds_down_and_clamps() {
@@ -93,13 +94,11 @@ fn pace_allows_60_frames_per_second() {
 #[test]
 fn wheel_collects_parts_of_a_line() {
     let mut wheel = Wheel::default();
-    assert_eq!(
-        [0.5, 0.25, 0.5, 3.0].map(|lines| wheel.turn(lines)),
-        [0, 0, 1, 3]
-    );
-    assert_eq!(wheel.turn(-1.5), -1);
-    assert_eq!(wheel.turn(f32::INFINITY), 0);
-    assert_eq!(wheel.turn(f32::NAN), 0);
+    let mut turn = |lines| wheel.turn(Unit::Lines, lines);
+    assert_eq!([0.5, 0.25, 0.5, 3.0].map(&mut turn), [0, 0, 1, 3]);
+    assert_eq!(turn(-1.5), -1);
+    assert_eq!(turn(f32::INFINITY), 0);
+    assert_eq!(turn(f32::NAN), 0);
 }
 
 #[gpui_kit::test]

@@ -13,14 +13,16 @@ use super::mouse::Place;
 pub(super) enum Selecting {
     /// Still in the cell of the press. A hand is never quite still, so this is a click.
     Click,
-    Drag,
+    Cells,
+    /// Whole words or lines: which half of a cell the pointer is over changes nothing.
+    Whole,
 }
 
 impl TerminalView {
     pub(super) fn select(&mut self, clicks: usize, place: Place) {
         let (kind, selecting) = match clicks % 3 {
-            2 => (SelectionKind::Words, Selecting::Drag),
-            0 => (SelectionKind::Lines, Selecting::Drag),
+            2 => (SelectionKind::Words, Selecting::Whole),
+            0 => (SelectionKind::Lines, Selecting::Whole),
             _ => (SelectionKind::Cells, Selecting::Click),
         };
         self.mouse.selecting = Some(selecting);
@@ -39,10 +41,11 @@ impl TerminalView {
         let last = self.mouse.last;
         match self.mouse.selecting {
             Some(Selecting::Click) if !last.same_cell(place) => {
-                self.mouse.selecting = Some(Selecting::Drag);
+                self.mouse.selecting = Some(Selecting::Cells);
             }
             // Without a movement the text may have moved, and the end stays with it.
-            Some(Selecting::Drag) if last != place => {}
+            Some(Selecting::Cells) if last != place => {}
+            Some(Selecting::Whole) if !last.same_cell(place) => {}
             _ => return,
         }
         self.mouse.last = place;
@@ -51,10 +54,12 @@ impl TerminalView {
 
     /// The pointer is over other text now.
     pub(super) fn extend_after_scrolling(&mut self) {
-        if self.mouse.selecting.is_some() {
-            self.mouse.selecting = Some(Selecting::Drag);
-            self.extend_to(self.mouse.last);
+        match self.mouse.selecting {
+            Some(Selecting::Click) => self.mouse.selecting = Some(Selecting::Cells),
+            Some(_) => {}
+            None => return,
         }
+        self.extend_to(self.mouse.last);
     }
 
     fn extend_to(&self, place: Place) {
