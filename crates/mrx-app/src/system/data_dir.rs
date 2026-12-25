@@ -3,6 +3,9 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+/// Next to the exe. What is in it does not matter.
+const PORTABLE: &str = "portable.txt";
+
 #[derive(PartialEq, Eq, Debug)]
 pub struct DataDir {
     pub path: PathBuf,
@@ -14,10 +17,20 @@ pub struct DataDir {
 #[derive(PartialEq, Eq, Debug)]
 pub struct NoDataDir;
 
-/// Not written yet: it knows no `portable.txt`.
-pub fn data_dir(_exe: &Path, app_data: Option<&OsStr>) -> Result<DataDir, NoDataDir> {
+/// `app_data` is the value of `APPDATA`. The folder may not exist yet.
+pub fn data_dir(exe: &Path, app_data: Option<&OsStr>) -> Result<DataDir, NoDataDir> {
+    if let Some(folder) = exe.parent()
+        && folder.join(PORTABLE).is_file()
+    {
+        return Ok(DataDir {
+            path: folder.join("data"),
+            portable: true,
+        });
+    }
+    // Without a full path the data would depend on the folder that the program starts in.
+    let app_data = app_data.map(Path::new).filter(|path| path.is_absolute());
     Ok(DataDir {
-        path: Path::new(app_data.ok_or(NoDataDir)?).join("mRemoteX"),
+        path: app_data.ok_or(NoDataDir)?.join("mRemoteX"),
         portable: false,
     })
 }
