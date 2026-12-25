@@ -1,0 +1,83 @@
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{ClipboardItem, MouseButton, TestAppContext};
+
+use super::Fixture;
+
+#[gpui_kit::test]
+async fn paste_of_several_lines_asks_first(cx: &mut TestAppContext) {
+    for paste in ["ctrl-shift-v", "shift-insert"] {
+        pastes_and_asks_first(paste, cx).await;
+    }
+}
+
+async fn pastes_and_asks_first(paste: &str, cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let clipboard = |text: &str, cx: &mut TestAppContext| {
+        cx.write_to_clipboard(ClipboardItem::new_string(text.into()));
+    };
+    let asks = |cx: &mut TestAppContext| {
+        fixture.update(cx, |_, window, cx| {
+            use gpui_kit::component::WindowExt as _;
+            window.has_active_dialog(cx)
+        })
+    };
+    clipboard("one line", cx);
+    assert_eq!(fixture.press(&[paste], cx), "one line");
+    assert!(!asks(cx));
+
+    clipboard("rm a\nrm b\n", cx);
+    for key in ["enter", "space", "escape"] {
+        assert_eq!(fixture.press(&[paste], cx), "");
+        assert!(asks(cx), "{key}");
+        assert_eq!(fixture.press(&[key], cx), "", "{key}");
+        assert!(!asks(cx), "{key}");
+        // The terminal has the focus again.
+        assert_eq!(fixture.press(&["ctrl-c"], cx), "\x03", "{key}");
+    }
+
+    // "Cancel" has the focus, and "Paste" is the next button.
+    let keys = [paste, "tab", "space"];
+    assert_eq!(fixture.press(&keys, cx), "rm a\rrm b\r");
+    assert!(!asks(cx));
+
+    fixture.press(&[paste], cx);
+    fixture.update(cx, |_, window, cx| window.render_frame(cx));
+    fixture.update(cx, |_, window, cx| window.click("paste-confirm", cx));
+    assert_eq!(fixture.remote.take(), "rm a\rrm b\r");
+    assert!(!asks(cx));
+
+    fixture.output("\x1b[?2004h");
+    fixture.frame(cx);
+    let pasted = "\x1b[200~rm a\rrm b\r\x1b[201~";
+    assert_eq!(fixture.press(&[paste], cx), pasted);
+    fixture.click(MouseButton::Right, cx);
+    assert_eq!(fixture.remote.take(), pasted);
+}
+
+/// Copies two lines and gives what the program gets if it takes pastes as a whole.
+fn copy_two_lines(cx: &mut TestAppContext) -> &'static str {
+    cx.write_to_clipboard(ClipboardItem::new_string("rm a\nrm b\n".into()));
+    "\x1b[200~rm a\rrm b\r\x1b[201~"
+}
+
+#[gpui_kit::test]
+async fn paste_asks_by_the_current_mode_and_not_by_the_drawn_one(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let whole = copy_two_lines(cx);
+    // No frame is drawn between the output and the keys.
+    fixture.output("\x1b[?2004h");
+    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), whole);
+    fixture.frame(cx);
+    fixture.output("\x1b[?2004l");
+    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), "", "a shell runs it");
+    assert_eq!(fixture.press(&["tab", "space"], cx), "rm a\rrm b\r");
+}
+
+#[gpui_kit::test]
+async fn confirmed_paste_uses_the_mode_of_that_moment(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let whole = copy_two_lines(cx);
+    assert_eq!(fixture.press(&["ctrl-shift-v"], cx), "");
+    fixture.output("\x1b[?2004h");
+    assert_eq!(fixture.press(&["tab", "space"], cx), whole);
+}

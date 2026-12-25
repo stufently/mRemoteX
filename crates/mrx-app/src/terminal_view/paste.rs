@@ -1,4 +1,4 @@
-//! The question before a paste that a shell would run at once.
+//! Pasting, with a question before what a shell would run at once.
 
 use std::rc::Rc;
 
@@ -7,16 +7,48 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Window, div};
+use gpui_kit::{App, Context, Window, div};
+use mrx_term::{encode_paste, paste_needs_confirmation};
 
+use super::TerminalView;
 use crate::strings;
 
 const PREVIEW_LINES: usize = 5;
 const PREVIEW_CHARS: usize = 60;
 
+impl TerminalView {
+    pub(super) fn paste_clipboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+            self.paste_text(text, window, cx);
+        }
+    }
+
+    pub(super) fn paste_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if text.is_empty() {
+            return;
+        }
+        let mode = self.current_mode();
+        if !paste_needs_confirmation(&text, mode) {
+            self.send(encode_paste(&text, mode));
+            return;
+        }
+        let view = cx.weak_entity();
+        // The view is in use here, and the dialog has to look at the window.
+        window.defer(cx, move |window, cx| {
+            let pasted = text.clone();
+            confirm(&text, window, cx, move |_, cx| {
+                // An error means that the tab is closed.
+                let _ = view.update(cx, |view, _| {
+                    view.send(encode_paste(&pasted, view.current_mode()));
+                });
+            });
+        });
+    }
+}
+
 /// Calls `paste` only if the user presses the paste button. Enter and Escape
 /// mean "Cancel".
-pub(super) fn confirm(
+fn confirm(
     text: &str,
     window: &mut Window,
     cx: &mut App,
@@ -91,18 +123,4 @@ fn visible(c: char) -> char {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn preview_is_short_and_shows_hidden_characters() {
-        let long = "ж".repeat(PREVIEW_CHARS + 1);
-        let text = format!("a\tb\x1b[31m\u{202e}\n{long}\n3\n4\n5\n6");
-        let preview = preview(&text);
-        assert_eq!(preview.len(), PREVIEW_LINES + 1);
-        assert_eq!(preview[0], "a b\u{fffd}[31m\u{fffd}");
-        assert_eq!(preview[1], format!("{}…", "ж".repeat(PREVIEW_CHARS)));
-        assert_eq!(preview[5], "…");
-        assert_eq!(super::preview("one\ntwo\n"), ["one", "two"]);
-    }
-}
+mod tests;

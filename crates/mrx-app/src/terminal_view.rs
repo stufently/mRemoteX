@@ -1,33 +1,36 @@
 //! A terminal in the window: a bridge from the session, drawing and input.
 
 mod blocks;
+mod grid;
+mod ime;
 mod keys;
+mod pace;
 mod paint;
 mod paste;
+mod render;
+mod shared;
 
-use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::atomic::Ordering;
+use std::time::Instant;
 
-use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, ClipboardItem, Context, ElementInputHandler, EntityInputHandler, EventEmitter,
-    FocusHandle, Focusable, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent, NoAction,
-    Pixels, Point, ScrollDelta, ScrollEvent, Size, UTF16Selection, Window, canvas, div,
+    App, Bounds, Context, EventEmitter, FocusHandle, Focusable, KeyBinding, KeyDownEvent, NoAction,
+    Pixels, ScrollDelta, ScrollEvent, Size, Window,
 };
-use mrx_ssh::{PtySize, SessionEvent, SessionHandle, SessionSink};
-use mrx_term::{
-    GridSize, InputMode, Screen, TerminalModel, encode_paste, paste_needs_confirmation,
-};
-use parking_lot::Mutex;
-use tokio::sync::mpsc;
+use mrx_ssh::{PtySize, SessionHandle};
+use mrx_term::{GridSize, InputMode, Screen};
 
+use grid::fitting_grid;
 use keys::{KeyAction, key_action};
-use paint::{Cursor, Metrics, Overlay};
+use pace::Pace;
+use paint::Metrics;
 
 use crate::input_order::last_scan_code;
+
+pub use grid::future_grid;
+pub use shared::{SharedTerminal, ViewSink};
 
 const KEY_CONTEXT: &str = "Terminal";
 
@@ -38,77 +41,6 @@ pub fn init(cx: &mut App) {
     cx.bind_keys(
         ["tab", "shift-tab", "ctrl-c"].map(|key| KeyBinding::new(key, NoAction, Some(KEY_CONTEXT))),
     );
-}
-
-/// A terminal that the session writes to and the window draws.
-pub struct SharedTerminal {
-    /// The mutex is from `parking_lot` because it is fair from time to time. Under
-    /// a flood the session takes the lock again at once, and with the one from std
-    /// the window hardly ever gets it.
-    pub model: Mutex<TerminalModel>,
-    /// The model has changed since the window last looked at it.
-    pub dirty: AtomicBool,
-}
-
-impl SharedTerminal {
-    pub fn new(model: TerminalModel) -> Arc<Self> {
-        Arc::new(Self {
-            model: Mutex::new(model),
-            dirty: AtomicBool::new(false),
-        })
-    }
-}
-
-/// Parses the output of a session into a `SharedTerminal` and passes its events
-/// to the window.
-pub struct ViewSink {
-    shared: Arc<SharedTerminal>,
-    events: mpsc::UnboundedSender<SessionEvent>,
-}
-
-impl ViewSink {
-    /// The receiver works on the GUI thread: it needs no runtime.
-    pub fn new(shared: Arc<SharedTerminal>) -> (Self, mpsc::UnboundedReceiver<SessionEvent>) {
-        let (events, receiver) = mpsc::unbounded_channel();
-        (Self { shared, events }, receiver)
-    }
-}
-
-impl SessionSink for ViewSink {
-    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
-        let mut model = self.shared.model.lock();
-        let reply = model.feed(bytes);
-        self.shared.dirty.store(true, Ordering::Release);
-        reply
-    }
-
-    fn on_event(&mut self, event: SessionEvent) {
-        // Without a receiver the tab is closed, and nobody needs the event.
-        let _ = self.events.send(event);
-    }
-}
-
-/// Number of whole cells that fit into the area.
-pub fn grid_size(width: f32, height: f32, cell_w: f32, cell_h: f32) -> GridSize {
-    let count = |length: f32, cell: f32| {
-        let count = length / cell;
-        // The cast rounds down and limits the number to the range of `u16`.
-        if count.is_finite() { count as u16 } else { 0 }
-    };
-    GridSize::new(count(width, cell_w), count(height, cell_h))
-}
-
-/// `None` if the font could not be measured.
-fn fitting_grid(area: Size<Pixels>, cell: Size<Pixels>) -> Option<GridSize> {
-    let (width, height) = (f32::from(cell.width), f32::from(cell.height));
-    let good = |side: f32| side.is_normal() && side > 0.;
-    (good(width) && good(height))
-        .then(|| grid_size(area.width.into(), area.height.into(), width, height))
-}
-
-/// The grid that a terminal in this area is going to have.
-pub fn future_grid(area: Size<Pixels>, window: &Window) -> Option<GridSize> {
-    fitting_grid(area, Metrics::of(window).cell)
 }
 
 /// The part of `SessionHandle` that the view needs.
@@ -290,19 +222,6 @@ impl TerminalView {
         self.cell
     }
 
-    fn overlay(&self, window: &Window) -> Overlay {
-        let focused = window.is_window_active() && self.focus.is_focused(window);
-        Overlay {
-            cursor: if focused {
-                Cursor::Block
-            } else {
-                Cursor::Outline
-            },
-            preedit: (!self.preedit.is_empty())
-                .then(|| (self.preedit.clone().into(), self.input_cell())),
-        }
-    }
-
     /// The cell where typed text is going to appear.
     fn input_cell(&self) -> (u16, u16) {
         let (col, row) = self.screen.cursor.unwrap_or(self.last_cursor);
@@ -348,199 +267,16 @@ impl TerminalView {
         cx.stop_propagation();
     }
 
-    fn paste_clipboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.paste_text(text, window, cx);
-        }
-    }
-
     /// The mode of this moment. The screen may show an older one, and the mode decides
     /// what a key sends and whether a shell runs a paste at once.
     fn current_mode(&self) -> InputMode {
         self.shared.model.lock().input_mode()
-    }
-
-    fn paste_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        if text.is_empty() {
-            return;
-        }
-        let mode = self.current_mode();
-        if !paste_needs_confirmation(&text, mode) {
-            self.send(encode_paste(&text, mode));
-            return;
-        }
-        let view = cx.weak_entity();
-        // The view is in use here, and the dialog has to look at the window.
-        window.defer(cx, move |window, cx| {
-            let pasted = text.clone();
-            paste::confirm(&text, window, cx, move |_, cx| {
-                // An error means that the tab is closed.
-                let _ = view.update(cx, |view, _| {
-                    view.send(encode_paste(&pasted, view.current_mode()));
-                });
-            });
-        });
     }
 }
 
 impl Focusable for TerminalView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
-    }
-}
-
-impl Render for TerminalView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let view = cx.entity();
-        let painted = view.clone();
-        div()
-            .id("terminal")
-            .key_context(KEY_CONTEXT)
-            .track_focus(&self.focus)
-            .size_full()
-            .on_key_down(cx.listener(Self::on_key_down))
-            .on_scroll(cx.listener(Self::on_wheel))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|view, _: &MouseDownEvent, window, cx| view.focus.focus(window, cx)),
-            )
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|view, _: &MouseDownEvent, window, cx| {
-                    view.focus.focus(window, cx);
-                    view.paste_clipboard(window, cx);
-                }),
-            )
-            .child(
-                canvas(
-                    move |bounds, window, cx| {
-                        view.update(cx, |view, cx| view.layout(bounds, window, cx))
-                    },
-                    move |bounds, metrics, window, cx| {
-                        let view = painted.read(cx);
-                        let (screen, focus) = (view.screen.clone(), view.focus.clone());
-                        let overlay = view.overlay(window);
-                        paint::screen(bounds, &metrics, &screen, overlay, window, cx);
-                        let input = ElementInputHandler::new(bounds, painted);
-                        window.handle_input(&focus, input, cx);
-                    },
-                )
-                .size_full(),
-            )
-    }
-}
-
-/// Text input. The "document" is only the text that is being composed: what is
-/// already sent belongs to the program in the terminal.
-impl EntityInputHandler for TerminalView {
-    fn text_for_range(
-        &mut self,
-        _: Range<usize>,
-        _: &mut Option<Range<usize>>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<String> {
-        None
-    }
-
-    fn selected_text_range(
-        &mut self,
-        _: bool,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<UTF16Selection> {
-        let end = self.preedit.encode_utf16().count();
-        Some(UTF16Selection {
-            range: end..end,
-            reversed: false,
-        })
-    }
-
-    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
-        (!self.preedit.is_empty()).then(|| 0..self.preedit.encode_utf16().count())
-    }
-
-    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.preedit.clear();
-        cx.notify();
-    }
-
-    fn paste(&mut self, item: ClipboardItem, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(text) = item.text() {
-            self.paste_text(text, window, cx);
-        }
-    }
-
-    /// Typed or composed text is ready.
-    fn replace_text_in_range(
-        &mut self,
-        _: Option<Range<usize>>,
-        text: &str,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.preedit.is_empty() {
-            self.preedit.clear();
-            cx.notify();
-        }
-        if !text.is_empty() {
-            self.send(text.as_bytes().to_vec());
-        }
-    }
-
-    fn replace_and_mark_text_in_range(
-        &mut self,
-        _: Option<Range<usize>>,
-        text: &str,
-        _: Option<Range<usize>>,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.preedit = text.to_owned();
-        cx.notify();
-    }
-
-    /// Places the window of the input method.
-    fn bounds_for_range(
-        &mut self,
-        _: Range<usize>,
-        element: Bounds<Pixels>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<Bounds<Pixels>> {
-        let cell = self.input_cell();
-        Some(paint::cell_bounds(element.origin, self.cell, cell, 1))
-    }
-
-    fn character_index_for_point(
-        &mut self,
-        _: Point<Pixels>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<usize> {
-        None
-    }
-}
-
-/// Limits redraws to 60 per second, also on a faster display.
-#[derive(Default)]
-struct Pace {
-    due: Option<Instant>,
-}
-
-impl Pace {
-    const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
-    /// Frames of a 60 Hz display do not come at exact times. The average rate
-    /// stays right: `due` never moves by less than `FRAME`.
-    const EARLY: Duration = Duration::from_millis(2);
-
-    fn ready(&mut self, now: Instant) -> bool {
-        let due = self.due.unwrap_or(now);
-        if now + Self::EARLY < due {
-            return false;
-        }
-        self.due = Some(due.max(now) + Self::FRAME);
-        true
     }
 }
 
