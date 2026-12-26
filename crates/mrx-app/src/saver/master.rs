@@ -150,11 +150,15 @@ impl Folder {
     }
 }
 
-#[cfg(not(test))]
-const KDF: Kdf = Kdf::DEFAULT;
+/// For the people who use the program. Its tests check the numbers.
+pub(super) const RELEASE_KDF: Kdf = Kdf::DEFAULT;
 /// The tests make many keys.
-#[cfg(test)]
-const KDF: Kdf = Kdf::MIN;
+const KDF: Kdf = if cfg!(test) { Kdf::MIN } else { RELEASE_KDF };
+// No test sees the `KDF` of the program, so a program with another one does not compile.
+const _: () = assert!(
+    cfg!(test)
+        || KDF.m_kib == RELEASE_KDF.m_kib && KDF.t == RELEASE_KDF.t && KDF.p == RELEASE_KDF.p
+);
 
 fn carry_out(store: &mut Store, change: &MasterChange) -> Result<Vec<Warning>, MasterError> {
     match change {

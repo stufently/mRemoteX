@@ -1,8 +1,22 @@
-//! What the end of the program says when the master password was changed after a failed save.
+//! The strength of the master password, and what the end of the program says when it was changed
+//! after a failed save.
 
 use mrx_core::Document;
+use mrx_store::Kdf;
 
 use super::*;
+use crate::saver::master::RELEASE_KDF;
+
+/// The numbers of the plan: 128 MiB and three rounds for each try. The tests take less.
+#[test]
+fn the_program_makes_a_password_slow_to_guess() {
+    let demanded = Kdf {
+        m_kib: 131_072,
+        t: 3,
+        p: 1,
+    };
+    assert_eq!(RELEASE_KDF, demanded);
+}
 
 /// The change saves the document first, so the last word about it is its own.
 #[test]
