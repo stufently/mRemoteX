@@ -4,16 +4,20 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use mrx_core::HostRecord;
 use mrx_ssh::{HostKeyStore, KnownHostsFile, SaveKeysError};
+
+/// A failed test must end too, and it can wait for the thread that saves.
+const LONGEST_HANG: Duration = Duration::from_secs(20);
 
 /// What happens to the next save.
 enum Trouble {
     Error(SaveKeysError),
     /// The list is there all the same: the error came after the last step.
     LateError(SaveKeysError),
-    /// Until somebody sends something or drops the sender.
+    /// Until somebody sends something or drops the sender, or the test has failed.
     Hangs(Receiver<()>),
 }
 
@@ -41,7 +45,9 @@ impl MemoryFile {
     }
 
     pub fn wait_until_it_hangs(&self) {
+        let start = Instant::now();
         while !self.hanging.load(Ordering::SeqCst) {
+            assert!(start.elapsed() < LONGEST_HANG, "nobody saves");
             std::thread::yield_now();
         }
     }
@@ -70,7 +76,7 @@ impl KnownHostsFile for MemoryFile {
             Some(Trouble::LateError(error)) => late = Err(error),
             Some(Trouble::Hangs(wait)) => {
                 self.hanging.store(true, Ordering::SeqCst);
-                let _ = wait.recv();
+                let _ = wait.recv_timeout(LONGEST_HANG);
                 self.hanging.store(false, Ordering::SeqCst);
             }
             None => {}
