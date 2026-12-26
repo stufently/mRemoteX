@@ -303,3 +303,5 @@
   window closed without a word.
 - 2026-12-26: While a row of the tree is dragged, only a place that takes it is marked. A folder
   marked itself and its own content too, and dropping it there does nothing.
+- 2026-12-26: Enter on a check box sends the form with the tick as it is on the screen. It
+  changed the tick and sent nothing. Space still ticks the box.

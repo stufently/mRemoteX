@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Window};
 
 use super::QuickLogin;
+use crate::check_box::with_enter;
 use crate::strings;
 
 impl Render for QuickLogin {
@@ -29,7 +30,7 @@ impl Render for QuickLogin {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(
+                    .child(with_enter(
                         Checkbox::new("quick-save")
                             .label(strings::SAVE_TO_TREE)
                             .checked(self.to_tree)
@@ -37,7 +38,8 @@ impl Render for QuickLogin {
                                 form.to_tree = *checked;
                                 cx.notify();
                             })),
-                    )
+                        cx.listener(|form, _, window, cx| form.connect(window, cx)),
+                    ))
                     .child(
                         Label::new(strings::SAVE_TO_TREE_TEXT)
                             .id("quick-save-text")

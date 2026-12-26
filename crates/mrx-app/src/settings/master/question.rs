@@ -9,6 +9,7 @@ use gpui_kit::{Context, Div, Window};
 
 use super::view::{cancel, footer, texts};
 use super::{Kind, MasterDialog, Page};
+use crate::check_box::with_enter;
 use crate::saver::{ExtraInfo, FileInfo};
 use crate::strings;
 
@@ -54,13 +55,16 @@ impl MasterDialog {
                     .children(advice.map(|advice| Label::new(advice).id("move-first")))
             }))
             .children(turning_on.then(|| {
-                Checkbox::new("understood")
-                    .label(strings::I_UNDERSTAND)
-                    .checked(self.understood)
-                    .on_click(cx.listener(|this, checked, _, cx| {
-                        this.understood = *checked;
-                        cx.notify();
-                    }))
+                with_enter(
+                    Checkbox::new("understood")
+                        .label(strings::I_UNDERSTAND)
+                        .checked(self.understood)
+                        .on_click(cx.listener(|this, checked, _, cx| {
+                            this.understood = *checked;
+                            cx.notify();
+                        })),
+                    cx.listener(|this, _, window, cx| this.go_on(window, cx)),
+                )
             }))
             .child(
                 footer().child(cancel(&self.refusal, false, cx)).child(

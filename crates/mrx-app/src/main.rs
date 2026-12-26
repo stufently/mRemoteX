@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod changes;
+mod check_box;
 mod clipboard;
 mod connect_form;
 mod double_click;

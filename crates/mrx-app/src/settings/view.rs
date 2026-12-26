@@ -13,6 +13,7 @@ use mrx_store::ThemeChoice;
 
 use super::number::Number;
 use super::{Kind, change, current, master};
+use crate::check_box::with_enter;
 use crate::strings;
 use crate::workspace::Workspace;
 
@@ -155,14 +156,16 @@ impl Render for SettingsView {
                     .child(themes)
                     .child(note("theme-note", strings::TERMINAL_IS_DARK, cx)),
             )
-            .child(
+            .child(with_enter(
                 Checkbox::new("right-click-pastes")
                     .label(strings::RIGHT_CLICK_PASTES)
                     .checked(settings.right_click_pastes)
                     .on_click(|checked, _, cx| {
                         change(cx, |settings| settings.right_click_pastes = *checked);
                     }),
-            )
+                // Every change counts at once, so there is nothing to send.
+                |_, _, _| {},
+            ))
             .children(self.numbers.iter().map(|number| number.show(cx)))
             .child(self.master(cx))
             .child(

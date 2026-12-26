@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, ElementId, SharedString, Window};
 
 use super::{LoginDialog, Offer};
+use crate::check_box::with_enter;
 use crate::strings;
 
 /// The first field has a name of its own.
@@ -23,7 +24,7 @@ impl LoginDialog {
     fn offer(&self, offer: &Offer, cx: &Context<Self>) -> impl IntoElement + use<> {
         v_flex()
             .gap_1()
-            .child(
+            .child(with_enter(
                 Checkbox::new("login-save")
                     .label(offer.label)
                     .checked(self.save)
@@ -31,7 +32,8 @@ impl LoginDialog {
                         view.save = *checked;
                         cx.notify();
                     })),
-            )
+                cx.listener(|view, _, window, cx| view.submit(window, cx)),
+            ))
             .children(offer.note.clone().map(|note| {
                 Label::new(note)
                     .id("login-save-note")
