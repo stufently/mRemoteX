@@ -3,6 +3,7 @@
 //! everything that can go wrong and prints what it shows and hears; this test reads all of it.
 
 mod damage;
+mod dropped;
 mod program;
 mod search;
 mod server;
@@ -23,10 +24,11 @@ const OPEN: &str = "data-open";
 const VAULT: &str = "data-vault";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 10] = [
+const STEPS: [&str; 11] = [
     "login",
     "refused",
     "copy",
+    "dropped",
     "not saved",
     "settings",
     "master",

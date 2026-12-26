@@ -8,7 +8,7 @@ use super::super::files::files;
 use super::super::*;
 use super::server::Server;
 use super::window::{keep, kept_folder, open_folder, texts, wait_for};
-use super::{OPEN, SECRET, VAULT, damage, sessions, tell};
+use super::{OPEN, SECRET, VAULT, damage, dropped, sessions, tell};
 use crate::clipboard::tests::wait;
 use crate::fatal::install_panic_hook;
 use crate::password_clipboard::CopyError;
@@ -34,6 +34,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     log_in(&fixture, &good, cx);
     be_refused(&fixture, &bad, cx);
     copy(&fixture, &clipboard, cx);
+    dropped::run(&fixture, cx);
     fail_to_save(&fixture, cx);
     fixture.window(cx, |_, cx| settings::change(cx, |now| now.scrollback = 500));
     texts("settings", &fixture, cx);
