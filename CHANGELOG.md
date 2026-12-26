@@ -281,3 +281,5 @@
   again no longer has the title of its last session.
 - 2026-12-26: The line about the end of a session no longer covers the last line of the output.
   A terminal that is scrolled up goes to the bottom when a new session starts in it.
+- 2026-12-26: A double click ends the word at a hidden character, which looks like a space. An
+  empty cell that deleted characters have moved into a line is copied as a space.
