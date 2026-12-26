@@ -3,6 +3,7 @@
 use mrx_core::NodeId;
 
 use super::*;
+use crate::password_clipboard::CopyError;
 use crate::password_clipboard::tests::FakeClipboard;
 use crate::workspace::copying::CLEAR_AFTER;
 
@@ -161,4 +162,18 @@ async fn a_busy_clipboard_is_tried_again(cx: &mut TestAppContext) {
     crate::clipboard::tests::wait(100, cx);
     assert_eq!(clipboard.text().as_deref(), Some("newer"));
     assert_eq!(fixture.notices(cx), 2);
+}
+
+/// Another program copies something after the last look at the clipboard.
+#[gpui_kit::test]
+async fn a_newer_text_stays_on_the_clipboard(cx: &mut TestAppContext) {
+    let (fixture, clipboard, folder) = with_password(cx).await;
+    let workspace = fixture.workspace(cx).unwrap();
+    let state = workspace.read_with(cx, |workspace, _| workspace.clipboard_state());
+    clipboard.set("newer");
+    let copied = workspace.update(cx, |workspace, cx| {
+        workspace.copy_password(folder, state, cx)
+    });
+    assert_eq!(copied, Err(CopyError::Changed));
+    assert_eq!(clipboard.text().as_deref(), Some("newer"));
 }

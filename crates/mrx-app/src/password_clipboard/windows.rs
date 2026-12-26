@@ -30,9 +30,18 @@ impl WindowsClipboard {
     }
 
     /// A password without one of the formats would stay somewhere, so it is all or nothing.
-    pub fn put_with(&self, formats: &[u32], password: &SecretString) -> Result<Ticket, CopyError> {
+    pub fn put_with(
+        &self,
+        formats: &[u32],
+        password: &SecretString,
+        state: u32,
+    ) -> Result<Ticket, CopyError> {
         let text = utf16(password.expose_secret());
         let open = OpenedClipboard::open(self.owner).ok_or(CopyError::Busy)?;
+        // Nobody else can change it from here on.
+        if open.sequence() != state {
+            return Err(CopyError::Changed);
+        }
         if !open.empty() {
             return Err(CopyError::Failed);
         }
@@ -56,8 +65,8 @@ impl WindowsClipboard {
 }
 
 impl PasswordClipboard for WindowsClipboard {
-    fn put(&self, password: &SecretString) -> Result<Ticket, CopyError> {
-        self.put_with(&formats(), password)
+    fn put(&self, password: &SecretString, state: u32) -> Result<Ticket, CopyError> {
+        self.put_with(&formats(), password, state)
     }
 
     fn clear(&self, ticket: Ticket) -> Result<(), CopyError> {

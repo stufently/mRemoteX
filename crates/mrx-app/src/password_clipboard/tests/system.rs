@@ -51,7 +51,7 @@ fn password_formats_are_set() {
     let _only_one = only_one();
     let owner = TestWindow::new();
     let clipboard = WindowsClipboard::new(owner.0);
-    let Ok(ticket) = clipboard.put(&PASSWORD.into()) else {
+    let Ok(ticket) = clipboard.put(&PASSWORD.into(), sequence()) else {
         panic!("not copied");
     };
     assert_eq!(ticket.0, sequence());
@@ -69,7 +69,7 @@ fn password_formats_are_set() {
     for index in 0..3 {
         let mut formats = formats();
         formats[index] = 0;
-        let result = clipboard.put_with(&formats, &PASSWORD.into());
+        let result = clipboard.put_with(&formats, &PASSWORD.into(), sequence());
         assert!(matches!(result, Err(CopyError::Failed)));
         assert!(clipboard_has(None), "there is a text");
     }
@@ -80,7 +80,7 @@ fn foreign_clipboard_is_not_cleared() {
     let _only_one = only_one();
     let (owner, other) = (TestWindow::new(), TestWindow::new());
     let clipboard = WindowsClipboard::new(owner.0);
-    let Ok(ticket) = clipboard.put(&PASSWORD.into()) else {
+    let Ok(ticket) = clipboard.put(&PASSWORD.into(), sequence()) else {
         panic!("not copied");
     };
     let copied = SystemClipboard::new(other.0, "foreign").attempt();
@@ -95,9 +95,23 @@ fn foreign_clipboard_is_not_cleared() {
     assert!(clipboard_has(Some("report")), "another text");
 
     let holder = Holder::open();
-    let result = clipboard.put(&PASSWORD.into());
+    let result = clipboard.put(&PASSWORD.into(), sequence());
     assert!(matches!(result, Err(CopyError::Busy)));
     assert!(matches!(clipboard.clear(ticket), Err(CopyError::Busy)));
     holder.close(false);
     assert!(clipboard_has(Some("report")), "another text");
+}
+
+/// Another program copies something between the wish to copy and the copy.
+#[test]
+fn a_newer_text_is_not_replaced() {
+    let _only_one = only_one();
+    let (owner, other) = (TestWindow::new(), TestWindow::new());
+    let clipboard = WindowsClipboard::new(owner.0);
+    let state = clipboard.state();
+    let copied = SystemClipboard::new(other.0, "newer").attempt();
+    assert!(matches!(copied, Attempt::Done));
+    let result = clipboard.put(&PASSWORD.into(), state);
+    assert!(matches!(result, Err(CopyError::Changed)));
+    assert!(clipboard_has(Some("newer")), "another text");
 }

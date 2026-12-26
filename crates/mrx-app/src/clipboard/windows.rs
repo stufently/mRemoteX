@@ -10,7 +10,6 @@ use windows_sys::Win32::System::DataExchange::{
 use windows_sys::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
-use zeroize::Zeroize as _;
 
 use super::Attempt;
 
@@ -144,21 +143,53 @@ impl Memory {
             Some(memory)
         }
     }
+
+    /// Windows can give more than was asked for, and nobody has written to the rest: it must
+    /// not become a slice. The compiler may not leave out these writes.
+    fn wipe(&self) {
+        // SAFETY: the memory has the size that Windows tells and is written while it is locked.
+        unsafe {
+            let start = GlobalLock(self.0).cast::<u8>();
+            if !start.is_null() {
+                for offset in 0..GlobalSize(self.0) {
+                    start.add(offset).write_volatile(0);
+                }
+                GlobalUnlock(self.0);
+            }
+        }
+    }
 }
 
 impl Drop for Memory {
     /// It can be a password, so nothing of it stays.
     fn drop(&mut self) {
-        // SAFETY: the clipboard has not taken it. The memory has the size that Windows tells
-        // and is written while it is locked.
+        // SAFETY: the clipboard has not taken it.
         unsafe {
-            let start = GlobalLock(self.0);
-            if !start.is_null() {
-                let size = GlobalSize(self.0);
-                std::slice::from_raw_parts_mut(start.cast::<u8>(), size).zeroize();
-                GlobalUnlock(self.0);
-            }
+            self.wipe();
             GlobalFree(self.0);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_can_be_wiped() {
+        let memory = Memory::with(&[7_u8; 5]).unwrap();
+        let read = || {
+            // SAFETY: `with` has written five bytes, which are read while they are locked.
+            unsafe {
+                let start = GlobalLock(memory.0).cast::<[u8; 5]>();
+                assert!(!start.is_null());
+                let bytes = start.read();
+                GlobalUnlock(memory.0);
+                bytes
+            }
+        };
+        assert_eq!(read(), [7; 5]);
+        memory.wipe();
+        assert_eq!(read(), [0; 5]);
     }
 }

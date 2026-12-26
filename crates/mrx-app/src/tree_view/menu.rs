@@ -144,14 +144,15 @@ fn copy(
             workspace.update(cx, |workspace, cx| {
                 let settings = workspace.document.tree.resolve(id);
                 let is_same = settings.is_some_and(|settings| settings.password.value == asked);
-                // Never over something newer than the wish to copy.
-                if !is_same || workspace.clipboard_state() != state {
+                if !is_same {
                     return Attempt::Changed;
                 }
-                match workspace.copy_password(id, cx) {
+                match workspace.copy_password(id, state, cx) {
                     Ok(()) => Attempt::Done,
                     Err(CopyError::Busy) => Attempt::Busy,
-                    Err(CopyError::NothingSaved | CopyError::Failed) => Attempt::Changed,
+                    Err(CopyError::NothingSaved | CopyError::Changed | CopyError::Failed) => {
+                        Attempt::Changed
+                    }
                 }
             })
         })

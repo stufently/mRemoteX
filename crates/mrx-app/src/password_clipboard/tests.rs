@@ -53,9 +53,12 @@ impl FakeClipboard {
 }
 
 impl PasswordClipboard for FakeClipboard {
-    fn put(&self, password: &SecretString) -> Result<Ticket, CopyError> {
+    fn put(&self, password: &SecretString, state: u32) -> Result<Ticket, CopyError> {
         if self.0.borrow().busy {
             return Err(CopyError::Busy);
+        }
+        if self.state() != state {
+            return Err(CopyError::Changed);
         }
         self.set(password.expose_secret());
         Ok(Ticket(self.state()))

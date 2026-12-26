@@ -53,8 +53,13 @@ impl Copying {
 
 impl Workspace {
     /// One try, after the user has agreed. The password goes from the saved ones straight to
-    /// the clipboard; the window never gets it.
-    pub fn copy_password(&mut self, id: NodeId, cx: &mut Context<Self>) -> Result<(), CopyError> {
+    /// the clipboard; the window never gets it. `state`: of the clipboard at the wish to copy.
+    pub fn copy_password(
+        &mut self,
+        id: NodeId,
+        state: u32,
+        cx: &mut Context<Self>,
+    ) -> Result<(), CopyError> {
         let settings = self.document.tree.resolve(id);
         let Some(Secret::Saved(saved)) = settings.map(|settings| settings.password.value) else {
             return Err(CopyError::NothingSaved);
@@ -62,7 +67,7 @@ impl Workspace {
         let password = self.document.secrets.get(saved);
         let password = password.ok_or(CopyError::NothingSaved)?;
         // After an error the last copy can still be there, and its time goes on.
-        self.copying.ticket = Some(self.copying.clipboard.put(password)?);
+        self.copying.ticket = Some(self.copying.clipboard.put(password, state)?);
         self.copying.clear = Some(cx.spawn(async move |this, cx| {
             let clock = cx.background_executor().clone();
             clock.timer(CLEAR_AFTER).await;

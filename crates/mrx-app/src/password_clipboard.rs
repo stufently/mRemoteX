@@ -9,7 +9,8 @@ use gpui_kit::{App, Window};
 use secrecy::SecretString;
 
 pub trait PasswordClipboard {
-    fn put(&self, password: &SecretString) -> Result<Ticket, CopyError>;
+    /// Only over what was there when `state` had this number.
+    fn put(&self, password: &SecretString, state: u32) -> Result<Ticket, CopyError>;
     /// Clears it only if it still has our value.
     fn clear(&self, ticket: Ticket) -> Result<(), CopyError>;
     /// Another number after every change by any program.
@@ -27,6 +28,8 @@ pub enum CopyError {
     NothingSaved,
     /// Another program has it open. Trying again can help.
     Busy,
+    /// Another program has put something newer there.
+    Changed,
     Failed,
 }
 
@@ -48,7 +51,7 @@ pub fn of_window(window: &Window, cx: &App) -> Rc<dyn PasswordClipboard> {
 struct NoClipboard;
 
 impl PasswordClipboard for NoClipboard {
-    fn put(&self, _: &SecretString) -> Result<Ticket, CopyError> {
+    fn put(&self, _: &SecretString, _: u32) -> Result<Ticket, CopyError> {
         Err(CopyError::Failed)
     }
 
