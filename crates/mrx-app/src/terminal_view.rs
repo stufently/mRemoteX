@@ -59,6 +59,8 @@ pub struct TerminalView {
     shared: Arc<SharedTerminal>,
     /// None: not yet, or not any more. The last output stays on the screen.
     session: Option<Rc<dyn Remote>>,
+    /// There is a shell. What is typed earlier would become a part of the login command.
+    takes_input: bool,
     /// Since when there is none.
     ended: Shown,
     focus: FocusHandle,
@@ -96,6 +98,7 @@ impl TerminalView {
         Self {
             shared,
             session: None,
+            takes_input: false,
             ended: Shown::now(),
             focus: cx.focus_handle(),
             visible: true,

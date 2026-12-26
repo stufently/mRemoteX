@@ -65,6 +65,7 @@ impl Fixture {
                 cx.new(|cx| {
                     let mut view = TerminalView::new(model, cx);
                     view.attach(Some(session), cx);
+                    view.take_input();
                     view
                 })
             })

@@ -31,6 +31,7 @@ impl SessionTab {
         let (reason, line) = match &event {
             SessionEvent::Connected => {
                 self.state = TabState::Connected;
+                self.view.update(cx, |view, _| view.take_input());
                 return None;
             }
             SessionEvent::Closed {

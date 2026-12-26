@@ -20,6 +20,7 @@ async fn double_click_opens_another_tab(cx: &mut TestAppContext) {
         assert_eq!(line, "", "nothing to press here");
         // The terminal has the keyboard.
         let line = fixture.attach(count - 1, cx);
+        fixture.event(count - 1, SessionEvent::Connected, cx);
         fixture.press("x", cx);
         assert_eq!(line.take(), "x");
     }

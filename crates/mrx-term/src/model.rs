@@ -170,6 +170,11 @@ impl TerminalModel {
         self.title.as_deref()
     }
 
+    /// Another session begins, and the title is of the last one.
+    pub fn forget_title(&mut self) {
+        self.title = None;
+    }
+
     pub fn input_mode(&self) -> InputMode {
         let mode = self.term.mode();
         InputMode {

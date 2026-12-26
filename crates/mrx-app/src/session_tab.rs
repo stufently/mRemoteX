@@ -108,6 +108,8 @@ impl SessionTab {
         self.changed_key = None;
         self.state = TabState::Connecting;
         self.shared.new_line();
+        self.shared.model.lock().forget_title();
+        self.update_title();
         let (view, events) = ViewSink::new(self.shared.clone());
         let sink = Box::new(CountingSink {
             view,

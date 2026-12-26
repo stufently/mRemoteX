@@ -38,7 +38,8 @@ pub struct Reconnect;
 impl EventEmitter<Reconnect> for TerminalView {}
 
 impl TerminalView {
-    /// Input goes to this session from now on. None: it has ended.
+    /// The size goes to this session from now on, and the input after `take_input`. None: it has
+    /// ended.
     pub fn attach(&mut self, session: Option<Rc<dyn Remote>>, cx: &mut Context<Self>) {
         if session.is_none() {
             // The program that has asked for the mouse is gone.
@@ -47,11 +48,17 @@ impl TerminalView {
             self.ended = Shown::now();
         }
         self.session = session;
+        self.takes_input = false;
         cx.notify();
     }
 
+    /// The shell has started.
+    pub fn take_input(&mut self) {
+        self.takes_input = true;
+    }
+
     pub(super) fn transmit(&self, bytes: Vec<u8>) {
-        if let Some(session) = &self.session {
+        if let Some(session) = self.session.as_ref().filter(|_| self.takes_input) {
             session.send(bytes);
         }
     }

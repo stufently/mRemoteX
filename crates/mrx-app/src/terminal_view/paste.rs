@@ -29,7 +29,7 @@ impl TerminalView {
     }
 
     pub(super) fn paste_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        if text.is_empty() || self.session.is_none() {
+        if text.is_empty() || !self.takes_input {
             return;
         }
         if text.len() > MAX_PASTE {
