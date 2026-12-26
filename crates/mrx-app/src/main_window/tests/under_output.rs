@@ -97,16 +97,20 @@ async fn the_end_needs_no_empty_line(cx: &mut TestAppContext) {
 async fn a_new_session_is_in_view(cx: &mut TestAppContext) {
     for is_local in [true, false] {
         let (fixture, _server) = with_tab(is_local, cx).await;
-        fixture.show(&"old\r\n".repeat(200), cx);
+        let old: String = (0..200).map(|line| format!("old {line}\r\n")).collect();
+        fixture.show(&old, cx);
         let line = fixture.end(is_local, cx);
         fixture.update(cx, |main, _, _| {
             main.tabs.active_tab().unwrap().scroll_up(50)
         });
         assert!(!fixture.visible(cx).iter().any(|other| other == line));
         fixture.press_enter_later(cx);
-        fixture.show("new prompt", cx);
-        let visible = fixture.visible(cx);
-        let is_there = visible.iter().any(|line| line.contains("new prompt"));
-        assert!(is_there, "local: {is_local}, {visible:?}");
+        assert_ne!(fixture.state(0, cx), "ended");
+        // Not by a text: a real shell starts here and can clear the screen at any time.
+        let is_in_view = |main: &MainWindow, _: &App| {
+            let tab = main.tabs.active_tab().unwrap();
+            tab.is_at_the_bottom()
+        };
+        assert!(fixture.main.read_with(cx, is_in_view), "local: {is_local}");
     }
 }
