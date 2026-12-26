@@ -20,6 +20,12 @@ impl Opened {
     pub fn end(&self, window: &mut Window, cx: &mut App) {
         self.view.update(cx, |view, cx| view.end(window, cx));
     }
+
+    /// What is in the first field.
+    #[cfg(test)]
+    pub fn typed(&self, cx: &App) -> String {
+        self.view.read(cx).inputs[0].read(cx).text().to_string()
+    }
 }
 
 impl LoginDialog {

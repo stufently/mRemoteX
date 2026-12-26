@@ -20,6 +20,15 @@ async fn typing_next_to_a_shell(
     (fixture, line, server, answer)
 }
 
+/// In the field of the question.
+fn typed(fixture: &Fixture, cx: &TestAppContext) -> String {
+    let text = fixture.main.read_with(cx, |main, cx| {
+        let (_, dialog) = main.login_dialog.as_ref()?;
+        Some(dialog.typed(cx))
+    });
+    text.expect("no question")
+}
+
 #[gpui_kit::test]
 async fn the_rest_of_a_password_goes_nowhere(cx: &mut TestAppContext) {
     let (fixture, line, _server, _answer) = typing_next_to_a_shell(cx).await;
@@ -78,12 +87,29 @@ async fn the_next_question_does_not_come_under_the_fingers(cx: &mut TestAppConte
     assert!(texts.contains(strings::LOGIN_ENDED) && texts.contains("Tab 1"));
     assert!(!fixture.has("login-answer", cx) && !fixture.has("key-trust", cx));
     fixture.window(cx, |window, cx| window.input("s3cret", cx));
-    fixture.choose("login-close", cx);
+    crate::double_click::let_time_pass();
+    cx.executor().advance_clock(QUESTION_TICK * 2);
+    cx.run_until_parked();
+    fixture.click("login-close", cx);
     assert!(fixture.has("key-trust", cx) && no_answer(&mut key));
     fixture.press("escape", cx);
     assert!(fixture.texts(cx).contains("Tab 3: web-02"));
-    assert_eq!(fixture.value_of("login-answer", cx), "");
+    assert_eq!(typed(&fixture, cx), "");
     assert_eq!(line.take(), "");
+}
+
+/// The keyboard waits for the dialog, and then it goes to the tab that is active by now.
+#[gpui_kit::test]
+async fn another_tab_becomes_active_behind_the_dialog(cx: &mut TestAppContext) {
+    let (fixture, line, _server, _answer) = typing_next_to_a_shell(cx).await;
+    fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
+    fixture.window(cx, |window, cx| window.input("s3cret", cx));
+    assert_eq!(typed(&fixture, cx), "s3cret");
+    fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
+    fixture.choose("login-close", cx);
+    fixture.press_enter_later(cx);
+    assert_eq!(line.take(), "");
+    assert_eq!(fixture.state(0, cx), "connecting");
 }
 
 /// An Enter for the question must not run what stands in the shell behind it.
