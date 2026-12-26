@@ -3,9 +3,10 @@
 use std::ptr::null_mut;
 
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, GetClipboardData, IsClipboardFormatAvailable,
+    CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, RegisterClipboardFormatW,
 };
 use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+use windows_sys::w;
 
 use super::super::windows::{WindowsClipboard, formats};
 use super::super::{CopyError, PasswordClipboard as _};
@@ -51,12 +52,20 @@ fn password_formats_are_set() {
     let _only_one = only_one();
     let owner = TestWindow::new();
     let clipboard = WindowsClipboard::new(owner.0);
-    let Ok(ticket) = clipboard.put(&PASSWORD.into(), sequence()) else {
+    let Ok(ticket) = clipboard.put(&PASSWORD.into(), clipboard.state()) else {
         panic!("not copied");
     };
     assert_eq!(ticket.0, sequence());
     assert!(clipboard_has(Some(PASSWORD)), "another text");
-    for format in formats() {
+    // By the names that Windows knows, whatever the program has asked for.
+    let names = [
+        w!("ExcludeClipboardContentFromMonitorProcessing"),
+        w!("CanIncludeInClipboardHistory"),
+        w!("CanUploadToCloudClipboard"),
+    ];
+    for name in names {
+        // SAFETY: the names end with NUL.
+        let format = unsafe { RegisterClipboardFormatW(name) };
         assert!(format != 0 && is_there(format), "a format is missing");
         assert_eq!(number(format), Some(0));
     }
