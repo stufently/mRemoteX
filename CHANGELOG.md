@@ -101,7 +101,8 @@
   everything in order. A second copy shows the window of the first one and ends. Keys that
   the prototype has trusted stay trusted. A damaged, missing or newer file, or a master
   password, stops connections with a reason and changes nothing: the window cannot ask
-  about it yet. The end of the program waits up to 30 seconds for what is being saved.
+  about it yet. The window waits up to 5 seconds for the folder and then opens without it.
+  The end of the program waits up to 30 seconds for what is being saved.
 
 ### Changed
 

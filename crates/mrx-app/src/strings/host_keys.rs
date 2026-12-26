@@ -5,6 +5,7 @@ use std::path::Path;
 use mrx_ssh::{HostId, HostKeyError};
 
 use super::address;
+use crate::visible::visible;
 
 pub const UNKNOWN_KEY: &str = "Do you trust this server?";
 pub const UNKNOWN_KEY_TEXT: &str = "mRemoteX has not seen this server before. \
@@ -19,8 +20,8 @@ pub const REPLACE_KEY_COMMAND: &str = "Replace server key…";
 pub const REPLACE_KEY: &str = "Replace the key of this server?";
 pub const REPLACE_KEY_TEXT: &str = "Do this only if you know why the key has changed, for \
     example because the server was reinstalled. If somebody is intercepting the connection, \
-    they will get your password. Compare the fingerprint of now with the one that the owner \
-    of the server gives you.";
+    they will get your password. Compare “Fingerprint now” with the one that the owner of \
+    the server gives you.";
 pub const REPLACE: &str = "Replace key";
 pub const SERVER: &str = "Server";
 pub const ALGORITHM: &str = "Algorithm";
@@ -28,7 +29,9 @@ pub const FINGERPRINT: &str = "Fingerprint";
 pub const OLD_FINGERPRINT: &str = "Trusted fingerprint";
 pub const NEW_FINGERPRINT: &str = "Fingerprint now";
 
+/// The error can name a host from the file.
 pub fn known_hosts_unusable(error: &HostKeyError, path: &Path) -> String {
+    let error: String = error.to_string().chars().map(visible).collect();
     format!(
         "mRemoteX does not connect, because it cannot check the keys of servers: {error}.\n\
          File: {}\n\

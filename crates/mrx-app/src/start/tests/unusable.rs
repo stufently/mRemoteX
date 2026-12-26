@@ -84,3 +84,26 @@ fn a_master_password_stops_connections() {
     let text = unusable(&dir);
     assert!(text.contains("master password"), "{text}");
 }
+
+/// "No keys yet" would make every changed key look like a new server.
+#[test]
+fn a_file_that_cannot_be_read_stops_connections() {
+    let dir = tempfile::tempdir().unwrap();
+    // Not even an administrator can read this as a file.
+    fs::create_dir(dir.path().join("known_hosts.json")).unwrap();
+    let (data, _end) = open(&runtime(), Some(dir.path().into()), no_error).unwrap();
+    let Data::Opened(Err(text)) = data else {
+        panic!("it connects");
+    };
+    assert!(text.contains("known_hosts.json cannot be used"), "{text}");
+}
+
+/// The name comes from a file that somebody else can have written.
+#[test]
+fn a_name_in_the_list_cannot_reorder_the_message() {
+    let dir = tempfile::tempdir().unwrap();
+    let list = prototype("ssh-ed25519 AAAA").replace("web-01", "web\u{202e}10-\u{200b}");
+    fs::write(dir.path().join("known_hosts.json"), list).unwrap();
+    let text = unusable(&dir);
+    assert!(text.contains("web\u{fffd}10-\u{fffd}, port 22"), "{text:?}");
+}
