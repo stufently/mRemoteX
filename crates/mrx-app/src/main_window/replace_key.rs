@@ -64,6 +64,15 @@ impl MainWindow {
         .detach();
     }
 
+    /// After a login. The key that was refused before can be the one of somebody in between.
+    pub(super) fn key_is_trusted(&mut self, host: &HostId) {
+        let tabs = self.tabs.iter_mut();
+        for tab in tabs.filter(|tab| tab.origin.host.as_ref() == Some(host)) {
+            tab.changed_key = None;
+        }
+        self.notices.drop_replace(host);
+    }
+
     fn on_replaced(
         &mut self,
         host: &HostId,

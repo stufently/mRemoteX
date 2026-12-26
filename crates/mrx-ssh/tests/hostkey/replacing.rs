@@ -54,6 +54,23 @@ fn replace_needs_both_fingerprints() {
     assert_eq!(status, changed(ED25519_FINGERPRINT));
 }
 
+/// The other key can have come from somebody in between.
+#[test]
+fn a_trusted_key_that_is_shown_again_ends_the_offer() {
+    let (file, store) = new_store();
+    let (old, new) = (ED25519_FINGERPRINT, OTHER_ED25519_FINGERPRINT);
+    let other_host = HostId::new("web-02", 22);
+    for host in [&web(), &other_host] {
+        store.trust(host, &key(ED25519)).unwrap();
+        store.check(host, &key(OTHER_ED25519));
+    }
+    assert_eq!(store.check(&web(), &key(ED25519)), HostKeyStatus::Trusted);
+    assert_not_shown(store.replace(&web(), old, new));
+    assert_eq!(file.saves(), 2);
+    // It was not this server.
+    store.replace(&other_host, old, new).unwrap();
+}
+
 #[test]
 fn replace_without_a_refused_connection_is_refused() {
     let (file, store) = new_store();

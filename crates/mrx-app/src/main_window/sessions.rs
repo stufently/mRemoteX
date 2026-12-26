@@ -87,6 +87,9 @@ impl MainWindow {
         let host = tab.origin.host.clone();
         if tab.is_connected() {
             self.logged_in(id, cx);
+            if let Some(host) = &host {
+                self.key_is_trusted(host);
+            }
         } else if tab.is_over() {
             if let Some(flood) = &mut self.flood {
                 flood.tab_ended(id, Instant::now());

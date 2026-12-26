@@ -94,6 +94,13 @@ impl Notices {
         self.entry(Notice::Replace { host, old, new });
     }
 
+    /// The server has shown its trusted key again, so there is nothing to replace.
+    pub fn drop_replace(&mut self, server: &HostId) {
+        self.entries.retain(
+            |entry| !matches!(&entry.notice, Notice::Replace { host, .. } if host == server),
+        );
+    }
+
     fn entry(&mut self, notice: Notice) -> &mut Entry {
         let same = self.entries.iter().position(|entry| entry.notice == notice);
         let index = same.unwrap_or_else(|| {

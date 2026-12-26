@@ -46,6 +46,7 @@ mod sizes;
 mod state;
 mod tab_bar;
 mod tree;
+mod trusted_again;
 mod under_output;
 
 use std::io::Read;

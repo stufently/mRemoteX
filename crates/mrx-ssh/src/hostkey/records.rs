@@ -3,7 +3,7 @@
 use mrx_core::HostRecord;
 use russh::keys::PublicKey;
 
-use super::{HostId, HostKeyError, KnownHosts, without_comment};
+use super::{HostId, HostKeyError, KnownHosts};
 use crate::error::printable;
 
 /// All records or none. The texts name the host, which can come from a file that somebody
@@ -41,4 +41,8 @@ pub(super) fn write(known: &KnownHosts) -> Result<Vec<HostRecord>, HostKeyError>
         Ok(read_back) if read_back == *known => Ok(records),
         _ => Err(HostKeyError::UnsupportedKey),
     }
+}
+
+pub(super) fn without_comment(key: &PublicKey) -> PublicKey {
+    PublicKey::from(key.key_data().clone())
 }

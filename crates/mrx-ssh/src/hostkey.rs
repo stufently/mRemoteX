@@ -8,6 +8,7 @@ use std::net::Ipv6Addr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use mrx_core::HostRecord;
+use records::without_comment;
 use russh::keys::{HashAlg, PublicKey};
 use tokio::sync::Semaphore;
 
@@ -90,7 +91,7 @@ type KnownHosts = BTreeMap<HostId, PublicKey>;
 struct Keys {
     /// What was saved.
     trusted: KnownHosts,
-    /// The last key of each host that did not match the trusted one, for `replace`.
+    /// The last key of each host, if it did not match the trusted one. For `replace`.
     refused: KnownHosts,
 }
 
@@ -130,7 +131,10 @@ impl HostKeyStore {
         let mut keys = lock(&self.keys);
         match keys.trusted.get(host) {
             None => HostKeyStatus::Unknown,
-            Some(old) if old.key_data() == key.key_data() => HostKeyStatus::Trusted,
+            Some(old) if old.key_data() == key.key_data() => {
+                keys.refused.remove(host);
+                HostKeyStatus::Trusted
+            }
             Some(old) => {
                 let old_fingerprint = fingerprint(old);
                 keys.refused.insert(host.clone(), without_comment(key));
@@ -192,8 +196,4 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Fingerprint as "ssh-keygen -l" prints it: "SHA256:...".
 pub fn fingerprint(key: &PublicKey) -> String {
     key.fingerprint(HashAlg::Sha256).to_string()
-}
-
-fn without_comment(key: &PublicKey) -> PublicKey {
-    PublicKey::from(key.key_data().clone())
 }

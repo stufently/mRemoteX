@@ -59,6 +59,8 @@ fn a_key_is_not_in_use_while_the_disk_works() {
         drop(go_on);
         trusting.join().unwrap().unwrap();
     });
+    // The trusted key was shown after it.
+    store.check(&web(), &key(OTHER_ED25519));
     let go_on = file.next_hangs();
     thread::scope(|scope| {
         let replacing = scope.spawn(replace);
