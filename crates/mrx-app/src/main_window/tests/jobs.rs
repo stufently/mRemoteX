@@ -174,6 +174,7 @@ async fn keep_mine_helps_a_change_of_the_master_password(cx: &mut TestAppContext
     let is_on = true;
     assert!(answer.send(Changed { is_on, result }).is_ok());
     let text = "has changed vault.mrx";
+    assert!(fixture.texts(cx).contains(text));
     // The second try works. The first one fails while the window is closing.
     fixture.choose("keep-mine", cx);
     assert!(!fixture.close(cx));
