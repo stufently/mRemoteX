@@ -41,6 +41,7 @@ mod sizes;
 mod state;
 mod tab_bar;
 mod tree;
+mod under_output;
 
 use std::io::Read;
 use std::net::{TcpListener, TcpStream};

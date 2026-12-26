@@ -8,6 +8,11 @@ impl SessionTab {
         self.shared.model.lock().feed(text.as_bytes());
     }
 
+    /// As the wheel does it.
+    pub fn scroll_up(&self, lines: i32) {
+        self.shared.model.lock().scroll_lines(lines);
+    }
+
     /// Everything on the screen that is not empty.
     pub fn lines(&self) -> Vec<String> {
         let screen = self.shared.model.lock().screen();

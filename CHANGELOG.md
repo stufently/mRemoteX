@@ -279,3 +279,5 @@
   password typed for the login is not saved then, and the window says so.
 - 2026-12-26: Every question of a login names the user and the server. A tab that connects
   again no longer has the title of its last session.
+- 2026-12-26: The line about the end of a session no longer covers the last line of the output.
+  A terminal that is scrolled up goes to the bottom when a new session starts in it.

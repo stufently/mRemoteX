@@ -40,9 +40,7 @@ impl SharedTerminal {
     pub fn write_line(&self, line: &str) {
         let mut model = self.model.lock();
         model.feed(PROGRAM_IS_GONE);
-        if model.cursor_column() > 0 {
-            model.feed(b"\r\n");
-        }
+        to_free_line(&mut model);
         model.feed(line.as_bytes());
         drop(model);
         self.dirty.store(true, Ordering::Release);
@@ -53,21 +51,32 @@ impl SharedTerminal {
     pub fn new_screen(&self) {
         let mut model = self.model.lock();
         model.feed(b"\x1b[2J\x1b[H");
-        model.forget_title();
+        begin(&mut model);
         drop(model);
         self.dirty.store(true, Ordering::Release);
     }
 
-    /// Before a new session writes under the line of the window. The title is of the last one.
+    /// Before a new session writes under the line of the window.
     pub fn new_line(&self) {
         let mut model = self.model.lock();
-        if model.cursor_column() > 0 {
-            model.feed(b"\r\n");
-        }
-        model.forget_title();
+        to_free_line(&mut model);
+        begin(&mut model);
         drop(model);
         self.dirty.store(true, Ordering::Release);
     }
+}
+
+/// The cursor can be at the start of a line with text: after a progress bar, for example.
+fn to_free_line(model: &mut TerminalModel) {
+    if model.is_line_used() {
+        model.feed(b"\r\n");
+    }
+}
+
+/// The title is of the last session, and so is the place that somebody has scrolled to.
+fn begin(model: &mut TerminalModel) {
+    model.forget_title();
+    model.scroll_to_bottom();
 }
 
 /// Parses the output of a session into a `SharedTerminal` and passes its events, `E`, to the

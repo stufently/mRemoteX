@@ -6,7 +6,7 @@ mod colors;
 use std::ops::Range;
 
 use alacritty_terminal::Term;
-use alacritty_terminal::grid::Row;
+use alacritty_terminal::grid::{Row, Scroll};
 use alacritty_terminal::index::Line;
 use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::{Cell, Flags};
@@ -69,9 +69,18 @@ impl Screen {
 }
 
 impl TerminalModel {
-    /// Where the next character goes, also while the cursor is hidden or scrolled away.
-    pub fn cursor_column(&self) -> usize {
-        self.term.grid().cursor.point.column.0
+    /// Whether the line of the cursor has something in it, or the cursor is not at its start.
+    /// Also while the cursor is hidden or scrolled away.
+    pub fn is_line_used(&self) -> bool {
+        let grid = self.term.grid();
+        let (point, colors) = (grid.cursor.point, self.term.colors());
+        let row = &grid[point.line];
+        point.column.0 > 0 || row[..].iter().any(|cell| !is_blank(cell, colors))
+    }
+
+    /// Shows the newest lines again.
+    pub fn scroll_to_bottom(&mut self) {
+        self.term.scroll_display(Scroll::Bottom);
     }
 }
 

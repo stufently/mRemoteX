@@ -153,3 +153,30 @@ fn combining_marks_on_the_screen_are_bounded() {
 fn line_text_outside_the_screen_is_empty() {
     assert_eq!(term().screen().line_text(24), "");
 }
+
+#[test]
+fn a_line_is_used_by_text_or_by_the_cursor() {
+    let mut t = TerminalModel::new(GridSize::new(10, 3), 100);
+    let mut is_used_after = |bytes: &[u8]| {
+        t.feed(bytes);
+        t.is_line_used()
+    };
+    assert!(!is_used_after(b""));
+    assert!(is_used_after(b"abc"));
+    assert!(is_used_after(b"\r"));
+    assert!(!is_used_after(b"\r\n"));
+    // The end of a long line, which goes on in the next row.
+    assert!(is_used_after(b"0123456789ab\r"));
+    assert!(!is_used_after(b"\x1b[2K"));
+    assert!(is_used_after(b"\x1b[4C"));
+}
+
+#[test]
+fn scrolling_to_the_bottom_shows_the_newest_lines() {
+    let mut t = TerminalModel::new(GridSize::new(10, 2), 100);
+    t.feed(b"1\r\n2\r\n3\r\n4");
+    t.scroll_lines(2);
+    assert_eq!(t.screen().line_text(1), "2");
+    t.scroll_to_bottom();
+    assert_eq!(t.screen().line_text(1), "4");
+}
