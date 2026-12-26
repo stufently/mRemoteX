@@ -128,11 +128,12 @@ async fn copying_survives_another_program_with_the_clipboard(cx: &mut TestAppCon
     assert!(clipboard_has(None), "there is a text");
     assert_eq!(done.get(), 2);
 
-    // It does so while this copy still converts a long text. A busy computer can start the
-    // copy after the change, but not every time.
+    // It does so while this copy still converts a long text. A round counts only if the other
+    // program was done before the text was ready: until then the clipboard is only busy. A
+    // busy computer can also start the copy after the change, but not every time.
     drop(owner);
-    let long = "x".repeat(4 << 20);
-    let kept = (0..5).any(|_| {
+    let long = "x".repeat(16 << 20);
+    let kept = (0..20).any(|_| {
         // A new one every time, because of the message to the owner.
         let owner = TestWindow::new();
         let holder = Holder::open();
@@ -140,10 +141,12 @@ async fn copying_survives_another_program_with_the_clipboard(cx: &mut TestAppCon
             sleep(Duration::from_millis(10));
             holder.close(true);
         });
-        let attempt = SystemClipboard::new(owner.0, &long).attempt();
+        let mut clipboard = SystemClipboard::new(owner.0, &long);
+        let in_time = change.is_finished();
+        let attempt = clipboard.attempt();
         change.join().unwrap();
-        !matches!(attempt, Attempt::Done)
+        in_time && matches!(attempt, Attempt::Changed)
     });
-    assert!(kept, "it replaced newer text");
+    assert!(kept, "it replaced newer text or did not notice it");
     assert!(clipboard_has(None), "there is a text");
 }
