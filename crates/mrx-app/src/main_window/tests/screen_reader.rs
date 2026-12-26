@@ -5,13 +5,18 @@ use gpui_kit::VisualTestContext;
 use super::*;
 
 impl Fixture {
-    /// The names and values in the tree that goes to the system, one on each line. The
-    /// descriptions of dialogs are not among them: few programs read those.
-    pub fn read_aloud(&self, cx: &mut TestAppContext) -> String {
+    /// The whole tree that goes to the system, with every property of each node. For what must
+    /// not be there.
+    pub fn accessibility_tree(&self, cx: &mut TestAppContext) -> String {
         VisualTestContext::from_window(self.window, cx).simulate_accessibility_activation();
         self.frame(cx);
         let tree = self.window(cx, |window, _| window.debug_a11y_tree_json());
-        let tree = tree.expect("no tree");
+        tree.expect("no tree")
+    }
+
+    /// The names and values in that tree, one on each line: what every screen reader finds.
+    pub fn read_aloud(&self, cx: &mut TestAppContext) -> String {
+        let tree = self.accessibility_tree(cx);
         let texts = tree.lines().filter_map(|line| {
             let line = line.trim();
             let text = ["\"label\": ", "\"value\": "];
@@ -94,7 +99,8 @@ async fn the_questions_before_a_paste_can_be_read(cx: &mut TestAppContext) {
     };
     let read = paste("s3cret\n".into(), cx);
     assert!(read.contains(strings::PASTE_WARNING), "{read}");
-    assert!(!read.contains("s3cret"), "{read}");
+    let tree = fixture.accessibility_tree(cx);
+    assert!(!tree.contains("s3cret"), "{tree}");
     fixture.press("escape", cx);
     let read = paste("a".repeat(17 * 1024 * 1024), cx);
     assert!(read.contains(strings::PASTE_TOO_LARGE_ADVICE), "{read}");
