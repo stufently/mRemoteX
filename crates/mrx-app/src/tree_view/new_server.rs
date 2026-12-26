@@ -39,6 +39,8 @@ impl TreeView {
         let id = window.open_dialog(cx, move |this, _, _| {
             this.width(px(420.))
                 .title(strings::NEW_SERVER)
+                // Enter in a field also asks the dialog to close.
+                .on_ok(|_, _, _| false)
                 .child(form.clone())
         });
         dialog.set(Some(id));

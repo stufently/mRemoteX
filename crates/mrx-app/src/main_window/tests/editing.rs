@@ -118,6 +118,28 @@ async fn new_nodes_go_where_the_selection_is(cx: &mut TestAppContext) {
     assert_eq!(fixture.document(cx, |all| all.tree.children(None).len()), 2);
 }
 
+/// Enter also asks the dialog to close, before the answer is there.
+#[gpui_kit::test]
+async fn enter_shows_why_there_is_no_new_server(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.click("add-server", cx);
+    for host in ["", "bad host"] {
+        fixture.window(cx, |window, cx| window.input(host, cx));
+        for field in ["new-host", "new-name"] {
+            fixture.click(field, cx);
+            fixture.press("enter", cx);
+            assert!(fixture.has_dialog(cx), "{host}: {field}");
+            let texts = fixture.texts(cx);
+            assert!(texts.contains(strings::BAD_HOST), "{texts}");
+        }
+        fixture.click("new-host", cx);
+    }
+    fixture.replace_text("new-host", "a.example", cx);
+    fixture.press("enter", cx);
+    assert!(!fixture.has_dialog(cx));
+    assert_eq!(fixture.rows(cx), ["a.example"]);
+}
+
 #[gpui_kit::test]
 async fn dragging_moves_a_server(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
