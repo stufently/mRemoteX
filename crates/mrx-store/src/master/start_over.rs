@@ -4,8 +4,8 @@ use std::io;
 
 use super::MasterError;
 use crate::files::DataFile;
-use crate::leftovers::{OpenFiles, has_content};
-use crate::store::{LockedStore, OpenError, Opened, StoreError, load_vault};
+use crate::leftovers::{OpenFiles, has_content, split};
+use crate::store::{LockedStore, OpenError, Opened, StoreError, Warning, load_vault};
 
 type Found = (DataFile, io::Error);
 
@@ -63,7 +63,18 @@ impl LockedStore {
                 return Err(failed((file, io::Error::other(text))).into());
             }
         }
-        open.erase(self.folder.disk.as_mut(), &mut Vec::new());
+        // A file can be empty and the flush have failed: then a power loss brings the content
+        // back, and without the vault the next start would open it.
+        let mut warnings = Vec::new();
+        open.erase(self.folder.disk.as_mut(), &mut warnings);
+        let not_erased = warnings.into_iter().find_map(|warning| match warning {
+            Warning::OpenFileLeft(name) => Some(name),
+            _ => None,
+        });
+        if let Some(name) = not_erased {
+            let file = split(&name).map_or(DataFile::Connections, |(file, _)| file);
+            return Err(failed((file, io::Error::other("it cannot be deleted"))).into());
+        }
 
         // Whatever the disk has said: look, also for files that have just come.
         let disk = self.folder.disk.as_ref();

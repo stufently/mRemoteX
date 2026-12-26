@@ -41,6 +41,10 @@ impl Store {
         }
         self.agreed(delete)?;
         vault.check(old)?;
+        // Only for somebody who knows the old one.
+        if new.expose_secret() == old.expose_secret() {
+            return Err(MasterError::SamePassword);
+        }
 
         let mut list = vault.open_files.clone();
         if !any_left(self.folder.disk.as_ref(), &list) {
@@ -60,6 +64,12 @@ impl Store {
         })?;
         self.put_vault_in_place(&bytes, &mut warnings)?;
         renew_copy(self.folder.disk.as_mut(), &bytes, &mut warnings);
+        // Reading the vault back took a while, too. Nobody was asked about what came
+        // meanwhile, so it is only named. No list is no error: the new password counts.
+        if let Ok(late) = extra_files(self.folder.disk.as_ref()) {
+            let late = late.older_password.into_iter();
+            warnings.extend(late.map(Warning::OldPasswordLeft));
+        }
         self.files.insert(DataFile::Vault, bytes);
         self.vault = Some(vault);
         Ok(warnings)

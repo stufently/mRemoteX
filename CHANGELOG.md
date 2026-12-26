@@ -91,7 +91,8 @@
   `mrx-store`, not in the window yet. After a change the old password opens nothing in the
   folder. An old vault that comes back next to newer open files is a question, and what is
   not chosen stays under another name. A new start keeps the encrypted file and begins only
-  after every open file is gone.
+  after every open file is gone; an error of the disk while they are deleted stops it. The
+  same password again is refused, and an old vault that comes during a change is named.
 
 ### Fixed
 

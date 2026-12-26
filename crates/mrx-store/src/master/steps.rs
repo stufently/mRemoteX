@@ -142,7 +142,12 @@ pub(super) fn finish_turning_off(
     if disk.is_link(&new)? {
         return Ok(false);
     }
-    let found = disk.read(&new).ok().flatten();
+    let found = match disk.read(&new) {
+        // No vault of this program.
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => None,
+        // It can be the one with the list, so a question now would offer a part of the files.
+        found => found?,
+    };
     let found = found.and_then(|bytes| opened.vault.open_same(&bytes));
     let is_ours =
         found.is_some_and(|(document, list)| document == opened.document && open.match_list(&list));

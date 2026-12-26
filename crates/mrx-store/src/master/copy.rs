@@ -43,13 +43,13 @@ pub(super) fn renew_copy(disk: &mut dyn Disk, vault: &[u8], warnings: &mut Vec<W
         return;
     }
     for name in [new_name(&copy), copy] {
-        let _ = disk.erase(&name);
+        // From before: after an error the file can be empty, and a power loss brings it back.
         let is_old = match disk.read(&name) {
             Ok(None) => false,
             Ok(Some(left)) => has_other_key(&left, vault).unwrap_or_default(),
             Err(_) => true,
         };
-        if is_old {
+        if disk.erase(&name).is_err() && is_old {
             warnings.push(Warning::OldPasswordLeft(name));
         }
     }

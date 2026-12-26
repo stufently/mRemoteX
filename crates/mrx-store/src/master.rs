@@ -44,6 +44,9 @@ pub enum MasterError {
     TooShort,
     #[error("the master password is wrong")]
     WrongPassword,
+    /// Nothing was changed: the former password would still open everything.
+    #[error("the new master password is the same as the old one")]
+    SamePassword,
     /// They would not get into the vault.
     #[error("the saved passwords cannot be read")]
     SecretsUnreadable,

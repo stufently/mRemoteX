@@ -8,9 +8,12 @@ pub type Meddle = Box<dyn FnMut(&Shared, &str) -> io::Result<()> + Send>;
 
 /// Calls `meddle` once, right after this operation, such as "rename vault.mrx". A star at
 /// the end stands for the rest of the name.
+///
+/// "unreadable <name>" and "too long <name>" are errors of every read, and with
+/// "link <name>" an erase finds that the name has become a link.
 struct Meddler {
     disk: Shared,
-    after: &'static str,
+    after: String,
     meddle: Option<Meddle>,
 }
 
@@ -30,7 +33,11 @@ impl Meddler {
 
 impl Disk for Meddler {
     fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
-        self.disk.read(name)
+        match self.after.strip_suffix(name) {
+            Some("unreadable ") => Err(io::ErrorKind::PermissionDenied.into()),
+            Some("too long ") => Err(io::ErrorKind::FileTooLarge.into()),
+            _ => self.disk.read(name),
+        }
     }
 
     fn is_link(&self, name: &str) -> io::Result<bool> {
@@ -48,7 +55,10 @@ impl Disk for Meddler {
     }
 
     fn erase(&mut self, name: &str) -> io::Result<Erased> {
-        let erased = self.disk.erase(name)?;
+        let mut erased = self.disk.erase(name)?;
+        if self.after == format!("link {name}") {
+            erased = Erased::LinkOnly;
+        }
         self.done("erase", name).map(|()| erased)
     }
 
@@ -61,11 +71,11 @@ impl Disk for Meddler {
     }
 }
 
-pub fn meddled(before: &FailingDisk, after: &'static str, meddle: Meddle) -> (Shared, Opened) {
+pub fn meddled(before: &FailingDisk, after: &str, meddle: Meddle) -> (Shared, Opened) {
     let disk = share(before.clone());
     let own = Meddler {
         disk: disk.clone(),
-        after,
+        after: after.to_owned(),
         meddle: Some(meddle),
     };
     (disk, open_on(Box::new(own), home()).unwrap())
@@ -82,4 +92,14 @@ pub fn brings(name: &'static str, content: Vec<u8>) -> Meddle {
 
 pub fn lies() -> Meddle {
     Box::new(|_, _| Err(io::ErrorKind::PermissionDenied.into()))
+}
+
+/// The file is empty, but nobody knows whether this is on the disk: the flush has failed.
+pub fn not_flushed() -> Meddle {
+    Box::new(|disk, name| {
+        let mut disk = disk.lock().unwrap();
+        disk.write_new("theirs", &[])?;
+        disk.rename("theirs.new", name)?;
+        Err(io::ErrorKind::PermissionDenied.into())
+    })
 }
