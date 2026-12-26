@@ -13,6 +13,7 @@ use gpui_kit::{App, Context, Window, div};
 use mrx_term::{encode_paste, paste_needs_confirmation};
 
 use super::TerminalView;
+use crate::readable;
 use crate::strings;
 use preview::preview;
 
@@ -116,10 +117,10 @@ impl Question {
 }
 
 fn refuse(window: &mut Window, cx: &mut App) {
-    window.open_alert_dialog(cx, |alert, _, _| {
+    window.open_alert_dialog(cx, |alert, _, cx| {
         alert
             .title(strings::PASTE_TOO_LARGE)
-            .description(strings::PASTE_TOO_LARGE_ADVICE)
+            .description(readable::description(strings::PASTE_TOO_LARGE_ADVICE, cx))
             .footer(
                 DialogFooter::new().child(
                     Button::new("paste-close")
@@ -148,12 +149,12 @@ fn confirm(
     let paste = Rc::new(paste);
     // The dialog gives the focus to its first control: "Cancel". Its own OK action,
     // which Enter runs when no button has the focus, closes it without a paste.
-    window.open_alert_dialog(cx, move |alert, _, _| {
+    window.open_alert_dialog(cx, move |alert, _, cx| {
         let paste = paste.clone();
         let lines = preview.iter().map(|line| div().child(line.clone()));
         alert
             .title(title.clone())
-            .description(warning)
+            .description(readable::description(warning, cx))
             .child(
                 div()
                     .font_family(family)

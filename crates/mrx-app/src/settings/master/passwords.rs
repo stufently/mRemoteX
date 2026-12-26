@@ -8,6 +8,7 @@ use gpui_kit::{Context, Entity, Window};
 use secrecy::{ExposeSecret as _, SecretString};
 
 use super::{Kind, MasterDialog, Page};
+use crate::readable;
 use crate::saver::{MasterChange, NotChanged, NotSaved};
 use crate::strings;
 use crate::workspace::MasterChanged;
@@ -68,7 +69,7 @@ impl MasterDialog {
     ) {
         match &changed.result {
             Ok(()) => {
-                window.push_notification(strings::master_changed(self.kind), cx);
+                window.push_notification(readable::notice(strings::master_changed(self.kind)), cx);
                 self.close(window, cx);
             }
             Err(NotChanged::FilesLeft(extra)) => {

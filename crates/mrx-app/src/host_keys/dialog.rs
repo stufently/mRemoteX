@@ -7,10 +7,11 @@ use gpui_kit::component::dialog::{DialogFooter, DialogId};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, SharedString, Window, div, px};
+use gpui_kit::{App, SharedString, Window, px};
 
 use super::Notice;
 use crate::double_click::Shown;
+use crate::readable;
 use crate::strings;
 
 /// Shows the notice. `answer` gets `true` only from the button that says so; Enter, Escape
@@ -37,7 +38,7 @@ pub fn open(
         let rows = rows.iter().map(|(name, value)| {
             v_flex()
                 .child(Label::new(*name).id(*name).text_xs().text_color(muted))
-                .child(div().w_full().child(value.clone()))
+                .child(Label::new(value.clone()).id((*name, 1_usize)).w_full())
         });
         let (closed, refused, trusted) = (answer.clone(), answer.clone(), answer.clone());
         let refusal = match agree {
@@ -47,9 +48,9 @@ pub fn open(
         alert
             .width(px(560.))
             .title(title)
-            .description(text)
+            .description(readable::description(text, cx))
             .child(v_flex().gap_2().text_sm().children(rows))
-            .children(advice.map(|advice| div().text_sm().child(advice)))
+            .children(advice.map(|advice| Label::new(advice).id("key-advice").text_sm()))
             .on_close(move |_, window, cx| closed(false, window, cx))
             .footer(
                 DialogFooter::new()

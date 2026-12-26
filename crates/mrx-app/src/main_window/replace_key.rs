@@ -1,12 +1,12 @@
 //! "Replace server key…" in the menu of a tab. It never connects on its own.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{Context, Window};
 use mrx_ssh::{HostId, HostKeyError, HostKeyStore, Timeouts};
 
 use super::MainWindow;
 use crate::host_keys::Notice;
+use crate::readable;
 use crate::strings;
 
 impl MainWindow {
@@ -92,7 +92,7 @@ impl MainWindow {
                 }
                 self.problem = None;
                 let text = strings::key_replaced(host);
-                window.push_notification(Notification::success(text), cx);
+                window.push_notification(readable::success(text), cx);
             }
             Err(error) => {
                 self.problem = Some(strings::key_not_replaced(host, &error).into());

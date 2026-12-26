@@ -1,7 +1,6 @@
 //! The tree and the properties on the left, and what they want from the window.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Window};
 use mrx_core::NodeId;
@@ -10,6 +9,7 @@ use mrx_ssh::HostId;
 use super::MainWindow;
 use crate::login_target::Target;
 use crate::properties::Properties;
+use crate::readable;
 use crate::session_tab::SessionTab;
 use crate::strings;
 use crate::tree_view::{Selected, TreeRequest, TreeView};
@@ -44,7 +44,7 @@ impl Side {
         })
         .detach();
         cx.subscribe_in(workspace, window, |_, _, NotCleared, window, cx| {
-            window.push_notification(Notification::error(strings::NOT_CLEARED), cx);
+            window.push_notification(readable::error(strings::NOT_CLEARED), cx);
         })
         .detach();
         Self { tree, properties }
@@ -68,7 +68,7 @@ impl MainWindow {
             Some(tab) => self.ask_to_replace(tab, window, cx),
             None => {
                 let text = strings::no_changed_key(&strings::address(&host));
-                window.push_notification(Notification::info(text), cx);
+                window.push_notification(readable::info(text), cx);
             }
         }
     }

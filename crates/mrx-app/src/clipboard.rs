@@ -9,9 +9,9 @@ pub mod windows;
 use std::time::Duration;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{App, ClipboardItem, Global, Task, Window};
 
+use crate::readable;
 use crate::strings;
 
 /// How long to go on trying, and how long to wait between two tries.
@@ -61,7 +61,7 @@ pub fn keep_trying(
     copied: impl FnOnce(&mut Window, &mut App) + 'static,
 ) {
     let tell_failure = move |window: &mut Window, cx: &mut App| {
-        let notice = Notification::error(failure).id::<CopyFailed>();
+        let notice = readable::error(failure).id::<CopyFailed>();
         window.push_notification(notice, cx);
     };
     let clock = cx.background_executor().clone();

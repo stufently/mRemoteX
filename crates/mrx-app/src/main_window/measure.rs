@@ -9,7 +9,7 @@ use super::MainWindow;
 use crate::load_test::{self, Flood, Report};
 use crate::memory::memory_usage;
 use crate::session_tab::SessionTab;
-use crate::{clipboard, strings, system};
+use crate::{clipboard, readable, strings, system};
 
 impl MainWindow {
     fn is_flooding(&self) -> bool {
@@ -65,7 +65,7 @@ impl MainWindow {
         self.memory = memory_usage();
         let report = self.report(window.scale_factor()).to_string();
         clipboard::copy(report, window, cx, |window, cx| {
-            window.push_notification(strings::REPORT_COPIED, cx);
+            window.push_notification(readable::notice(strings::REPORT_COPIED), cx);
         });
         cx.notify();
     }

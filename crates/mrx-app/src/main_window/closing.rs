@@ -10,6 +10,7 @@ use gpui_kit::{Context, SharedString, Task, Window, px};
 
 use super::MainWindow;
 use crate::double_click::Shown;
+use crate::readable;
 use crate::strings;
 use crate::workspace::MasterChanged;
 
@@ -151,12 +152,12 @@ fn open_dialog(
 ) -> DialogId {
     let main = cx.weak_entity();
     let shown = Shown::now();
-    window.open_alert_dialog(cx, move |alert, _, _| {
+    window.open_alert_dialog(cx, move |alert, _, cx| {
         let (closed, stay, close) = (main.clone(), main.clone(), main.clone());
         alert
             .width(px(480.))
             .title(strings::CLOSE_QUESTION)
-            .description(reason.clone())
+            .description(readable::description(reason.clone(), cx))
             .on_close(move |_, window, cx| {
                 let _ = closed.update(cx, |main, cx| main.stay_open(window, cx));
             })

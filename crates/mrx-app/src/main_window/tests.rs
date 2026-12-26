@@ -38,6 +38,7 @@ mod replacing;
 mod report;
 mod restoring;
 mod saving;
+mod screen_reader;
 mod search;
 mod secrets;
 mod sessions;

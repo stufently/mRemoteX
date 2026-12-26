@@ -305,3 +305,6 @@
   marked itself and its own content too, and dropping it there does nothing.
 - 2026-12-26: Enter on a check box sends the form with the tick as it is on the screen. It
   changed the tick and sent nothing. Space still ticks the box.
+- 2026-12-26: A screen reader finds the address, the fingerprints and the explanation in the
+  questions about the key of a server, the reason in the questions before closing and before a
+  paste, and the short messages, which it also reads aloud when they appear.

@@ -39,7 +39,9 @@ pub fn texts(step: &str, fixture: &Fixture, cx: &mut TestAppContext) -> String {
     for reason in fixture.reasons(cx) {
         texts = format!("{texts}\n{reason}");
     }
-    tell(step, &texts);
+    // What goes to the system has more: also the short messages.
+    let read = fixture.read_aloud(cx);
+    tell(step, format!("{texts}\n{read}"));
     texts
 }
 

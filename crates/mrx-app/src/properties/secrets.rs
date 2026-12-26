@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{Context, Entity, Window};
 use mrx_core::{Command, SecretKind, SecretSource, Tree};
 use secrecy::SecretString;
@@ -14,6 +13,7 @@ use super::fields::{Change, Field};
 use super::{Properties, Then};
 use crate::changes::Make;
 use crate::question::{self, Question};
+use crate::readable;
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -119,7 +119,7 @@ impl Properties {
         if is_unsaved {
             // The user believes in the login on the screen, but this would go to the former one.
             let text = strings::secret_waits(name_of(kind));
-            return window.push_notification(Notification::error(text), cx);
+            return window.push_notification(readable::error(text), cx);
         }
         self.run(make, None, None, window, cx);
     }

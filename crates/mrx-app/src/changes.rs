@@ -5,11 +5,11 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{App, Entity, Window};
 use mrx_core::{Command, CommandError, Document, LoginChange, NodeId, NodeKind, Tree};
 
 use crate::question::{self, Question};
+use crate::readable;
 use crate::strings;
 use crate::visible::visible_text;
 use crate::workspace::Workspace;
@@ -92,7 +92,7 @@ fn go_on(
 /// For a change that shows nothing of its own.
 pub fn tell_failure(outcome: Outcome, window: &mut Window, cx: &mut App) {
     if let Outcome::Failed(error) = outcome {
-        window.push_notification(Notification::error(strings::command_failed(&error)), cx);
+        window.push_notification(readable::error(strings::command_failed(&error)), cx);
     }
 }
 

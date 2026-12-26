@@ -1,11 +1,11 @@
 //! What was typed when the window closes, a connection begins or another node is shown.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{App, Context, Window};
 
 use super::fields::Field;
 use super::{Properties, Then};
+use crate::readable;
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -65,7 +65,7 @@ impl Properties {
         if let Some(node) = self.node.and_then(|id| tree.get(id)) {
             let text =
                 strings::field_not_changed(&visible_text(&node.name), field.label(), problem);
-            window.push_notification(Notification::error(text), cx);
+            window.push_notification(readable::error(text), cx);
         }
     }
 }
@@ -76,6 +76,6 @@ struct NotDone;
 /// The field with the error can be out of sight.
 pub(super) fn tell_not_done(field: Field, problem: &str, window: &mut Window, cx: &mut App) {
     let text = strings::of_field(field.label(), problem);
-    let notice = Notification::error(text).id::<NotDone>();
+    let notice = readable::error(text).id::<NotDone>();
     window.push_notification(notice, cx);
 }

@@ -21,6 +21,7 @@ mod password_clipboard;
 mod properties;
 mod question;
 mod quick_connect;
+mod readable;
 mod saver;
 mod session_tab;
 mod settings;
