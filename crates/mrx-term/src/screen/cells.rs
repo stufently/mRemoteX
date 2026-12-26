@@ -14,12 +14,16 @@ pub(crate) fn is_wide(cells: &[Cell], col: usize) -> bool {
             .is_some_and(|next| next.flags.contains(Flags::WIDE_CHAR_SPACER))
 }
 
-/// Whether the screen shows a space and not what the cell has: the text is hidden, or the
-/// other half of a wide character is missing.
+/// Whether the screen shows a space and not what the cell has: the text is hidden, the
+/// other half of a wide character is missing, or the empty cell before a wide character that
+/// did not fit is no longer the last one of its line.
 pub(crate) fn shows_space(cells: &[Cell], col: usize) -> bool {
     let cell = &cells[col];
     if cell.flags.contains(Flags::HIDDEN) && (cell.c != ' ' || cell.zerowidth().is_some()) {
         return true;
+    }
+    if cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER) {
+        return col + 1 < cells.len();
     }
     if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
         return col == 0 || !is_wide(cells, col - 1);

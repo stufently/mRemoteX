@@ -43,6 +43,14 @@ fn a_selection_can_end_at_a_moved_empty_cell() {
     assert_eq!(drag(&mut t, (0, 0), (0, 0)), None);
 }
 
+#[test]
+fn a_moved_empty_cell_is_copied_as_a_space() {
+    let mut t = term(5, 4, "abcd漢\x1b[1;1H\x1b[2P\x1b[1;4Hx");
+    assert_eq!(t.screen().line_text(0), "cd x");
+    assert_eq!(drag(&mut t, (0, 0), (4, 0)).unwrap(), "cd x");
+    assert_eq!(drag(&mut t, (2, 0), (3, 0)).unwrap(), " x");
+}
+
 /// DCH can also leave the second half of a wide character alone.
 #[test]
 fn half_of_a_wide_character_is_a_space() {

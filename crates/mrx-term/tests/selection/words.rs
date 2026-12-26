@@ -13,6 +13,46 @@ fn double_click_takes_a_word() {
     assert_eq!(click(&mut t, 9, 2, Words), None, "nothing is there");
 }
 
+/// It is drawn as a space and copied as one, whatever it is.
+#[test]
+fn a_hidden_character_separates_words() {
+    // With the column of "bar".
+    for (hidden, bar) in [("X", 4), ("漢", 5), ("e\u{301}", 4), (":", 4), (" ", 4)] {
+        let mut t = term(20, 2, &format!("foo\x1b[8m{hidden}\x1b[0mbar"));
+        for (col, word) in [
+            (0, "foo"),
+            (2, "foo"),
+            (3, " "),
+            (bar, "bar"),
+            (bar + 2, "bar"),
+        ] {
+            let text = click(&mut t, col, 0, Words);
+            assert_eq!(text.unwrap(), word, "{hidden:?} {col}");
+        }
+    }
+    // The second half of a hidden wide character.
+    let mut t = term(20, 2, "foo\x1b[8m漢\x1b[0mbar");
+    assert_eq!(click(&mut t, 4, 0, Words).unwrap(), " ");
+    // In a link too.
+    let mut t = term(40, 2, "https://a.b/\x1b[8mX\x1b[0mc");
+    assert_eq!(click(&mut t, 9, 0, Words).unwrap(), "https://a.b/");
+    assert_eq!(click(&mut t, 13, 0, Words).unwrap(), "c");
+}
+
+/// The empty cell before a wide character that did not fit, moved by DCH.
+#[test]
+fn a_moved_empty_cell_separates_words() {
+    let mut t = term(5, 4, "abcd漢\x1b[1;1H\x1b[2P\x1b[1;4Hx");
+    assert_eq!(click(&mut t, 0, 0, Words).unwrap(), "cd");
+    assert_eq!(click(&mut t, 2, 0, Words).unwrap(), " ");
+    assert_eq!(click(&mut t, 3, 0, Words).unwrap(), "x");
+    // The second half of a wide character without the first one.
+    let mut t = term(5, 2, "a漢b\x1b[1;2H\x1b[P");
+    for (col, word) in [(0, "a"), (1, " "), (2, "b")] {
+        assert_eq!(click(&mut t, col, 0, Words).unwrap(), word);
+    }
+}
+
 #[test]
 fn dragging_after_a_double_click_takes_whole_words() {
     let mut t = term(20, 2, "one two three four");

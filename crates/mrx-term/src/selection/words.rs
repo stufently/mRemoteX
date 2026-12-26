@@ -5,6 +5,8 @@ use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Point};
 use alacritty_terminal::term::cell::Flags;
 
+use crate::screen::shows_space;
+
 /// How far a word is followed each way, in rows. Output without spaces can fill the whole
 /// scrollback, and the search runs again whenever the pointer is over another cell.
 const MAX_ROWS: usize = 100;
@@ -12,12 +14,15 @@ const MAX_ROWS: usize = 100;
 /// Cells that only make place for a wide character have a space.
 const EMPTY: Flags = Flags::WIDE_CHAR_SPACER.union(Flags::LEADING_WIDE_CHAR_SPACER);
 
-/// First and last cell. A character that separates words is alone. A colon is one, but
-/// not in a link.
+/// First and last cell. A character that separates words is alone, and so is a cell that is
+/// drawn as a space. A colon separates too, but not in a link.
 pub(super) fn word_at<T>(term: &Term<T>, mut point: Point) -> (Point, Point) {
     let grid = term.grid();
-    if grid[point].flags.contains(Flags::WIDE_CHAR_SPACER) {
+    if grid[point].flags.contains(Flags::WIDE_CHAR_SPACER) && !is_drawn_empty(term, point) {
         point.column = Column(point.column.saturating_sub(1));
+    }
+    if is_drawn_empty(term, point) {
+        return (point, point);
     }
     let separates = |c| term.semantic_escape_chars().contains(c);
     let c = grid[point].c;
@@ -79,6 +84,10 @@ fn link_at<T>(
     (scheme..=last).contains(&point).then_some((scheme, last))
 }
 
+fn is_drawn_empty<T>(term: &Term<T>, point: Point) -> bool {
+    shows_space(&term.grid()[point.line][..], point.column.0)
+}
+
 /// The last cell in the direction of `step` before a character that `ends` the word.
 fn follow<T>(
     term: &Term<T>,
@@ -92,6 +101,9 @@ fn follow<T>(
             break;
         };
         next = point;
+        if is_drawn_empty(term, point) {
+            break;
+        }
         let cell = &term.grid()[point];
         if cell.flags.intersects(EMPTY) {
             continue;
