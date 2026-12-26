@@ -110,3 +110,51 @@ async fn each_job_gets_its_own_answer(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |workspace, _| workspace.is_saved()));
 }
+
+/// It was on the screen before the user closed the window.
+#[gpui_kit::test]
+async fn an_error_from_before_does_not_stop_closing(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (fixture, jobs, news) = Fixture::with_jobs(dir, cx).await;
+    refuse_a_key(&news, DataFile::Vault, cx);
+    fixture.choose("keep-mine", cx);
+    jobs.next().unwrap().send(Err(failed())).unwrap();
+    assert!(fixture.texts(cx).contains("the disk is full"));
+    fixture.add_server("a", cx);
+    assert!(!fixture.close(cx));
+    jobs.next().unwrap().send(Ok(())).unwrap();
+    assert!(fixture.is_gone(cx));
+}
+
+/// The key was saved in another way, so nothing is left to show.
+#[gpui_kit::test]
+async fn an_error_about_nothing_does_not_stop_closing(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (fixture, jobs, news) = Fixture::with_jobs(dir, cx).await;
+    refuse_a_key(&news, DataFile::Vault, cx);
+    fixture.choose("keep-mine", cx);
+    assert!(!fixture.close(cx));
+    news.send(News::Keys(Ok(()))).unwrap();
+    cx.run_until_parked();
+    jobs.next().unwrap().send(Err(failed())).unwrap();
+    assert!(fixture.is_gone(cx));
+}
+
+#[gpui_kit::test]
+async fn an_older_keep_mine_does_not_hide_a_later_save(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (fixture, jobs, _news) = Fixture::with_jobs(dir, cx).await;
+    fixture.add_server("a", cx);
+    let changed = outside(DataFile::Connections);
+    jobs.next().unwrap().send(Err(changed)).unwrap();
+    cx.run_until_parked();
+    fixture.choose("keep-mine", cx);
+    fixture.add_server("b", cx);
+    let (kept, saved) = (jobs.next().unwrap(), jobs.next().unwrap());
+    let later = NotSaved::Failed("the later reason".into());
+    saved.send(Err(later)).unwrap();
+    cx.run_until_parked();
+    kept.send(Err(failed())).unwrap();
+    let texts = fixture.texts(cx);
+    assert!(texts.contains("the later reason"), "{texts}");
+}

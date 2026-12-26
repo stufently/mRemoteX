@@ -18,8 +18,8 @@ impl Workspace {
             let of_file = |trouble: &Trouble| {
                 matches!(&trouble.reason, NotSaved::Outside { file: other, .. } if *other == file)
             };
-            this.has_failed |= kept.is_err();
             if this.keys.as_ref().is_some_and(of_file) {
+                this.has_failed |= kept.is_err();
                 this.keys = kept.clone().err().map(Trouble::of_keys);
             }
             match kept {

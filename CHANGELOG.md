@@ -244,6 +244,7 @@
 - 2026-12-26: The program says so when its last save fails while Windows ends it. A failed
   answer to a question about files is shown although the data opens after it, a newer open
   file next to encrypted data stops the program instead of looking like an error of the disk,
-  and starting over says that unfinished files are removed.
+  and starting over says that unfinished files are removed. A window that is closing stays
+  open if "Keep mine" or the start of new passwords fails meanwhile.
 - 2026-12-26: A second copy that finds out late that the data folder is in use, because the
   disk was slow, also shows the first one and ends.
