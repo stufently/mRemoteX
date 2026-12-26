@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::time::Duration;
 
 use gpui_kit::{App, Global, SharedString};
-use mrx_store::{Settings, WindowPlace};
+use mrx_store::{Settings, Warning, WindowPlace};
 use tokio::sync::oneshot;
 
 use crate::saver::{Loaded, Saver};
@@ -36,7 +36,7 @@ struct Preferences {
     now: Settings,
     /// What the file has, or is going to have.
     sent: Settings,
-    /// None: the file was not read yet, or never can be. Saving would put default settings in
+    /// None: the file was not read yet, or could not be. Saving would put default settings in
     /// the place of what is there.
     saver: Option<Saver>,
     /// Why settings were not read or not saved.
@@ -71,14 +71,15 @@ pub fn begin(mut read: oneshot::Receiver<Loaded>, saver: Option<Saver>, cx: &mut
     }
 }
 
-/// The file was read. From now on changes are saved.
+/// The file was read. From now on changes are saved, but not over a file that can be good.
 fn loaded((settings, warning): Loaded, saver: Option<Saver>, cx: &mut App) {
     let preferences = cx.global_mut::<Preferences>();
     // The window can have moved before a slow disk has answered.
     let window = preferences.now.window.or(settings.window);
     preferences.sent = settings.clone();
     preferences.now = Settings { window, ..settings };
-    preferences.saver = saver;
+    let unreadable = matches!(warning, Some(Warning::SettingsUnreadable(_)));
+    preferences.saver = saver.filter(|_| !unreadable);
     preferences.problem = warning.map(|warning| strings::warning(&warning).into());
     cx.refresh_windows();
 }

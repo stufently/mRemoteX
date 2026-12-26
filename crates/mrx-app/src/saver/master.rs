@@ -9,6 +9,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::folder::Folder;
 use super::{FileInfo, Job, News, NotSaved, Saver};
+use crate::visible::visible_text;
 
 /// `delete`: the files that a person has seen and agreed to delete.
 pub enum MasterChange {
@@ -128,7 +129,10 @@ impl Folder {
             // The error has only those that are new. The question is about all.
             MasterError::FilesLeft(names) => match self.extra_files() {
                 Some(Ok(extra)) => NotChanged::FilesLeft(extra),
-                _ => NotChanged::Store(NotSaved::Failed(MasterError::FilesLeft(names).to_string())),
+                _ => {
+                    let error = MasterError::FilesLeft(names).to_string();
+                    NotChanged::Store(NotSaved::Failed(visible_text(&error)))
+                }
             },
             MasterError::Store(error) => NotChanged::Store(self.not_saved(error)),
         }

@@ -128,3 +128,35 @@ async fn files_from_outside_stop_the_change(cx: &mut TestAppContext) {
     );
     assert!(fixture.has("restart", cx) && fixture.has("keep-mine", cx));
 }
+
+/// U+202E turns the rest of the line around, and U+200B is not to be seen.
+#[gpui_kit::test]
+async fn a_name_cannot_hide_what_is_deleted(cx: &mut TestAppContext) {
+    let fixture = Fixture::with_folder(folder(), cx).await;
+    let name = "connections.json.outside-\u{202e}1\u{200b}2";
+    fixture.put(name);
+    fixture.master(Kind::TurnOn, cx);
+    let texts = fixture.texts(cx);
+    let shown = "connections.json.outside-\u{fffd}1\u{fffd}2, changed";
+    assert!(texts.contains(shown), "{texts:?}");
+    fixture.agree(cx);
+    fixture.type_into("master-new", NEW, cx);
+    fixture.type_into("master-again", NEW, cx);
+    fixture.press("enter", cx);
+    fixture.wait_for_the_change(cx);
+    assert!(fixture.is_on(cx) && !fixture.there(name), "the real name");
+}
+
+#[test]
+fn warnings_show_strange_names() {
+    use mrx_store::Warning;
+    for warning in [
+        Warning::NotDeleted,
+        Warning::OpenFileLeft,
+        Warning::OldPasswordLeft,
+        Warning::LinkRemoved,
+    ] {
+        let text = strings::warning(&warning("vault.mrx.\u{202e}1".into()));
+        assert!(text.contains("vault.mrx.\u{fffd}1"), "{text:?}");
+    }
+}

@@ -140,6 +140,8 @@
   `settings.json` says nothing about servers, users or folders. A damaged one is kept.
 - 2026-12-26: The master password can be set, changed and removed in the settings. Files that
   could be read without it, or with an older one, are named and deleted only after consent.
+  Strange characters in the names of files are shown as �, and warnings that a change has
+  made untrue go. If `settings.json` cannot be read at the start, it is not written either.
 
 ### Changed
 

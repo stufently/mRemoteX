@@ -8,6 +8,7 @@ use mrx_store::{DataFile, MasterError, OpenError, Problem, copy_name};
 
 use crate::saver::FileInfo;
 use crate::system::local_time;
+use crate::visible::visible_text;
 
 pub const NO_APPDATA: &str = "the variable APPDATA does not name a folder";
 pub const OPENING_BROKE: &str = "an internal error stopped the reading, start mRemoteX again";
@@ -76,10 +77,11 @@ pub const FILE_MISSING: &str = "A data file is missing";
 pub const USE_PREVIOUS_COPY: &str = "Use the previous copy";
 pub const START_WITHOUT: &str = "Start without it";
 
+/// The name can come from anybody. The answer has the real one.
 pub fn file_line(file: &FileInfo) -> String {
     let changed = file.changed.map(local_time);
     let changed = changed.unwrap_or_else(|| "unknown".to_owned());
-    format!("{}, changed: {changed}", file.name)
+    format!("{}, changed: {changed}", visible_text(&file.name))
 }
 
 pub fn problem(problem: Problem) -> String {

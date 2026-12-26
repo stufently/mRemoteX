@@ -2,7 +2,7 @@
 //! saves that were sent before.
 
 use gpui_kit::{Context, EventEmitter};
-use mrx_store::Part;
+use mrx_store::{Part, Warning};
 use tokio::sync::oneshot;
 
 use super::{Trouble, Workspace};
@@ -77,6 +77,7 @@ impl Workspace {
         is_newest: bool,
         cx: &mut Context<Self>,
     ) {
+        let was_on = self.master_password;
         let result = match changed {
             Some(changed) => {
                 self.master_password = changed.is_on;
@@ -101,9 +102,37 @@ impl Workspace {
             self.master = Some(Trouble::of_master(reason.clone()));
         } else if result.is_ok() {
             self.master = None;
+            let is_on = self.master_password;
+            self.warnings
+                .retain(|warning| is_still_true(warning, was_on, is_on));
         }
         let warnings = result.as_ref().is_ok_and(|warnings| !warnings.is_empty());
         let result = result.map(|warnings| self.warn(warnings));
         cx.emit(MasterChanged { result, warnings });
+    }
+}
+
+/// After a change that has worked. What it could not delete comes with its own warnings.
+fn is_still_true(warning: &Warning, was_on: bool, is_on: bool) -> bool {
+    let is_other_password = was_on && is_on;
+    let of_vault = |name: &str| name.starts_with("vault.mrx");
+    match warning {
+        // A change needs all passwords and encrypts them again.
+        Warning::SecretsUnreadable => false,
+        // Turning on deletes these files, and after turning off they are the data.
+        Warning::OpenFileLeft(_) => is_other_password,
+        Warning::OldPasswordLeft(name) => {
+            // Turning on and off leave only the vaults under other names alone.
+            let own = ["vault.mrx.new", "vault.mrx.bak", "vault.mrx.bak.new"];
+            !is_other_password && !own.contains(&name.as_str())
+        }
+        // Written again, or deleted together with what it belongs to.
+        Warning::NotDeleted(name) if of_vault(name) => !was_on && is_on && name != "vault.mrx.new",
+        Warning::NotDeleted(_) => is_other_password,
+        Warning::SecretMissing(..)
+        | Warning::LinkRemoved(_)
+        | Warning::SettingsDamaged
+        | Warning::SettingsNewer
+        | Warning::SettingsUnreadable(_) => true,
     }
 }

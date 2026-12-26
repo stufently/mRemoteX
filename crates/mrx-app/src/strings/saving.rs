@@ -6,7 +6,7 @@ use mrx_core::{SecretKind, Tree};
 use mrx_store::{DataFile, Warning};
 
 use crate::saver::NotSaved;
-use crate::visible::visible;
+use crate::visible::{visible, visible_text};
 
 pub const SAVING_BROKE: &str = "an internal error has stopped the saving of data, \
     start mRemoteX again";
@@ -113,20 +113,24 @@ pub fn warning(warning: &Warning) -> String {
         ),
         Warning::SecretMissing(..) => "A saved password is missing.".to_owned(),
         Warning::NotDeleted(name) => format!(
-            "{name} is left from an interrupted save and cannot be deleted. mRemoteX tries again \
-             at the next start."
+            "{} is left from an interrupted save and cannot be deleted. mRemoteX tries again \
+             at the next start.",
+            visible_text(name)
         ),
         Warning::OpenFileLeft(name) => format!(
-            "{name} can still be read without the master password, because it could not be \
-             deleted. mRemoteX tries again at the next start. You can also delete it yourself."
+            "{} can still be read without the master password, because it could not be \
+             deleted. mRemoteX tries again at the next start. You can also delete it yourself.",
+            visible_text(name)
         ),
         Warning::OldPasswordLeft(name) => format!(
-            "The former master password still opens {name}. Delete this file if you do not need \
-             it."
+            "The former master password still opens {}. Delete this file if you do not need \
+             it.",
+            visible_text(name)
         ),
         Warning::LinkRemoved(name) => format!(
-            "{name} was a link to another place. mRemoteX has removed the link. What it pointed \
-             to is still there and can have your data."
+            "{} was a link to another place. mRemoteX has removed the link. What it pointed \
+             to is still there and can have your data.",
+            visible_text(name)
         ),
         Warning::SettingsDamaged => "settings.json is damaged, so the default settings count. The \
              next change keeps the damaged file as settings.json.damaged-… in the data folder."
@@ -135,7 +139,10 @@ pub fn warning(warning: &Warning) -> String {
              settings count, and this version does not save any."
             .to_owned(),
         Warning::SettingsUnreadable(error) => {
-            format!("settings.json cannot be read, so the default settings count: {error}.")
+            format!(
+                "settings.json cannot be read, so the default settings count: {error}. mRemoteX \
+                 does not save any until it is started again."
+            )
         }
     }
 }

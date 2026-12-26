@@ -139,36 +139,6 @@ async fn load_test_needs_its_flag(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
-async fn unusable_settings_are_named(cx: &mut TestAppContext) {
-    let dir = folder();
-    std::fs::write(dir.path().join("settings.json"), r#"{"version":2}"#).unwrap();
-    let before = files(dir.path());
-    let fixture = Fixture::with_folder(dir, cx).await;
-    let texts = fixture.texts(cx);
-    assert!(
-        texts.contains("settings.json is from a newer version"),
-        "{texts}"
-    );
-    fixture.click("settings-read", cx);
-    assert!(!fixture.texts(cx).contains("settings.json"));
-    fixture.window(cx, |_, cx| {
-        settings::change(cx, |settings| settings.scrollback = 500);
-    });
-    let start = Instant::now();
-    while !fixture.texts(cx).contains("are not saved") {
-        assert!(start.elapsed() < LONG, "timed out");
-    }
-    // It is no change of the document.
-    assert!(
-        fixture
-            .workspace(cx)
-            .unwrap()
-            .read_with(cx, |workspace, _| workspace.is_saved())
-    );
-    assert_eq!(files(fixture.dir.path()), before);
-}
-
 /// Moving the window is not worth a write for each step, or a question at the end.
 #[gpui_kit::test]
 async fn the_place_of_the_window_is_saved_at_the_end(cx: &mut TestAppContext) {
