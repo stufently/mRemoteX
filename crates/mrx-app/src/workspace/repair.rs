@@ -22,6 +22,9 @@ impl Workspace {
                 this.has_failed |= kept.is_err();
                 this.keys = kept.clone().err().map(Trouble::of_keys);
             }
+            if this.master.as_ref().is_some_and(of_file) {
+                this.master = kept.clone().err().map(Trouble::of_master);
+            }
             match kept {
                 Ok(()) if this.unsaved.is_some() => this.save(cx),
                 // A save that came later knows better.

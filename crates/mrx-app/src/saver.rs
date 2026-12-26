@@ -6,15 +6,18 @@ mod end;
 mod folder;
 mod found;
 mod keys;
+mod master;
 mod saving;
+mod settings;
 mod start_over;
+mod work;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{io, thread};
 
-use mrx_store::{DataFile, Part, Warning};
+use mrx_store::{DataFile, Part, Settings, Warning};
 use tokio::sync::{mpsc, oneshot};
 
 use end::Document;
@@ -22,25 +25,9 @@ use end::Document;
 pub use end::{End, SaverEnd};
 pub use folder::Folder;
 pub use found::{Answer, FileInfo, Found, Open, Step};
-
-/// Why a save was refused. The changes are only in memory.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum NotSaved {
-    /// Another program has changed the file. `only_copy`: there is no such file, but this copy
-    /// of it, which this program has not written.
-    Outside {
-        file: DataFile,
-        only_copy: Option<String>,
-    },
-    /// Nothing can be saved until the program is started again.
-    RestartNeeded,
-    /// The passwords of another account are in the way.
-    SecretsUnreadable,
-    /// Trying again can help.
-    Failed(String),
-}
-
-pub type Saved = Result<(), NotSaved>;
+pub use master::{Changed, ExtraInfo, MasterChange, NotChanged};
+pub use saving::{NotSaved, Saved};
+pub use settings::Loaded;
 
 /// What the window has to know without having asked.
 pub enum News {
@@ -55,6 +42,10 @@ enum Job {
     KeepMine(DataFile, oneshot::Sender<Saved>),
     NewSecrets(oneshot::Sender<Saved>),
     Answer(Answer, oneshot::Sender<Step>),
+    ExtraFiles(oneshot::Sender<Result<ExtraInfo, String>>),
+    /// These parts are saved first if they are not.
+    Master(Vec<Part>, MasterChange, oneshot::Sender<Changed>),
+    Settings(Settings, oneshot::Sender<Result<(), String>>),
     End,
 }
 
@@ -62,6 +53,8 @@ enum Job {
 struct Flags {
     /// Something was to be saved, so the end of the program has to wait.
     used: AtomicBool,
+    /// The same for the settings. It does not wait long for them.
+    settings: AtomicBool,
     /// The user has agreed to lose what is not saved yet.
     abandoned: AtomicBool,
     /// The program starts again after its end.
@@ -87,6 +80,8 @@ pub struct Started {
     pub saver: Saver,
     /// What is in the folder. An error: the thread has died.
     pub first: oneshot::Receiver<Step>,
+    /// There before `first`.
+    pub settings: oneshot::Receiver<Loaded>,
     pub news: mpsc::UnboundedReceiver<News>,
     pub end: SaverEnd,
 }
@@ -96,6 +91,7 @@ impl Saver {
     pub fn start(folder: Folder) -> io::Result<Started> {
         let (jobs, waiting) = channel();
         let (opened, first) = oneshot::channel();
+        let (read, settings) = oneshot::channel();
         let (running, ended) = channel();
         let (news, new) = mpsc::unbounded_channel();
         let reporter = news.clone();
@@ -105,8 +101,10 @@ impl Saver {
             // Dropped last, also after a panic: the folder is free by then.
             let _running: Sender<std::convert::Infallible> = running;
             let mut folder = folder;
-            let _ = opened.send(folder.open());
-            work(&mut folder, &waiting, &reporter, &of_thread);
+            let step = folder.open();
+            let _ = read.send(folder.settings());
+            let _ = opened.send(step);
+            work::work(&mut folder, &waiting, &reporter, &of_thread);
         };
         thread::Builder::new().name("saver".into()).spawn(run)?;
         let saver = Self { jobs, news, flags };
@@ -114,6 +112,7 @@ impl Saver {
             end: SaverEnd::new(saver.clone(), ended),
             saver,
             first,
+            settings,
             news: new,
         })
     }
@@ -174,45 +173,6 @@ impl Saver {
         let flags = Arc::<Flags>::default();
         let test = tests::Jobs::new(waiting, flags.clone());
         (Self { jobs, news, flags }, test)
-    }
-}
-
-/// An answer is dropped if there is no store: nothing was saved.
-fn work(
-    folder: &mut Folder,
-    jobs: &Receiver<Job>,
-    news: &mpsc::UnboundedSender<News>,
-    flags: &Flags,
-) {
-    while let Ok(job) = jobs.recv() {
-        match job {
-            Job::Save(part, answer) => {
-                let is_document = matches!(part, Part::Connections { .. });
-                let Some(saved) = folder.save(part) else {
-                    continue;
-                };
-                if is_document {
-                    let mut document = flags.document();
-                    document.done += 1;
-                    document.failed = saved.as_ref().err().cloned();
-                }
-                let _ = answer.send(saved.map(|warnings| {
-                    if !warnings.is_empty() {
-                        let _ = news.send(News::Warnings(warnings));
-                    }
-                }));
-            }
-            Job::KeepMine(file, answer) => {
-                folder.keep_mine(file).map(|kept| answer.send(kept));
-            }
-            Job::NewSecrets(answer) => {
-                folder.new_secrets().map(|done| answer.send(done));
-            }
-            Job::Answer(given, answer) => {
-                folder.answer(given).map(|step| answer.send(step).is_ok());
-            }
-            Job::End => return,
-        }
     }
 }
 

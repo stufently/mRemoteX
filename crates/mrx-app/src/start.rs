@@ -4,14 +4,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::App;
 use mrx_store::{KeyProtector, OpenError};
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 
 use crate::instance::{second_copy, show_running_copy};
-use crate::saver::{Folder, Found, News, Saver, SaverEnd, Started, Step};
-use crate::strings;
+use crate::saver::{Folder, Found, Loaded, News, Saver, SaverEnd, Started, Step};
+use crate::{settings, strings};
 
 /// The window waits so long for the data. A disk that needs more time must not look like a
 /// program that does not start.
@@ -26,6 +27,10 @@ pub struct Start {
     pub saver: Option<(Saver, mpsc::UnboundedReceiver<News>)>,
     /// Shows the copy of the program that uses the folder. Can take seconds.
     pub show_copy: fn(u32) -> bool,
+    /// Read before the data. None: somebody has taken them.
+    settings: Option<oneshot::Receiver<Loaded>>,
+    /// The buttons for testers.
+    pub load_test: bool,
 }
 
 /// What is in the folder.
@@ -42,6 +47,8 @@ impl Start {
             first: First::Known(Step::broken(reason)),
             saver: None,
             show_copy: show_running_copy,
+            settings: None,
+            load_test: false,
         }
     }
 
@@ -49,6 +56,7 @@ impl Start {
         let Started {
             saver,
             first,
+            settings,
             news,
             end,
         } = Saver::start(folder)?;
@@ -57,8 +65,18 @@ impl Start {
             first: First::Reading(first),
             saver: Some((saver, news)),
             show_copy: show_running_copy,
+            settings: Some(settings),
+            load_test: false,
         };
         Ok((start, end))
+    }
+
+    /// The settings count from here on. The first window needs them for its place.
+    pub fn begin_settings(&mut self, cx: &mut App) {
+        if let Some(read) = self.settings.take() {
+            let saver = self.saver.as_ref().map(|(saver, _)| saver.clone());
+            settings::begin(read, saver, cx);
+        }
     }
 }
 

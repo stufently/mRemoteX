@@ -27,6 +27,7 @@ use crate::host_keys::{Notices, WindowPrompt};
 use crate::load_test::Flood;
 use crate::memory::{MemoryUsage, memory_usage};
 use crate::session_tab::SessionTab;
+use crate::settings;
 use crate::start::Start;
 use crate::tabs::TabList;
 use closing::Closing;
@@ -43,6 +44,7 @@ actions!(mremotex, [NextTab, PreviousTab]);
 
 /// Call it once, after `gpui_kit::init`.
 pub fn init(cx: &mut App) {
+    settings::init(cx);
     cx.bind_keys([
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PreviousTab, None),
@@ -74,6 +76,8 @@ pub struct MainWindow {
     question_watch: Option<Task<()>>,
     _questions: Task<()>,
     _ticks: Task<()>,
+    /// Shows the buttons for testers.
+    load_test: bool,
 }
 
 impl MainWindow {
@@ -81,10 +85,13 @@ impl MainWindow {
     pub fn new(
         runtime: Handle,
         keys_in_order: bool,
-        start: Start,
+        mut start: Start,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        start.begin_settings(cx);
+        settings::follow(window, cx);
+        let load_test = start.load_test;
         let form = cx.new(|cx| ConnectForm::new(window, cx));
         cx.subscribe_in(&form, window, |main, _, connect: &Connect, window, cx| {
             main.connect(connect, window, cx);
@@ -143,6 +150,7 @@ impl MainWindow {
             question_watch: None,
             _questions: questions,
             _ticks: ticks,
+            load_test,
         }
     }
 

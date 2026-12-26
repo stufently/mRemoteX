@@ -1,0 +1,160 @@
+//! The master password: turning it on, changing it and turning it off. The keys take seconds.
+
+use std::mem::discriminant;
+use std::sync::atomic::Ordering;
+
+use mrx_store::{ExtraFiles, Kdf, MasterError, Part, Store, Warning};
+use secrecy::SecretString;
+use tokio::sync::{mpsc, oneshot};
+
+use super::folder::Folder;
+use super::{FileInfo, Job, News, NotSaved, Saver};
+
+/// `delete`: the files that a person has seen and agreed to delete.
+pub enum MasterChange {
+    TurnOn {
+        new: SecretString,
+        delete: Vec<String>,
+    },
+    Change {
+        old: SecretString,
+        new: SecretString,
+        delete: Vec<String>,
+    },
+    TurnOff {
+        old: SecretString,
+    },
+}
+
+/// What has become of it.
+pub struct Changed {
+    /// Whether there is a master password now.
+    pub is_on: bool,
+    pub result: Result<Vec<Warning>, NotChanged>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum NotChanged {
+    /// The last changes of the document could not be saved, so nothing was begun.
+    DocumentNotSaved(NotSaved),
+    TooShort,
+    WrongPassword,
+    SamePassword,
+    SecretsUnreadable,
+    NoMemory,
+    /// Nobody has agreed to delete some of these files.
+    FilesLeft(ExtraInfo),
+    /// After `RestartNeeded` the next start can find the new state.
+    Store(NotSaved),
+}
+
+/// Files that a change of the master password does not take along.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct ExtraInfo {
+    pub readable: Vec<FileInfo>,
+    /// By the Windows account.
+    pub encrypted: Vec<FileInfo>,
+    pub older_password: Vec<FileInfo>,
+}
+
+impl Saver {
+    /// What to show before a change. An error: the folder cannot be read.
+    pub fn extra_files(&self) -> oneshot::Receiver<Result<ExtraInfo, String>> {
+        self.send(Job::ExtraFiles)
+    }
+
+    /// Changes the master password after all saves that were sent before. If the last save of
+    /// one of these parts has failed, it is saved first, and after another error nothing begins.
+    pub fn change_master(
+        &self,
+        first: Vec<Part>,
+        change: MasterChange,
+    ) -> oneshot::Receiver<Changed> {
+        self.flags.used.store(true, Ordering::SeqCst);
+        self.send(|answer| Job::Master(first, change, answer))
+    }
+}
+
+impl Folder {
+    /// None: there is no store.
+    pub(super) fn extra_files(&mut self) -> Option<Result<ExtraInfo, String>> {
+        let extra = self.store()?.extra_files();
+        Some(match extra {
+            Ok(extra) => Ok(self.extra_info(extra)),
+            Err(error) => Err(error.to_string()),
+        })
+    }
+
+    pub(super) fn change_master(
+        &mut self,
+        first: Vec<Part>,
+        change: MasterChange,
+        news: &mpsc::UnboundedSender<News>,
+    ) -> Option<Changed> {
+        let result = self.save_and_change(first, change, news)?;
+        let is_on = self.store()?.has_master_password();
+        Some(Changed { is_on, result })
+    }
+
+    fn save_and_change(
+        &mut self,
+        first: Vec<Part>,
+        change: MasterChange,
+        news: &mpsc::UnboundedSender<News>,
+    ) -> Option<Result<Vec<Warning>, NotChanged>> {
+        // Saving again what is saved would lose the previous copy.
+        let unsaved = |part: &Part| self.failed.contains(&discriminant(part));
+        let first: Vec<_> = first.into_iter().filter(unsaved).collect();
+        for part in first {
+            match self.save(part)? {
+                Ok(warnings) if warnings.is_empty() => {}
+                Ok(warnings) => {
+                    let _ = news.send(News::Warnings(warnings));
+                }
+                Err(reason) => return Some(Err(NotChanged::DocumentNotSaved(reason))),
+            }
+        }
+        let changed = carry_out(self.store()?, &change);
+        Some(changed.map_err(|error| self.not_changed(error)))
+    }
+
+    fn not_changed(&mut self, error: MasterError) -> NotChanged {
+        match error {
+            MasterError::TooShort => NotChanged::TooShort,
+            MasterError::WrongPassword => NotChanged::WrongPassword,
+            MasterError::SamePassword => NotChanged::SamePassword,
+            MasterError::SecretsUnreadable => NotChanged::SecretsUnreadable,
+            MasterError::NoMemory => NotChanged::NoMemory,
+            // The error has only those that are new. The question is about all.
+            MasterError::FilesLeft(names) => match self.extra_files() {
+                Some(Ok(extra)) => NotChanged::FilesLeft(extra),
+                _ => NotChanged::Store(NotSaved::Failed(MasterError::FilesLeft(names).to_string())),
+            },
+            MasterError::Store(error) => NotChanged::Store(self.not_saved(error)),
+        }
+    }
+
+    fn extra_info(&self, extra: ExtraFiles) -> ExtraInfo {
+        ExtraInfo {
+            readable: self.infos(extra.readable),
+            encrypted: self.infos(extra.encrypted),
+            older_password: self.infos(extra.older_password),
+        }
+    }
+}
+
+#[cfg(not(test))]
+const KDF: Kdf = Kdf::DEFAULT;
+/// The tests make many keys.
+#[cfg(test)]
+const KDF: Kdf = Kdf::MIN;
+
+fn carry_out(store: &mut Store, change: &MasterChange) -> Result<Vec<Warning>, MasterError> {
+    match change {
+        MasterChange::TurnOn { new, delete } => store.set_master_password_with(new, delete, KDF),
+        MasterChange::Change { old, new, delete } => {
+            store.change_master_password_with(old, new, delete, KDF)
+        }
+        MasterChange::TurnOff { old } => store.remove_master_password(old),
+    }
+}

@@ -1,6 +1,7 @@
 mod answers;
 mod ending;
 mod jobs;
+mod master;
 mod together;
 
 use std::fs;

@@ -45,7 +45,9 @@ Where to look:
   their steps keeps the data), `master/unlock.rs`, `master/resolve.rs` (open files that the
   vault does not know), `master/start_over.rs` and `master/vault.rs` (saving); `leftovers.rs`
   finds what can be read next to a vault. Before the right password nothing there may be
-  read as data, moved or erased.
+  read as data, moved or erased. `settings.rs` is `settings.json`: it stays open with a
+  master password, so no field may tell about a server, a user or a folder, and it is the
+  one file without `replace` and a previous copy.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
   the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
   `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
@@ -81,8 +83,12 @@ Where to look:
   through `changes.rs`, which asks before a saved password gets another login, and a question
   through `question.rs`: its first button changes nothing. `password_clipboard.rs` and
   `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the
-  window only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. `instance.rs` shows the window of a
-  copy that already runs.
+  window only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it.
+  `settings.rs` has the settings: read them with `settings::current`, change them with
+  `settings::change`. `settings/place.rs` is the place of the window, `settings/master.rs`
+  the dialogs of the master password; `workspace/master.rs` and `saver/master.rs` carry it
+  out. A new saved part of the document belongs into `Workspace::saved_first`.
+  `instance.rs` shows the window of a running copy.
   `visible.rs` makes text from outside safe to show.
   `test_program.rs` starts the test program again for a test that needs its own process.
 

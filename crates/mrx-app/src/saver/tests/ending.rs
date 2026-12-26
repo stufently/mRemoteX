@@ -117,3 +117,42 @@ fn a_thread_that_dies_before_the_last_save_is_not_the_usual_end() {
     assert!(answer.blocking_recv().is_err());
     assert_ne!(started.end.finish(LONG), End::Done);
 }
+
+/// The place of a window is written while the program ends. It is not worth a long wait.
+#[test]
+fn settings_are_written_at_the_end_but_hold_up_nothing() {
+    let settings = Settings {
+        tree_width: 333,
+        ..Settings::default()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let (go_on, saver, end) = waiting(&dir);
+    let saved = saver.save_settings(settings.clone());
+    let disk = thread::spawn(move || {
+        sleep(SHORT);
+        drop(go_on);
+    });
+    assert_eq!(end.finish(LONG), End::Done);
+    assert!(matches!(saved.blocking_recv(), Ok(Ok(()))));
+    assert_eq!(mrx_store::load_settings(dir.path()).0, settings);
+    disk.join().unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let (_go_on, saver, end) = waiting(&dir);
+    let _saved = saver.save_settings(settings.clone());
+    let start = Instant::now();
+    assert_eq!(end.finish(LONG), End::Done, "no error for the user");
+    assert!(start.elapsed() < LONG / 2);
+}
+
+/// Another program has the lock.
+#[test]
+fn settings_of_another_program_stay() {
+    let dir = tempfile::tempdir().unwrap();
+    let _other = open(dir.path());
+    let path = dir.path().to_owned();
+    let started = start(dir.path(), move || open(&path));
+    let saved = started.saver.save_settings(Settings::default());
+    assert!(saved.blocking_recv().is_err());
+    assert!(!dir.path().join("settings.json").exists());
+}

@@ -32,6 +32,11 @@ impl Trouble {
         Self::new(reason, text)
     }
 
+    pub(super) fn of_master(reason: NotSaved) -> Self {
+        let text = strings::master_not_changed(&reason).into();
+        Self::new(reason, text)
+    }
+
     pub(super) fn of_new_secrets(reason: NotSaved) -> Self {
         let text = strings::no_new_secrets(&reason).into();
         Self::new(reason, text)

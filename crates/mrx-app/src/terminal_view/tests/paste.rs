@@ -54,6 +54,21 @@ async fn pastes_and_asks_first(paste: &str, cx: &mut TestAppContext) {
     assert_eq!(fixture.remote.take(), pasted);
 }
 
+#[gpui_kit::test]
+async fn a_right_click_pastes_only_if_wanted(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    cx.write_to_clipboard(ClipboardItem::new_string("one line".into()));
+    for wanted in [false, true] {
+        fixture.update(cx, |_, _, cx| {
+            crate::settings::init(cx);
+            crate::settings::change(cx, |settings| settings.right_click_pastes = wanted);
+        });
+        fixture.click(MouseButton::Right, cx);
+        assert_eq!(fixture.remote.take() == "one line", wanted);
+        assert_eq!(fixture.press(&["shift-insert"], cx), "one line");
+    }
+}
+
 /// Copies two lines and gives what the program gets if it takes pastes as a whole.
 fn copy_two_lines(cx: &mut TestAppContext) -> &'static str {
     cx.write_to_clipboard(ClipboardItem::new_string("rm a\nrm b\n".into()));

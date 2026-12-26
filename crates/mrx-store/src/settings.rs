@@ -53,7 +53,7 @@ impl Default for Settings {
             scrollback: 10_000,
             connect_timeout_secs: 15,
             window: None,
-            tree_width: 260,
+            tree_width: 280,
         }
     }
 }
@@ -69,7 +69,7 @@ pub enum SettingsError {
 impl Settings {
     pub const SCROLLBACK: RangeInclusive<u32> = 100..=100_000;
     pub const CONNECT_TIMEOUT_SECS: RangeInclusive<u16> = 1..=600;
-    pub const TREE_WIDTH: RangeInclusive<u16> = 120..=1000;
+    pub const TREE_WIDTH: RangeInclusive<u16> = 200..=600;
 
     fn limited(mut self) -> Self {
         self.scrollback = limit(self.scrollback, Self::SCROLLBACK);

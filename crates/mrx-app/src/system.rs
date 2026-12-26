@@ -36,10 +36,12 @@ fn app_data() -> Option<OsString> {
     })
 }
 
-/// Starts this program once more. The data folder must be free by now.
+/// Starts this program once more, with the same arguments. The data folder must be free by now.
 pub fn start_again() -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
-    std::process::Command::new(exe).spawn().map(drop)
+    let arguments = std::env::args_os().skip(1);
+    let mut program = std::process::Command::new(exe);
+    program.args(arguments).spawn().map(drop)
 }
 
 /// Name and version of the system for the report.

@@ -33,7 +33,11 @@ pub enum FormError {
 
 /// With a key file the secret is its passphrase and may be empty. Without one it
 /// is the password.
-pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, FormError> {
+pub fn parse_form(
+    input: &FormInput,
+    size: PtySize,
+    connect_limit: Duration,
+) -> Result<ConnectRequest, FormError> {
     let host = input.host.trim();
     if host.is_empty() {
         return Err(FormError::HostEmpty);
@@ -66,7 +70,10 @@ pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, Fo
         user: user.to_owned(),
         auth,
         size,
-        timeouts: Timeouts::default(),
+        timeouts: Timeouts {
+            tcp: connect_limit,
+            ..Timeouts::default()
+        },
         keepalive: Some(KEEPALIVE),
     })
 }
@@ -75,6 +82,7 @@ pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, Fo
 mod tests {
     use super::*;
 
+    const LIMIT: Duration = Duration::from_secs(7);
     const SIZE: PtySize = PtySize {
         cols: 120,
         rows: 30,
@@ -91,12 +99,12 @@ mod tests {
     }
 
     fn error(input: &FormInput) -> Option<FormError> {
-        parse_form(input, SIZE).err()
+        parse_form(input, SIZE, LIMIT).err()
     }
 
     fn request(input: &FormInput) -> ConnectRequest {
         // No `unwrap`: it needs `Debug`, which a request must not have.
-        match parse_form(input, SIZE) {
+        match parse_form(input, SIZE, LIMIT) {
             Ok(request) => request,
             Err(error) => panic!("refused: {error:?}"),
         }
@@ -110,6 +118,7 @@ mod tests {
                 ..input()
             });
             assert_eq!(request.keepalive, Some(Duration::from_secs(30)));
+            assert_eq!(request.timeouts.tcp, LIMIT);
             assert_eq!(request.port, expected, "{port:?}");
             assert_eq!(request.size, SIZE);
         }

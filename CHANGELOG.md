@@ -134,9 +134,16 @@
 - 2026-12-26: "Copy password…" after a question. Windows keeps the password out of the
   history of the clipboard and out of the cloud, and the program clears it after 30 seconds
   and when it ends, unless something else has been copied. After a crash it stays there.
+- 2026-12-26: "Settings…" in the status bar: theme (like Windows, light, dark; the terminal
+  stays dark), paste with the right button, lines of history for new tabs, and how long to
+  wait for a server. The window opens where it was, if that screen is still there. The file
+  `settings.json` says nothing about servers, users or folders. A damaged one is kept.
+- 2026-12-26: The master password can be set, changed and removed in the settings. Files that
+  could be read without it, or with an older one, are named and deleted only after consent.
 
 ### Changed
 
+- 2026-12-26: "Load test" and "Copy report" are there only after a start with `--load-test`.
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone
   owns the list and gives it to the saver. If another program changes `known_hosts.json`
   while mRemoteX runs, a new key is refused with the advice to start mRemoteX again; the

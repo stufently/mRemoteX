@@ -17,6 +17,7 @@ mod properties;
 mod question;
 mod saver;
 mod session_tab;
+mod settings;
 mod start;
 #[cfg(all(test, windows))]
 mod start_tests;
@@ -72,10 +73,11 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let (start, saver) = match start::open(&runtime, folder, fatal::show_error) {
+    let (mut start, saver) = match start::open(&runtime, folder, fatal::show_error) {
         Ok(opened) => opened,
         Err(exit_code) => std::process::exit(exit_code),
     };
+    start.load_test = settings::is_load_test(std::env::args_os());
     let handle = runtime.handle().clone();
     // It has to be there before the first window. Without it the program still works.
     let input_order = input_order::install();
@@ -88,10 +90,12 @@ fn main() {
             terminal_view::init(cx);
             main_window::init(cx);
             tree_view::init(cx);
+            start.begin_settings(cx);
+            let (display_id, bounds) = settings::place::first(settings::current(cx).window, cx);
             let options = WindowOptions {
-                // The memory limit is defined for 120 columns: about this width, and the tree.
-                window_bounds: Some(WindowBounds::centered(None, size(px(1274.), px(800.)), cx)),
-                window_min_size: Some(size(px(640.), px(400.))),
+                display_id,
+                window_bounds: Some(bounds),
+                window_min_size: Some(settings::place::MIN_SIZE),
                 titlebar: Some(TitlebarOptions {
                     title: Some(strings::window_title().into()),
                     ..Default::default()
@@ -103,7 +107,8 @@ fn main() {
                 if let Some(saver) = saver {
                     // Here and not after `run`: when Windows shuts down, that never returns.
                     // After the window: it can have something to save a last time.
-                    cx.on_app_quit(move |_| {
+                    cx.on_app_quit(move |cx| {
+                        settings::save(cx);
                         finish(&saver);
                         async {}
                     })

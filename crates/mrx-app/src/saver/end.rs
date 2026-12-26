@@ -8,6 +8,9 @@ use std::time::Duration;
 use super::{Job, NotSaved, Saver};
 use crate::strings;
 
+/// The place of the window is not worth a longer wait.
+const SETTINGS_LIMIT: Duration = Duration::from_secs(2);
+
 pub struct SaverEnd {
     saver: Saver,
     ended: Receiver<Infallible>,
@@ -48,6 +51,9 @@ impl SaverEnd {
         let restart = is_set(&flags.restart);
         // The next program needs the folder, so a restart always waits.
         if !restart && (is_set(&flags.abandoned) || !is_set(&flags.used)) {
+            if is_set(&flags.settings) && !is_set(&flags.abandoned) {
+                let _ = self.ended.recv_timeout(limit.min(SETTINGS_LIMIT));
+            }
             return End::Done;
         }
         match self.ended.recv_timeout(limit) {

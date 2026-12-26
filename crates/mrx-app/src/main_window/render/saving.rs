@@ -10,8 +10,8 @@ use mrx_store::{DataFile, Warning};
 use super::super::MainWindow;
 use super::super::closing::Closing;
 use crate::saver::NotSaved;
-use crate::strings;
 use crate::workspace::{Trouble, Workspace};
+use crate::{settings, strings};
 
 impl MainWindow {
     pub(super) fn saving(&self, cx: &Context<Self>) -> Vec<Line> {
@@ -66,6 +66,11 @@ impl MainWindow {
                     })),
             );
             lines.push(line(text.into(), foreground, warning, buttons));
+        }
+        if let Some(problem) = settings::problem(cx) {
+            let read = button("settings-read", strings::CLOSE)
+                .on_click(|_, _, cx| settings::dismiss_problem(cx));
+            lines.push(line(problem, foreground, warning, vec![read]));
         }
         lines
     }

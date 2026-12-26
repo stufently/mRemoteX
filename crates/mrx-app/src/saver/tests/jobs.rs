@@ -1,6 +1,7 @@
 //! The other end of a saver without a thread.
 
 use std::cell::RefCell;
+use std::sync::mpsc::Receiver;
 
 use secrecy::ExposeSecret as _;
 
@@ -39,6 +40,22 @@ impl Jobs {
             Job::Save(Part::Connections { .. }, answer)
             | Job::KeepMine(_, answer)
             | Job::NewSecrets(answer) => Some(answer),
+            _ => panic!("another job"),
+        }
+    }
+
+    /// The question about files. Panics if it is another job.
+    pub fn extra_files(&self) -> Option<oneshot::Sender<Result<ExtraInfo, String>>> {
+        match self.waiting.try_recv().ok()? {
+            Job::ExtraFiles(answer) => Some(answer),
+            _ => panic!("another job"),
+        }
+    }
+
+    /// The oldest change of the master password, with what is saved before it.
+    pub fn master(&self) -> Option<(Vec<Part>, MasterChange, oneshot::Sender<Changed>)> {
+        match self.waiting.try_recv().ok()? {
+            Job::Master(first, change, answer) => Some((first, change, answer)),
             _ => panic!("another job"),
         }
     }

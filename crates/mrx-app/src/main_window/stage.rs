@@ -34,6 +34,7 @@ impl Stage {
             first,
             saver,
             show_copy,
+            ..
         } = start;
         let unlock = cx.new(|cx| Unlock::new(folder.clone(), saver, show_copy, window, cx));
         cx.subscribe_in(&unlock, window, move |main, _, opened, window, cx| {
@@ -96,13 +97,25 @@ impl MainWindow {
         });
         let clipboard = password_clipboard::of_window(window, cx);
         let workspace = cx.new(|cx| {
-            let mut workspace = Workspace::new(document, warnings, saver, news, clipboard, cx);
+            let mut workspace = Workspace::new(
+                document,
+                warnings,
+                master_password,
+                saver,
+                news,
+                clipboard,
+                cx,
+            );
             workspace.note = note.map(Into::into);
             workspace
         });
         cx.observe_in(&workspace, window, |main, _, window, cx| {
             main.saves_have_changed(window, cx);
             cx.notify();
+        })
+        .detach();
+        cx.subscribe_in(&workspace, window, |main, _, changed, window, cx| {
+            main.master_has_changed(changed, window, cx);
         })
         .detach();
         let side = Side::new(&workspace, window, cx);

@@ -9,8 +9,8 @@ use mrx_ssh::{ConnectRequest, HostKeyStore, PtySize, SessionEvent};
 use super::{MainWindow, NextTab, PreviousTab};
 use crate::connect_form::{Connect, parse_form};
 use crate::session_tab::SessionTab;
-use crate::strings;
 use crate::terminal_view::GridChanged;
+use crate::{settings, strings};
 
 impl MainWindow {
     pub(super) fn connect(
@@ -30,7 +30,7 @@ impl MainWindow {
             rows: self.grid.rows,
         };
         for _ in 0..connect.count {
-            match parse_form(&connect.input, size) {
+            match parse_form(&connect.input, size, settings::connect_limit(cx)) {
                 Ok(request) => self.open_tab(request, keys.clone(), window, cx),
                 Err(error) => {
                     self.problem = Some(strings::form_error(error).into());

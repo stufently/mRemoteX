@@ -1,10 +1,10 @@
 //! The data folder on the thread of the saver, whatever state it is in.
 
-use std::mem;
+use std::mem::{self, Discriminant};
 use std::path::PathBuf;
 
 use mrx_store::{
-    DataFile, Keep, LockedStore, OpenError, Opened, Problem, Recovery, Store, UnlockFailure,
+    DataFile, Keep, LockedStore, OpenError, Opened, Part, Problem, Recovery, Store, UnlockFailure,
     copy_name,
 };
 use secrecy::SecretString;
@@ -26,6 +26,8 @@ pub struct Folder {
     pub(super) path: PathBuf,
     open: OpenFolder,
     pub(super) held: Held,
+    /// The parts whose last save has failed.
+    pub(super) failed: Vec<Discriminant<Part>>,
 }
 
 impl Folder {
@@ -38,6 +40,7 @@ impl Folder {
             path,
             open: Box::new(open),
             held: Held::Nothing,
+            failed: Vec::new(),
         }
     }
 

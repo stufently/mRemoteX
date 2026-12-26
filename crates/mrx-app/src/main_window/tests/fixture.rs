@@ -31,7 +31,10 @@ pub fn open_with(
     folder: PathBuf,
     open: impl FnMut() -> Result<Opened, OpenError> + Send + 'static,
 ) -> (Start, SaverEnd) {
-    Start::new(folder.clone(), Folder::new(folder, open)).unwrap()
+    let (mut start, end) = Start::new(folder.clone(), Folder::new(folder, open)).unwrap();
+    // For the tests of these buttons.
+    start.load_test = true;
+    (start, end)
 }
 
 impl Fixture {

@@ -6,14 +6,15 @@ mod side;
 mod start;
 mod tab_bar;
 
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, Window, div, px};
 
 use super::MainWindow;
 use super::stage::Stage;
 use crate::session_tab::{SessionTab, TabState};
-use crate::strings;
+use crate::{settings, strings};
 use saving::Line;
 
 impl Render for MainWindow {
@@ -42,7 +43,7 @@ impl Render for MainWindow {
                     .p_2()
                     .gap_2()
                     .child(self.form.clone())
-                    .child(self.load_test_row(cx))
+                    .children(self.load_test.then(|| self.load_test_row(cx)))
                     .when(has_tabs, |this| this.children(self.problems(cx))),
             )
             .children(self.tabs.active().map(|active| self.tab_bar(active, cx)))
@@ -110,6 +111,18 @@ impl MainWindow {
             .child(strings::tabs_and_grid(self.tabs.len(), self.grid))
             .children(flood)
             .children((!self.keys_in_order).then_some(strings::KEY_ORDER_OFF))
+            .child(div().flex_1())
+            .child(
+                Button::new("settings")
+                    .xsmall()
+                    .ghost()
+                    .label(strings::OPEN_SETTINGS)
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        if let Some(workspace) = main.stage.workspace().cloned() {
+                            settings::open_dialog(workspace, window, cx);
+                        }
+                    })),
+            )
     }
 }
 

@@ -38,7 +38,7 @@ fn scrollback_is_limited() {
 #[test]
 fn the_other_numbers_are_limited_too() {
     let dir = tempfile::tempdir().unwrap();
-    for (seconds, width, expected) in [(0, 0, (1, 120)), (u16::MAX, u16::MAX, (600, 1000))] {
+    for (seconds, width, expected) in [(0, 0, (1, 200)), (u16::MAX, u16::MAX, (600, 600))] {
         let settings = Settings {
             connect_timeout_secs: seconds,
             tree_width: width,

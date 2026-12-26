@@ -10,6 +10,7 @@ use mrx_term::{MouseAction, MouseButton, MouseEvent, MouseMode, encode_mouse};
 
 use super::TerminalView;
 use super::selection::Selecting;
+use crate::settings;
 
 /// A cell of the window and a half of it.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -89,8 +90,10 @@ impl TerminalView {
         }
         match button {
             MouseButton::Left => self.select(event.click_count, place),
-            MouseButton::Right => self.paste_clipboard(window, cx),
-            MouseButton::Middle => {}
+            MouseButton::Right if settings::current(cx).right_click_pastes => {
+                self.paste_clipboard(window, cx);
+            }
+            MouseButton::Right | MouseButton::Middle => {}
         }
     }
 

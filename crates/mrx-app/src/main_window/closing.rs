@@ -11,6 +11,7 @@ use gpui_kit::{Context, SharedString, Task, Window, px};
 use super::MainWindow;
 use crate::double_click::Shown;
 use crate::strings;
+use crate::workspace::MasterChanged;
 
 /// How long a window that is to close waits for the disk before it asks.
 pub(super) const CLOSE_LIMIT: Duration = Duration::from_secs(5);
@@ -98,11 +99,25 @@ impl MainWindow {
             return;
         };
         let reason = match workspace.is_saving() {
+            true if workspace.is_changing_master() => strings::MASTER_NOT_CHANGED_YET.into(),
             true => strings::NOT_SAVED_YET.into(),
             false => workspace.unsaved().cloned().unwrap_or_default(),
         };
         self.closing = Closing::Asking(open_dialog(reason, window, cx));
         cx.notify();
+    }
+
+    /// Somebody who has closed the window must learn that the password is still the old one, or
+    /// that a file can be read without it.
+    pub(super) fn master_has_changed(
+        &mut self,
+        changed: &MasterChanged,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if changed.result.is_err() || changed.warnings {
+            self.stay_open(window, cx);
+        }
     }
 
     fn stay_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {

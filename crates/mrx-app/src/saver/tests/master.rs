@@ -1,0 +1,41 @@
+//! What the end of the program says when the master password was changed after a failed save.
+
+use mrx_core::Document;
+
+use super::*;
+
+/// The change saves the document first, so the last word about it is its own.
+#[test]
+fn a_change_of_the_master_password_knows_about_the_document() {
+    let new_disk = || FailingDisk::new::<String>([]);
+    for works_again in [true, false] {
+        let disk = Disk::new(Mutex::new(new_disk()));
+        let of_store = disk.clone();
+        let started = start(Path::new("not used"), move || {
+            mrx_store::open_on(Box::new(of_store.clone()), Arc::new(NoProtector))
+        });
+        assert!(started.first.blocking_recv().is_ok());
+        let document = || {
+            let Document { tree, secrets, .. } = Document::default();
+            Part::Connections { tree, secrets }
+        };
+        *disk.lock().unwrap() = new_disk().stop_after(0);
+        let saved = started.saver.save(document()).blocking_recv();
+        assert!(saved.unwrap().is_err());
+        if works_again {
+            *disk.lock().unwrap() = new_disk();
+        }
+        let change = MasterChange::TurnOn {
+            new: "correct horse battery".into(),
+            delete: Vec::new(),
+        };
+        let changed = started.saver.change_master(vec![document()], change);
+        let changed = changed.blocking_recv().unwrap();
+        assert_eq!(changed.is_on, works_again);
+        let ended = started.end.finish(LONG);
+        match works_again {
+            true => assert_eq!(ended, End::Done),
+            false => assert!(matches!(ended, End::Failed(_)), "{ended:?}"),
+        }
+    }
+}

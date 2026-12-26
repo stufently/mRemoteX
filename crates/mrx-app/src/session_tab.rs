@@ -13,12 +13,9 @@ use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 
 use crate::load_test::{CountingSink, Traffic};
-use crate::strings;
 use crate::tabs::tab_title;
 use crate::terminal_view::{SharedTerminal, TerminalView, ViewSink};
-
-/// Lines above the visible part.
-const SCROLLBACK: usize = 10_000;
+use crate::{settings, strings};
 
 pub enum TabState {
     Connecting,
@@ -54,7 +51,8 @@ impl SessionTab {
     ) -> (Self, mpsc::UnboundedReceiver<SessionEvent>) {
         let host = HostId::new(&request.host, request.port);
         let size = GridSize::new(request.size.cols, request.size.rows);
-        let shared = SharedTerminal::new(TerminalModel::new(size, SCROLLBACK));
+        let scrollback = settings::current(cx).scrollback as usize;
+        let shared = SharedTerminal::new(TerminalModel::new(size, scrollback));
         let (view, events) = ViewSink::new(shared.clone());
         let traffic = Arc::new(Traffic::default());
         let sink = Box::new(CountingSink {
@@ -96,6 +94,12 @@ impl SessionTab {
 
     pub fn send(&self, command: &str) {
         self.session.send(command.as_bytes().to_vec());
+    }
+
+    /// As if the server had sent this.
+    #[cfg(test)]
+    pub fn show(&self, text: &str) {
+        self.shared.model.lock().feed(text.as_bytes());
     }
 
     /// Scrollback and size of the terminal.

@@ -73,7 +73,7 @@ impl Fixture {
             // A plain text is the value of its element, not its label.
             let texts = elements
                 .iter()
-                .flat_map(|element| [element.label(), element.value()]);
+                .flat_map(|element| [element.label(), element.value(), element.description()]);
             texts.flatten().collect::<Vec<_>>().join("\n")
         })
     }

@@ -1,6 +1,7 @@
 //! The open data: the only way to change it, and what has become of the saves.
 
 pub mod copying;
+mod master;
 mod news;
 mod repair;
 mod session;
@@ -10,7 +11,7 @@ use std::rc::Rc;
 
 use gpui_kit::{Context, SharedString, Task};
 use mrx_core::{Command, CommandError, Document, LoginChange, NodeId};
-use mrx_store::{Part, Warning};
+use mrx_store::Warning;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::password_clipboard::PasswordClipboard;
@@ -18,6 +19,7 @@ use crate::saver::{News, NotSaved, Saved, Saver};
 use crate::strings;
 use copying::Copying;
 pub use copying::{LeftBehind, NotCleared};
+pub use master::MasterChanged;
 pub use trouble::Trouble;
 
 pub struct Workspace {
@@ -36,6 +38,11 @@ pub struct Workspace {
     keys: Option<Trouble>,
     /// The start of new saved passwords has failed.
     secrets: Option<Trouble>,
+    /// A change of the master password has failed.
+    master: Option<Trouble>,
+    master_password: bool,
+    /// The thread of the saver is working on it.
+    changing_master: bool,
     /// "Keep mine" or the start of new saved passwords has failed since somebody
     /// has set this back.
     pub has_failed: bool,
@@ -49,6 +56,7 @@ impl Workspace {
     pub fn new(
         document: Document,
         warnings: Vec<Warning>,
+        master_password: bool,
         saver: Saver,
         mut news: mpsc::UnboundedReceiver<News>,
         clipboard: Rc<dyn PasswordClipboard>,
@@ -71,6 +79,9 @@ impl Workspace {
             unsaved: None,
             keys: None,
             secrets: None,
+            master: None,
+            master_password,
+            changing_master: false,
             has_failed: false,
             note: None,
             copying: Copying::new(clipboard),
@@ -98,7 +109,8 @@ impl Workspace {
 
     /// Everything that a person has to do something about, the document first.
     pub fn troubles(&self) -> impl Iterator<Item = &Trouble> {
-        self.unsaved.iter().chain(&self.keys).chain(&self.secrets)
+        let others = self.keys.iter().chain(&self.secrets).chain(&self.master);
+        self.unsaved.iter().chain(others)
     }
 
     pub fn is_saving(&self) -> bool {
@@ -112,10 +124,7 @@ impl Workspace {
     /// Saves the whole document. Every save waits its turn, so the last state wins, and each
     /// has its passwords.
     pub fn save(&mut self, cx: &mut Context<Self>) {
-        let saved = self.saver.save(Part::Connections {
-            tree: self.document.tree.clone(),
-            secrets: self.document.secrets.clone(),
-        });
+        let saved = self.saver.save(self.connections());
         self.sent += 1;
         let number = self.sent;
         self.wait_for(saved, cx, move |this, saved, _| {
