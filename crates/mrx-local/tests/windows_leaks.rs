@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::fs;
 use std::io::{self, Read as _};
 use std::os::windows::io::AsRawHandle as _;
 use std::process::Command;
@@ -67,12 +68,25 @@ fn open_and_close(exits: bool) {
     }
 }
 
+/// Windows refuses the program only after the console is there.
+fn fail_to_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let program = folder.path().join("no-program.exe");
+    fs::write(&program, "This is only a text.").unwrap();
+    let start = Instant::now();
+    let mut session = common::windows::start(program, &[], Duration::ZERO);
+    let end = session.end();
+    assert!(matches!(end, LocalEnd::Failed(_)), "{end:?}");
+    assert!(start.elapsed() < Duration::from_secs(5));
+}
+
 /// Every thread of a closed shell would keep its buffer of up to 1 MB.
 #[test]
 fn closed_shells_leave_nothing_behind() {
     // What is created once is not a leak.
     open_and_close(false);
     open_and_close(true);
+    fail_to_start();
     let _ = count();
     thread::sleep(Duration::from_secs(1));
     let start = count();
@@ -85,7 +99,11 @@ fn closed_shells_leave_nothing_behind() {
     assert!(kept <= SHELLS + SLACK, "handles of bare consoles: {kept}");
     let allowed = (before.0 + SLACK, before.1 + kept + SLACK);
     for number in 0..SHELLS {
-        open_and_close(number % 2 == 0);
+        match number % 3 {
+            0 => open_and_close(false),
+            1 => open_and_close(true),
+            _ => fail_to_start(),
+        }
     }
     // The threads may still be on their way out.
     let deadline = Instant::now() + Duration::from_secs(10);
