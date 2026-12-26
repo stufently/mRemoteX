@@ -29,6 +29,8 @@ impl Properties {
         }
         for field in Field::ALL {
             let make = self.typed(field, cx).and_then(Result::ok);
+            // It would drop the passphrase, and nobody can be asked here.
+            let make = make.filter(|_| field != Field::Key || !self.has_passphrase(cx));
             self.reset(field, window, cx);
             if let Some(make) = make {
                 self.run(make, None, then, window, cx);

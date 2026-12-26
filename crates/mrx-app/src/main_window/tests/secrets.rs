@@ -121,3 +121,26 @@ async fn a_passphrase_belongs_to_the_own_key(cx: &mut TestAppContext) {
     let own = fixture.own(id, cx);
     assert!(own.key_files.is_none() && own.passphrase.is_none());
 }
+
+/// Nobody can answer when the window closes, so the text goes and not the passphrase.
+#[gpui_kit::test]
+async fn closing_with_another_key_keeps_the_passphrase(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    let id = fixture.server(None, "web-01", cx);
+    fixture.set(id, cx, |own| {
+        own.key_files = Some(vec!["keys/id_ed25519".into()])
+    });
+    let save = mrx_core::Command::SetSecret {
+        id,
+        kind: mrx_core::SecretKind::Passphrase,
+        value: Some(PASSWORD.into()),
+    };
+    fixture.run(save, cx);
+    fixture.select("web-01", cx);
+    fixture.replace_text("prop-key", "keys/other", cx);
+    fixture.close(cx);
+    let own = fixture.own(id, cx);
+    assert!(own.passphrase.is_some());
+    assert_eq!(own.key_files, Some(vec!["keys/id_ed25519".into()]));
+}
