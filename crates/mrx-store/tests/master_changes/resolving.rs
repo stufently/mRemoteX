@@ -95,7 +95,13 @@ fn open_files_of_a_newer_program_are_not_chosen() {
     let waiting = conflict(start(dir.path()));
     let (waiting, failure) = answer(waiting, Keep::OpenFiles).err().unwrap();
     assert!(
-        matches!(failure, UnlockFailure::Io(DataFile::Session, _)),
+        matches!(
+            failure,
+            UnlockFailure::Newer {
+                file: DataFile::Session,
+                version: 2
+            }
+        ),
         "{failure:?}"
     );
     assert!(files(dir.path()) == before);

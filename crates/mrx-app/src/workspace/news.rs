@@ -13,7 +13,7 @@ impl Workspace {
             News::Warnings(warnings) => self.warn(warnings),
             // The tab shows any other reason.
             News::Keys(Err(NotSaved::Failed(_))) => {}
-            News::Keys(saved) => self.other = saved.err().map(Trouble::of_keys),
+            News::Keys(saved) => self.keys = saved.err().map(Trouble::of_keys),
         }
         cx.notify();
     }

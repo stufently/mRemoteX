@@ -23,8 +23,9 @@ pub enum UnlockFailure {
     /// From now on `damage` says the same.
     #[error("vault.mrx is damaged")]
     Damaged(VaultDamage),
-    #[error("vault.mrx is from a newer version of the program (format {version})")]
-    Newer { version: u32 },
+    /// Of the vault, or of an open file that was to take its place. Trying again cannot help.
+    #[error("{} is from a newer version of the program (format {version})", file.name())]
+    Newer { file: DataFile, version: u32 },
     /// The password is right, but there are also open files, and not only those that the
     /// vault was made from: they can be newer. All open files with data are named.
     #[error("there are also open files: {}", files.join(", "))]
@@ -37,11 +38,7 @@ pub enum UnlockFailure {
 impl From<OpenError> for UnlockFailure {
     fn from(error: OpenError) -> Self {
         match error {
-            OpenError::Newer {
-                file: DataFile::Vault,
-                version,
-            } => Self::Newer { version },
-            OpenError::Newer { file, .. } => Self::Io(file, io::Error::other(error)),
+            OpenError::Newer { file, version } => Self::Newer { file, version },
             OpenError::Io(file, error) => Self::Io(file, error),
             error => Self::Io(DataFile::Vault, io::Error::other(error)),
         }

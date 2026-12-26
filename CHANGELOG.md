@@ -231,5 +231,9 @@
   do, also stay before the next key or click.
 - 2026-12-26: A debug build no longer prints the text of an internal error, only its place.
   An error that ends the program is shown even if another one was shown before.
+- 2026-12-26: The program says so when its last save fails while Windows ends it. A failed
+  answer to a question about files is shown although the data opens after it, a newer open
+  file next to encrypted data stops the program instead of looking like an error of the disk,
+  and starting over says that unfinished files are removed.
 - 2026-12-26: A second copy that finds out late that the data folder is in use, because the
   disk was slow, also shows the first one and ends.

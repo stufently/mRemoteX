@@ -1,5 +1,7 @@
 //! The end of the program: how long it waits, and for what.
 
+use mrx_core::Document;
+
 use super::*;
 
 #[test]
@@ -55,4 +57,63 @@ fn a_restart_waits_until_the_folder_is_free() {
     drop(go_on);
     assert_eq!(end.finish(LONG), End::Restart);
     assert!(matches!(open(dir.path()), Ok(Opened::Ready(..))));
+}
+
+/// Windows ends the program: the window is gone before the last save has failed.
+#[test]
+fn a_last_save_that_fails_is_not_the_usual_end() {
+    let new_disk = || FailingDisk::new::<String>([]);
+    let tree = |saver: &Saver| {
+        let Document { tree, secrets, .. } = Document::default();
+        saver.save(Part::Connections { tree, secrets })
+    };
+    let started = || {
+        let disk = Disk::new(Mutex::new(new_disk()));
+        let of_store = disk.clone();
+        let started = start(Path::new("not used"), move || {
+            mrx_store::open_on(Box::new(of_store.clone()), Arc::new(NoProtector))
+        });
+        (disk, started.saver, started.end, started.first)
+    };
+    for (abandoned, works_again) in [(false, false), (true, false), (false, true)] {
+        let (disk, saver, end, first) = started();
+        assert!(first.blocking_recv().is_ok());
+        *disk.lock().unwrap() = new_disk().stop_after(0);
+        assert!(tree(&saver).blocking_recv().unwrap().is_err());
+        *disk.lock().unwrap() = new_disk();
+        // This is not about the document.
+        let keys = saver.save(Part::KnownHosts(hosts(&["a"])));
+        assert_eq!(keys.blocking_recv(), Ok(Ok(())));
+        if abandoned {
+            saver.abandon();
+        }
+        if works_again {
+            assert_eq!(tree(&saver).blocking_recv(), Ok(Ok(())));
+        }
+        let ended = end.finish(LONG);
+        match abandoned || works_again {
+            true => assert_eq!(ended, End::Done),
+            false => {
+                let End::Failed(reason) = ended else {
+                    panic!("{ended:?}");
+                };
+                let text = strings::closed_unsaved(&reason);
+                assert!(
+                    text.contains("connections.json cannot be written"),
+                    "{text}"
+                );
+            }
+        }
+    }
+}
+
+/// Then nobody has saved what was sent.
+#[test]
+fn a_thread_that_dies_before_the_last_save_is_not_the_usual_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let started = start(dir.path(), || panic!("a bug in a test"));
+    let Document { tree, secrets, .. } = Document::default();
+    let answer = started.saver.save(Part::Connections { tree, secrets });
+    assert!(answer.blocking_recv().is_err());
+    assert_ne!(started.end.finish(LONG), End::Done);
 }

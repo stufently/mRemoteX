@@ -145,10 +145,13 @@ impl Unlock {
 
     fn show(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
         cx.notify();
-        self.note = step.note.map(Into::into);
         self.shown = Shown::now();
+        let note = step.note;
+        self.note = note.clone().map(Into::into);
         match step.found {
-            Found::Open(data) => {
+            Found::Open(mut data) => {
+                // This view goes, so the open window shows it.
+                data.note = note;
                 if let Some((saver, news)) = self.saver.take() {
                     cx.emit(Opened(Cell::new(Some((data, saver, news)))));
                 }

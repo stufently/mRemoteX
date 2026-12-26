@@ -17,14 +17,22 @@ pub struct Workspace {
     pub document: Document,
     pub warnings: Vec<Warning>,
     saver: Saver,
-    /// How many jobs were sent, and the last one that has an answer.
+    /// Jobs without an answer.
+    waiting: usize,
+    /// How many saves of the document were sent, and the last one that has an answer.
     sent: u64,
     done: u64,
     /// The last save of the document has failed. Goes when one works.
     unsaved: Option<Trouble>,
-    /// Something else was not saved, and nothing is lost: a new key of a server, which is not
-    /// trusted then, or the start of new saved passwords.
-    other: Option<Trouble>,
+    /// A new key of a server was not saved. It is not trusted then, so nothing is lost.
+    keys: Option<Trouble>,
+    /// The start of new saved passwords has failed.
+    secrets: Option<Trouble>,
+    /// "Keep mine" or the start of new saved passwords has failed since somebody
+    /// has set this back.
+    pub has_failed: bool,
+    /// Why the last answer before the data was open has failed.
+    pub note: Option<SharedString>,
     _news: Task<()>,
 }
 
@@ -47,10 +55,14 @@ impl Workspace {
             document,
             warnings,
             saver,
+            waiting: 0,
             sent: 0,
             done: 0,
             unsaved: None,
-            other: None,
+            keys: None,
+            secrets: None,
+            has_failed: false,
+            note: None,
             _news: listen,
         }
     }
@@ -76,11 +88,11 @@ impl Workspace {
 
     /// Everything that a person has to do something about, the document first.
     pub fn troubles(&self) -> impl Iterator<Item = &Trouble> {
-        self.unsaved.iter().chain(&self.other)
+        self.unsaved.iter().chain(&self.keys).chain(&self.secrets)
     }
 
     pub fn is_saving(&self) -> bool {
-        self.done < self.sent
+        self.waiting > 0
     }
 
     pub fn is_saved(&self) -> bool {
@@ -94,7 +106,15 @@ impl Workspace {
             tree: self.document.tree.clone(),
             secrets: self.document.secrets.clone(),
         });
-        self.wait_for(saved, cx, |this, saved, _| this.set_unsaved(saved));
+        self.sent += 1;
+        let number = self.sent;
+        self.wait_for(saved, cx, move |this, saved, _| {
+            // The tasks can run in another order than the jobs.
+            if number > this.done {
+                this.done = number;
+                this.set_unsaved(saved);
+            }
+        });
     }
 
     /// Saves over the version of another program, which stays under another name.
@@ -103,16 +123,19 @@ impl Workspace {
             return;
         }
         let kept = self.saver.keep_mine(file);
+        let sent = self.sent;
         self.wait_for(kept, cx, move |this, kept, cx| {
             let of_file = |trouble: &Trouble| {
                 matches!(&trouble.reason, NotSaved::Outside { file: other, .. } if *other == file)
             };
-            if this.other.as_ref().is_some_and(of_file) {
-                this.other = kept.clone().err().map(Trouble::of_keys);
+            this.has_failed |= kept.is_err();
+            if this.keys.as_ref().is_some_and(of_file) {
+                this.keys = kept.clone().err().map(Trouble::of_keys);
             }
             match kept {
                 Ok(()) if this.unsaved.is_some() => this.save(cx),
-                Err(_) if this.unsaved.is_some() => this.set_unsaved(kept),
+                // A save that came later knows better.
+                Err(_) if this.unsaved.is_some() && this.done <= sent => this.set_unsaved(kept),
                 _ => {}
             }
         });
@@ -128,13 +151,14 @@ impl Workspace {
             Ok(()) => {
                 let unreadable = |warning: &Warning| *warning == Warning::SecretsUnreadable;
                 this.warnings.retain(|warning| !unreadable(warning));
-                this.other = None;
+                this.secrets = None;
                 if this.unsaved.is_some() {
                     this.save(cx);
                 }
             }
             Err(reason) => {
-                this.other = Some(Trouble::of_new_secrets(reason));
+                this.has_failed = true;
+                this.secrets = Some(Trouble::of_new_secrets(reason));
             }
         });
     }
@@ -159,18 +183,14 @@ impl Workspace {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Saved, &mut Context<Self>) + 'static,
     ) {
-        self.sent += 1;
-        let number = self.sent;
+        self.waiting += 1;
         cx.notify();
         cx.spawn(async move |this, cx| {
             let broke = |_| Err(NotSaved::Failed(strings::SAVING_BROKE.into()));
             let saved = answer.await.unwrap_or_else(broke);
             let _ = this.update(cx, |this, cx| {
-                // The tasks can run in another order than the jobs.
-                if number > this.done {
-                    this.done = number;
-                    then(this, saved, cx);
-                }
+                this.waiting -= 1;
+                then(this, saved, cx);
                 cx.notify();
             });
         })

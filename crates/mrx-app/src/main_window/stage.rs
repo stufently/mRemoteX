@@ -69,6 +69,7 @@ impl MainWindow {
             return;
         };
         let Open {
+            note,
             mut document,
             warnings,
             master_password,
@@ -82,7 +83,11 @@ impl MainWindow {
             };
             strings::known_hosts_unusable(&error, &folder.join(file.name())).into()
         });
-        let workspace = cx.new(|cx| Workspace::new(document, warnings, saver, news, cx));
+        let workspace = cx.new(|cx| {
+            let mut workspace = Workspace::new(document, warnings, saver, news, cx);
+            workspace.note = note.map(Into::into);
+            workspace
+        });
         cx.observe_in(&workspace, window, |main, _, window, cx| {
             main.saves_have_changed(window, cx);
             cx.notify();

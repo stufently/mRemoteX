@@ -34,6 +34,16 @@ impl MainWindow {
             let buttons = ways_on(trouble, workspace, cx);
             lines.push(line(trouble.text.clone(), danger, danger, buttons));
         }
+        if let Some(note) = &workspace.note {
+            let close =
+                button("note-read", strings::CLOSE).on_click(cx.listener(|main, _, _, cx| {
+                    main.workspace(cx, |workspace, cx| {
+                        workspace.note = None;
+                        cx.notify();
+                    });
+                }));
+            lines.push(line(note.clone(), foreground, warning, vec![close]));
+        }
         let warnings = strings::warnings(&workspace.warnings, &workspace.document.tree);
         for (index, (text, about)) in warnings.into_iter().enumerate() {
             let about: Vec<Warning> = about.into_iter().cloned().collect();
@@ -139,7 +149,9 @@ pub(super) struct Line {
 impl Line {
     /// The place among the lines is the id.
     pub(super) fn show(self, index: usize) -> AnyElement {
+        // More than one line can have a button "Restart".
         h_flex()
+            .id(("line-frame", index))
             .w_full()
             .gap_2()
             .p_2()

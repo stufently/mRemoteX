@@ -9,13 +9,15 @@ mod keys;
 mod saving;
 mod start_over;
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{io, thread};
 
 use mrx_store::{DataFile, Part, Warning};
 use tokio::sync::{mpsc, oneshot};
+
+use end::Document;
 
 pub use end::{End, SaverEnd};
 pub use folder::Folder;
@@ -64,6 +66,13 @@ struct Flags {
     abandoned: AtomicBool,
     /// The program starts again after its end.
     restart: AtomicBool,
+    document: Mutex<Document>,
+}
+
+impl Flags {
+    fn document(&self) -> MutexGuard<'_, Document> {
+        self.document.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 #[derive(Clone)]
@@ -90,19 +99,17 @@ impl Saver {
         let (running, ended) = channel();
         let (news, new) = mpsc::unbounded_channel();
         let reporter = news.clone();
+        let flags = Arc::<Flags>::default();
+        let of_thread = flags.clone();
         let run = move || {
             // Dropped last, also after a panic: the folder is free by then.
             let _running: Sender<std::convert::Infallible> = running;
             let mut folder = folder;
             let _ = opened.send(folder.open());
-            work(&mut folder, &waiting, &reporter);
+            work(&mut folder, &waiting, &reporter, &of_thread);
         };
         thread::Builder::new().name("saver".into()).spawn(run)?;
-        let saver = Self {
-            jobs,
-            news,
-            flags: Arc::default(),
-        };
+        let saver = Self { jobs, news, flags };
         Ok(Started {
             end: SaverEnd::new(saver.clone(), ended),
             saver,
@@ -115,6 +122,9 @@ impl Saver {
     /// nobody knows.
     pub fn save(&self, part: Part) -> oneshot::Receiver<Saved> {
         self.flags.used.store(true, Ordering::SeqCst);
+        if let Part::Connections { .. } = part {
+            self.flags.document().sent += 1;
+        }
         self.send(|answer| Job::Save(part, answer))
     }
 
@@ -168,13 +178,24 @@ impl Saver {
 }
 
 /// An answer is dropped if there is no store: nothing was saved.
-fn work(folder: &mut Folder, jobs: &Receiver<Job>, news: &mpsc::UnboundedSender<News>) {
+fn work(
+    folder: &mut Folder,
+    jobs: &Receiver<Job>,
+    news: &mpsc::UnboundedSender<News>,
+    flags: &Flags,
+) {
     while let Ok(job) = jobs.recv() {
         match job {
             Job::Save(part, answer) => {
+                let is_document = matches!(part, Part::Connections { .. });
                 let Some(saved) = folder.save(part) else {
                     continue;
                 };
+                if is_document {
+                    let mut document = flags.document();
+                    document.done += 1;
+                    document.failed = saved.as_ref().err().cloned();
+                }
                 let _ = answer.send(saved.map(|warnings| {
                     if !warnings.is_empty() {
                         let _ = news.send(News::Warnings(warnings));

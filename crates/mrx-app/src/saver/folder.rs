@@ -67,9 +67,11 @@ impl Folder {
                     match store.resolve(&password, keep) {
                         Ok(opened) => self.found(Ok(opened)).into(),
                         // The vault can be put away already. Only the start can tell.
-                        Err((store, UnlockFailure::Io(file, error))) if keep == Keep::OpenFiles => {
+                        Err((store, failure @ UnlockFailure::Io(..)))
+                            if keep == Keep::OpenFiles =>
+                        {
                             drop(store);
-                            self.open_after(strings::file_failed(file, &error))
+                            self.open_after(strings::answer_failed(&failure))
                         }
                         Err((store, failure)) => self.refused(store, password, failure),
                     }
@@ -112,6 +114,7 @@ impl Folder {
                 let master_password = store.has_master_password();
                 self.held = Held::Ready(store);
                 Found::Open(Box::new(Open {
+                    note: None,
                     document,
                     warnings,
                     master_password,
@@ -166,8 +169,7 @@ impl Folder {
         let note = match failure {
             UnlockFailure::WrongPassword => return self.locked(store, true).into(),
             UnlockFailure::Damaged(_) => return self.locked(store, false).into(),
-            UnlockFailure::Newer { version } => {
-                let file = DataFile::Vault;
+            UnlockFailure::Newer { file, version } => {
                 return Found::Stopped(OpenError::Newer { file, version }).into();
             }
             UnlockFailure::Conflict { files } => {

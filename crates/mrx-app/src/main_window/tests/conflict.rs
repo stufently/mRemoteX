@@ -140,3 +140,41 @@ async fn a_vault_with_unreadable_data_is_a_question(cx: &mut TestAppContext) {
     );
     assert_default_is_close(&fixture, cx);
 }
+
+/// Not an error of the disk: this program would delete it with "Start over".
+#[gpui_kit::test]
+async fn a_newer_open_file_stops_the_choice(cx: &mut TestAppContext) {
+    let dir = conflict();
+    fs::write(dir.path().join("connections.json"), r#"{"version":7}"#).unwrap();
+    let fixture = Fixture::with_folder(dir, cx).await;
+    fixture.enter(MASTER, cx);
+    fixture.wait_for_an_answer(cx);
+    fixture.choose("use-open-files", cx);
+    fixture.wait_for_an_answer(cx);
+    assert_choices(&fixture, &[], cx);
+    let texts = fixture.texts(cx);
+    for part in ["connections.json", "newer version", "format 7"] {
+        assert!(texts.contains(part), "{part}: {texts}");
+    }
+    assert_default_is_close(&fixture, cx);
+}
+
+#[gpui_kit::test]
+async fn start_over_mentions_unfinished_files(cx: &mut TestAppContext) {
+    let dir = vault();
+    let left = ["connections.json.new", "known_hosts.json.bak.new"];
+    let left = left.map(|name| dir.path().join(name));
+    for name in &left {
+        fs::write(name, "{ half").unwrap();
+    }
+    let fixture = Fixture::with_folder(dir, cx).await;
+    fixture.click("forgot", cx);
+    fixture.wait_for_an_answer(cx);
+    let texts = fixture.texts(cx);
+    assert!(!texts.contains("No file is deleted"), "{texts}");
+    assert!(texts.contains("Unfinished files"), "{texts}");
+    fixture.choose("delete-and-start-over", cx);
+    fixture.wait_for_an_answer(cx);
+    assert!(fixture.is_open(cx));
+    assert!(left.iter().all(|name| !name.exists()));
+}

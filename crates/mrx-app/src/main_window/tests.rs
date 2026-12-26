@@ -4,6 +4,7 @@ mod copying;
 mod data;
 mod files;
 mod fixture;
+mod jobs;
 mod locked;
 mod problems;
 mod questions;

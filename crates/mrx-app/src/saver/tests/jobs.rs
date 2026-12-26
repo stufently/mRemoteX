@@ -33,10 +33,12 @@ impl Jobs {
         passwords.iter().map(|(text, _)| text.clone()).collect()
     }
 
-    /// The oldest job, which must be a save of the tree or of the start of new passwords.
+    /// The oldest job: a save of the tree, "Keep mine" or the start of new passwords.
     pub fn next(&self) -> Option<oneshot::Sender<Saved>> {
         match self.waiting.try_recv().ok()? {
-            Job::Save(Part::Connections { .. }, answer) | Job::NewSecrets(answer) => Some(answer),
+            Job::Save(Part::Connections { .. }, answer)
+            | Job::KeepMine(_, answer)
+            | Job::NewSecrets(answer) => Some(answer),
             _ => panic!("another job"),
         }
     }

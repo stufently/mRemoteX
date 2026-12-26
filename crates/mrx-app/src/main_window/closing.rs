@@ -37,6 +37,7 @@ impl MainWindow {
         }
         if matches!(self.closing, Closing::No) {
             workspace.update(cx, |workspace, cx| {
+                workspace.has_failed = false;
                 if !workspace.is_saving() {
                     workspace.save(cx);
                 }
@@ -67,8 +68,11 @@ impl MainWindow {
             return;
         };
         let (saved, saving) = (workspace.is_saved(), workspace.is_saving());
+        let failed = workspace.has_failed;
         match self.closing {
             Closing::No => {}
+            // The window has just learned about it, and so must the user.
+            _ if saved && failed => self.stay_open(window, cx),
             _ if saved => window.remove_window(),
             Closing::Waiting { .. } if !saving => self.ask_to_close(window, cx),
             Closing::Waiting { .. } | Closing::Asking(_) => {}

@@ -158,7 +158,8 @@ impl LockedStore {
             Err(VaultError::WrongPassword) => Err(UnlockFailure::WrongPassword),
             Err(VaultError::NoMemory) => Err(UnlockFailure::NoMemory),
             Err(VaultError::File(FileError::Newer { version })) => {
-                Err(UnlockFailure::Newer { version })
+                let file = DataFile::Vault;
+                Err(UnlockFailure::Newer { file, version })
             }
             Err(VaultError::File(FileError::Damaged(_))) => {
                 let problem = damaged(vault_has_copy(disk)?);

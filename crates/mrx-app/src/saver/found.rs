@@ -34,6 +34,8 @@ pub enum Found {
 
 /// The data. The store stays on the thread.
 pub struct Open {
+    /// Why the answer before this has failed.
+    pub note: Option<String>,
     pub document: Document,
     pub warnings: Vec<Warning>,
     pub master_password: bool,

@@ -5,20 +5,33 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-use super::{Job, Saver};
+use super::{Job, NotSaved, Saver};
+use crate::strings;
 
 pub struct SaverEnd {
     saver: Saver,
     ended: Receiver<Infallible>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum End {
     Done,
     /// The folder is free, and the user wants the program again.
     Restart,
     /// The disk still works after the time limit.
     TooSlow,
+    /// The last changes of the document are lost.
+    Failed(NotSaved),
+}
+
+/// The saves of the tree. Nobody but the end of the program can tell about the last one when
+/// the window is gone.
+#[derive(Default)]
+pub(super) struct Document {
+    pub(super) sent: usize,
+    pub(super) done: usize,
+    /// Why the last one has failed.
+    pub(super) failed: Option<NotSaved>,
 }
 
 impl SaverEnd {
@@ -40,7 +53,16 @@ impl SaverEnd {
         match self.ended.recv_timeout(limit) {
             Err(RecvTimeoutError::Timeout) => End::TooSlow,
             _ if restart => End::Restart,
-            _ => End::Done,
+            _ => self.unsaved().map_or(End::Done, End::Failed),
+        }
+    }
+
+    /// After the end of the thread.
+    fn unsaved(&self) -> Option<NotSaved> {
+        let document = self.saver.flags.document();
+        match document.done < document.sent {
+            true => Some(NotSaved::Failed(strings::SAVING_BROKE.into())),
+            false => document.failed.clone(),
         }
     }
 }

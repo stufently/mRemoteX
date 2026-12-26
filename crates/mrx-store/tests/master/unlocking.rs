@@ -42,7 +42,13 @@ fn newer_document_inside_the_vault() {
         let waiting = locked(start(dir.path()));
         let (waiting, failure) = waiting.unlock(&MASTER.into()).err().unwrap();
         assert!(
-            matches!(failure, UnlockFailure::Newer { version: 2 }),
+            matches!(
+                failure,
+                UnlockFailure::Newer {
+                    file: DataFile::Vault,
+                    version: 2
+                }
+            ),
             "{failure:?}"
         );
         assert_eq!(waiting.damage(), None);

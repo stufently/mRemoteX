@@ -2,7 +2,7 @@
 
 use std::sync::mpsc::channel;
 
-use mrx_store::NoProtector;
+use mrx_store::{FailingDisk, NoProtector};
 
 use super::fixture::{open_folder, open_with};
 use super::*;
@@ -98,4 +98,33 @@ async fn a_folder_can_be_opened_again(cx: &mut TestAppContext) {
     fixture.choose("open-again", cx);
     fixture.wait_for_an_answer(cx);
     assert!(fixture.is_open(cx));
+}
+
+/// The answer has failed, but meanwhile nothing is wrong with the folder any more.
+#[gpui_kit::test]
+async fn a_failed_answer_is_shown_although_the_folder_opens(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let good = br#"{"version":1,"hosts":[]}"#.to_vec();
+    let broken = [
+        ("known_hosts.json", b"{ damaged".to_vec()),
+        ("known_hosts.json.bak", good),
+    ];
+    let mut disks = vec![
+        FailingDisk::new::<String>([]),
+        FailingDisk::new(broken).stop_after(0),
+    ];
+    let start = open_with(dir.path().into(), move || {
+        let disk = disks.pop().expect("opened too often");
+        mrx_store::open_on(Box::new(disk), Arc::new(NoProtector))
+    });
+    let fixture = Fixture::open(dir, start, cx).await;
+    fixture.wait_for_an_answer(cx);
+    fixture.choose("use-copy", cx);
+    fixture.wait_for_an_answer(cx);
+    assert!(fixture.is_open(cx));
+    let texts = fixture.texts(cx);
+    assert!(texts.contains("That did not work: "), "{texts}");
+    fixture.click("note-read", cx);
+    let texts = fixture.texts(cx);
+    assert!(!texts.contains("That did not work: "), "{texts}");
 }

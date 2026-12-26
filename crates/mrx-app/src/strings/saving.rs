@@ -13,6 +13,13 @@ pub const SAVING_BROKE: &str = "an internal error has stopped the saving of data
 pub const NOT_SAVED_IN_TIME: &str = "The disk does not answer, so mRemoteX could not save \
     its last changes. It closes without them.";
 
+pub fn closed_unsaved(reason: &NotSaved) -> String {
+    format!(
+        "mRemoteX closes without your last changes: {}.",
+        why_not_saved(reason)
+    )
+}
+
 pub const RESTART: &str = "Restart";
 pub const KEEP_MINE: &str = "Keep mine";
 pub const NEW_SECRETS: &str = "Start new saved passwords";

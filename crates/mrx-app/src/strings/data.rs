@@ -63,7 +63,7 @@ pub fn file_failed(file: DataFile, error: &io::Error) -> String {
     )
 }
 
-pub fn answer_failed(error: &OpenError) -> String {
+pub fn answer_failed(error: &impl Display) -> String {
     format!("That did not work: {error}. The folder was read again.")
 }
 
@@ -155,11 +155,12 @@ pub const OPEN_FILES_CAN_BE_NEWER: &str = "They can be newer than the encrypted 
     want to keep them, cancel and move them to another folder first.";
 pub const START_OVER_ADVICE: &str = "Nobody can restore a forgotten password. The encrypted data \
     is kept as vault.mrx.locked-…, in case you remember it. The list of servers, the passwords \
-    and the keys of servers are empty after this.";
+    and the keys of servers are empty after this. Unfinished files \
+    that an interrupted save has left (….new) are removed.";
 
 pub fn start_over(nothing_open: bool) -> &'static str {
     match nothing_open {
-        true => "No file is deleted.",
+        true => "There are no open files with data next to the encrypted data.",
         false => "These files next to the encrypted data are deleted:",
     }
 }

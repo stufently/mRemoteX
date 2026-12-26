@@ -128,5 +128,6 @@ fn finish(saver: &SaverEnd) {
             }
         }
         End::TooSlow => fatal::show_error(strings::NOT_SAVED_IN_TIME),
+        End::Failed(reason) => fatal::show_error(&strings::closed_unsaved(&reason)),
     }
 }
