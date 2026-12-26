@@ -1,10 +1,10 @@
 //! What happens between the beginning of a login and the shell.
 
 use gpui_kit::ClipboardItem;
-use mrx_core::{AuthKind, Command, NodeId, SecretKind};
+use mrx_core::{AuthKind, Command, NodeId, SecretKind, SecretSource};
 use mrx_ssh::LoginQuestion;
 
-use super::asking::password;
+use super::asking::{connecting, password};
 use super::*;
 
 #[gpui_kit::test]
@@ -33,6 +33,16 @@ async fn nothing_is_typed_before_the_shell(cx: &mut TestAppContext) {
     assert_eq!(line.take(), "ls\r");
     early(cx);
     assert_eq!(line.take(), "x\rжrm");
+
+    // The next session begins like the first one.
+    fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
+    fixture.press_enter_later(cx);
+    let line = fixture.attach(0, cx);
+    early(cx);
+    cx.write_to_clipboard(ClipboardItem::new_string("ls\nls\n".into()));
+    fixture.press("ctrl-shift-v", cx);
+    assert!(!fixture.has_dialog(cx), "nothing to confirm");
+    assert_eq!(line.take(), "");
 }
 
 #[gpui_kit::test]
@@ -74,6 +84,20 @@ async fn a_password_that_was_changed_meanwhile_stays(cx: &mut TestAppContext) {
         let problem = (!saved).then_some(strings::PASSWORD_NOT_SAVED);
         assert_eq!(fixture.problem(cx).as_deref(), problem, "{name}");
     }
+}
+
+#[gpui_kit::test]
+async fn a_server_that_shall_always_ask_gets_no_password(cx: &mut TestAppContext) {
+    let (fixture, id, _server) = connecting(cx).await;
+    let _answer = fixture.login_asks(0, password(false), cx);
+    fixture.type_into("login-answer", "typed", cx);
+    fixture.click("login-save", cx);
+    fixture.choose("login-submit", cx);
+    fixture.set(id, cx, |own| own.password = Some(SecretSource::Ask));
+    fixture.event(0, SessionEvent::Connected, cx);
+    assert_eq!(fixture.saved_secret(id, SecretKind::Password, cx), None);
+    let problem = fixture.problem(cx);
+    assert_eq!(problem.as_deref(), Some(strings::PASSWORD_NOT_SAVED));
 }
 
 #[gpui_kit::test]

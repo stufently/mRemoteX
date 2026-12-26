@@ -116,3 +116,20 @@ impl Target {
         (now.is(began) || now.has(value)).then_some(owner)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn another_value_in_the_same_place_is_a_change() {
+        let own = |value: Option<&str>| Own {
+            source: Some(SecretSource::Ask),
+            value: value.map(Into::into),
+        };
+        assert!(own(Some("a")).is(&own(Some("a"))) && own(None).is(&own(None)));
+        for (now, began) in [(Some("a"), Some("b")), (Some("a"), None), (None, Some("a"))] {
+            assert!(!own(now).is(&own(began)), "{now:?} {began:?}");
+        }
+    }
+}
