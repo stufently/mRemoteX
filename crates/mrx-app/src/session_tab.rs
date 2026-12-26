@@ -71,7 +71,6 @@ impl SessionTab {
     pub fn new(id: u64, origin: Origin, size: GridSize, cx: &mut App) -> Self {
         let scrollback = settings::current(cx).scrollback as usize;
         let shared = SharedTerminal::new(TerminalModel::new(size, scrollback));
-        shared.write_line(strings::WAITING_LINE);
         Self {
             id,
             title: tab_title(&origin.name).unwrap_or_default().into(),
@@ -86,6 +85,11 @@ impl SessionTab {
             shared,
             session: None,
         }
+    }
+
+    /// The terminal says how to begin.
+    pub fn wait(&self) {
+        self.shared.write_line(strings::WAITING_LINE);
     }
 
     /// Starts a session in the place of the last one. The receiver gets its events.

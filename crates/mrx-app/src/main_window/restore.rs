@@ -6,7 +6,7 @@ use mrx_ssh::HostId;
 
 use super::MainWindow;
 use super::connect::server_origin;
-use crate::session_tab::Origin;
+use crate::session_tab::{Origin, SessionTab};
 use crate::visible::visible_text;
 
 impl MainWindow {
@@ -33,6 +33,7 @@ impl MainWindow {
         for origin in origins {
             self.add_tab(origin, window, cx);
         }
+        self.tabs.iter().for_each(SessionTab::wait);
         self.tabs.activate(active);
         self.scroll_to_active_tab();
     }

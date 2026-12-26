@@ -127,11 +127,15 @@ async fn an_answer_goes_to_the_login_that_has_asked(cx: &mut TestAppContext) {
     assert_eq!(answer_of(&mut answers[1]), None);
     assert!(is_waiting(&mut answers[2]));
 
-    // The question goes with its tab, and the number of the others changes.
+    // The question goes with its tab.
     assert!(fixture.texts(cx).contains("Tab 3: web-03"));
+    let mut again = fixture.login_asks(0, password(true), cx);
     fixture.update(cx, |main, window, cx| main.close_tab(2, window, cx));
-    assert!(!fixture.has_dialog(cx));
     assert!(answers[2].try_recv().is_err());
+    // The questions of the others stay.
+    let texts = fixture.texts(cx);
+    assert!(texts.contains("Tab 1: web-01"), "{texts}");
+    assert!(is_waiting(&mut again));
 }
 
 #[gpui_kit::test]

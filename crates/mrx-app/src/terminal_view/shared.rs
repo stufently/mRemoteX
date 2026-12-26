@@ -49,7 +49,11 @@ impl SharedTerminal {
 
     /// Before a new session writes under the line of the window.
     pub fn new_line(&self) {
-        self.model.lock().feed(b"\r\n");
+        let mut model = self.model.lock();
+        if model.cursor_column() > 0 {
+            model.feed(b"\r\n");
+        }
+        drop(model);
         self.dirty.store(true, Ordering::Release);
     }
 }
