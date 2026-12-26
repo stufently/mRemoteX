@@ -142,8 +142,9 @@ impl SessionTab {
         matches!(self.state, TabState::Waiting | TabState::Ended(_))
     }
 
+    /// Types a command. Before there is a shell nothing goes out.
     pub fn send(&self, command: &str) {
-        if let Some(session) = &self.session {
+        if let Some(session) = self.session.as_ref().filter(|_| self.is_connected()) {
             session.send(command.as_bytes().to_vec());
         }
     }

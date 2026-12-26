@@ -143,6 +143,7 @@ async fn login_command_runs_once_after_connect(cx: &mut TestAppContext) {
     fixture.set(id, cx, |own| own.login_command = Some(command));
     fixture.double_click_row("web-01", cx);
     let line = fixture.attach(0, cx);
+    fixture.update(cx, |main, _, _| main.tabs.active_tab().unwrap().send("ls"));
     assert_eq!(line.take(), "", "there is no shell yet");
     fixture.event(0, SessionEvent::Connected, cx);
     // As typed text, without the Ctrl+C of a foreign file.
