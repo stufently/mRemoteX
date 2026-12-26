@@ -41,7 +41,6 @@ async fn clearing_search_restores_expanded_folders(cx: &mut TestAppContext) {
     fixture.double_click_row("Test", cx);
     let before = ["Prod", "Test", "web-02"];
     assert_eq!(fixture.rows(cx), before);
-    // Task 14 saves it from there.
     let expanded =
         |cx: &mut TestAppContext| fixture.document(cx, |all| all.session.expanded.clone());
     assert_eq!(expanded(cx), [test]);
@@ -61,8 +60,7 @@ async fn delete_belongs_to_the_terminal_there(cx: &mut TestAppContext) {
     let (_server, port) = silent_server();
     fixture.server(None, "web-01", cx);
     fixture.select("web-01", cx);
-    fixture.fill_form(port, cx);
-    fixture.click("connect", cx);
+    fixture.quick("connect", port, cx);
     // The terminal has the keyboard, and the row is still selected.
     for key in ["delete", "f2", "enter"] {
         fixture.press(key, cx);
@@ -88,38 +86,22 @@ async fn no_key_of_the_tree_works_under_a_question(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-async fn a_double_click_fills_the_form(cx: &mut TestAppContext) {
-    let fixture = Fixture::new(cx).await;
-    let folder = fixture.folder(None, "EU", cx);
-    fixture.set(folder, cx, |own| {
-        (own.port, own.user) = (Some(2200), Some("admin".into()));
-    });
-    fixture.server(Some(folder), "web-01", cx);
-    // Enter opens the folder.
-    fixture.select("EU", cx);
-    fixture.press("enter", cx);
-    fixture.double_click_row("web-01", cx);
-    let values = ["host", "port", "user", "key"].map(|id| fixture.value_of(id, cx));
-    assert_eq!(values, ["web-01.example", "2200", "admin", ""]);
-    assert!(fixture.main.read_with(cx, |main, _| main.tabs.len() == 0));
-}
-
-#[gpui_kit::test]
 async fn replace_key_reaches_the_changed_key(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
     let id = fixture.server(None, "web-01", cx);
     let host = "127.0.0.1".to_owned();
     fixture.run(Command::SetHost { id, host }, cx);
-    fixture.set(id, cx, |own| own.port = Some(port));
+    fixture.set(id, cx, |own| {
+        (own.port, own.user) = (Some(port), Some("admin".into()))
+    });
     fixture.choose_in_menu("web-01", strings::REPLACE_KEY_COMMAND, cx);
     // The program knows of no other key yet and says what to do.
     assert!(!fixture.has_dialog(cx));
     assert_eq!(fixture.notices(cx), 1);
     // It lies over the button.
     fixture.window(cx, |window, cx| window.clear_notifications(cx));
-    fixture.fill_form(port, cx);
-    fixture.click("connect", cx);
+    fixture.double_click_row("web-01", cx);
     let changed = SshError::HostKeyChanged {
         old: "SHA256:old".into(),
         new: "SHA256:new".into(),

@@ -5,7 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Rems, canvas, div, rems};
 
 use super::super::MainWindow;
-use super::state_line;
+use super::session::state_line;
 use crate::{strings, terminal_view};
 
 /// The height of a `TabBar` of the usual size and look.

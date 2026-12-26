@@ -61,6 +61,17 @@ pub(super) fn work(
                     .save_settings(&settings)
                     .map(|saved| answer.send(saved));
             }
+            Job::Session(session, answer) => {
+                let Some(saved) = folder.save(Part::Session(session)) else {
+                    continue;
+                };
+                let _ = answer.send(saved.is_ok());
+                if let Ok(warnings) = saved
+                    && !warnings.is_empty()
+                {
+                    let _ = news.send(News::Warnings(warnings));
+                }
+            }
             Job::End => return,
         }
     }

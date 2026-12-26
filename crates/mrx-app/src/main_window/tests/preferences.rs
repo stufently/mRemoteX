@@ -102,14 +102,11 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
 async fn new_tabs_have_the_scrollback_of_the_settings(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
     for scrollback in [100, 300] {
         fixture.window(cx, |_, cx| {
             settings::change(cx, |settings| settings.scrollback = scrollback);
         });
-        fixture.click("connect", cx);
-        // The form forgets it after each connection.
-        fixture.type_into("secret", "hunter2", cx);
+        fixture.quick("connect", port, cx);
     }
     let lines: Vec<_> = fixture.update(cx, |main, _, _| {
         let fill = |tab: &mut SessionTab| {

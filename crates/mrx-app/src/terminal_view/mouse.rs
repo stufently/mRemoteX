@@ -169,7 +169,7 @@ impl TerminalView {
         let bytes = encode_mouse(&event, mode);
         let sent = bytes.is_some();
         if let Some(bytes) = bytes {
-            self.session.send(bytes);
+            self.transmit(bytes);
         }
         sent
     }

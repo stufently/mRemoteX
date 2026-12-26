@@ -129,11 +129,13 @@ impl Fixture {
         self.window(cx, |window, cx| window.input(text, cx));
     }
 
-    pub fn fill_form(&self, port: u16, cx: &mut TestAppContext) {
-        self.type_into("host", "127.0.0.1", cx);
-        self.type_into("port", &port.to_string(), cx);
-        self.type_into("user", "admin", cx);
-        self.type_into("secret", "hunter2", cx);
+    /// A quick connection to this computer, by this button.
+    pub fn quick(&self, button: &'static str, port: u16, cx: &mut TestAppContext) {
+        self.type_into("address", &format!("admin@127.0.0.1:{port}"), cx);
+        self.click(button, cx);
+        self.type_into("quick-secret", "hunter2", cx);
+        self.choose("quick-connect", cx);
+        self.frame(cx);
     }
 
     pub fn ask(&self, fingerprint: &str, cx: &mut TestAppContext) -> oneshot::Receiver<bool> {
@@ -167,9 +169,9 @@ impl Fixture {
 
     /// As if the servers had started a shell for every tab.
     pub fn say_connected(&self, cx: &mut TestAppContext) {
-        self.update(cx, |main, _, _| {
+        self.update(cx, |main, _, cx| {
             for tab in main.tabs.iter_mut() {
-                tab.on_event(SessionEvent::Connected);
+                tab.on_event(SessionEvent::Connected, cx);
             }
         });
     }

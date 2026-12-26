@@ -14,12 +14,12 @@ impl MainWindow {
     pub(super) fn ask_to_replace(&mut self, tab: u64, window: &mut Window, cx: &mut Context<Self>) {
         let tab = self.tabs.iter().find(|other| other.id == tab);
         let Some((host, (old, new))) =
-            tab.and_then(|tab| Some((tab.host.clone(), tab.changed_key.clone()?)))
+            tab.and_then(|tab| Some((tab.origin.host.clone(), tab.changed_key.clone()?)))
         else {
             return;
         };
         self.notices.replace(host, old, new);
-        self.show_notice(window, cx);
+        self.show_questions(window, cx);
     }
 
     /// The user has answered the notice on the screen.
@@ -34,7 +34,7 @@ impl MainWindow {
         if agreed && let Some(Notice::Replace { host, old, new }) = notice {
             self.replace_key(host, old, new, window, cx);
         }
-        self.show_notice(window, cx);
+        self.show_questions(window, cx);
     }
 
     fn replace_key(
@@ -71,7 +71,7 @@ impl MainWindow {
     ) {
         match result {
             Ok(()) => {
-                for tab in self.tabs.iter_mut().filter(|tab| tab.host == *host) {
+                for tab in self.tabs.iter_mut().filter(|tab| tab.origin.host == *host) {
                     // Another tab can know of a later change.
                     tab.changed_key.take_if(|(trusted, _)| trusted == old);
                 }

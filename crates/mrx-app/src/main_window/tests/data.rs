@@ -23,18 +23,19 @@ async fn nothing_connects_before_the_data_is_read(cx: &mut TestAppContext) {
     assert!(texts.contains("Reading your data"), "{texts}");
     let folder = fixture.dir.path().to_str().unwrap();
     assert!(texts.contains(folder), "{texts}");
-    assert!(!fixture.has("connect", cx) && !fixture.has("host", cx));
+    assert!(!fixture.has("connect", cx) && !fixture.has("address", cx));
 
     go_on.send(()).unwrap();
     fixture.wait_for_an_answer(cx);
     assert_eq!(fixture.unusable(cx), None);
     let (_server, port) = silent_server();
-    // The first field has the keyboard.
-    fixture.window(cx, |window, cx| window.input("127.0.0.1", cx));
-    fixture.type_into("port", &port.to_string(), cx);
-    fixture.type_into("user", "admin", cx);
-    fixture.type_into("secret", "hunter2", cx);
-    fixture.click("connect", cx);
+    // The field has the keyboard, and then the one of the user in the dialog.
+    let address = format!("127.0.0.1:{port}");
+    fixture.window(cx, |window, cx| window.input(&address, cx));
+    fixture.press("enter", cx);
+    fixture.window(cx, |window, cx| window.input("admin", cx));
+    crate::double_click::let_time_pass();
+    fixture.press("enter", cx);
     assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 1);
 }
 
@@ -84,8 +85,9 @@ async fn a_bad_key_in_the_list_stops_connections(cx: &mut TestAppContext) {
     );
     assert!(shown.contains(path.to_str().unwrap()), "{shown}");
     assert!(fixture.texts(cx).contains(&shown));
-    fixture.fill_form(22, cx);
+    fixture.type_into("address", "admin@127.0.0.1", cx);
     fixture.click("connect", cx);
+    assert!(!fixture.has_dialog(cx));
     assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 0);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), known);
 }

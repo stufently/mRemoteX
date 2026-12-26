@@ -20,6 +20,7 @@ use crate::strings;
 use copying::Copying;
 pub use copying::{LeftBehind, NotCleared};
 pub use master::MasterChanged;
+use session::Session;
 pub use trouble::Trouble;
 
 pub struct Workspace {
@@ -49,6 +50,7 @@ pub struct Workspace {
     /// Why the last answer before the data was open has failed.
     pub note: Option<SharedString>,
     copying: Copying,
+    session: Session,
     _news: Task<()>,
 }
 
@@ -70,6 +72,7 @@ impl Workspace {
             }
         });
         Self {
+            session: Session::new(&document.session),
             document,
             warnings,
             saver,

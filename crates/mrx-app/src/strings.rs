@@ -3,6 +3,7 @@
 mod data;
 mod host_keys;
 mod load_test;
+mod login;
 mod master;
 mod paste;
 mod properties;
@@ -20,6 +21,7 @@ use mrx_term::GridSize;
 pub use data::*;
 pub use host_keys::*;
 pub use load_test::*;
+pub use login::*;
 pub use master::*;
 pub use paste::*;
 pub use properties::*;

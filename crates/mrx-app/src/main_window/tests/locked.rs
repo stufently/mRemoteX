@@ -13,7 +13,7 @@ fn assert_nothing_shown(fixture: &Fixture, cx: &mut TestAppContext) {
     for name in NAMES {
         assert!(!texts.contains(name), "{texts}");
     }
-    for id in ["connect", "host", "tabs", "load-test"] {
+    for id in ["connect", "address", "tabs", "load-test"] {
         assert!(!fixture.has(id, cx), "{id}");
     }
     assert!(!fixture.is_open(cx));

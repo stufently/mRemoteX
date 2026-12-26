@@ -1,0 +1,56 @@
+//! What the session says, and its end.
+
+use gpui_kit::{App, SharedString};
+use mrx_ssh::{SessionEvent, SshError};
+
+use super::{SessionTab, TabState};
+use crate::strings;
+
+impl SessionTab {
+    /// The session has gone. Normally it has said why.
+    pub fn on_silence(&mut self, cx: &mut App) {
+        if !self.can_connect() {
+            self.end(strings::SESSION_BROKE.into(), strings::CLOSED_LINE, cx);
+        }
+    }
+
+    pub fn end(&mut self, reason: SharedString, line: &str, cx: &mut App) {
+        self.state = TabState::Ended(reason);
+        self.login = None;
+        self.shared.write_line(line);
+        self.attach(None, cx);
+    }
+
+    /// Notes what has happened. Gives the old and the new fingerprint if the
+    /// server has another key than before.
+    pub fn on_event(&mut self, event: SessionEvent, cx: &mut App) -> Option<(String, String)> {
+        if self.can_connect() {
+            // The end has come already.
+            return None;
+        }
+        let (reason, line) = match &event {
+            SessionEvent::Connected => {
+                self.state = TabState::Connected;
+                return None;
+            }
+            SessionEvent::Closed {
+                exit_status: None | Some(0),
+            } => (strings::CONNECTION_CLOSED.to_owned(), strings::CLOSED_LINE),
+            SessionEvent::Closed {
+                exit_status: Some(status),
+            } => (strings::shell_exited(*status), strings::CLOSED_LINE),
+            SessionEvent::Failed(error @ SshError::ConnectionLost) => {
+                (strings::session_failed(error), strings::LOST_LINE)
+            }
+            SessionEvent::Failed(error) if self.is_connected() => {
+                (strings::session_failed(error), strings::CLOSED_LINE)
+            }
+            SessionEvent::Failed(error) => (strings::session_failed(error), strings::FAILED_LINE),
+        };
+        if let SessionEvent::Failed(SshError::HostKeyChanged { old, new }) = event {
+            self.changed_key = Some((old, new));
+        }
+        self.end(reason.into(), line, cx);
+        self.changed_key.clone()
+    }
+}

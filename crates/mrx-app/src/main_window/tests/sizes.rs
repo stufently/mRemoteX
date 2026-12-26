@@ -57,8 +57,7 @@ impl Fixture {
 async fn hidden_tabs_follow_the_size_and_closed_tabs_end(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect-many", cx);
+    fixture.quick("connect-many", port, cx);
     let connections: Vec<_> = (0..10).map(|_| server.accept().unwrap().0).collect();
 
     let sizes = |cx: &mut TestAppContext| {
@@ -78,7 +77,7 @@ async fn hidden_tabs_follow_the_size_and_closed_tabs_end(cx: &mut TestAppContext
     assert_eq!(active(cx), Some(9));
     fixture.press("ctrl-tab", cx);
     assert_eq!(active(cx), Some(0));
-    fixture.click("host", cx);
+    fixture.click("address", cx);
     fixture.press("ctrl-shift-tab", cx);
     assert_eq!(active(cx), Some(9));
 
@@ -108,8 +107,7 @@ async fn the_first_terminals_have_the_size_of_the_window(cx: &mut TestAppContext
         assert!(fixture.main.read_with(cx, |main, _| main.problem.is_some()));
         assert_eq!(fixture.grid(cx), grid);
 
-        fixture.fill_form(port, cx);
-        fixture.click("connect-many", cx);
+        fixture.quick("connect-many", port, cx);
         assert_eq!(fixture.sizes(cx), [grid]);
         fixture.settle(cx);
         assert_eq!(fixture.sizes(cx), [grid], "{width} x {height}");
@@ -125,11 +123,6 @@ async fn the_first_terminals_have_the_size_of_the_window(cx: &mut TestAppContext
         });
         fixture.frame(cx);
         assert_eq!(fixture.grid(cx), grid, "without tabs again");
-        for id in ["host", "port", "user"] {
-            fixture.click(id, cx);
-            fixture.press("ctrl-a", cx);
-            fixture.press("backspace", cx);
-        }
     }
     assert!(!grids.contains(&FIRST_GRID), "{grids:?}");
     grids.dedup();
@@ -140,8 +133,7 @@ async fn the_first_terminals_have_the_size_of_the_window(cx: &mut TestAppContext
 async fn every_terminal_settles_after_a_resize(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect-many", cx);
+    fixture.quick("connect-many", port, cx);
     fixture.settle(cx);
     cx.simulate_window_resize(fixture.window, size(px(900.), px(800.)));
     fixture.settle(cx);

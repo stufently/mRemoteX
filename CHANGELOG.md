@@ -124,9 +124,7 @@
   once end the login. The time limit stops while a person thinks. A server that leaves
   meanwhile ends the question. The keepalive interval is a setting of each connection.
 - 2026-12-26: The tree of folders and servers in the window: search, new folders and servers,
-  another name (F2), copies, deleting after a question, moving with the mouse. Enter or a
-  double click fills the connect form; the program does not connect from the tree yet, and
-  does not remember the open folders.
+  another name (F2), copies, deleting after a question, moving with the mouse.
 - 2026-12-26: The properties of a folder or a server under the tree: what is set there and
   what comes from which folder. Changes that would give a saved password or a key to another
   login name the servers and ask first. A saved password is never shown. What was typed there
@@ -142,6 +140,15 @@
   could be read without it, or with an older one, are named and deleted only after consent.
   Strange characters in the names of files are shown as �, and warnings that a change has
   made untrue go. If `settings.json` cannot be read at the start, it is not written either.
+- 2026-12-26: Enter or a double click in the tree connects, every time in a new tab, with
+  the settings of now and the login command after the login. The window asks for a missing or
+  wrong password, a passphrase and what the server wants to know, one question after another,
+  each with its server and tab. "Save password" is off at first, saves only what the server
+  has accepted and only if the server is still the same, and is not there for one-time codes.
+- 2026-12-26: A tab whose session has ended keeps its text, and Enter connects again. Nothing
+  reconnects by itself. Tabs can be moved with the mouse.
+- 2026-12-26: The next start shows the same tabs and open folders. The tabs connect only when
+  somebody clicks on them or presses Enter. A failed save of `session.json` stops nothing.
 
 ### Changed
 
@@ -151,8 +158,8 @@
   while mRemoteX runs, a new key is refused with the advice to start mRemoteX again; the
   files are no longer merged. `known_hosts.json.lock` is not used any more. A list with a
   bad key or with two keys for one host is refused as a whole.
-- 2026-12-26: Until the window can ask, a wrong password or passphrase and a one-time code
-  end with one message that names all three.
+- 2026-12-26: The form for a connection is one line now: `user@host:port`. It asks for the
+  password or the key every time and saves nothing, unless "Save to the tree" is checked.
 
 ### Fixed
 

@@ -1,0 +1,164 @@
+//! The questions of logins, one at a time.
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::{Context, Window};
+use mrx_core::{SecretKind, Source};
+use mrx_ssh::LoginQuestion;
+
+use super::MainWindow;
+use crate::login_dialog::{self, Answers, Field, Form, Offer};
+use crate::login_target::Target;
+use crate::logins::Asked;
+use crate::session_tab::SessionTab;
+use crate::strings;
+use crate::visible::visible_text;
+
+impl MainWindow {
+    fn asking(&self, login: u64) -> Option<(usize, &SessionTab)> {
+        let mut tabs = self.tabs.iter().enumerate();
+        tabs.find(|(_, tab)| {
+            let current = tab.login.as_ref();
+            current.is_some_and(|current| current.prompt.login == login)
+        })
+    }
+
+    pub(super) fn ask_login(&mut self, asked: Asked, window: &mut Window, cx: &mut Context<Self>) {
+        // Otherwise the tab is closed, or connects anew.
+        if self.asking(asked.login).is_some() {
+            self.logins.push(asked);
+            self.show_questions(window, cx);
+        }
+    }
+
+    /// Brings the dialog in line with the first question. It waits until nothing else is open:
+    /// what the user types there must not go into another field.
+    pub(super) fn show_login(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let first = self.logins.first().map(|(id, _)| id);
+        if self.login_dialog.map(|(id, _)| id) == first {
+            return;
+        }
+        if let Some((_, dialog)) = self.login_dialog.take() {
+            window.close_dialog_by_id(dialog, cx);
+        }
+        if window.has_active_dialog(cx) {
+            return;
+        }
+        let Some((id, form)) = self
+            .logins
+            .first()
+            .and_then(|(id, asked)| Some((id, self.login_form(asked, cx)?)))
+        else {
+            return;
+        };
+        let main = cx.weak_entity();
+        let dialog = login_dialog::open(form, window, cx, move |answers, window, cx| {
+            let _ = main.update(cx, |main, cx| {
+                main.login_answered(id, answers, window, cx);
+            });
+        });
+        self.login_dialog = Some((id, dialog));
+    }
+
+    /// None: the tab is gone.
+    fn login_form(&self, asked: &Asked, cx: &Context<Self>) -> Option<Form> {
+        let (index, tab) = self.asking(asked.login)?;
+        let prompt = &tab.login.as_ref()?.prompt;
+        let address = strings::address(&tab.origin.host);
+        let mut lines = vec![strings::asking_tab(index + 1, &tab.origin.name)];
+        let secret = |label: &str| Field {
+            label: label.to_owned(),
+            echo: false,
+        };
+        let (title, problem, fields) = match &asked.question {
+            LoginQuestion::Password { user, retry, .. } => (
+                strings::password_title(&visible_text(user), &address),
+                retry.then_some(strings::WRONG_LAST_PASSWORD),
+                vec![secret(strings::PASSWORD)],
+            ),
+            LoginQuestion::Passphrase { path, retry } => {
+                lines.push(strings::key_file(&visible_text(&path.to_string_lossy())));
+                (
+                    strings::passphrase_title(&address),
+                    retry.then_some(strings::WRONG_LAST_PASSPHRASE),
+                    vec![secret(strings::PASSPHRASE)],
+                )
+            }
+            LoginQuestion::Server {
+                name,
+                instructions,
+                prompts,
+                ..
+            } => {
+                lines.push(strings::SERVER_WRITES.to_owned());
+                let texts = [name, instructions].map(|text| visible_text(text));
+                lines.extend(texts.into_iter().filter(|text| !text.trim().is_empty()));
+                let fields = prompts.iter().map(|prompt| {
+                    let text = visible_text(prompt.text.trim());
+                    Field {
+                        label: match text.is_empty() {
+                            true => strings::ANSWER.to_owned(),
+                            false => text,
+                        },
+                        echo: prompt.echo,
+                    }
+                });
+                (strings::server_asks_title(&address), None, fields.collect())
+            }
+        };
+        let offer = prompt.offer(&asked.question).zip(prompt.target());
+        Some(Form {
+            title,
+            lines,
+            problem,
+            fields,
+            may_be_empty: matches!(asked.question, LoginQuestion::Server { .. }),
+            offer: offer.map(|(kind, target)| self.offer(kind, target, cx)),
+        })
+    }
+
+    fn offer(&self, kind: SecretKind, target: &Target, cx: &Context<Self>) -> Offer {
+        let folder = self.stage.workspace().and_then(|workspace| {
+            let tree = &workspace.read(cx).document.tree;
+            let settings = tree.resolve(target.server)?;
+            let from = match kind {
+                SecretKind::Password => settings.password.from,
+                SecretKind::Passphrase => settings.key_files.from,
+            };
+            match from {
+                Source::Folder(folder) => Some(visible_text(&tree.get(folder)?.name)),
+                Source::Own | Source::Default => None,
+            }
+        });
+        let (label, note): (_, fn(&str) -> String) = match kind {
+            SecretKind::Password => (strings::SAVE_PASSWORD, strings::password_not_for_folder),
+            SecretKind::Passphrase => (strings::SAVE_PASSPHRASE, strings::passphrase_for_folder),
+        };
+        Offer {
+            label,
+            note: folder.map(|folder| note(&folder)),
+        }
+    }
+
+    /// None cancels this login and no other.
+    fn login_answered(
+        &mut self,
+        id: u64,
+        answers: Option<Answers>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(asked) = self.logins.take(id) {
+            let tab = self.asking(asked.login);
+            let login = tab.and_then(|(_, tab)| tab.login.as_ref());
+            // First: the login can end as soon as the session has the answer.
+            if let (Some(login), Some(answers)) = (login, &answers)
+                && let Some(kind) = login.prompt.offer(&asked.question)
+            {
+                let typed = answers.values.first().filter(|_| answers.save);
+                login.prompt.keep(typed.map(|value| (kind, value.clone())));
+            }
+            let _ = asked.answer.send(answers.map(|answers| answers.values));
+        }
+        self.show_questions(window, cx);
+    }
+}

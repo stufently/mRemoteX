@@ -4,11 +4,11 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Window};
-use mrx_core::{AuthKind, NodeId, NodeKind};
+use mrx_core::NodeId;
 use mrx_ssh::HostId;
 
 use super::MainWindow;
-use crate::connect_form::Target;
+use crate::login_target::Target;
 use crate::properties::Properties;
 use crate::session_tab::SessionTab;
 use crate::strings;
@@ -33,7 +33,7 @@ impl Side {
             &tree,
             window,
             |main, _, request, window, cx| match *request {
-                TreeRequest::Open(id) => main.fill_form(id, window, cx),
+                TreeRequest::Open(id) => main.open_server(id, window, cx),
                 TreeRequest::ReplaceKey(id) => main.replace_key_of(id, window, cx),
             },
         )
@@ -52,40 +52,15 @@ impl Side {
 }
 
 impl MainWindow {
-    /// The address and the port of a server, with all that it needs for a login.
-    fn target(&self, id: NodeId, cx: &Context<Self>) -> Option<Target> {
-        let tree = &self.stage.workspace()?.read(cx).document.tree;
-        let NodeKind::Server { host, .. } = &tree.get(id)?.kind else {
-            return None;
-        };
-        let settings = tree.resolve(id)?;
-        let key = match settings.auth.value {
-            AuthKind::KeyFile => settings.key_files.value.into_iter().next(),
-            AuthKind::Password => None,
-        };
-        Some(Target {
-            host: host.clone(),
-            port: settings.port.value,
-            user: settings.user.value.unwrap_or_default(),
-            key,
-        })
-    }
-
-    /// Task 14 connects here, with the saved password. Until then the user types it.
-    fn fill_form(&mut self, id: NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(target) = self.target(id, cx) {
-            self.form
-                .update(cx, |form, cx| form.fill(&target, window, cx));
-        }
-    }
-
     /// Only a connection finds out that a server has another key.
     fn replace_key_of(&mut self, id: NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(target) = self.target(id, cx) else {
+        let workspace = self.stage.workspace();
+        let document = workspace.map(|workspace| &workspace.read(cx).document);
+        let Some(target) = document.and_then(|document| Target::of(document, id)) else {
             return;
         };
         let host = HostId::new(&target.host, target.port);
-        let is_changed = |tab: &&SessionTab| tab.host == host && tab.changed_key.is_some();
+        let is_changed = |tab: &&SessionTab| tab.origin.host == host && tab.changed_key.is_some();
         let tab = self.tabs.iter().find(is_changed).map(|tab| tab.id);
         match tab {
             Some(tab) => self.ask_to_replace(tab, window, cx),
@@ -116,9 +91,11 @@ impl MainWindow {
         window.remove_window();
     }
 
+    /// Also saves the open tabs, for the next start.
     pub(super) fn clear_password(&self, cx: &mut Context<Self>) {
         if let Some(workspace) = self.stage.workspace() {
             workspace.update(cx, Workspace::clear_password_now);
+            workspace.update(cx, Workspace::save_session);
         }
     }
 }

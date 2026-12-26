@@ -60,7 +60,7 @@ async fn a_changed_key_can_only_be_refused(cx: &mut TestAppContext) {
         let host = HostId::new("web-01", 22);
         main.notices
             .changed(host, "SHA256:A".into(), "SHA256:B".into());
-        main.show_notice(window, cx);
+        main.show_questions(window, cx);
     });
     fixture.frame(cx);
     let trust = fixture.window(cx, |window, _| window.try_find("key-trust").is_some());
@@ -73,17 +73,17 @@ async fn a_changed_key_can_only_be_refused(cx: &mut TestAppContext) {
 async fn a_session_with_a_changed_key_opens_the_dialog(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect", cx);
+    fixture.quick("connect", port, cx);
     let fail = |error, cx: &mut TestAppContext| {
         fixture.update(cx, |main, window, cx| {
-            let id = main.tabs.iter().next().unwrap().id;
+            let id = main.tabs.active_tab().unwrap().id;
             main.on_session_event(id, Some(SessionEvent::Failed(error)), window, cx);
         });
         fixture.frame(cx);
     };
     fail(SshError::HostKeyRejected, cx);
     assert!(!fixture.has_dialog(cx), "another failure is no question");
+    fixture.quick("connect", port, cx);
 
     let (old, new) = ("SHA256:old".to_owned(), "SHA256:new".to_owned());
     fail(SshError::HostKeyChanged { old, new }, cx);
@@ -102,7 +102,7 @@ async fn a_session_with_a_changed_key_opens_the_dialog(cx: &mut TestAppContext) 
     assert!(!trust);
     let reasons = fixture.reasons(cx);
     assert!(
-        reasons[0].contains("the host key has changed"),
+        reasons[1].contains("the host key has changed"),
         "{reasons:?}"
     );
     fixture.click("key-refuse", cx);

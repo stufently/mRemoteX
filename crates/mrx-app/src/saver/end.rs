@@ -8,7 +8,7 @@ use std::time::Duration;
 use super::{Job, NotSaved, Saver};
 use crate::strings;
 
-/// The place of the window is not worth a longer wait.
+/// The place of the window and its tabs are not worth a longer wait.
 const SETTINGS_LIMIT: Duration = Duration::from_secs(2);
 
 pub struct SaverEnd {

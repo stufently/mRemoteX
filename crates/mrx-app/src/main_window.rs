@@ -2,11 +2,16 @@
 //! test.
 
 mod closing;
+mod connect;
 mod connections;
+mod logged_in;
+mod logins;
 mod measure;
 mod questions;
+mod quick;
 mod render;
 mod replace_key;
+mod restore;
 mod sessions;
 mod sizes;
 mod stage;
@@ -19,18 +24,21 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Entity, KeyBinding, ScrollHandle, SharedString, Task, Window, actions,
 };
+use mrx_core::SavedTab;
 use mrx_term::GridSize;
 use tokio::runtime::Handle;
 
 use crate::connect_form::{Connect, ConnectForm};
 use crate::host_keys::{Notices, WindowPrompt};
 use crate::load_test::Flood;
+use crate::logins::Logins;
 use crate::memory::{MemoryUsage, memory_usage};
 use crate::session_tab::SessionTab;
 use crate::settings;
 use crate::start::Start;
 use crate::tabs::TabList;
 use closing::Closing;
+pub use connect::ConnectProblem;
 use stage::Stage;
 
 /// The size of a terminal before the window is laid out for the first time.
@@ -61,11 +69,16 @@ pub struct MainWindow {
     notices: Notices,
     /// The notice on the screen and its dialog.
     dialog: Option<(u64, DialogId)>,
+    logins: Logins,
+    /// The question of a login on the screen and its dialog.
+    login_dialog: Option<(u64, DialogId)>,
     form: Entity<ConnectForm>,
     /// Why the last command was not carried out.
     problem: Option<SharedString>,
     tabs: TabList<SessionTab>,
     last_tab: u64,
+    /// Tabs that this window cannot show, with their places in `session.json`.
+    not_shown: Vec<(usize, SavedTab)>,
     tab_scroll: ScrollHandle,
     /// The size of the visible terminal, and soon of all others. Without tabs, the
     /// size that the first one is going to have.
@@ -74,7 +87,7 @@ pub struct MainWindow {
     flood: Option<Flood>,
     resizing: Option<Task<()>>,
     question_watch: Option<Task<()>>,
-    _questions: Task<()>,
+    _questions: [Task<()>; 2],
     _ticks: Task<()>,
     /// Shows the buttons for testers.
     load_test: bool,
@@ -92,9 +105,9 @@ impl MainWindow {
         start.begin_settings(cx);
         settings::follow(window, cx);
         let load_test = start.load_test;
-        let form = cx.new(|cx| ConnectForm::new(window, cx));
+        let form = cx.new(|cx| ConnectForm::new(load_test, window, cx));
         cx.subscribe_in(&form, window, |main, _, connect: &Connect, window, cx| {
-            main.connect(connect, window, cx);
+            main.quick_connect(connect, window, cx);
         })
         .detach();
         let main = cx.weak_entity();
@@ -113,15 +126,12 @@ impl MainWindow {
         .detach();
         let stage = Stage::start(start, window, cx);
 
-        let (prompt, mut asked) = WindowPrompt::new();
-        let questions = cx.spawn_in(window, async move |main, cx| {
-            while let Some(asked) = asked.recv().await {
-                let shown = main.update_in(cx, |main, window, cx| main.ask(asked, window, cx));
-                if shown.is_err() {
-                    break;
-                }
-            }
-        });
+        let (prompt, of_keys) = WindowPrompt::new();
+        let (logins, of_logins) = Logins::new();
+        let questions = [
+            questions::listen(of_keys, Self::ask, window, cx),
+            questions::listen(of_logins, Self::ask_login, window, cx),
+        ];
         let ticks = cx.spawn_in(window, async move |main, cx| {
             loop {
                 cx.background_executor().timer(TICK).await;
@@ -138,10 +148,13 @@ impl MainWindow {
             prompt: Arc::new(prompt),
             notices: Notices::default(),
             dialog: None,
+            logins,
+            login_dialog: None,
             form,
             problem: None,
             tabs: TabList::default(),
             last_tab: 0,
+            not_shown: Vec::new(),
             tab_scroll: ScrollHandle::new(),
             grid: FIRST_GRID,
             memory: memory_usage(),

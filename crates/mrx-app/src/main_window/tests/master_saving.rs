@@ -65,7 +65,10 @@ async fn a_change_is_started_once(cx: &mut TestAppContext) {
     fixture.press("ctrl-z", cx);
     assert_eq!(fixture.typed(&dialog, cx), 0, "undo brings it back");
     let (first, change, answer) = jobs.master().unwrap();
-    assert!(matches!(&first[..], [Part::Connections { .. }]));
+    assert!(matches!(
+        &first[..],
+        [Part::Connections { .. }, Part::Session(_)]
+    ));
     let MasterChange::TurnOn { new, .. } = change else {
         panic!("another change");
     };

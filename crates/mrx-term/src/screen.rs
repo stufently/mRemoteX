@@ -12,7 +12,7 @@ use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
 
-use crate::model::GridSize;
+use crate::model::{GridSize, TerminalModel};
 use crate::selection::{selected_columns, selected_range};
 use cells::{is_blank, push_text, style};
 pub(crate) use cells::{is_wide, shows_space};
@@ -65,6 +65,13 @@ impl Screen {
             .collect();
         text.truncate(text.trim_end_matches(' ').len());
         text
+    }
+}
+
+impl TerminalModel {
+    /// Where the next character goes, also while the cursor is hidden or scrolled away.
+    pub fn cursor_column(&self) -> usize {
+        self.term.grid().cursor.point.column.0
     }
 }
 

@@ -107,11 +107,14 @@ impl Folder {
         let unsaved = |part: &Part| self.failed.contains(&discriminant(part));
         let first: Vec<_> = first.into_iter().filter(unsaved).collect();
         for part in first {
+            let is_session = matches!(part, Part::Session(_));
             match self.save(part)? {
                 Ok(warnings) if warnings.is_empty() => {}
                 Ok(warnings) => {
                     let _ = news.send(News::Warnings(warnings));
                 }
+                // Nobody loses data without the open tabs.
+                Err(_) if is_session => {}
                 Err(reason) => return Some(Err(NotChanged::DocumentNotSaved(reason))),
             }
         }

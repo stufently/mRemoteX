@@ -36,8 +36,7 @@ impl Replacing {
         );
         let fixture = Fixture::with_store(Some(&known), cx).await;
         let keys = fixture.keys(cx);
-        fixture.fill_form(port, cx);
-        fixture.click("connect", cx);
+        fixture.quick("connect", port, cx);
         fixture.frame(cx);
         Self {
             fixture,

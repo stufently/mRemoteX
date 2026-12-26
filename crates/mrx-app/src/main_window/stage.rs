@@ -69,7 +69,7 @@ impl Stage {
 }
 
 impl MainWindow {
-    /// The data of the user is there. Task 14 opens the tabs again.
+    /// The data of the user is there.
     fn open_data(
         &mut self,
         opened: &Opened,
@@ -124,6 +124,7 @@ impl MainWindow {
             keys: keys.map(Arc::new),
             side,
         };
+        self.restore_tabs(window, cx);
         self.show_active(window, cx);
     }
 }

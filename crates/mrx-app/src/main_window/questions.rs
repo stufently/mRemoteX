@@ -1,9 +1,10 @@
-//! Questions and messages about host keys, one at a time.
+//! Questions and messages about host keys, one at a time, and the watch over all questions.
 
 use std::time::Duration;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, Context, Task, Window};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::MainWindow;
 use crate::host_keys::{self, Asked};
@@ -11,17 +12,60 @@ use crate::host_keys::{self, Asked};
 /// How often to look whether a session still waits for the answer to a question.
 pub(super) const QUESTION_TICK: Duration = Duration::from_millis(200);
 
+/// Gives the window what the sessions ask.
+pub(super) fn listen<T: 'static>(
+    mut asked: UnboundedReceiver<T>,
+    ask: fn(&mut MainWindow, T, &mut Window, &mut Context<MainWindow>),
+    window: &Window,
+    cx: &Context<MainWindow>,
+) -> Task<()> {
+    cx.spawn_in(window, async move |main, cx| {
+        while let Some(asked) = asked.recv().await {
+            let shown = main.update_in(cx, |main, window, cx| ask(main, asked, window, cx));
+            if shown.is_err() {
+                break;
+            }
+        }
+    })
+}
+
 impl MainWindow {
     pub(super) fn ask(&mut self, asked: Asked, window: &mut Window, cx: &mut Context<Self>) {
         self.notices.ask(asked);
+        self.show_questions(window, cx);
+    }
+
+    /// Call it after each change of the questions.
+    pub(super) fn show_questions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_notice(window, cx);
+        self.show_login(window, cx);
+        // It can have made room.
+        self.show_notice(window, cx);
+        if self.question_watch.is_none() && self.has_questions() {
+            self.watch_questions(window, cx);
+        }
+    }
+
+    fn has_questions(&self) -> bool {
+        let is_late = self.dialog.is_none() && self.notices.first().is_some();
+        is_late || self.notices.has_questions() || !self.logins.is_empty()
+    }
+
+    /// Closes the questions that nobody waits for any more, and shows the next one when
+    /// another dialog has gone.
+    fn watch_questions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.question_watch = Some(cx.spawn_in(window, async move |main, cx| {
             loop {
                 cx.background_executor().timer(QUESTION_TICK).await;
                 let waiting = main.update_in(cx, |main, window, cx| {
                     main.notices.drop_abandoned();
-                    main.show_notice(window, cx);
-                    main.notices.has_questions()
+                    main.logins.drop_abandoned();
+                    main.show_questions(window, cx);
+                    let waiting = main.has_questions();
+                    if !waiting {
+                        main.question_watch = None;
+                    }
+                    waiting
                 });
                 if !waiting.unwrap_or(false) {
                     break;
@@ -30,8 +74,9 @@ impl MainWindow {
         }));
     }
 
-    /// Brings the dialog in line with the first notice.
-    pub(super) fn show_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Brings the dialog in line with the first notice. It does not come over the question of
+    /// a login: what the user types there would go into it.
+    fn show_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let first = self.notices.first();
         if self.dialog.map(|(id, _)| id) == first.map(|(id, _)| id) {
             return;
@@ -39,7 +84,9 @@ impl MainWindow {
         if let Some((_, dialog)) = self.dialog.take() {
             window.close_dialog_by_id(dialog, cx);
         }
-        if let Some((id, notice)) = first {
+        if let Some((id, notice)) = first
+            && self.login_dialog.is_none()
+        {
             let main = cx.weak_entity();
             let answer = move |trusted, window: &mut Window, cx: &mut App| {
                 let _ = main.update(cx, |main, cx| {

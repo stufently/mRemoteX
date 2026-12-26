@@ -1,7 +1,8 @@
-//! `settings.json` on the thread that has the lock of the folder.
+//! `settings.json` and `session.json` on the thread that has the lock of the folder.
 
 use std::sync::atomic::Ordering;
 
+use mrx_core::SessionState;
 use mrx_store::{Settings, Warning, load_settings, save_settings};
 use tokio::sync::oneshot;
 
@@ -16,6 +17,14 @@ impl Saver {
     pub fn save_settings(&self, settings: Settings) -> oneshot::Receiver<Result<(), String>> {
         self.flags.settings.store(true, Ordering::SeqCst);
         self.send(|answer| Job::Settings(settings, answer))
+    }
+}
+
+impl Saver {
+    /// What the next start opens again. It does not count as a change of the document either.
+    pub fn save_session(&self, session: SessionState) -> oneshot::Receiver<bool> {
+        self.flags.settings.store(true, Ordering::SeqCst);
+        self.send(|answer| Job::Session(session, answer))
     }
 }
 

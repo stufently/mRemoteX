@@ -17,6 +17,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{io, thread};
 
+use mrx_core::SessionState;
 use mrx_store::{DataFile, Part, Settings, Warning};
 use tokio::sync::{mpsc, oneshot};
 
@@ -46,6 +47,8 @@ enum Job {
     /// These parts are saved first if they are not.
     Master(Vec<Part>, MasterChange, oneshot::Sender<Changed>),
     Settings(Settings, oneshot::Sender<Result<(), String>>),
+    /// The answer is whether it was saved.
+    Session(SessionState, oneshot::Sender<bool>),
     End,
 }
 
@@ -53,7 +56,7 @@ enum Job {
 struct Flags {
     /// Something was to be saved, so the end of the program has to wait.
     used: AtomicBool,
-    /// The same for the settings. It does not wait long for them.
+    /// The same for the settings and the open tabs. It does not wait long for them.
     settings: AtomicBool,
     /// The user has agreed to lose what is not saved yet.
     abandoned: AtomicBool,

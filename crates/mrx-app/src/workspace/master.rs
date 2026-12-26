@@ -60,7 +60,7 @@ impl Workspace {
     /// The master password encrypts what was saved last: everything that this window can
     /// change belongs here.
     fn saved_first(&self) -> Vec<Part> {
-        vec![self.connections()]
+        vec![self.connections(), Part::Session(self.session())]
     }
 
     pub(super) fn connections(&self) -> Part {

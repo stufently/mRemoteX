@@ -9,6 +9,7 @@ mod mouse;
 mod pace;
 mod paint;
 mod paste;
+mod remote;
 mod render;
 mod selection;
 mod shared;
@@ -22,7 +23,6 @@ use gpui_kit::{
     App, Context, EventEmitter, FocusHandle, Focusable, KeyBinding, KeyDownEvent, NoAction, Pixels,
     Point, Size, Subscription, Window,
 };
-use mrx_ssh::{PtySize, SessionHandle};
 use mrx_term::{GridSize, InputMode, Screen};
 
 use keys::{KeyAction, key_action};
@@ -30,9 +30,11 @@ use mouse::Mouse;
 use pace::Pace;
 use wheel::Wheel;
 
+use crate::double_click::Shown;
 use crate::input_order::last_scan_code;
 
 pub use grid::future_grid;
+pub use remote::{Reconnect, Remote};
 pub use shared::{SharedTerminal, ViewSink};
 
 const KEY_CONTEXT: &str = "Terminal";
@@ -46,22 +48,6 @@ pub fn init(cx: &mut App) {
     );
 }
 
-/// The part of `SessionHandle` that the view needs.
-trait Remote {
-    fn send(&self, bytes: Vec<u8>);
-    fn resize(&self, size: PtySize);
-}
-
-impl Remote for SessionHandle {
-    fn send(&self, bytes: Vec<u8>) {
-        self.send(bytes);
-    }
-
-    fn resize(&self, size: PtySize) {
-        self.resize(size);
-    }
-}
-
 /// The element of a visible terminal has got another size.
 pub struct GridChanged(pub GridSize);
 
@@ -71,7 +57,10 @@ impl EventEmitter<GridChanged> for TerminalView {}
 /// not end the session.
 pub struct TerminalView {
     shared: Arc<SharedTerminal>,
-    session: Box<dyn Remote>,
+    /// None: not yet, or not any more. The last output stays on the screen.
+    session: Option<Rc<dyn Remote>>,
+    /// Since when there is none.
+    ended: Shown,
     focus: FocusHandle,
     visible: bool,
     /// A frame callback is waiting.
@@ -98,26 +87,16 @@ pub struct TerminalView {
 }
 
 impl TerminalView {
-    pub fn new(
-        shared: Arc<SharedTerminal>,
-        session: SessionHandle,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        Self::with_remote(shared, Box::new(session), cx)
-    }
-
-    fn with_remote(
-        shared: Arc<SharedTerminal>,
-        session: Box<dyn Remote>,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    /// Without a session: `attach` gives it one.
+    pub fn new(shared: Arc<SharedTerminal>, cx: &mut Context<Self>) -> Self {
         shared.dirty.store(false, Ordering::Release);
         let model = shared.model.lock();
         let (screen, size) = (model.screen(), model.size());
         drop(model);
         Self {
             shared,
-            session,
+            session: None,
+            ended: Shown::now(),
             focus: cx.focus_handle(),
             visible: true,
             polling: false,
@@ -137,7 +116,7 @@ impl TerminalView {
 
     /// Sends user input and shows the last lines again.
     fn send(&mut self, bytes: Vec<u8>) {
-        self.session.send(bytes);
+        self.transmit(bytes);
         self.clear_selection();
         if self.scrolled_back {
             self.scrolled_back = false;
@@ -149,6 +128,7 @@ impl TerminalView {
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
         match key_action(&event.keystroke, shift, scan_code, self.current_mode()) {
+            KeyAction::Send(_) if self.session.is_none() => self.on_key_without_session(event, cx),
             KeyAction::Send(bytes) => self.send(bytes),
             KeyAction::Copy => self.copy_selection(window, cx),
             KeyAction::Paste => self.paste_clipboard(window, cx),

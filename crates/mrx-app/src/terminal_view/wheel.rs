@@ -47,7 +47,7 @@ impl TerminalView {
             return;
         }
         if arrows {
-            self.session.send(cursor_keys(lines, mode));
+            self.transmit(cursor_keys(lines, mode));
             return;
         }
         self.scrolled_back |= lines > 0;

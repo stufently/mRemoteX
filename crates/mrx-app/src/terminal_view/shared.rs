@@ -8,6 +8,14 @@ use mrx_term::TerminalModel;
 use parking_lot::Mutex;
 use tokio::sync::mpsc;
 
+/// In this order: the end of an unfinished sequence and of a frame that is held back; the main
+/// screen; no events of the mouse, plain paste and cursor keys; the cursor visible, lines that
+/// wrap, no insert mode; the whole screen scrolls, with the cursor left where it is; no colors
+/// and no line drawing. A full reset would erase the scrollback.
+const PROGRAM_IS_GONE: &[u8] = b"\x18\x1b[?2026l\x18\x1b[?1049l\
+    \x1b[?1000;1002;1003;1004;1005;1006;2004;1l\x1b>\x1b[?25;7h\x1b[4l\
+    \x1b7\x1b[?6l\x1b[r\x1b8\x1b[0m\x0f\x1b(B";
+
 /// A terminal that the session writes to and the window draws.
 pub struct SharedTerminal {
     /// The mutex is from `parking_lot` because it is fair from time to time. Under
@@ -24,6 +32,25 @@ impl SharedTerminal {
             model: Mutex::new(model),
             dirty: AtomicBool::new(false),
         })
+    }
+
+    /// A line of the window itself, under everything that the session has written. Whatever
+    /// the last program has switched on is off after it; the scrollback stays.
+    pub fn write_line(&self, line: &str) {
+        let mut model = self.model.lock();
+        model.feed(PROGRAM_IS_GONE);
+        if model.cursor_column() > 0 {
+            model.feed(b"\r\n");
+        }
+        model.feed(line.as_bytes());
+        drop(model);
+        self.dirty.store(true, Ordering::Release);
+    }
+
+    /// Before a new session writes under the line of the window.
+    pub fn new_line(&self) {
+        self.model.lock().feed(b"\r\n");
+        self.dirty.store(true, Ordering::Release);
     }
 }
 

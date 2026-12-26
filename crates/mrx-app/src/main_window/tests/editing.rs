@@ -78,7 +78,7 @@ async fn renaming_is_done_by_enter_and_dropped_by_escape(cx: &mut TestAppContext
     assert!(!fixture.has("rename", cx));
     assert_eq!(fixture.rows(cx), ["eb-03"]);
     // Enter was not a wish to connect.
-    assert_eq!(fixture.value_of("host", cx), "");
+    assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 0);
     // Nothing is no name.
     fixture.press("f2", cx);
     fixture.press("backspace", cx);

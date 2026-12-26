@@ -7,8 +7,7 @@ async fn the_active_tab_is_in_view(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     cx.update(|cx| cx.set_reduce_motion(true));
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect-many", cx);
+    fixture.quick("connect-many", port, cx);
     fixture.frame(cx);
     fixture.frame(cx);
     assert!(fixture.place(9, cx).1, "after connecting");
@@ -72,8 +71,7 @@ async fn the_tab_bar_stays_where_the_user_scrolls_it(cx: &mut TestAppContext) {
     // The tabs do not fit with short titles either.
     cx.simulate_window_resize(fixture.window, size(px(700.), px(500.)));
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect-many", cx);
+    fixture.quick("connect-many", port, cx);
     fixture.set_titles("admin@a-server-with-a-long-name", cx);
     assert!(fixture.place(9, cx).1);
 

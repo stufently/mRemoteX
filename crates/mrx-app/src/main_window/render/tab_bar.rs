@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, div, px};
 
 use super::super::MainWindow;
-use super::{dot, state_color};
+use super::session::{dot, state_color};
 use crate::strings;
 
 impl MainWindow {
@@ -19,6 +19,7 @@ impl MainWindow {
             .map(|tab| (tab.id, tab.changed_key.is_some()))
             .collect();
         let main = cx.weak_entity();
+        let moved = main.clone();
         let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
             Tab::new()
                 .label(tab.title.clone())
@@ -46,6 +47,9 @@ impl MainWindow {
             .on_click(cx.listener(|main, index: &usize, window, cx| {
                 main.select_tab(*index, window, cx);
             }))
+            .on_reorder(move |from, to, window, cx| {
+                let _ = moved.update(cx, |main, cx| main.move_tab(from, to, window, cx));
+            })
             .context_menu(move |index, menu, _, _| {
                 let Some((tab, key_has_changed)) = menus.get(index).copied() else {
                     return menu;

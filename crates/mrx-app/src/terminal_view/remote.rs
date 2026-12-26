@@ -1,0 +1,67 @@
+//! The session of a terminal. It can end while its output stays, and another one can take its
+//! place.
+
+use std::rc::Rc;
+
+use gpui_kit::{Context, EventEmitter, KeyDownEvent};
+use mrx_ssh::{PtySize, SessionHandle};
+
+use super::TerminalView;
+use super::mouse::Mouse;
+use crate::double_click::Shown;
+
+/// What the window needs of a session.
+pub trait Remote {
+    fn send(&self, bytes: Vec<u8>);
+    fn resize(&self, size: PtySize);
+    /// Ends the session. Dropping it would leave it running.
+    fn close(&self);
+}
+
+impl Remote for SessionHandle {
+    fn send(&self, bytes: Vec<u8>) {
+        self.send(bytes);
+    }
+
+    fn resize(&self, size: PtySize) {
+        self.resize(size);
+    }
+
+    fn close(&self) {
+        self.close();
+    }
+}
+
+/// The user has pressed Enter in a terminal without a session.
+pub struct Reconnect;
+
+impl EventEmitter<Reconnect> for TerminalView {}
+
+impl TerminalView {
+    /// Input goes to this session from now on. None: it has ended.
+    pub fn attach(&mut self, session: Option<Rc<dyn Remote>>, cx: &mut Context<Self>) {
+        if session.is_none() {
+            // The program that has asked for the mouse is gone.
+            self.mouse = Mouse::default();
+            self.preedit.clear();
+            self.ended = Shown::now();
+        }
+        self.session = session;
+        cx.notify();
+    }
+
+    pub(super) fn transmit(&self, bytes: Vec<u8>) {
+        if let Some(session) = &self.session {
+            session.send(bytes);
+        }
+    }
+
+    /// Not the Enter that was meant for the program a moment ago, nor one that is still held.
+    pub(super) fn on_key_without_session(&self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let key = &event.keystroke;
+        let is_enter = key.key == "enter" && !key.modifiers.modified();
+        if is_enter && !event.is_held && !self.ended.is_too_fresh() {
+            cx.emit(Reconnect);
+        }
+    }
+}

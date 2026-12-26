@@ -13,8 +13,7 @@ impl Fixture {
 async fn the_report_names_nobody(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect", cx);
+    fixture.quick("connect", port, cx);
     let report = fixture.report(cx);
     assert!(report.contains("Connected tabs: 0\n"), "{report}");
     fixture.say_connected(cx);
@@ -32,8 +31,7 @@ async fn the_report_names_nobody(cx: &mut TestAppContext) {
 async fn the_report_does_not_catch_old_sizes_of_hidden_tabs(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect-many", cx);
+    fixture.quick("connect-many", port, cx);
     fixture.say_connected(cx);
     fixture.settle(cx);
 
@@ -55,8 +53,7 @@ async fn the_report_does_not_catch_old_sizes_of_hidden_tabs(cx: &mut TestAppCont
 async fn closing_a_tab_ends_only_its_own_flood(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
-    fixture.fill_form(port, cx);
-    fixture.click("connect-many", cx);
+    fixture.quick("connect-many", port, cx);
     fixture.say_connected(cx);
     fixture.update(cx, |main, window, cx| {
         main.start_flood(cx);

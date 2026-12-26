@@ -3,13 +3,10 @@
 Native SSH connection manager for Windows 10 and 11 (x64) with an mRemoteNG-like
 layout. The goal is to show the state of remote AI agents in the connection tree.
 
-State: stage 0 is done. The prototype (SSH tabs and a load test) passed the memory
-and flood limits on a real Windows 11 x64: a virtual machine over remote desktop,
-without a real graphics card. The tester confirmed login, Cyrillic input, paste, vim,
-htop and tmux on build a13bc8d, and 150 % scaling and a real graphics card on d30b083,
-without memory figures. The GPUI stack stays: the decision and what is not
-checked yet are in [docs/prototype-gate.md](docs/prototype-gate.md). Now: stage 1,
-the connection manager.
+State: stage 0 is done. The prototype (SSH tabs and a load test) passed the memory and
+flood limits on a real Windows 11 x64, and the GPUI stack stays: the decision, the tested
+builds and what is not checked yet are in [docs/prototype-gate.md](docs/prototype-gate.md).
+Now: stage 1, the connection manager.
 
 - Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
 - Stage 0 plan: [docs/superpowers/plans/2026-12-24-stage0-prototype.md](docs/superpowers/plans/2026-12-24-stage0-prototype.md)
@@ -63,33 +60,36 @@ Where to look:
   for tests. `session/windows.rs` starts the console itself, because the library never
   closes its handles. Only the thread of `console.rs` closes the console, while another one
   reads: before Windows 11 24H2 closing hangs otherwise.
-- `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
-  `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
-  takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`,
-  `paint.rs`, `blocks.rs` (block elements), `keys.rs`, `ime.rs`, `mouse.rs`,
-  `selection.rs`, `wheel.rs`, `paste.rs`. `clipboard.rs` is the only way to copy text:
-  it tries again while another program has the clipboard. `input_order.rs`
-  keeps typed letters before the next key (a message hook on Windows); `memory.rs`,
-  `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets only DLLs
-  from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
-  the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also
-  while it is locked or waits for an answer (`saver/folder.rs`): save only through `Saver`.
-  `unlock.rs` is the window before the data is open: the master password and questions about
-  files, as plain data (`unlock/question.rs`); it shows no name of a server.
-  `workspace.rs` has the open document: change it only with `Workspace::run`, which also
-  saves. `main_window/stage.rs` switches from one to the other, `main_window/closing.rs`
-  waits for the last save. `tree_view.rs` is the tree and `properties.rs` what is under it;
-  `main_window/connections.rs` does what they ask for. A change that a person makes goes
-  through `changes.rs`, which asks before a saved password gets another login, and a question
-  through `question.rs`: its first button changes nothing. `password_clipboard.rs` and
-  `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the
+- `mrx-app/src`: `main_window.rs` connects `connect_form.rs` (the line for a quick connection),
+  `tabs.rs`, `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
+  takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`,
+  `blocks.rs` (block elements), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`,
+  `paste.rs`. `clipboard.rs` is the only way to copy text: it tries again while another program has
+  the clipboard. `input_order.rs` keeps typed letters before the next key (a message hook on
+  Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
+  only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
+  the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also while it
+  is locked or waits for an answer (`saver/folder.rs`): save only through `Saver`. `unlock.rs` is
+  the window before the data is open: the master password and questions about files, as plain data
+  (`unlock/question.rs`); it shows no name of a server. `workspace.rs` has the open document:
+  change it only with `Workspace::run`, which also saves. `main_window/stage.rs` switches from one
+  to the other, `main_window/closing.rs` waits for the last save. `tree_view.rs` is the tree and
+  `properties.rs` what is under it; `main_window/connections.rs` does what they ask for.
+  `main_window/connect.rs` makes a request from the document of now, for every connection anew;
+  only `start_session` begins one. `logins.rs` brings the questions of a login to
+  `login_dialog.rs`, `login_target.rs` decides whether a typed password may still be saved,
+  `main_window/logged_in.rs` does it. `main_window/restore.rs` opens the tabs again;
+  `workspace/session.rs` saves them: nobody waits for that or hears of an error. A change that a
+  person makes goes through `changes.rs`, which asks before a saved password gets another login,
+  and a question through `question.rs`: its first button changes nothing. `password_clipboard.rs`
+  and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the
   window only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it.
   `settings.rs` has the settings: read them with `settings::current`, change them with
-  `settings::change`. `settings/place.rs` is the place of the window, `settings/master.rs`
-  the dialogs of the master password; `workspace/master.rs` and `saver/master.rs` carry it
-  out. A new saved part of the document belongs into `Workspace::saved_first`.
-  `instance.rs` shows the window of a running copy, `visible.rs` makes foreign text safe.
-  `test_program.rs` starts the test program again for a test that needs its own process.
+  `settings::change`. `settings/place.rs` is the place of the window, `settings/master.rs` the
+  dialogs of the master password; `workspace/master.rs` and `saver/master.rs` carry it out. A new
+  saved part of the document belongs into `Workspace::saved_first`. `instance.rs` shows the window
+  of a running copy. `visible.rs` makes text from outside safe to show. `test_program.rs` starts
+  the test program again for a test that needs its own process.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal
 library keeps up to twice the memory. `MainWindow` does this for all tabs.

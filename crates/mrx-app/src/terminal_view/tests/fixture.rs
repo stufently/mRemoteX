@@ -8,6 +8,7 @@ use gpui_kit::{
     AnyWindowHandle, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
     WindowOptions, px,
 };
+use mrx_ssh::PtySize;
 use mrx_term::TerminalModel;
 
 use super::*;
@@ -26,6 +27,8 @@ impl Remote for Recorder {
     fn resize(&self, size: PtySize) {
         self.sizes.borrow_mut().push(size);
     }
+
+    fn close(&self) {}
 }
 
 impl Recorder {
@@ -52,14 +55,18 @@ impl Fixture {
     pub(super) async fn new(cx: &mut TestAppContext) -> Self {
         let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(80, 24), 100));
         let remote = Recorder::default();
-        let session = Box::new(remote.clone());
+        let session: Rc<dyn Remote> = Rc::new(remote.clone());
         let model = shared.clone();
         let opened = cx.update(|cx| {
             gpui_kit::init(cx);
             init(cx);
             gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
                 window.activate_window();
-                cx.new(|cx| TerminalView::with_remote(model, session, cx))
+                cx.new(|cx| {
+                    let mut view = TerminalView::new(model, cx);
+                    view.attach(Some(session), cx);
+                    view
+                })
             })
         });
         let (window, view) = opened.await.unwrap();

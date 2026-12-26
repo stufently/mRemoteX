@@ -128,8 +128,22 @@ impl Fixture {
     }
 
     pub fn double_click_row(&self, name: &str, cx: &mut TestAppContext) {
-        let index = self.rows(cx).iter().position(|row| row == name).unwrap();
-        self.window(cx, |window, cx| window.double_click(index, cx));
+        let position = self.row_at(name, 0.5, cx);
+        let mut visual = gpui_kit::VisualTestContext::from_window(self.window, cx);
+        for click_count in [1, 2] {
+            visual.simulate_event(gpui_kit::MouseDownEvent {
+                position,
+                button: MouseButton::Left,
+                click_count,
+                ..Default::default()
+            });
+            visual.simulate_event(gpui_kit::MouseUpEvent {
+                position,
+                button: MouseButton::Left,
+                click_count,
+                ..Default::default()
+            });
+        }
         self.frame(cx);
     }
 

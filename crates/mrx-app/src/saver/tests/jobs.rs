@@ -1,6 +1,7 @@
 //! The other end of a saver without a thread.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::sync::mpsc::Receiver;
 
 use secrecy::ExposeSecret as _;
@@ -11,6 +12,7 @@ pub struct Jobs {
     waiting: Receiver<Job>,
     flags: Arc<Flags>,
     passwords: RefCell<Vec<(String, oneshot::Sender<Step>)>>,
+    sessions: RefCell<VecDeque<(SessionState, oneshot::Sender<bool>)>>,
 }
 
 impl Jobs {
@@ -19,7 +21,27 @@ impl Jobs {
             waiting,
             flags,
             passwords: RefCell::default(),
+            sessions: RefCell::default(),
         }
+    }
+
+    /// The oldest job. Those of the open tabs come at any time, so they are kept for
+    /// `session`.
+    fn job(&self) -> Option<Job> {
+        loop {
+            match self.waiting.try_recv().ok()? {
+                Job::Session(session, answer) => {
+                    self.sessions.borrow_mut().push_back((session, answer));
+                }
+                job => return Some(job),
+            }
+        }
+    }
+
+    /// The oldest save of the open tabs.
+    pub fn session(&self) -> Option<(SessionState, oneshot::Sender<bool>)> {
+        assert!(self.job().is_none(), "another job");
+        self.sessions.borrow_mut().pop_front()
     }
 
     /// All that were sent. They are still being checked.
@@ -36,7 +58,7 @@ impl Jobs {
 
     /// The oldest job: a save of the tree, "Keep mine" or the start of new passwords.
     pub fn next(&self) -> Option<oneshot::Sender<Saved>> {
-        match self.waiting.try_recv().ok()? {
+        match self.job()? {
             Job::Save(Part::Connections { .. }, answer)
             | Job::KeepMine(_, answer)
             | Job::NewSecrets(answer) => Some(answer),
@@ -46,7 +68,7 @@ impl Jobs {
 
     /// The question about files. Panics if it is another job.
     pub fn extra_files(&self) -> Option<oneshot::Sender<Result<ExtraInfo, String>>> {
-        match self.waiting.try_recv().ok()? {
+        match self.job()? {
             Job::ExtraFiles(answer) => Some(answer),
             _ => panic!("another job"),
         }
@@ -54,7 +76,7 @@ impl Jobs {
 
     /// The oldest change of the master password, with what is saved before it.
     pub fn master(&self) -> Option<(Vec<Part>, MasterChange, oneshot::Sender<Changed>)> {
-        match self.waiting.try_recv().ok()? {
+        match self.job()? {
             Job::Master(first, change, answer) => Some((first, change, answer)),
             _ => panic!("another job"),
         }

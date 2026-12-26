@@ -5,6 +5,8 @@ use std::cell::RefCell;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, px, size};
 
+use mrx_ssh::PtySize;
+
 use super::*;
 
 #[gpui_kit::test]

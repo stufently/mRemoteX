@@ -1,65 +1,57 @@
 //! The tabs: opening and closing them, and which one is shown.
 
-use std::sync::Arc;
 use std::time::Instant;
 
 use gpui_kit::{Context, Focusable as _, Window};
-use mrx_ssh::{ConnectRequest, HostKeyStore, PtySize, SessionEvent};
+use mrx_ssh::{ConnectRequest, SessionEvent};
 
 use super::{MainWindow, NextTab, PreviousTab};
-use crate::connect_form::{Connect, parse_form};
-use crate::session_tab::SessionTab;
-use crate::terminal_view::GridChanged;
-use crate::{settings, strings};
+use crate::session_tab::{Login, Origin, SessionTab, TabState};
+use crate::terminal_view::{GridChanged, Reconnect};
 
 impl MainWindow {
-    pub(super) fn connect(
+    /// Without a connection.
+    pub(super) fn add_tab(
         &mut self,
-        connect: &Connect,
+        origin: Origin,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        cx.notify();
-        // The window shows the reason all the time. The form stays as it is.
-        let Some(keys) = self.stage.keys() else {
-            return;
-        };
-        let keys = keys.clone();
-        let size = PtySize {
-            cols: self.grid.cols,
-            rows: self.grid.rows,
-        };
-        for _ in 0..connect.count {
-            match parse_form(&connect.input, size, settings::connect_limit(cx)) {
-                Ok(request) => self.open_tab(request, keys.clone(), window, cx),
-                Err(error) => {
-                    self.problem = Some(strings::form_error(error).into());
-                    return;
-                }
-            }
-        }
-        self.problem = None;
-        self.form
-            .update(cx, |form, cx| form.clear_secret(window, cx));
-        self.show_active(window, cx);
-        self.scroll_to_active_tab();
-    }
-
-    fn open_tab(
-        &mut self,
-        request: ConnectRequest,
-        keys: Arc<HostKeyStore>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    ) -> u64 {
         self.last_tab += 1;
         let id = self.last_tab;
-        let prompt = self.prompt.clone();
-        let (mut tab, mut events) = SessionTab::open(id, request, &self.runtime, keys, prompt, cx);
+        let tab = SessionTab::new(id, origin, self.grid, cx);
         cx.subscribe(&tab.view, |main, _, GridChanged(size), cx| {
             main.grid_changed(*size, cx);
         })
         .detach();
+        cx.subscribe_in(
+            &tab.view,
+            window,
+            move |main, _, _: &Reconnect, window, cx| {
+                main.reconnect(id, window, cx);
+            },
+        )
+        .detach();
+        self.tabs.push(tab);
+        id
+    }
+
+    /// The only place where a connection begins.
+    pub(super) fn start_session(
+        &mut self,
+        id: u64,
+        request: ConnectRequest,
+        login: Login,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let keys = self.stage.keys().cloned();
+        let tab = self.tabs.iter_mut().find(|tab| tab.id == id);
+        // A session that is still there would end without a word.
+        let (Some(keys), Some(tab)) = (keys, tab.filter(|tab| tab.can_connect())) else {
+            return;
+        };
+        let mut events = tab.connect(request, login, &self.runtime, keys, self.prompt.clone(), cx);
         tab.events = Some(cx.spawn_in(window, async move |main, cx| {
             while let Some(event) = events.recv().await {
                 let update = main.update_in(cx, |main, window, cx| {
@@ -73,7 +65,14 @@ impl MainWindow {
                 main.on_session_event(id, None, window, cx);
             });
         }));
-        self.tabs.push(tab);
+        self.remember_tabs(cx);
+        cx.notify();
+    }
+
+    pub(super) fn show_new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.problem = None;
+        self.show_active(window, cx);
+        self.scroll_to_active_tab();
     }
 
     /// `None` means that the session will not say anything more.
@@ -87,40 +86,67 @@ impl MainWindow {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
+        let login = tab.login.as_ref().map(|login| login.prompt.login);
         let changed = match event {
-            Some(event) => tab.on_event(event),
+            Some(event) => tab.on_event(event, cx),
             None => {
-                tab.on_silence();
+                tab.on_silence(cx);
                 None
             }
         };
         tab.update_title();
-        if tab.is_over()
-            && let Some(flood) = &mut self.flood
-        {
-            flood.tab_ended(id, Instant::now());
+        let host = tab.origin.host.clone();
+        if tab.is_connected() {
+            self.logged_in(id, cx);
+        } else if tab.is_over() {
+            if let Some(flood) = &mut self.flood {
+                flood.tab_ended(id, Instant::now());
+            }
+            if let Some(login) = login {
+                self.logins.end(login);
+            }
         }
         if let Some((old, new)) = changed {
-            self.notices.changed(tab.host.clone(), old, new);
-            self.show_notice(window, cx);
+            self.notices.changed(host, old, new);
         }
+        self.show_questions(window, cx);
         cx.notify();
     }
 
     pub(super) fn close_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(tab) = self.tabs.close(index)
-            && let Some(flood) = &mut self.flood
-        {
-            flood.tab_ended(tab.id, Instant::now());
+        if let Some(tab) = self.tabs.close(index) {
+            if let Some(flood) = &mut self.flood {
+                flood.tab_ended(tab.id, Instant::now());
+            }
+            if let Some(login) = &tab.login {
+                self.logins.end(login.prompt.login);
+            }
         }
         self.show_active(window, cx);
         self.scroll_to_active_tab();
+        self.show_questions(window, cx);
     }
 
     /// After a click on the tab. The bar itself brings that tab into view, together
     /// with a part of the next one.
     pub(super) fn select_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.activate(index);
+        self.show_active(window, cx);
+        let active = self.tabs.active_tab();
+        let waiting = active.filter(|tab| matches!(tab.state, TabState::Waiting));
+        if let Some(id) = waiting.map(|tab| tab.id) {
+            self.reconnect(id, window, cx);
+        }
+    }
+
+    pub(super) fn move_tab(
+        &mut self,
+        from: usize,
+        to: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tabs.move_tab(from, to);
         self.show_active(window, cx);
     }
 
@@ -153,6 +179,7 @@ impl MainWindow {
             Some(tab) => tab.view.focus_handle(cx).focus(window, cx),
             None => self.form.update(cx, |form, cx| form.focus(window, cx)),
         }
+        self.remember_tabs(cx);
         cx.notify();
     }
 }

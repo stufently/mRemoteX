@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::tree::{Node, NodeId, Tree};
 
 pub(crate) const DEFAULT_PORT: u16 = 22;
-const DEFAULT_KEEPALIVE_SECS: u32 = 30;
+pub const DEFAULT_KEEPALIVE_SECS: u32 = 30;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AuthKind {
