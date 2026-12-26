@@ -42,6 +42,8 @@ impl Store {
 
         // Nothing was written until here.
         let mut warnings = Vec::new();
+        // The key took a while, and only our vault has what is in the leftovers.
+        self.check(DataFile::Vault)?;
         self.erase_own_open_files()?;
         self.write_vault(&bytes, old, |read, sums| *read == document && *sums == list)?;
         self.put_vault_in_place(&bytes, &mut warnings)?;

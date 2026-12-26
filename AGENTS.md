@@ -37,7 +37,7 @@ Where to look:
   data files; `disk.rs` has the rules of writing (`replace`, `finish`), `disk/real.rs` the
   folder and `disk/failing.rs` a disk for tests that stops, fails and loses renames. Never
   write a data file in another way. `store.rs` is the way in for the window: `open` and
-  `Store::save`, with `store/{open,load,save,outside,recovery}.rs`; `lock.rs` keeps a
+  `Store::save`, with `store/{open,read,load,save,outside,recovery}.rs`; `lock.rs` keeps a
   second copy of the program out, `protect.rs` is the protection of the key by the system
   and `dpapi.rs` the one of Windows.
   `master.rs` is the master password: `master/{turn_on,change,turn_off}.rs` (the order of

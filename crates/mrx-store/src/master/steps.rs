@@ -146,7 +146,8 @@ pub(super) fn finish_turning_off(
     let found = found.and_then(|bytes| opened.vault.open_same(&bytes));
     let is_ours =
         found.is_some_and(|(document, list)| document == opened.document && open.match_list(&list));
-    if is_ours {
+    // The key took a while, and a synchronization can have brought another vault.
+    if is_ours && disk.read(name)?.as_ref() == Some(&opened.bytes) {
         disk.rename(&new, name)?;
         // No error: if the rename is lost again, the next start does the same.
         let _ = disk.sync_dir();

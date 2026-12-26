@@ -110,7 +110,10 @@ impl LockedStore {
             let failed = |error| UnlockFailure::Io(DataFile::Vault, error);
             let open = OpenFiles::find(disk).map_err(io)?;
             if !open.match_list(&vault.open_files) {
-                if finish_turning_off(disk, &opened, &open).map_err(failed)? {
+                let finished = finish_turning_off(disk, &opened, &open).map_err(failed)?;
+                // The key took a while: the question is only about this very vault.
+                let now = disk.read(DataFile::Vault.name()).map_err(failed)?;
+                if finished || now.as_ref() != Some(bytes) {
                     continue;
                 }
                 let files = open.data();
