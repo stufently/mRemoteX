@@ -16,7 +16,7 @@ def spdx_ids(line):
         if quotes % 2:  # Inside a string, which ends before the next code.
             expression = expression.split('"')[0]
         quotes += text.count('"')
-        after_with = False
+        after_with = after_license = False
         for word in WORD.findall(expression):
             word = word.rstrip(".")
             if after_with:
@@ -24,8 +24,13 @@ def spdx_ids(line):
                 after_with = False
             elif word.upper() == "WITH":
                 after_with = True
-            elif word.upper() not in ("AND", "OR"):
-                found.add(word)
+                if not after_license:
+                    found.add("WITH")  # An exception to no license: not a valid expression.
+                after_license = False
+            else:
+                after_license = word.upper() not in ("AND", "OR")
+                if after_license:
+                    found.add(word)
         if after_with:
             found.add("WITH")  # Nothing follows: not a valid expression.
     return found

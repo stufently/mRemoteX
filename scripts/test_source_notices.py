@@ -65,6 +65,9 @@ class SourceNotices(unittest.TestCase):
             ("Apache-2.0 WITH Foo-exception", "WITH Foo-exception"),
             ("Apache-2.0 WITH MIT", "WITH MIT"),
             ("Apache-2.0 WITH", "WITH"),
+            ("WITH LLVM-exception", "WITH"),
+            ("MIT OR WITH LLVM-exception", "WITH"),
+            ("Apache-2.0 WITH LLVM-exception WITH LLVM-exception", "'WITH'"),
             ("LLVM-exception", "LLVM-exception"),
             ("MIT OR LLVM-exception", "LLVM-exception"),
             ("Apache-2.0 WITH LLVM-exception LLVM-exception", "'LLVM-exception'"),
@@ -80,6 +83,7 @@ class SourceNotices(unittest.TestCase):
             "MIT OR Apache-2.0",
             "(MIT OR Apache-2.0) AND Zlib",
             "Apache-2.0 WITH LLVM-exception",
+            "MIT OR (Apache-2.0 WITH LLVM-exception)",
         ):
             with self.subTest(expression):
                 self.assertEqual(look("a.rs", f"// SPDX-License-Identifier: {expression}\n"), [])
