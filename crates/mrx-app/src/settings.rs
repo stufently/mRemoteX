@@ -96,13 +96,11 @@ pub fn connect_limit(cx: &App) -> Duration {
 }
 
 /// The width of the tree next to the tabs, in pixels.
-#[allow(dead_code, reason = "for the layout with the tree")]
 pub fn tree_width(cx: &App) -> u16 {
     current(cx).tree_width
 }
 
 /// Call it when the user has let go of the edge: every call writes the file.
-#[allow(dead_code, reason = "for the layout with the tree")]
 pub fn set_tree_width(width: u16, cx: &mut App) {
     let range = Settings::TREE_WIDTH;
     let width = width.clamp(*range.start(), *range.end());

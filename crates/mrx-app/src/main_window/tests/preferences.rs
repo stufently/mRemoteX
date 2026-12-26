@@ -150,16 +150,3 @@ async fn the_place_of_the_window_is_saved_at_the_end(cx: &mut TestAppContext) {
     let place = fixture.saved(cx).window.unwrap();
     assert_eq!((place.width, place.height), (900, 500));
 }
-
-#[gpui_kit::test]
-async fn the_tree_has_a_width(cx: &mut TestAppContext) {
-    let fixture = Fixture::new(cx).await;
-    for (wanted, expected) in [(300, 300), (5, *Settings::TREE_WIDTH.start())] {
-        let width = fixture.window(cx, |_, cx| {
-            settings::set_tree_width(wanted, cx);
-            settings::tree_width(cx)
-        });
-        assert_eq!(width, expected);
-    }
-    assert_eq!(fixture.saved(cx).tree_width, *Settings::TREE_WIDTH.start());
-}

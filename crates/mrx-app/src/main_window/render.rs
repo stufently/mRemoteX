@@ -59,7 +59,7 @@ impl Render for MainWindow {
             .text_color(foreground)
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::previous_tab))
-            .child(self.with_side(sessions))
+            .child(self.with_side(sessions, cx))
             .into_any_element()
     }
 }

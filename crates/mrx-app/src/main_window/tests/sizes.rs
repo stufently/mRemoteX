@@ -1,6 +1,10 @@
 //! The size of the terminals and the place of the tabs.
 
+use gpui_kit::point;
+use mrx_store::load_settings;
+
 use super::*;
+use crate::settings;
 
 impl Fixture {
     /// Lets the hidden terminals follow, one after the other.
@@ -139,4 +143,26 @@ async fn every_terminal_settles_after_a_resize(cx: &mut TestAppContext) {
     fixture.settle(cx);
     let left = fixture.update(cx, |main, _, cx| main.settle_one_tab(cx));
     assert!(!left);
+}
+
+/// Takes the border between the tree and the sessions, which works only where it is.
+#[gpui_kit::test]
+async fn the_tree_keeps_its_width(cx: &mut TestAppContext) {
+    let drag = |fixture: &Fixture, from: f32, to: f32, cx: &mut TestAppContext| {
+        fixture.frame(cx);
+        fixture.window(cx, |window, cx| {
+            window.drag(point(px(from), px(400.)), point(px(to), px(400.)), cx);
+            settings::tree_width(cx)
+        })
+    };
+    let fixture = Fixture::new(cx).await;
+    assert_eq!(drag(&fixture, 400., 300., cx), 280, "that was no border");
+    assert_eq!(drag(&fixture, 280., 340., cx), 340);
+    let dir = fixture.quit(cx);
+    assert_eq!(load_settings(dir.path()).0.tree_width, 340);
+
+    let fixture = Fixture::with_folder(dir, cx).await;
+    assert_eq!(drag(&fixture, 340., 320., cx), 320);
+    // Not narrower than a tree that can be read.
+    assert_eq!(drag(&fixture, 320., 20., cx), 200);
 }

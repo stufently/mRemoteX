@@ -134,8 +134,9 @@
   and when it ends, unless something else has been copied. After a crash it stays there.
 - 2026-12-26: "Settings…" in the status bar: theme (like Windows, light, dark; the terminal
   stays dark), paste with the right button, lines of history for new tabs, and how long to
-  wait for a server. The window opens where it was, if that screen is still there. The file
-  `settings.json` says nothing about servers, users or folders. A damaged one is kept.
+  wait for a server. The window opens where it was, if that screen is still there, and the
+  tree has the width that the mouse gave it. The file `settings.json` says nothing about
+  servers, users or folders. A damaged one is kept.
 - 2026-12-26: The master password can be set, changed and removed in the settings. Files that
   could be read without it, or with an older one, are named and deleted only after consent.
   Strange characters in the names of files are shown as �, and warnings that a change has
