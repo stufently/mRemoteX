@@ -76,6 +76,15 @@ async fn a_change_is_started_once(cx: &mut TestAppContext) {
     fixture.click("master-cancel", cx);
     fixture.press("escape", cx);
     assert!(fixture.has("master-submit", cx) && jobs.master().is_none());
+    fixture.window(cx, |window, cx| {
+        dialog.update(cx, |dialog, cx| dialog.submit_this(MASTER, window, cx));
+    });
+    assert_eq!(fixture.typed(&dialog, cx), MASTER.len() * 3, "it was sent");
+    let second = MasterChange::TurnOff { old: MASTER.into() };
+    fixture.workspace(cx).unwrap().update(cx, |workspace, cx| {
+        workspace.change_master(second, cx);
+    });
+    assert!(jobs.master().is_none());
 
     // Closing waits for it, and says what is at stake.
     assert!(!fixture.close(cx));

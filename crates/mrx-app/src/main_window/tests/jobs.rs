@@ -3,7 +3,7 @@
 use mrx_store::{DataFile, Warning};
 
 use super::*;
-use crate::saver::{News, NotSaved};
+use crate::saver::{Changed, MasterChange, News, NotChanged, NotSaved};
 
 fn outside(file: DataFile) -> NotSaved {
     NotSaved::Outside {
@@ -157,4 +157,33 @@ async fn an_older_keep_mine_does_not_hide_a_later_save(cx: &mut TestAppContext) 
     kept.send(Err(failed())).unwrap();
     let texts = fixture.texts(cx);
     assert!(texts.contains("the later reason"), "{texts}");
+}
+
+/// The vault was changed outside: the way on is the same as for a save.
+#[gpui_kit::test]
+async fn keep_mine_helps_a_change_of_the_master_password(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (fixture, jobs, _news) = Fixture::with_jobs(dir, cx).await;
+    let workspace = fixture.workspace(cx).unwrap();
+    workspace.update(cx, |workspace, cx| {
+        let old = "correct horse battery".into();
+        workspace.change_master(MasterChange::TurnOff { old }, cx);
+    });
+    let (.., answer) = jobs.master().unwrap();
+    let result = Err(NotChanged::Store(outside(DataFile::Vault)));
+    let is_on = true;
+    assert!(answer.send(Changed { is_on, result }).is_ok());
+    let text = "has changed vault.mrx";
+    // The second try works. The first one fails while the window is closing.
+    fixture.choose("keep-mine", cx);
+    assert!(!fixture.close(cx));
+    let again = outside(DataFile::Vault);
+    jobs.next().unwrap().send(Err(again)).unwrap();
+    assert!(!fixture.is_gone(cx));
+    assert!(fixture.texts(cx).contains(text));
+    fixture.choose("keep-mine", cx);
+    jobs.next().unwrap().send(Ok(())).unwrap();
+    let texts = fixture.texts(cx);
+    assert!(!texts.contains(text), "{texts}");
+    assert!(workspace.read_with(cx, |workspace, _| workspace.is_saved()));
 }

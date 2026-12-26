@@ -93,6 +93,15 @@ impl MasterDialog {
         fields.map(|field| field.read(cx).text().len()).iter().sum()
     }
 
+    /// As if the fields had taken letters while a change is on its way.
+    #[cfg(test)]
+    pub fn submit_this(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        for field in [&self.old, &self.new, &self.again] {
+            field.update(cx, |field, cx| field.set_value(text.to_owned(), window, cx));
+        }
+        self.submit(window, cx);
+    }
+
     /// Also what "undo" remembers.
     pub(super) fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for field in [&self.old, &self.new, &self.again] {

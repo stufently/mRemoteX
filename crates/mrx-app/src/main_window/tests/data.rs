@@ -2,10 +2,12 @@
 
 use std::sync::mpsc::channel;
 
-use mrx_store::{FailingDisk, NoProtector};
+use gpui_kit::component::ActiveTheme as _;
+use mrx_store::{FailingDisk, NoProtector, Settings, ThemeChoice, save_settings};
 
 use super::fixture::{open_folder, open_with};
 use super::*;
+use crate::settings;
 
 #[gpui_kit::test]
 async fn nothing_connects_before_the_data_is_read(cx: &mut TestAppContext) {
@@ -34,6 +36,37 @@ async fn nothing_connects_before_the_data_is_read(cx: &mut TestAppContext) {
     fixture.type_into("secret", "hunter2", cx);
     fixture.click("connect", cx);
     assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 1);
+}
+
+/// Until the file is read, the default settings count, and they must not replace it.
+#[gpui_kit::test]
+async fn settings_of_a_slow_disk_come_later(cx: &mut TestAppContext) {
+    let (go_on, wait) = channel();
+    let dir = tempfile::tempdir().unwrap();
+    let saved = Settings {
+        theme: ThemeChoice::Dark,
+        scrollback: 500,
+        ..Settings::default()
+    };
+    save_settings(dir.path(), &saved).unwrap();
+    let before = super::files::files(dir.path());
+    let folder = dir.path().to_owned();
+    let start = open_with(folder.clone(), move || {
+        let _ = wait.recv();
+        mrx_store::open(&folder, Arc::new(NoProtector))
+    });
+    let fixture = Fixture::open(dir, start, cx).await;
+    fixture.window(cx, |_, cx| {
+        assert!(!cx.theme().mode.is_dark());
+        settings::save(cx);
+    });
+    go_on.send(()).unwrap();
+    fixture.wait_for_an_answer(cx);
+    fixture.window(cx, |_, cx| {
+        assert!(cx.theme().mode.is_dark());
+        assert_eq!(settings::current(cx).scrollback, 500);
+    });
+    assert!(super::files::files(fixture.dir.path()) == before);
 }
 
 #[gpui_kit::test]

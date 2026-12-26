@@ -23,6 +23,7 @@ impl Workspace {
                 this.keys = kept.clone().err().map(Trouble::of_keys);
             }
             if this.master.as_ref().is_some_and(of_file) {
+                this.has_failed |= kept.is_err();
                 this.master = kept.clone().err().map(Trouble::of_master);
             }
             match kept {
