@@ -14,7 +14,8 @@ async fn double_click_opens_another_tab(cx: &mut TestAppContext) {
         fixture.double_click_row("web-01", cx);
         assert_eq!(fixture.tabs(cx), count);
         server.accept().unwrap();
-        assert_eq!(fixture.last_line(count - 1, cx), "", "nothing to press here");
+        let line = fixture.last_line(count - 1, cx);
+        assert_eq!(line, "", "nothing to press here");
         // The terminal has the keyboard.
         let line = fixture.attach(count - 1, cx);
         fixture.press("x", cx);
