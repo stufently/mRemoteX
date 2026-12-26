@@ -31,7 +31,7 @@ impl Properties {
     /// The user has left the field or pressed Enter.
     pub(super) fn commit(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
         // The question takes the focus from the field too.
-        if self.busy {
+        if self.is_busy() {
             return;
         }
         match self.typed(field, cx) {
@@ -81,7 +81,7 @@ impl Properties {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.busy = true;
+        let change = self.begin();
         let this = cx.entity();
         changes::run(
             &self.workspace,
@@ -89,6 +89,7 @@ impl Properties {
             window,
             cx,
             move |outcome, window, cx| {
+                drop(change);
                 let is_done = matches!(outcome, Outcome::Done(_));
                 // The window was to close.
                 if let (Outcome::Failed(error), Some(field), Some(_)) = (&outcome, field, &then) {
@@ -96,7 +97,6 @@ impl Properties {
                     tell_not_done(field, &problem, window, cx);
                 }
                 this.update(cx, |this, cx| {
-                    this.busy = false;
                     match (outcome, field) {
                         (Outcome::Failed(error), Some(field)) => {
                             this.show_problem(field, strings::command_failed(&error).into(), cx);

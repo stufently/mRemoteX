@@ -11,8 +11,8 @@ use secrecy::SecretString;
 use super::edit::make;
 use super::fields::{Change, Field};
 use super::{Properties, Then};
-use crate::changes::Make;
-use crate::question::{self, Question};
+use crate::changes::{self, Make};
+use crate::question::Question;
 use crate::readable;
 use crate::strings;
 use crate::visible::visible_text;
@@ -108,7 +108,7 @@ impl Properties {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.busy || self.typing != Some(kind) {
+        if self.is_busy() || self.typing != Some(kind) {
             return;
         }
         let login = [Field::Host, Field::Port, Field::User, Field::Key];
@@ -168,19 +168,25 @@ impl Properties {
             agree: ("remove-agree", strings::REMOVE),
         };
         // The question takes the focus from the field, which would write its text then.
-        self.busy = true;
+        let change = self.begin();
         let this = cx.weak_entity();
-        question::ask(question, window, cx, move |yes, window, cx| {
-            let _ = this.update(cx, |this, cx| {
-                this.busy = false;
-                // Another node can be on the screen by now.
-                let place = place.filter(|_| this.node == Some(id));
-                if yes {
-                    this.run(make, place, then, window, cx);
-                } else if let Some(field) = place {
-                    this.reset(field, window, cx);
-                }
-            });
-        });
+        changes::ask(
+            &self.workspace,
+            question,
+            window,
+            cx,
+            move |yes, window, cx| {
+                drop(change);
+                let _ = this.update(cx, |this, cx| {
+                    // Another node can be on the screen by now.
+                    let place = place.filter(|_| this.node == Some(id));
+                    if yes {
+                        this.run(make, place, then, window, cx);
+                    } else if let Some(field) = place {
+                        this.reset(field, window, cx);
+                    }
+                });
+            },
+        );
     }
 }

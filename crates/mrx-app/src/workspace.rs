@@ -14,6 +14,7 @@ use mrx_core::{Command, CommandError, Document, LoginChange, NodeId};
 use mrx_store::Warning;
 use tokio::sync::{mpsc, oneshot};
 
+use crate::changes::Questions;
 use crate::password_clipboard::PasswordClipboard;
 use crate::saver::{News, NotSaved, Saved, Saver};
 use crate::strings;
@@ -49,6 +50,7 @@ pub struct Workspace {
     pub has_failed: bool,
     /// Why the last answer before the data was open has failed.
     pub note: Option<SharedString>,
+    pub questions: Questions,
     copying: Copying,
     session: Session,
     _news: Task<()>,
@@ -87,6 +89,7 @@ impl Workspace {
             changing_master: false,
             has_failed: false,
             note: None,
+            questions: Questions::default(),
             copying: Copying::new(clipboard),
             _news: listen,
         }

@@ -34,8 +34,7 @@ impl MainWindow {
         let Some(workspace) = self.stage.workspace().cloned() else {
             return true;
         };
-        let properties = self.stage.properties();
-        if properties.is_some_and(|properties| properties.read(cx).is_busy()) {
+        if workspace.read(cx).questions.is_any_open() {
             tell_to_answer(window, cx);
             return false;
         }

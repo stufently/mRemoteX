@@ -310,3 +310,5 @@
   paste, and the short messages, which it also reads aloud when they appear.
 - 2026-12-26: X on a window with an open question about a change says that the question has to
   be answered first. The window stayed open without a word.
+- 2026-12-26: X also waits for the question about a server that was moved in the tree, and for the
+  one before deleting. The program closed, and the change was lost without a word.

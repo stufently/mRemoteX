@@ -9,7 +9,7 @@ use super::*;
 
 impl Fixture {
     /// Takes the row with the mouse.
-    fn take(&self, name: &str, cx: &mut TestAppContext) {
+    pub fn take(&self, name: &str, cx: &mut TestAppContext) {
         let at = self.row_at(name, 0.5, cx);
         self.window(cx, |window, cx| {
             window.pointer_move(at, None, cx);
@@ -18,7 +18,7 @@ impl Fixture {
     }
 
     /// Moves what was taken to this place and says which row is marked.
-    fn marked_at(&self, name: &str, part: f32, cx: &mut TestAppContext) -> Option<NodeId> {
+    pub fn marked_at(&self, name: &str, part: f32, cx: &mut TestAppContext) -> Option<NodeId> {
         let at = self.row_at(name, part, cx);
         self.window(cx, |window, cx| {
             window.pointer_move(at, Some(MouseButton::Left), cx);
@@ -30,7 +30,7 @@ impl Fixture {
         })
     }
 
-    fn drop_at(&self, name: &str, part: f32, cx: &mut TestAppContext) {
+    pub fn drop_at(&self, name: &str, part: f32, cx: &mut TestAppContext) {
         let at = self.row_at(name, part, cx);
         self.window(cx, |window, cx| {
             window.pointer_up(at, MouseButton::Left, cx)

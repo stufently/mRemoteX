@@ -3,14 +3,14 @@
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{Context, Focusable as _, Window};
+use gpui_kit::{App, Context, Focusable as _, Window};
 use mrx_core::{Command, NodeId, NodeKind};
 
 use super::drag::{self, Drop};
 use super::rows::{below, count_below};
 use super::{DeleteNode, FindNode, OpenNode, RenameNode, TreeRequest, TreeView};
 use crate::changes::{self, Outcome};
-use crate::question::{self, Question};
+use crate::question::Question;
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -147,11 +147,12 @@ impl TreeView {
         };
         let asked = below(tree, id);
         let this = cx.weak_entity();
-        question::ask(question, window, cx, move |yes, window, cx| {
+        let answer = move |yes, window: &mut Window, cx: &mut App| {
             if yes {
                 let _ = this.update(cx, |this, cx| this.delete(id, &asked, window, cx));
             }
-        });
+        };
+        changes::ask(&self.workspace, question, window, cx, answer);
     }
 
     /// `asked`: what was in the folder when the user saw the question.

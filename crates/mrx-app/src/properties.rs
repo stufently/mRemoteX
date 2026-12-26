@@ -8,6 +8,8 @@ mod login_view;
 mod secrets;
 mod view;
 
+use std::rc::Weak;
+
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Focusable as _, SharedString, Subscription, Window};
@@ -40,8 +42,8 @@ pub struct Properties {
     passphrase: Entity<InputState>,
     /// Which of the two is on the screen.
     typing: Option<SecretKind>,
-    /// A change is on its way, perhaps with a question.
-    busy: bool,
+    /// A change is on its way, perhaps with a question. It holds the other end.
+    busy: Weak<()>,
     _events: Vec<Subscription>,
 }
 
@@ -89,7 +91,7 @@ impl Properties {
             password,
             passphrase,
             typing: None,
-            busy: false,
+            busy: Weak::new(),
             _events: events,
         }
     }

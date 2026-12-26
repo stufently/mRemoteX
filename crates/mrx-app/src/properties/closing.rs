@@ -1,5 +1,7 @@
 //! What was typed when the window closes, a connection begins or another node is shown.
 
+use std::rc::Rc;
+
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
 
@@ -10,16 +12,22 @@ use crate::strings;
 use crate::visible::visible_text;
 
 impl Properties {
-    /// A change goes on. It can wait only for the answer to a question.
-    pub fn is_busy(&self) -> bool {
-        self.busy
+    pub(super) fn is_busy(&self) -> bool {
+        self.busy.strong_count() > 0
+    }
+
+    /// Until the result is dropped. A question that is gone without an answer drops it too.
+    pub(super) fn begin(&mut self) -> Rc<()> {
+        let change = Rc::new(());
+        self.busy = Rc::downgrade(&change);
+        change
     }
 
     /// Writes one text that nobody has written yet. `false`: nothing was typed. After `true`,
     /// `then` is called only if the change was made. Otherwise the text stays, and the user sees
     /// why.
     pub fn finish(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.busy {
+        if self.is_busy() {
             // Perhaps with a question.
             return true;
         }
@@ -50,7 +58,7 @@ impl Properties {
     /// The fields are about to belong to another node. A text that makes no sense is dropped.
     pub(super) fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Then the text that is right is being written.
-        let is_busy = self.busy;
+        let is_busy = self.is_busy();
         if let Some(kind) = self.typing {
             self.save_typed(kind, window, cx);
         }

@@ -14,6 +14,17 @@ use crate::strings;
 use crate::visible::visible_text;
 use crate::workspace::Workspace;
 
+/// The open questions about changes, for the window that is to close under one.
+#[derive(Default)]
+pub struct Questions(Rc<()>);
+
+impl Questions {
+    /// Each question keeps a copy, which goes with it, however that happens.
+    pub fn is_any_open(&self) -> bool {
+        Rc::strong_count(&self.0) > 1
+    }
+}
+
 /// Makes the command for the document as it is at that moment. None: there is nothing to
 /// change any more.
 pub type Make = Rc<dyn Fn(&Document) -> Option<Command>>;
@@ -41,6 +52,23 @@ pub fn run(
     let workspace = workspace.clone();
     window.defer(cx, move |window, cx| {
         go_on(workspace, make, BTreeSet::new(), Box::new(then), window, cx);
+    });
+}
+
+/// Asks before a change. Until the question has gone, the window does not close: the change would
+/// be lost without a word.
+pub fn ask(
+    workspace: &Entity<Workspace>,
+    question: Question,
+    window: &mut Window,
+    cx: &mut App,
+    answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
+) {
+    let open = workspace.read(cx).questions.0.clone();
+    question::ask(question, window, cx, move |yes, window, cx| {
+        // The answer can go on with closing the window.
+        drop(open);
+        answer(yes, window, cx);
     });
 }
 
@@ -80,13 +108,20 @@ fn go_on(
         names: strings::some_of(names.collect()),
         agree: ("login-agree", strings::CHANGE),
     };
-    question::ask(question, window, cx, move |yes, window, cx| match yes {
-        true => {
-            let agreed = servers.into_iter().collect();
-            go_on(workspace, make, agreed, then, window, cx);
-        }
-        false => then(Outcome::Refused, window, cx),
-    });
+    let asked = workspace.clone();
+    ask(
+        &asked,
+        question,
+        window,
+        cx,
+        move |yes, window, cx| match yes {
+            true => {
+                let agreed = servers.into_iter().collect();
+                go_on(workspace, make, agreed, then, window, cx);
+            }
+            false => then(Outcome::Refused, window, cx),
+        },
+    );
 }
 
 /// For a change that shows nothing of its own.
