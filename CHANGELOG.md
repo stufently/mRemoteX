@@ -73,7 +73,9 @@
   are named first. Open files that are not the ones the vault was made from are a question
   and are not erased. A damaged vault never opens old open files; its previous copy can be
   used. A copy or a vault that a synchronization brings meanwhile stops the switch and is
-  not erased, and names in other letters than ours are found on Windows.
+  not erased, and names in other letters than ours are found on Windows. So does a copy of
+  a file that this program has not saved yet: the first save stops instead of a later one
+  writing over it.
 - 2026-12-25: `mrx-store` protects the key of the saved passwords with the user account
   of Windows (DPAPI), not in the window yet.
 - 2026-12-25: With a file `portable.txt` next to the exe the program keeps its data in the
@@ -85,6 +87,11 @@
   exe itself needs.
 - 2026-12-25: If nobody can say whether `portable.txt` is next to the exe, the program names
   the problem and ends. It would go on with other data.
+- 2026-12-25: Changing the master password, turning it off and starting over without it, in
+  `mrx-store`, not in the window yet. After a change the old password opens nothing in the
+  folder. An old vault that comes back next to newer open files is a question, and what is
+  not chosen stays under another name. A new start keeps the encrypted file and begins only
+  after every open file is gone.
 
 ### Fixed
 

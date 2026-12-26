@@ -6,7 +6,8 @@ use sha2::{Digest, Sha256};
 
 use super::aside::set_aside;
 use super::load::{Loaded, load_vault};
-use super::open::{open_folder, open_locked, read_files};
+use super::open::{open_folder, open_locked, reopen};
+use super::read::read_files;
 use super::{Folder, OpenError, Opened, Problem, Warning, add_leftovers};
 use crate::disk::{Disk, copy_name, finish, new_name};
 use crate::files::DataFile;
@@ -52,11 +53,13 @@ impl Recovery {
         folder: Folder,
         problem: Problem,
         warnings: Vec<Warning>,
-    ) -> Result<Opened, OpenError> {
+    ) -> Result<Opened, (Folder, OpenError)> {
         let seen = Seen::all(folder.disk.as_ref(), file_of(problem));
         // Once more, after the sums: a change since the first look would pass unnoticed.
-        if read_files(&folder)?.err() != Some(problem) {
-            return open_folder(folder, warnings);
+        match read_files(&folder) {
+            Ok(Err(now)) if now == problem => {}
+            Ok(_) => return reopen(folder, warnings),
+            Err(error) => return Err((folder, error)),
         }
         Ok(Opened::Problem(Box::new(Self::new(
             folder, problem, seen, warnings,

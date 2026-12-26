@@ -24,12 +24,14 @@ const OPEN: [DataFile; 4] = [
     DataFile::Secrets,
 ];
 
+/// The files that have data, with their sums. None: too long to be read.
+pub(crate) type Contents = BTreeMap<String, Option<[u8; 32]>>;
+
 /// The open files of a folder. Looking for them needs no password and changes nothing.
 pub(crate) struct OpenFiles {
     /// In the order in which they are erased.
     names: Vec<(DataFile, String)>,
-    /// Those that have data, with their sums. None: too long to be read.
-    data: BTreeMap<String, Option<[u8; 32]>>,
+    data: Contents,
 }
 
 impl OpenFiles {
@@ -64,6 +66,15 @@ impl OpenFiles {
     /// The names of those that have data.
     pub(crate) fn data(&self) -> Vec<String> {
         self.data.keys().cloned().collect()
+    }
+
+    pub(crate) fn contents(&self) -> &Contents {
+        &self.data
+    }
+
+    /// Also those without data: what an interrupted write has left.
+    pub(crate) fn names(&self) -> impl Iterator<Item = (DataFile, &str)> {
+        self.names.iter().map(|(file, name)| (*file, name.as_str()))
     }
 
     /// An error for one that is too long to be read.
@@ -143,7 +154,7 @@ fn is_old_version(end: &str) -> bool {
 }
 
 /// An emptied file has nothing. One that cannot be read can have something.
-fn has_content(disk: &dyn Disk, name: &str) -> bool {
+pub(crate) fn has_content(disk: &dyn Disk, name: &str) -> bool {
     !matches!(disk.read(name), Ok(None))
 }
 

@@ -66,9 +66,31 @@ impl Vault {
         Ok((vault, document))
     }
 
+    /// Whether this is the password of the vault.
+    pub(super) fn check(&self, password: &SecretString) -> Result<(), UnlockError> {
+        unwrap_with_password(&self.slot, password).map(|_| ())
+    }
+
+    /// Opens another version of the same vault without the password. None: it is not one.
+    pub(super) fn open_same(&self, bytes: &[u8]) -> Option<(Document, Sums)> {
+        let sealed = read_vault(bytes).ok()?;
+        if *sealed.slot() != self.slot {
+            return None;
+        }
+        vault_from_json(&sealed.open(&self.key).ok()?).ok()
+    }
+
     pub(super) fn seal(&self, document: &Document) -> Result<Vec<u8>, StoreError> {
+        self.seal_with(document, &self.open_files)
+    }
+
+    pub(super) fn seal_with(
+        &self,
+        document: &Document,
+        list: &Sums,
+    ) -> Result<Vec<u8>, StoreError> {
         let file = DataFile::Vault;
-        let json = vault_to_json(document, &self.open_files);
+        let json = vault_to_json(document, list);
         let json = json.map_err(|error| StoreError::Io(file, error))?;
         seal(Content::Vault, &self.slot, &self.key, &json).map_err(|error| seal_failed(file, error))
     }

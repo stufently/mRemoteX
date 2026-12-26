@@ -76,3 +76,42 @@ fn an_answer_lasts() {
     let after = look(&disk).after_power_loss().files();
     assert!(!after.contains_key("secrets.mrx"));
 }
+
+/// The first save of a file ends with an error at any step, and then a copy of somebody
+/// else comes. What this program has left there itself does not count.
+#[test]
+fn only_the_copy_of_somebody_else_stops_a_first_save() {
+    let (document, _) = example();
+    let save = |store: &mut Store| store.save(connections(&document));
+    let empty = FailingDisk::new::<String>([]);
+    let (first, end) = operations(&empty, store, |mut store| {
+        save(&mut store).unwrap();
+    });
+    let theirs = b"{ theirs";
+    for failed in first..end {
+        let disk = share(empty.clone().fail([failed]));
+        let mut own = store(&disk);
+        save(&mut own).unwrap_err();
+        let before = look(&disk);
+        save(&mut own).unwrap();
+        assert!(restart(look(&disk)).1.tree == document.tree);
+
+        // The same once more, with their copy.
+        let disk = share(empty.clone().fail([failed]));
+        let mut own = store(&disk);
+        save(&mut own).unwrap_err();
+        replace_outside(&disk, "connections.json.bak", theirs);
+        let error = save(&mut own).unwrap_err();
+        let file = DataFile::Connections;
+        assert!(
+            matches!(error, mrx_store::StoreError::ChangedOutside(named) if named == file),
+            "failed {failed}: {error:?}"
+        );
+        assert!(look(&disk).files().len() == before.files().len() + 1);
+        own.keep_mine(file).unwrap();
+        save(&mut own).unwrap();
+        save(&mut own).unwrap();
+        assert!(has(&look(&disk), theirs), "failed {failed}");
+        assert!(restart(look(&disk)).1.tree == document.tree);
+    }
+}

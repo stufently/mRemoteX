@@ -2,17 +2,15 @@
 
 use std::io;
 
-use mrx_core::Document;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 
-use super::vault::{Vault, VaultError};
+use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed};
 use crate::container::Kdf;
-use crate::disk::{Erased, copy_name, new_name};
 use crate::files::{DataFile, Sums};
 use crate::leftovers::{OpenFiles, extra_files, split};
-use crate::store::{SecretsKey, Store, StoreError, Warning, exists, used};
+use crate::store::{SecretsKey, Store, StoreError, Warning, used};
 
 impl Store {
     /// Encrypts what was saved last. Save the tree and the tabs before.
@@ -74,15 +72,9 @@ impl Store {
         self.write_vault(&bytes, new, |read, sums| {
             *read == document && *sums == vault.open_files
         })?;
-        self.put_vault_in_place(&bytes)?;
+        self.put_vault_in_place(&bytes, &mut warnings)?;
 
-        let disk = self.folder.disk.as_mut();
-        match OpenFiles::find(disk) {
-            Ok(open) if open.match_list(&vault.open_files) => open.erase(disk, &mut warnings),
-            // One has just changed. The next start asks what to do.
-            Ok(open) => warnings.extend(open.data().into_iter().map(Warning::OpenFileLeft)),
-            Err((file, _)) => warnings.push(Warning::OpenFileLeft(file.name().to_owned())),
-        }
+        self.erase_open_files(&vault.open_files, &mut warnings);
         self.files = [(DataFile::Vault, bytes)].into();
         self.attempts.clear();
         self.secrets_key = SecretsKey::None;
@@ -112,89 +104,5 @@ impl Store {
             sums.insert(file.name().to_owned(), Sha256::digest(bytes).into());
         }
         Ok(sums)
-    }
-
-    /// Before the vault: after it nothing would look for these files any more.
-    fn erase_extra(
-        &mut self,
-        names: Vec<String>,
-        warnings: &mut Vec<Warning>,
-    ) -> Result<(), StoreError> {
-        for name in names {
-            match self.folder.disk.erase(&name) {
-                Ok(Erased::Data) => {}
-                Ok(Erased::LinkOnly) => warnings.push(Warning::LinkRemoved(name)),
-                Err(error) => {
-                    let file = split(&name).map_or(DataFile::Connections, |(file, _)| file);
-                    return Err(StoreError::Io(file, error));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Writes `vault.mrx.new` and opens it with the password.
-    fn write_vault(
-        &mut self,
-        bytes: &[u8],
-        password: &SecretString,
-        is_right: impl Fn(&Document, &Sums) -> bool,
-    ) -> Result<(), MasterError> {
-        let (disk, name) = (self.folder.disk.as_mut(), DataFile::Vault.name());
-        let written = disk.write_new(name, bytes);
-        let error = match written.and_then(|()| disk.read(&new_name(name))) {
-            Ok(read) => match Vault::open(&read.unwrap_or_default(), password) {
-                Ok((vault, document)) if is_right(&document, &vault.open_files) => return Ok(()),
-                Err(VaultError::NoMemory) => MasterError::NoMemory,
-                _ => failed(io::Error::other("it cannot be read back")),
-            },
-            Err(error) => failed(error),
-        };
-        Err(self.give_up(error))
-    }
-
-    fn put_vault_in_place(&mut self, bytes: &[u8]) -> Result<(), MasterError> {
-        // The key took a while, and a synchronization can have brought another vault.
-        for theirs in [
-            DataFile::Vault.name().to_owned(),
-            copy_name(DataFile::Vault.name()),
-        ] {
-            match exists(self.folder.disk.as_ref(), &theirs) {
-                Ok(false) => {}
-                Ok(true) => {
-                    let changed = StoreError::ChangedOutside(DataFile::Vault);
-                    return Err(self.give_up(changed.into()));
-                }
-                Err(error) => return Err(self.give_up(failed(error))),
-            }
-        }
-        let (disk, name) = (self.folder.disk.as_mut(), DataFile::Vault.name());
-        let renamed = disk.rename(&new_name(name), name);
-        // No error: the content is on the disk, and the next start finds it under either name.
-        let _ = disk.sync_dir();
-        // An error can come after the rename, too. These bytes were opened a moment ago.
-        match disk.read(name) {
-            Ok(Some(now)) if now == bytes => Ok(()),
-            Ok(None) => {
-                let gone = || io::ErrorKind::NotFound.into();
-                Err(self.give_up(failed(renamed.err().unwrap_or_else(gone))))
-            }
-            Ok(Some(_)) | Err(_) => {
-                self.restart_needed = true;
-                Err(StoreError::RestartNeeded.into())
-            }
-        }
-    }
-
-    /// The next start would take a whole `vault.mrx.new` for the vault, and all that was
-    /// saved since would be hidden. So it goes, or nothing is saved any more.
-    fn give_up(&mut self, error: MasterError) -> MasterError {
-        match self.folder.disk.erase(&new_name(DataFile::Vault.name())) {
-            Ok(_) => error,
-            Err(_) => {
-                self.restart_needed = true;
-                StoreError::RestartNeeded.into()
-            }
-        }
     }
 }

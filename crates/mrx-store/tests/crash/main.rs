@@ -2,13 +2,21 @@
 
 mod answers;
 mod changes;
+mod changing;
 #[path = "../common/mod.rs"]
 mod common;
 mod full_disk;
+mod key_time;
+mod losses;
+mod meddler;
+mod meddling;
 mod odd_disk;
 mod power_loss;
 mod question;
+mod resolving;
+mod starting_over;
 mod stops;
+mod turning_off;
 mod turning_on;
 mod vault;
 
@@ -73,8 +81,9 @@ fn write_outside(disk: &Shared, content: &[u8]) {
 
 fn replace_outside(disk: &Shared, name: &str, content: &[u8]) {
     let mut disk = disk.lock().unwrap();
-    disk.write_new(name, content).unwrap();
-    disk.rename(&format!("{name}.new"), name).unwrap();
+    // Not over a `.new` of ours.
+    disk.write_new("theirs", content).unwrap();
+    disk.rename("theirs.new", name).unwrap();
     disk.sync_dir().unwrap();
 }
 
