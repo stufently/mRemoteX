@@ -106,7 +106,12 @@ impl TreeView {
     /// The document has changed, or only a save has ended.
     fn follow(&mut self, cx: &mut Context<Self>) {
         let document = &self.workspace.read(cx).document;
-        if self.shown.0 != document.tree || self.shown.1 != document.session.expanded {
+        let is_other_tree = self.shown.0 != document.tree;
+        if is_other_tree && let Some(found) = &mut self.found {
+            let query = self.search.read(cx).text().to_string();
+            *found = found.again(&document.tree, &query);
+        }
+        if is_other_tree || self.shown.1 != document.session.expanded {
             self.rebuild(cx);
         }
     }

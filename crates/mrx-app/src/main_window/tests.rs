@@ -16,6 +16,7 @@ mod questions;
 mod replacing;
 mod report;
 mod saving;
+mod search;
 mod secrets;
 mod sessions;
 mod sizes;

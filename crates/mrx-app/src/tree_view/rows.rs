@@ -30,6 +30,14 @@ impl Found {
             above,
         }
     }
+
+    /// The same search after a change of the tree. What the user has opened or closed stays.
+    pub fn again(&self, tree: &Tree, query: &str) -> Self {
+        let mut found = Self::new(tree, query);
+        found.open.retain(|id| !self.above.contains(id));
+        found.open.extend(&self.open);
+        found
+    }
 }
 
 /// The folders around the node, the nearest one first.
