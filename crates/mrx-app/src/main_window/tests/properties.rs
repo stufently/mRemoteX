@@ -77,6 +77,15 @@ async fn a_click_on_another_row_keeps_the_edit(cx: &mut TestAppContext) {
     assert_eq!(host(a, cx), "192.0.2.1");
     assert_eq!(host(b, cx), "b.example");
     assert_eq!(fixture.value_of("prop-host", cx), "b.example");
+
+    // Another row without a click: the field has not lost the keyboard yet.
+    fixture.replace_text("prop-host", "192.0.2.2", cx);
+    let properties = |main: &MainWindow| main.stage.properties().unwrap().clone();
+    fixture.update(cx, |main, window, cx| {
+        properties(main).update(cx, |properties, cx| properties.show(Some(a), window, cx));
+    });
+    assert_eq!(host(a, cx), "192.0.2.1");
+    assert_eq!(host(b, cx), "192.0.2.2");
 }
 
 #[gpui_kit::test]

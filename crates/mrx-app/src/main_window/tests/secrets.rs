@@ -16,6 +16,12 @@ async fn properties_never_receive_a_saved_password(cx: &mut TestAppContext) {
     fixture.click("prop-password-saved", cx);
     fixture.type_into("prop-password", PASSWORD, cx);
     fixture.press("enter", cx);
+    let typed = |cx: &mut TestAppContext| {
+        fixture.main.read_with(cx, |main, cx| {
+            main.stage.properties().unwrap().read(cx).typed_secrets(cx)
+        })
+    };
+    assert_eq!(typed(cx), 0, "a field that nobody sees still has it");
     let saved = fixture.document(cx, |all| {
         let own = all.tree.get(id).unwrap().own.password;
         let Some(SecretSource::Saved(id)) = own else {
@@ -35,11 +41,6 @@ async fn properties_never_receive_a_saved_password(cx: &mut TestAppContext) {
     is_clean(cx);
     fixture.click("prop-password-change", cx);
     is_clean(cx);
-    let typed = |cx: &mut TestAppContext| {
-        fixture.main.read_with(cx, |main, cx| {
-            main.stage.properties().unwrap().read(cx).typed_secrets(cx)
-        })
-    };
     assert_eq!(typed(cx), 0);
     // An empty field changes nothing.
     fixture.press("enter", cx);
