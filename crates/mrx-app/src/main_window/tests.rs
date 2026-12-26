@@ -21,6 +21,7 @@ mod master_files;
 mod master_saving;
 mod master_warnings;
 mod meanwhile;
+mod new_secrets;
 mod passwords;
 mod preferences;
 mod problems;
