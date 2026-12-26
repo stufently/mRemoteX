@@ -124,6 +124,17 @@
   once end the login. The time limit stops while a person thinks. A server that leaves
   meanwhile ends the question. The keepalive interval is a setting of each connection.
 
+- 2026-12-26: The tree of folders and servers in the window: search, new folders and servers,
+  another name (F2), copies, deleting after a question, moving with the mouse. Enter or a
+  double click fills the connect form; the program does not connect from the tree yet, and
+  does not remember the open folders.
+- 2026-12-26: The properties of a folder or a server under the tree: what is set there and
+  what comes from which folder. Changes that would give a saved password or a key to another
+  login name the servers and ask first. A saved password is never shown.
+- 2026-12-26: "Copy password…" after a question. Windows keeps the password out of the
+  history of the clipboard and out of the cloud, and the program clears it after 30 seconds
+  and when it ends, unless something else has been copied. After a crash it stays there.
+
 ### Changed
 
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone

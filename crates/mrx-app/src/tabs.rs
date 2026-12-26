@@ -1,5 +1,7 @@
 //! The open tabs and which of them is shown.
 
+use crate::visible::visible;
+
 const MAX_TITLE: usize = 40;
 
 pub struct TabList<T> {
@@ -98,12 +100,10 @@ pub fn tab_title(text: &str) -> Option<String> {
     (!title.is_empty()).then_some(title)
 }
 
-/// Control characters and those that hide or reorder the text around them.
+/// Control characters and those that hide or reorder the text around them. A title has little
+/// room, so they go without a mark.
 fn is_invisible(c: char) -> bool {
-    c.is_control()
-        || matches!(c,
-            '\u{ad}' | '\u{61c}' | '\u{feff}'
-            | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}')
+    visible(c) != c
 }
 
 #[cfg(test)]
@@ -164,6 +164,8 @@ mod tests {
         assert_eq!(tab_title(hostile).as_deref(), Some("a[31mb  c"));
         let isolates = "a\u{2066}b\u{2067}c\u{2068}d\u{2069}";
         assert_eq!(tab_title(isolates).as_deref(), Some("abcd"));
+        // Tags are copies of ASCII that nobody sees.
+        assert_eq!(tab_title("a\u{e0041}b").as_deref(), Some("ab"));
         assert_eq!(tab_title("\x07 \u{feff}"), None);
         let long = tab_title(&"ж".repeat(1000)).unwrap();
         assert_eq!(long, format!("{}…", "ж".repeat(MAX_TITLE)));

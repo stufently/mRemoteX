@@ -4,7 +4,7 @@
 //! open the clipboard after every change, so a failed try is nothing unusual.
 
 #[cfg(windows)]
-mod windows;
+pub mod windows;
 
 use std::time::Duration;
 
@@ -15,16 +15,15 @@ use gpui_kit::{App, ClipboardItem, Global, Task, Window};
 use crate::strings;
 
 /// How long to go on trying, and how long to wait between two tries.
-const LIMIT: Duration = Duration::from_secs(1);
-const PAUSE: Duration = Duration::from_millis(25);
+pub const LIMIT: Duration = Duration::from_secs(1);
+pub const PAUSE: Duration = Duration::from_millis(25);
 
 /// What has become of one try to copy.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub enum Attempt {
     Done,
     /// Another program has the clipboard open.
     Busy,
-    /// The clipboard has something newer than this copy.
+    /// The clipboard has something newer than this copy, or does not take it.
     Changed,
 }
 
@@ -48,11 +47,28 @@ pub fn copy(
     cx: &mut App,
     copied: impl FnOnce(&mut Window, &mut App) + 'static,
 ) {
+    let attempts = |window: &Window, cx: &mut App| attempts(text, window, cx);
+    keep_trying(attempts, strings::COPY_FAILED, window, cx, copied);
+}
+
+/// The same for anything that goes to the clipboard. `attempts` makes the function that is one
+/// try, `failure` is what the user reads if none has worked.
+pub fn keep_trying(
+    attempts: impl FnOnce(&Window, &mut App) -> Box<dyn FnMut(&mut App) -> Attempt>,
+    failure: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+    copied: impl FnOnce(&mut Window, &mut App) + 'static,
+) {
+    let tell_failure = move |window: &mut Window, cx: &mut App| {
+        let notice = Notification::error(failure).id::<CopyFailed>();
+        window.push_notification(notice, cx);
+    };
     let clock = cx.background_executor().clone();
     let start = clock.now();
     // Before the first try: the old text must never come over the new one.
     cx.set_global(Tries::default());
-    let mut attempt = attempts(text, window, cx);
+    let mut attempt = attempts(window, cx);
     match attempt(cx) {
         Attempt::Done => return copied(window, cx),
         Attempt::Changed => return tell_failure(window, cx),
@@ -74,11 +90,6 @@ pub fn copy(
         }
     });
     cx.set_global(Tries { _task: Some(task) });
-}
-
-fn tell_failure(window: &mut Window, cx: &mut App) {
-    let notice = Notification::error(strings::COPY_FAILED).id::<CopyFailed>();
-    window.push_notification(notice, cx);
 }
 
 /// Every call is one try to copy this text.

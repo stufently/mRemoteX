@@ -2,6 +2,7 @@
 
 mod load_test;
 mod saving;
+mod side;
 mod start;
 mod tab_bar;
 
@@ -31,12 +32,11 @@ impl Render for MainWindow {
         let has_tabs = self.tabs.active().is_some();
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
-        v_flex()
+        let sessions = v_flex()
             .size_full()
-            .bg(background)
-            .text_color(foreground)
-            .on_action(cx.listener(Self::next_tab))
-            .on_action(cx.listener(Self::previous_tab))
+            .min_w_0()
+            // The border that the user can move reaches so far into it.
+            .pl_1()
             .child(
                 v_flex()
                     .p_2()
@@ -50,7 +50,14 @@ impl Render for MainWindow {
                 Some(tab) => session(tab, cx),
                 None => self.start(cx).into_any_element(),
             })
-            .child(self.status_bar(cx))
+            .child(self.status_bar(cx));
+        div()
+            .size_full()
+            .bg(background)
+            .text_color(foreground)
+            .on_action(cx.listener(Self::next_tab))
+            .on_action(cx.listener(Self::previous_tab))
+            .child(self.with_side(sessions))
             .into_any_element()
     }
 }

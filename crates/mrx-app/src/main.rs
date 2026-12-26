@@ -1,6 +1,7 @@
 // Release builds must not open a console window next to the GUI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod changes;
 mod clipboard;
 mod connect_form;
 mod double_click;
@@ -11,6 +12,9 @@ mod instance;
 mod load_test;
 mod main_window;
 mod memory;
+mod password_clipboard;
+mod properties;
+mod question;
 mod saver;
 mod session_tab;
 mod start;
@@ -22,6 +26,7 @@ mod tabs;
 mod terminal_view;
 #[cfg(test)]
 mod test_program;
+mod tree_view;
 mod unlock;
 mod visible;
 mod workspace;
@@ -32,6 +37,7 @@ use gpui_kit::*;
 use main_window::MainWindow;
 use saver::{End, SaverEnd};
 use system::NoDataDir;
+use workspace::LeftBehind;
 
 /// How long the end of the program waits for the disk.
 const SAVE_LIMIT: Duration = Duration::from_secs(30);
@@ -81,9 +87,10 @@ fn main() {
             gpui_kit::init(cx);
             terminal_view::init(cx);
             main_window::init(cx);
+            tree_view::init(cx);
             let options = WindowOptions {
-                // The memory limit is defined for 120 columns: about this width.
-                window_bounds: Some(WindowBounds::centered(None, size(px(990.), px(800.)), cx)),
+                // The memory limit is defined for 120 columns: about this width, and the tree.
+                window_bounds: Some(WindowBounds::centered(None, size(px(1274.), px(800.)), cx)),
                 window_min_size: Some(size(px(640.), px(400.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some(strings::window_title().into()),
@@ -102,6 +109,14 @@ fn main() {
                     })
                     .detach();
                 }
+                // After the save: this waits for the user.
+                cx.on_app_quit(|cx| {
+                    if cx.has_global::<LeftBehind>() {
+                        fatal::show_error(strings::NOT_CLEARED_AT_THE_END);
+                    }
+                    async {}
+                })
+                .detach();
                 main
             });
             cx.spawn(async move |_| {

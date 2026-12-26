@@ -1,5 +1,7 @@
 //! The fields and buttons of the connect form.
 
+use std::path::{Path, PathBuf};
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::label::Label;
@@ -10,6 +12,7 @@ use secrecy::SecretString;
 
 use super::FormInput;
 use crate::strings;
+use crate::visible::visible_text;
 
 /// How many sessions "Connect ×10" starts.
 const MANY: usize = 10;
@@ -18,6 +21,14 @@ const MANY: usize = 10;
 pub struct Connect {
     pub input: FormInput,
     pub count: usize,
+}
+
+/// A server from the tree. Its saved password does not come here.
+pub struct Target {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub key: Option<PathBuf>,
 }
 
 pub struct ConnectForm {
@@ -65,6 +76,23 @@ impl ConnectForm {
     /// Puts the cursor into the first field.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         self.host.update(cx, |host, cx| host.focus(window, cx));
+    }
+
+    /// The user only has to type the password.
+    pub fn fill(&self, target: &Target, window: &mut Window, cx: &mut App) {
+        let key = target.key.as_deref().map(Path::to_string_lossy);
+        for (field, text) in [
+            (&self.host, target.host.clone()),
+            (&self.port, target.port.to_string()),
+            (&self.user, target.user.clone()),
+            (&self.key_path, key.unwrap_or_default().into_owned()),
+            (&self.secret, String::new()),
+        ] {
+            let text = visible_text(&text);
+            field.update(cx, |field, cx| field.set_value(text, window, cx));
+        }
+        self.secret
+            .update(cx, |secret, cx| secret.focus(window, cx));
     }
 
     /// Forgets the secret, also what "undo" remembers of it.

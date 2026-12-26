@@ -65,6 +65,7 @@ impl Fixture {
             gpui_kit::init(cx);
             crate::terminal_view::init(cx);
             init(cx);
+            crate::tree_view::init(cx);
             gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
                 window.activate_window();
                 cx.new(|cx| MainWindow::new(handle, true, start, window, cx))
@@ -78,7 +79,8 @@ impl Fixture {
             _runtime: runtime,
             dir,
         };
-        cx.simulate_window_resize(window, size(px(1200.), px(800.)));
+        // The sessions have 1200 of it.
+        cx.simulate_window_resize(window, size(px(1480.), px(800.)));
         fixture.frame(cx);
         fixture
     }

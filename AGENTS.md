@@ -76,7 +76,12 @@ Where to look:
   files, as plain data (`unlock/question.rs`); it shows no name of a server.
   `workspace.rs` has the open document: change it only with `Workspace::run`, which also
   saves. `main_window/stage.rs` switches from one to the other, `main_window/closing.rs`
-  waits for the last save. `instance.rs` shows the window of a copy that already runs.
+  waits for the last save. `tree_view.rs` is the tree and `properties.rs` what is under it;
+  `main_window/connections.rs` does what they ask for. A change that a person makes goes
+  through `changes.rs`, which asks before a saved password gets another login, and a question
+  through `question.rs`: its first button changes nothing. `password_clipboard.rs` and
+  `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the
+  window only with `MainWindow::leave`, which clears it. `instance.rs` shows the window of a copy that already runs.
   `visible.rs` makes text from outside safe to show.
   `test_program.rs` starts the test program again for a test that needs its own process.
 

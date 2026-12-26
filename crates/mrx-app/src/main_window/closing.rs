@@ -32,7 +32,11 @@ impl MainWindow {
         let Some(workspace) = self.stage.workspace().cloned() else {
             return true;
         };
+        if self.finish_typing(window, cx) {
+            return false;
+        }
         if workspace.read(cx).is_saved() {
+            self.clear_password(cx);
             return true;
         }
         if matches!(self.closing, Closing::No) {
@@ -73,7 +77,7 @@ impl MainWindow {
             Closing::No => {}
             // The window has just learned about it, and so must the user.
             _ if saved && failed => self.stay_open(window, cx),
-            _ if saved => window.remove_window(),
+            _ if saved => self.leave(window, cx),
             Closing::Waiting { .. } if !saving => self.ask_to_close(window, cx),
             Closing::Waiting { .. } | Closing::Asking(_) => {}
         }
@@ -102,7 +106,7 @@ impl MainWindow {
         if let Some(workspace) = self.stage.workspace() {
             workspace.read(cx).abandon();
         }
-        window.remove_window();
+        self.leave(window, cx);
     }
 
     /// Ends the program and starts it again: it reads the files as they are now.
@@ -110,7 +114,7 @@ impl MainWindow {
         if let Some(workspace) = self.stage.workspace() {
             workspace.read(cx).restart();
         }
-        window.remove_window();
+        self.leave(window, cx);
     }
 }
 

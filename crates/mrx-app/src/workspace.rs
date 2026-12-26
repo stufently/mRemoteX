@@ -1,15 +1,23 @@
 //! The open data: the only way to change it, and what has become of the saves.
 
+pub mod copying;
 mod news;
+mod repair;
+mod session;
 mod trouble;
+
+use std::rc::Rc;
 
 use gpui_kit::{Context, SharedString, Task};
 use mrx_core::{Command, CommandError, Document, LoginChange, NodeId};
-use mrx_store::{DataFile, Part, Warning};
+use mrx_store::{Part, Warning};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::password_clipboard::PasswordClipboard;
 use crate::saver::{News, NotSaved, Saved, Saver};
 use crate::strings;
+use copying::Copying;
+pub use copying::{LeftBehind, NotCleared};
 pub use trouble::Trouble;
 
 pub struct Workspace {
@@ -33,6 +41,7 @@ pub struct Workspace {
     pub has_failed: bool,
     /// Why the last answer before the data was open has failed.
     pub note: Option<SharedString>,
+    copying: Copying,
     _news: Task<()>,
 }
 
@@ -42,6 +51,7 @@ impl Workspace {
         warnings: Vec<Warning>,
         saver: Saver,
         mut news: mpsc::UnboundedReceiver<News>,
+        clipboard: Rc<dyn PasswordClipboard>,
         cx: &mut Context<Self>,
     ) -> Self {
         let listen = cx.spawn(async move |this, cx| {
@@ -63,13 +73,13 @@ impl Workspace {
             secrets: None,
             has_failed: false,
             note: None,
+            copying: Copying::new(clipboard),
             _news: listen,
         }
     }
 
     /// The only way to change the document: the command first, then the save. After an error
     /// nothing has changed.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the tree of task 13 uses it"))]
     pub fn run(
         &mut self,
         command: Command,
@@ -113,52 +123,6 @@ impl Workspace {
             if number > this.done {
                 this.done = number;
                 this.set_unsaved(saved);
-            }
-        });
-    }
-
-    /// Saves over the version of another program, which stays under another name.
-    pub fn keep_mine(&mut self, file: DataFile, cx: &mut Context<Self>) {
-        if self.is_saving() {
-            return;
-        }
-        let kept = self.saver.keep_mine(file);
-        let sent = self.sent;
-        self.wait_for(kept, cx, move |this, kept, cx| {
-            let of_file = |trouble: &Trouble| {
-                matches!(&trouble.reason, NotSaved::Outside { file: other, .. } if *other == file)
-            };
-            this.has_failed |= kept.is_err();
-            if this.keys.as_ref().is_some_and(of_file) {
-                this.keys = kept.clone().err().map(Trouble::of_keys);
-            }
-            match kept {
-                Ok(()) if this.unsaved.is_some() => this.save(cx),
-                // A save that came later knows better.
-                Err(_) if this.unsaved.is_some() && this.done <= sent => this.set_unsaved(kept),
-                _ => {}
-            }
-        });
-    }
-
-    /// Only after `Warning::SecretsUnreadable`, and only if a person wants it.
-    pub fn start_new_secrets(&mut self, cx: &mut Context<Self>) {
-        if self.is_saving() {
-            return;
-        }
-        let done = self.saver.new_secrets();
-        self.wait_for(done, cx, |this, done, cx| match done {
-            Ok(()) => {
-                let unreadable = |warning: &Warning| *warning == Warning::SecretsUnreadable;
-                this.warnings.retain(|warning| !unreadable(warning));
-                this.secrets = None;
-                if this.unsaved.is_some() {
-                    this.save(cx);
-                }
-            }
-            Err(reason) => {
-                this.has_failed = true;
-                this.secrets = Some(Trouble::of_new_secrets(reason));
             }
         });
     }

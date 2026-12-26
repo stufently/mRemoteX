@@ -8,7 +8,7 @@ use std::time::Duration;
 use mrx_ssh::{AuthMethod, ConnectRequest, PtySize, Timeouts};
 use secrecy::{ExposeSecret, SecretString};
 
-pub use view::{Connect, ConnectForm};
+pub use view::{Connect, ConnectForm, Target};
 
 const DEFAULT_PORT: u16 = 22;
 /// Until the settings have one.

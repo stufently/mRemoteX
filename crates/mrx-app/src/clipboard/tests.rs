@@ -11,7 +11,7 @@ use super::*;
 
 mod held;
 #[cfg(windows)]
-mod system;
+pub mod system;
 
 pub use self::held::HeldClipboard;
 

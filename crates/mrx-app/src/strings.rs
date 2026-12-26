@@ -4,9 +4,11 @@ mod data;
 mod host_keys;
 mod load_test;
 mod paste;
+mod properties;
 mod saving;
 mod session;
 mod start;
+mod tree;
 mod units;
 
 use std::fmt::Display;
@@ -17,9 +19,11 @@ pub use data::*;
 pub use host_keys::*;
 pub use load_test::*;
 pub use paste::*;
+pub use properties::*;
 pub use saving::*;
 pub use session::*;
 pub use start::*;
+pub use tree::*;
 pub use units::*;
 
 pub const APP_TITLE: &str = "mRemoteX";

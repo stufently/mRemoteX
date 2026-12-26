@@ -1,20 +1,27 @@
 mod closing;
 mod conflict;
+mod connections;
 mod copying;
 mod data;
+mod editing;
 mod files;
 mod fixture;
 mod jobs;
 mod locked;
+mod logins;
+mod passwords;
 mod problems;
+mod properties;
 mod questions;
 mod replacing;
 mod report;
 mod saving;
+mod secrets;
 mod sessions;
 mod sizes;
 mod state;
 mod tab_bar;
+mod tree;
 
 use std::io::Read;
 use std::net::{TcpListener, TcpStream};

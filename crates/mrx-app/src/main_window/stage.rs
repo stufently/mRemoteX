@@ -8,6 +8,9 @@ use mrx_ssh::HostKeyStore;
 use mrx_store::DataFile;
 
 use super::MainWindow;
+use super::connections::Side;
+use crate::password_clipboard;
+use crate::properties::Properties;
 use crate::saver::Open;
 use crate::start::Start;
 use crate::strings;
@@ -20,6 +23,7 @@ pub(super) enum Stage {
         workspace: Entity<Workspace>,
         /// An error: why the program cannot connect to anything.
         keys: Result<Arc<HostKeyStore>, SharedString>,
+        side: Side,
     },
 }
 
@@ -47,6 +51,13 @@ impl Stage {
         }
     }
 
+    pub(super) fn properties(&self) -> Option<&Entity<Properties>> {
+        match self {
+            Self::Starting(_) => None,
+            Self::Open { side, .. } => Some(&side.properties),
+        }
+    }
+
     /// Nothing connects without the store.
     pub(super) fn keys(&self) -> Option<&Arc<HostKeyStore>> {
         match self {
@@ -57,7 +68,7 @@ impl Stage {
 }
 
 impl MainWindow {
-    /// The data of the user is there. Tasks 13 and 14 build the tree and the tabs from it.
+    /// The data of the user is there. Task 14 opens the tabs again.
     fn open_data(
         &mut self,
         opened: &Opened,
@@ -83,8 +94,9 @@ impl MainWindow {
             };
             strings::known_hosts_unusable(&error, &folder.join(file.name())).into()
         });
+        let clipboard = password_clipboard::of_window(window, cx);
         let workspace = cx.new(|cx| {
-            let mut workspace = Workspace::new(document, warnings, saver, news, cx);
+            let mut workspace = Workspace::new(document, warnings, saver, news, clipboard, cx);
             workspace.note = note.map(Into::into);
             workspace
         });
@@ -93,9 +105,11 @@ impl MainWindow {
             cx.notify();
         })
         .detach();
+        let side = Side::new(&workspace, window, cx);
         self.stage = Stage::Open {
             workspace,
             keys: keys.map(Arc::new),
+            side,
         };
         self.show_active(window, cx);
     }

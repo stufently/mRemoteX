@@ -3,7 +3,7 @@
 mod load;
 
 use std::collections::BTreeMap;
-use std::iter;
+use std::{fmt, iter};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -21,6 +21,12 @@ pub struct NodeId(Uuid);
 impl NodeId {
     pub(crate) fn random() -> Self {
         Self(Uuid::new_v4())
+    }
+}
+
+impl fmt::Display for NodeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
     }
 }
 

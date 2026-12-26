@@ -7,7 +7,10 @@ use windows_sys::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardOwner, GetClipboardSequenceNumber,
     IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
 };
-use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+use windows_sys::Win32::System::Memory::{
+    GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
+};
+use zeroize::Zeroize as _;
 
 use super::Attempt;
 
@@ -62,32 +65,53 @@ impl SystemClipboard {
 }
 
 /// This program has the clipboard until it drops this.
-struct OpenedClipboard;
+pub struct OpenedClipboard;
 
 impl OpenedClipboard {
-    fn open(owner: HWND) -> Option<Self> {
+    pub fn open(owner: HWND) -> Option<Self> {
         // SAFETY: a window that is gone makes this fail.
         // Not `then_some`: a value that is only built and dropped closes the clipboard too.
         (unsafe { OpenClipboard(owner) } != 0).then(|| Self)
     }
 
-    fn sequence(&self) -> u32 {
-        // SAFETY: the function takes nothing.
-        unsafe { GetClipboardSequenceNumber() }
+    pub fn sequence(&self) -> u32 {
+        sequence()
+    }
+
+    pub fn empty(&self) -> bool {
+        // SAFETY: the clipboard is open.
+        unsafe { EmptyClipboard() != 0 }
+    }
+
+    /// Adds one format to what is there. Tells if the clipboard has taken it.
+    pub fn set(&self, format: u32, data: Memory) -> bool {
+        // SAFETY: the clipboard is open. It owns the memory if it has taken it, and only
+        // then nothing else frees it.
+        let taken = unsafe { !SetClipboardData(format, data.0).is_null() };
+        if taken {
+            std::mem::forget(data);
+        }
+        taken
     }
 
     /// Tells if the text is there now.
-    fn replace(&self, text: Memory, owner: HWND) -> bool {
-        // SAFETY: the clipboard is open. It owns the memory if it has taken it, and only
-        // then nothing else frees it.
-        unsafe {
-            if EmptyClipboard() == 0 || SetClipboardData(CF_UNICODETEXT, text.0).is_null() {
-                return false;
-            }
-            std::mem::forget(text);
-            GetClipboardOwner() == owner && IsClipboardFormatAvailable(CF_UNICODETEXT) != 0
-        }
+    fn replace(&self, text: Memory, wanted: HWND) -> bool {
+        // SAFETY: the function takes a number.
+        let is_there = || unsafe { IsClipboardFormatAvailable(CF_UNICODETEXT) != 0 };
+        self.empty() && self.set(CF_UNICODETEXT, text) && owner() == wanted && is_there()
     }
+}
+
+/// Another number after every change of the clipboard.
+pub fn sequence() -> u32 {
+    // SAFETY: the function takes nothing.
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+/// The window that has put there what is there.
+pub fn owner() -> HWND {
+    // SAFETY: the function takes nothing.
+    unsafe { GetClipboardOwner() }
 }
 
 impl Drop for OpenedClipboard {
@@ -98,13 +122,13 @@ impl Drop for OpenedClipboard {
 }
 
 /// Memory in the form that the clipboard takes.
-struct Memory(HGLOBAL);
+pub struct Memory(HGLOBAL);
 
 impl Memory {
-    fn with(text: &[u16]) -> Option<Self> {
-        // SAFETY: the new memory has the size of `text` and is written while it is locked.
+    pub fn with<T: Copy>(data: &[T]) -> Option<Self> {
+        // SAFETY: the new memory has the size of `data` and is written while it is locked.
         unsafe {
-            let memory = GlobalAlloc(GMEM_MOVEABLE, size_of_val(text));
+            let memory = GlobalAlloc(GMEM_MOVEABLE, size_of_val(data));
             if memory.is_null() {
                 return None;
             }
@@ -114,8 +138,8 @@ impl Memory {
                 return None;
             }
             start
-                .cast::<u16>()
-                .copy_from_nonoverlapping(text.as_ptr(), text.len());
+                .cast::<T>()
+                .copy_from_nonoverlapping(data.as_ptr(), data.len());
             GlobalUnlock(memory.0);
             Some(memory)
         }
@@ -123,8 +147,18 @@ impl Memory {
 }
 
 impl Drop for Memory {
+    /// It can be a password, so nothing of it stays.
     fn drop(&mut self) {
-        // SAFETY: the clipboard has not taken it.
-        unsafe { GlobalFree(self.0) };
+        // SAFETY: the clipboard has not taken it. The memory has the size that Windows tells
+        // and is written while it is locked.
+        unsafe {
+            let start = GlobalLock(self.0);
+            if !start.is_null() {
+                let size = GlobalSize(self.0);
+                std::slice::from_raw_parts_mut(start.cast::<u8>(), size).zeroize();
+                GlobalUnlock(self.0);
+            }
+            GlobalFree(self.0);
+        }
     }
 }

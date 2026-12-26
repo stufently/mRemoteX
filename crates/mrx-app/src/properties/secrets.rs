@@ -1,0 +1,161 @@
+//! The password and the passphrase. Only a new one is ever in a field.
+
+use std::rc::Rc;
+
+use gpui_kit::component::input::InputState;
+use gpui_kit::{Context, Entity, Window};
+use mrx_core::{Command, SecretKind, SecretSource, Tree};
+use secrecy::SecretString;
+
+use super::Properties;
+use super::fields::Change;
+use crate::changes::Make;
+use crate::question::{self, Question};
+use crate::strings;
+use crate::visible::visible_text;
+
+/// What the node itself says.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum OwnSecret {
+    Inherited,
+    Ask,
+    Saved,
+    /// The file with the value is lost.
+    Missing,
+}
+
+impl Properties {
+    pub(super) fn secret_input(&self, kind: SecretKind) -> &Entity<InputState> {
+        match kind {
+            SecretKind::Password => &self.password,
+            SecretKind::Passphrase => &self.passphrase,
+        }
+    }
+
+    pub(super) fn own_secret(&self, kind: SecretKind, cx: &Context<Self>) -> OwnSecret {
+        let document = &self.workspace.read(cx).document;
+        let node = self.node.and_then(|id| document.tree.get(id));
+        let source = node.and_then(|node| match kind {
+            SecretKind::Password => node.own.password,
+            SecretKind::Passphrase => node.own.passphrase,
+        });
+        match source {
+            None => OwnSecret::Inherited,
+            Some(SecretSource::Ask) => OwnSecret::Ask,
+            Some(SecretSource::Saved(id)) if document.secrets.get(id).is_some() => OwnSecret::Saved,
+            Some(SecretSource::Saved(_)) => OwnSecret::Missing,
+        }
+    }
+
+    /// Shows the empty field for a new value.
+    pub(super) fn type_secret(
+        &mut self,
+        kind: SecretKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.typing = Some(kind);
+        let input = self.secret_input(kind).clone();
+        input.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
+        cx.notify();
+    }
+
+    /// Empties the field, also what "undo" remembers of it.
+    pub(super) fn forget_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.typing = None;
+        for input in [&self.password, &self.passphrase] {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        cx.notify();
+    }
+
+    /// The command for what was typed. The field is empty after that.
+    pub(super) fn take_typed(
+        &mut self,
+        kind: SecretKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Make> {
+        let id = self.node?;
+        let value = SecretString::from(self.secret_input(kind).read(cx).text().to_string());
+        self.forget_typed(window, cx);
+        if secrecy::ExposeSecret::expose_secret(&value).is_empty() {
+            return None;
+        }
+        Some(Rc::new(move |_| {
+            let value = Some(value.clone());
+            Some(Command::SetSecret { id, kind, value })
+        }))
+    }
+
+    /// Enter, or the user has left the field.
+    pub(super) fn save_typed(
+        &mut self,
+        kind: SecretKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy || self.typing != Some(kind) {
+            return;
+        }
+        if let Some(make) = self.take_typed(kind, window, cx) {
+            self.run(make, None, None, window, cx);
+        }
+    }
+
+    /// Takes another source for the secret. A saved one is lost by that, so the user is asked.
+    pub(super) fn choose_source(
+        &mut self,
+        kind: SecretKind,
+        source: Option<SecretSource>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.forget_typed(window, cx);
+        let change = move || {
+            Change::own(move |own| match kind {
+                SecretKind::Password => own.password = source,
+                SecretKind::Passphrase => own.passphrase = source,
+            })
+        };
+        if self.own_secret(kind, cx) != OwnSecret::Saved {
+            return self.set(change(), window, cx);
+        }
+        self.ask_to_remove(kind, change, window, cx);
+    }
+
+    pub(super) fn ask_to_remove(
+        &mut self,
+        kind: SecretKind,
+        change: impl FnOnce() -> Change + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let tree: &Tree = &self.workspace.read(cx).document.tree;
+        let Some(node) = self.node.and_then(|id| tree.get(id)) else {
+            return;
+        };
+        let what = match kind {
+            SecretKind::Password => strings::THE_PASSWORD,
+            SecretKind::Passphrase => strings::THE_PASSPHRASE,
+        };
+        let id = node.id;
+        let question = Question {
+            title: strings::remove_question(what, &visible_text(&node.name)).into(),
+            text: vec![strings::REMOVE_TEXT.into()],
+            names: Vec::new(),
+            agree: ("remove-agree", strings::REMOVE),
+        };
+        let this = cx.weak_entity();
+        question::ask(question, window, cx, move |yes, window, cx| {
+            let _ = this.update(cx, |this, cx| {
+                if yes && this.node == Some(id) {
+                    this.set(change(), window, cx);
+                }
+            });
+        });
+    }
+}

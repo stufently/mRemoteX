@@ -1,0 +1,174 @@
+//! The properties of the selected node, under the tree. A saved password never comes here.
+
+mod edit;
+mod fields;
+mod key;
+mod login_view;
+mod secrets;
+mod view;
+
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity, Focusable as _, SharedString, Subscription, Window};
+use mrx_core::{NodeId, SecretKind};
+
+use crate::strings;
+use crate::workspace::Workspace;
+use fields::Field;
+
+/// Called with `false` if the user does not want a change after all.
+type Then = Box<dyn FnOnce(bool, &mut Window, &mut App)>;
+
+/// They are in the order of `Field::ALL`.
+struct TextField {
+    input: Entity<InputState>,
+    /// What the program has put there. Another text was typed.
+    filled: String,
+    /// The user has chosen "Own", and the node has no value of its own yet.
+    opened: bool,
+}
+
+pub struct Properties {
+    workspace: Entity<Workspace>,
+    node: Option<NodeId>,
+    texts: [TextField; 7],
+    /// For new values. They are empty at first and after use.
+    password: Entity<InputState>,
+    passphrase: Entity<InputState>,
+    /// Which of the two is on the screen.
+    typing: Option<SecretKind>,
+    problem: Option<(Field, SharedString)>,
+    /// A change is on its way, perhaps with a question.
+    busy: bool,
+    _events: Vec<Subscription>,
+}
+
+impl Properties {
+    pub fn new(workspace: Entity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut events = vec![cx.observe_in(&workspace, window, |this, _, window, cx| {
+            this.follow(window, cx);
+        })];
+        let texts = Field::ALL.map(|field| {
+            let input = cx.new(|cx| InputState::new(window, cx));
+            events.push(
+                cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+                    if is_left(input, event, window, cx) {
+                        this.commit(field, window, cx);
+                    }
+                }),
+            );
+            TextField {
+                input,
+                filled: String::new(),
+                opened: false,
+            }
+        });
+        let mut secret = |kind| {
+            let input = cx.new(|cx| {
+                InputState::new(window, cx)
+                    .masked(true)
+                    .placeholder(strings::TYPE_AND_ENTER)
+            });
+            events.push(
+                cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+                    if is_left(input, event, window, cx) {
+                        this.save_typed(kind, window, cx);
+                    }
+                }),
+            );
+            input
+        };
+        let (password, passphrase) = (secret(SecretKind::Password), secret(SecretKind::Passphrase));
+        Self {
+            workspace,
+            node: None,
+            texts,
+            password,
+            passphrase,
+            typing: None,
+            problem: None,
+            busy: false,
+            _events: events,
+        }
+    }
+
+    /// Another node. What was typed for the last one is written first.
+    pub fn show(&mut self, node: Option<NodeId>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.node == node {
+            return;
+        }
+        self.write_next(None, window, cx);
+        self.node = node;
+        self.problem = None;
+        for field in Field::ALL {
+            self.reset(field, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// For a window that is to close. `false`: nothing was typed, and nobody calls `then`.
+    pub fn finish(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.write_next(Some(then), window, cx)
+    }
+
+    fn text(&self, field: Field) -> &TextField {
+        &self.texts[field as usize]
+    }
+
+    /// The document has changed. A field in which somebody types keeps its text.
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for field in Field::ALL {
+            if self.typed(field, cx).is_none() {
+                self.reset(field, window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Shows what the document has.
+    fn reset(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
+        let tree = &self.workspace.read(cx).document.tree;
+        let node = self.node.and_then(|id| tree.get(id));
+        let text = node.and_then(|node| field.own_text(node));
+        self.fill(field, text.unwrap_or_default(), false, window, cx);
+        self.problem.take_if(|(other, _)| *other == field);
+    }
+
+    fn fill(
+        &mut self,
+        field: Field,
+        text: String,
+        opened: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let entry = &mut self.texts[field as usize];
+        entry.opened = opened;
+        // It would move the cursor.
+        if *entry.input.read(cx).text() != *text.as_str() {
+            let text = text.clone();
+            entry
+                .input
+                .update(cx, |input, cx| input.set_value(text, window, cx));
+        }
+        entry.filled = text;
+        cx.notify();
+    }
+
+    /// How long the passwords in the fields are.
+    #[cfg(test)]
+    pub fn typed_secrets(&self, cx: &App) -> usize {
+        let length = |input: &Entity<InputState>| input.read(cx).text().len();
+        length(&self.password) + length(&self.passphrase)
+    }
+}
+
+/// Enter, or the keyboard is somewhere else in this window now.
+fn is_left(input: &Entity<InputState>, event: &InputEvent, window: &Window, cx: &App) -> bool {
+    match event {
+        InputEvent::PressEnter { .. } => true,
+        // The field keeps the focus when the user goes to another program.
+        InputEvent::Blur => !input.focus_handle(cx).is_focused(window),
+        InputEvent::Change | InputEvent::Focus => false,
+    }
+}

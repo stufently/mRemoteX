@@ -1,11 +1,12 @@
-//! The clipboard of Windows. There is one for all programs, so this is a single test.
+//! The clipboard of Windows. There is one for all programs, so its tests wait for each other.
 //!
 //! It overwrites and clears the clipboard of the desktop that it runs on. A failure must
 //! not print what is there: it can be a password that somebody has copied.
 
-mod holder;
+pub mod holder;
 
 use std::ptr::null_mut;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, sleep};
 use std::time::Instant;
 
@@ -16,8 +17,14 @@ use self::holder::{Holder, TestWindow};
 use super::*;
 use crate::clipboard::windows::{CF_UNICODETEXT, SystemClipboard};
 
+/// Every test that uses the clipboard of Windows holds this.
+pub fn only_one() -> MutexGuard<'static, ()> {
+    static ONLY_ONE: Mutex<()> = Mutex::new(());
+    ONLY_ONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Tells if the clipboard has this text, or none. The text stays in here.
-fn clipboard_has(expected: Option<&str>) -> bool {
+pub fn clipboard_has(expected: Option<&str>) -> bool {
     let window = TestWindow::new();
     window.open_clipboard();
     // SAFETY: the clipboard is open. The memory has `size` bytes and is read while it is
@@ -76,6 +83,7 @@ fn use_system_clipboard(owner: &TestWindow, cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn copying_survives_another_program_with_the_clipboard(cx: &mut TestAppContext) {
     let (window, done) = (open(cx).await, Rc::default());
+    let _only_one = only_one();
     let owner = TestWindow::new();
     use_system_clipboard(&owner, cx);
 

@@ -2,6 +2,7 @@
 //! test.
 
 mod closing;
+mod connections;
 mod measure;
 mod questions;
 mod render;
@@ -98,6 +99,7 @@ impl MainWindow {
         // for a program that quits with the window open, such as at the end of Windows.
         cx.on_app_quit(|main, cx| {
             main.tabs.clear();
+            main.clear_password(cx);
             main.save_a_last_time(cx);
             async {}
         })
