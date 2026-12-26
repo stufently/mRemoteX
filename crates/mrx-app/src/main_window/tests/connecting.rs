@@ -1,5 +1,7 @@
 //! Connecting from the tree, and again in the same tab.
 
+use gpui_kit::{KeyDownEvent, Keystroke, VisualTestContext};
+
 use super::line::has_connection;
 use super::*;
 
@@ -83,6 +85,11 @@ async fn enter_reconnects_only_a_finished_tab(cx: &mut TestAppContext) {
     for key in ["x", "ctrl-enter", "space"] {
         fixture.press(key, cx);
     }
+    VisualTestContext::from_window(fixture.window, cx).simulate_event(KeyDownEvent {
+        keystroke: Keystroke::parse("enter").unwrap(),
+        is_held: true,
+        prefer_character_input: false,
+    });
     assert_eq!(fixture.state(0, cx), "ended");
     assert!(!has_connection(&server));
     assert_eq!(line.take(), "");
