@@ -65,7 +65,7 @@ impl Store {
             let Some(bytes) = disk.read(name).map_err(failed)? else {
                 continue;
             };
-            let copy = free_name(disk, file, "outside").map_err(failed)?;
+            let copy = free_name(disk, file.name(), "outside").map_err(failed)?;
             copies.push(copy.clone());
             disk.write_new(&copy, &bytes).map_err(failed)?;
             disk.rename(&new_name(&copy), &copy).map_err(failed)?;

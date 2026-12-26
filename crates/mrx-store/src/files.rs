@@ -19,7 +19,7 @@ pub use secrets::{secrets_from_json, secrets_to_json};
 pub use session::{session_from_json, session_to_json};
 pub use vault::{Sums, vault_from_json, vault_to_json};
 
-const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum DataFile {
@@ -72,7 +72,7 @@ fn known(version: u32) -> Result<(), FileError> {
     }
 }
 
-fn from_json<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, FileError> {
+pub(crate) fn from_json<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, FileError> {
     check_version(json)?;
     serde_json::from_slice(json).map_err(place)
 }
@@ -86,7 +86,7 @@ fn place(error: serde_json::Error) -> FileError {
 }
 
 /// The buffer has its full size from the start: one that grows leaves copies behind.
-fn to_json(value: &impl Serialize) -> io::Result<Zeroizing<Vec<u8>>> {
+pub(crate) fn to_json(value: &impl Serialize) -> io::Result<Zeroizing<Vec<u8>>> {
     let mut size = Size(0);
     serde_json::to_writer_pretty(&mut size, value).map_err(|_| not_json())?;
     let mut json = Zeroizing::new(Vec::with_capacity(size.0));

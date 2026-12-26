@@ -25,14 +25,14 @@ pub(crate) fn set_aside(
     if !exists(disk, name)? {
         return Ok(());
     }
-    let free = free_name(disk, file, why)?;
+    let free = free_name(disk, file.name(), why)?;
     disk.rename(name, &free)
 }
 
-/// `<file>.<why>-<time>`, which no file has.
-pub(crate) fn free_name(disk: &dyn Disk, file: DataFile, why: &str) -> io::Result<String> {
+/// `<name>.<why>-<time>`, which no file has.
+pub(crate) fn free_name(disk: &dyn Disk, name: &str, why: &str) -> io::Result<String> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    let first = format!("{}.{why}-{}", file.name(), time(now.unwrap_or_default()));
+    let first = format!("{name}.{why}-{}", time(now.unwrap_or_default()));
     let taken = disk.list()?;
     let mut free = first.clone();
     let mut number = 2;

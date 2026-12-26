@@ -15,6 +15,7 @@ mod leftovers;
 mod lock;
 mod master;
 mod protect;
+mod settings;
 mod store;
 
 pub use container::{
@@ -35,6 +36,9 @@ pub use files::{
 pub use leftovers::ExtraFiles;
 pub use master::{Keep, MasterError, UnlockFailure, VaultDamage};
 pub use protect::{KeyProtector, NoProtector, ProtectError};
+pub use settings::{
+    Settings, SettingsError, ThemeChoice, WindowPlace, load_settings, save_settings,
+};
 pub use store::{
     LockedStore, OpenError, Opened, Part, Problem, Recovery, Store, StoreError, Warning, open,
     open_on,

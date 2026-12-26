@@ -67,7 +67,7 @@ pub fn no_new_secrets(reason: &NotSaved) -> String {
     format!("The unreadable passwords are still in place: {why}.")
 }
 
-fn ways_on(reason: &NotSaved) -> String {
+pub(super) fn ways_on(reason: &NotSaved) -> String {
     let restart = "Restart closes all tabs, loses what is not saved and reads the files again.";
     match reason {
         NotSaved::Outside {
@@ -104,7 +104,7 @@ pub fn warnings<'a>(warnings: &'a [Warning], tree: &Tree) -> Vec<(String, Vec<&'
     others.chain(missing).collect()
 }
 
-fn warning(warning: &Warning) -> String {
+pub fn warning(warning: &Warning) -> String {
     match warning {
         Warning::SecretsUnreadable => format!(
             "{SECRETS_UNREADABLE} mRemoteX asks for them instead and cannot save new ones. \
@@ -128,6 +128,15 @@ fn warning(warning: &Warning) -> String {
             "{name} was a link to another place. mRemoteX has removed the link. What it pointed \
              to is still there and can have your data."
         ),
+        Warning::SettingsDamaged => "settings.json is damaged, so the default settings count. The \
+             next change keeps the damaged file as settings.json.damaged-… in the data folder."
+            .to_owned(),
+        Warning::SettingsNewer => "settings.json is from a newer version of mRemoteX. The default \
+             settings count, and this version does not save any."
+            .to_owned(),
+        Warning::SettingsUnreadable(error) => {
+            format!("settings.json cannot be read, so the default settings count: {error}.")
+        }
     }
 }
 

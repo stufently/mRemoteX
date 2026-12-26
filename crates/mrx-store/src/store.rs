@@ -85,6 +85,13 @@ pub enum Warning {
     OldPasswordLeft(String),
     /// The content is still somewhere else.
     LinkRemoved(String),
+    /// The default settings count. The next save of the settings keeps the file under another
+    /// name.
+    SettingsDamaged,
+    /// The default settings count, and none are saved.
+    SettingsNewer,
+    /// The same, for this reason of the system.
+    SettingsUnreadable(String),
 }
 
 /// What is saved together. The rest stays as it was written last.
