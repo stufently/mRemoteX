@@ -40,7 +40,7 @@ impl System for ThisComputer {
     }
 }
 
-/// The shells that exist here. Can take 5 seconds, because it asks WSL for its
+/// The shells that exist here. Can take 6 seconds, because it asks WSL for its
 /// distributions: do not call it on the thread of the window.
 ///
 /// Programs come only from the folders of Windows and never from `PATH`, where another

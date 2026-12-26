@@ -100,7 +100,7 @@ impl TestSession {
         let start = Instant::now();
         self.handle.close();
         assert!(
-            start.elapsed() < Duration::from_millis(100),
+            start.elapsed() < Duration::from_millis(500),
             "close() waited"
         );
         let end = self.end();

@@ -23,7 +23,7 @@ const MAX_OUTPUT: usize = 16 * 1024;
 const MAX_REST: usize = 4 * 1024 * 1024;
 /// How long the shell may take to end before it is killed.
 const KILL_AFTER: Duration = Duration::from_secs(1);
-/// How long to wait for the end after that. No tab waits for it, only this thread.
+/// How long `close()` may take in all. No tab waits for it, only this thread.
 const CLOSE_LIMIT: Duration = Duration::from_secs(5);
 /// How often to look again where the system cannot wake the thread.
 const PAUSE: Duration = Duration::from_millis(10);
