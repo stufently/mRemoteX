@@ -28,6 +28,23 @@ pub const NOTHING_SET: &str = "not set";
 pub const BAD_KEEPALIVE: &str = "Enter a number of seconds. 0 turns it off.";
 pub const NO_FILE_DIALOG: &str = "The window for choosing a file could not be opened.";
 
+/// Where the field can be out of sight.
+pub fn of_field(label: &str, problem: &str) -> String {
+    format!("{label}: {problem}")
+}
+
+/// The user has gone on to another node.
+pub fn field_not_changed(name: &str, label: &str, problem: &str) -> String {
+    format!("\"{name}\" was not changed. {}", of_field(label, problem))
+}
+
+pub fn secret_waits(what: &str) -> String {
+    format!(
+        "The {what} was not saved: the host, port, user or key file is not saved yet. \
+         Correct that first, then type the {what} again."
+    )
+}
+
 pub const REMOVE_TEXT: &str = "mRemoteX cannot show it again. This cannot be undone.";
 
 pub fn remove_question(what: &str, name: &str) -> String {

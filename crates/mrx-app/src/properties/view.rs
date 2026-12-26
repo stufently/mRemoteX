@@ -5,7 +5,7 @@ use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, SharedString, Window, div};
+use gpui_kit::{Context, Div, Window, div};
 use mrx_core::{Node, NodeKind, Resolved, SecretKind};
 
 use super::fields::{Field, sourced};
@@ -75,7 +75,12 @@ impl Properties {
         settings: &Resolved,
         cx: &Context<Self>,
     ) -> Div {
-        let TextField { input, opened, .. } = self.text(field);
+        let TextField {
+            input,
+            opened,
+            problem,
+            ..
+        } = self.text(field);
         let ids = field.ids();
         let is_own = *opened || field.own_text(node).is_some();
         let switch = (!ids.own.is_empty()).then(|| {
@@ -102,7 +107,6 @@ impl Properties {
                         })),
                 )
         });
-        let problem = self.problem.as_ref().filter(|(other, _)| *other == field);
         let more_keys = node.own.key_files.as_ref().map_or(0, Vec::len);
         let more_keys =
             (field == Field::Key && more_keys > 1).then(|| strings::more_keys(more_keys - 1));
@@ -135,7 +139,12 @@ impl Properties {
         self.row(field.label(), switch, cx)
             .child(content.children(browse))
             .children(more_keys.map(|text| Label::new(text).id("more-keys").text_xs()))
-            .children(problem.map(|(_, problem)| self.error(problem, cx)))
+            .children(problem.as_ref().map(|problem| {
+                Label::new(problem.clone())
+                    .id(("prop-problem", field as usize))
+                    .text_xs()
+                    .text_color(cx.theme().danger)
+            }))
     }
 
     pub(super) fn row(
@@ -171,12 +180,5 @@ impl Properties {
             .text_sm()
             .text_color(cx.theme().foreground)
             .child(Label::new(text).id((id, 1_usize)))
-    }
-
-    fn error(&self, problem: &SharedString, cx: &Context<Self>) -> impl IntoElement + use<> {
-        Label::new(problem.clone())
-            .id("prop-problem")
-            .text_xs()
-            .text_color(cx.theme().danger)
     }
 }

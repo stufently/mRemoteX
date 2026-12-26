@@ -73,15 +73,33 @@ impl MainWindow {
         }
     }
 
-    /// Writes what was typed in the properties, before the window goes. `true`: this goes on,
-    /// and then tries to close the window again.
-    pub(super) fn finish_typing(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// For a connection to this server: it must not go to the address from before the change.
+    pub(super) fn finish_typing_for(
+        &mut self,
+        server: NodeId,
+        then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let properties = self.stage.properties();
+        properties.is_some_and(|properties| properties.read(cx).counts_for(server, cx))
+            && self.finish_typing(then, window, cx)
+    }
+
+    /// Writes what was typed in the properties. `true`: this goes on, and `then` tries again.
+    /// It is not called if the text is refused.
+    pub(super) fn finish_typing(
+        &mut self,
+        then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(properties) = self.stage.properties().cloned() else {
             return false;
         };
         let main = cx.weak_entity();
         let then = Box::new(move |window: &mut Window, cx: &mut gpui_kit::App| {
-            let _ = main.update(cx, |main, cx| main.try_to_close(window, cx));
+            let _ = main.update(cx, |main, cx| then(main, window, cx));
         });
         properties.update(cx, |properties, cx| properties.finish(then, window, cx))
     }

@@ -27,6 +27,8 @@ mod problems;
 mod properties;
 mod questions;
 mod quick;
+mod refused;
+mod refused_connecting;
 mod remembering;
 mod replacing;
 mod report;

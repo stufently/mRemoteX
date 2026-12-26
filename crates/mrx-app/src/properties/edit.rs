@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui_kit::{App, Context, SharedString, Window};
 use mrx_core::{Command, Document, NodeId, SecretKind};
 
-use super::closing::tell_at_closing;
+use super::closing::tell_not_done;
 use super::fields::{Change, Field};
 use super::{Properties, TextField, Then};
 use crate::changes::{self, Make, Outcome};
@@ -35,7 +35,11 @@ impl Properties {
             return;
         }
         match self.typed(field, cx) {
-            None => {}
+            // Perhaps somebody has typed the former text again.
+            None => {
+                self.texts[field as usize].problem = None;
+                cx.notify();
+            }
             Some(Ok(make)) => self.change(field, make, Some(field), None, window, cx),
             Some(Err(problem)) => self.show_problem(field, problem.into(), cx),
         }
@@ -47,7 +51,7 @@ impl Properties {
         problem: SharedString,
         cx: &mut Context<Self>,
     ) {
-        self.problem = Some((field, problem));
+        self.texts[field as usize].problem = Some(problem);
         cx.notify();
     }
 
@@ -87,16 +91,15 @@ impl Properties {
             move |outcome, window, cx| {
                 let is_done = matches!(outcome, Outcome::Done(_));
                 // The window was to close.
-                if let (Outcome::Failed(error), Some(_), Some(_)) = (&outcome, field, &then) {
+                if let (Outcome::Failed(error), Some(field), Some(_)) = (&outcome, field, &then) {
                     let problem = strings::command_failed(error);
-                    tell_at_closing(problem.into(), window, cx);
+                    tell_not_done(field, &problem, window, cx);
                 }
                 this.update(cx, |this, cx| {
                     this.busy = false;
-                    this.problem = None;
                     match (outcome, field) {
                         (Outcome::Failed(error), Some(field)) => {
-                            this.problem = Some((field, strings::command_failed(&error).into()));
+                            this.show_problem(field, strings::command_failed(&error).into(), cx);
                         }
                         (outcome, None) => changes::tell_failure(outcome, window, cx),
                         (_, Some(field)) => this.reset(field, window, cx),

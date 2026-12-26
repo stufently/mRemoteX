@@ -1,57 +1,81 @@
-//! What was typed when the window closes or shows another node.
+//! What was typed when the window closes, a connection begins or another node is shown.
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::{App, Context, SharedString, Window};
+use gpui_kit::{App, Context, Window};
 
 use super::fields::Field;
 use super::{Properties, Then};
+use crate::strings;
+use crate::visible::visible_text;
 
 impl Properties {
-    /// Writes one text that nobody has written yet. A text that makes no sense is dropped, or
-    /// with `then` it stays and the user sees why.
-    pub(super) fn write_next(
-        &mut self,
-        then: Option<Then>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    /// Writes one text that nobody has written yet. `false`: nothing was typed. After `true`,
+    /// `then` is called only if the change was made. Otherwise the text stays, and the user sees
+    /// why.
+    pub fn finish(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.busy {
-            // Perhaps with a question. A window that is to close stays for it.
-            return then.is_some();
-        }
-        if let Some(kind) = self.typing
-            && let Some(make) = self.take_typed(kind, window, cx)
-        {
-            self.run(make, None, then, window, cx);
+            // Perhaps with a question.
             return true;
         }
+        // The password comes last: it must not be saved for the former address.
         for field in Field::ALL {
-            // Without `then` the fields are about to belong to another node.
-            let place = then.is_some().then_some(field);
             match self.typed(field, cx) {
                 None => {}
                 Some(Ok(make)) => {
-                    self.change(field, make, place, then, window, cx);
+                    self.change(field, make, Some(field), Some(then), window, cx);
                     return true;
                 }
-                Some(Err(problem)) if then.is_some() => {
+                Some(Err(problem)) => {
                     self.show_problem(field, problem.into(), cx);
-                    tell_at_closing(problem.into(), window, cx);
+                    tell_not_done(field, problem, window, cx);
                     return true;
                 }
-                Some(Err(_)) => {}
             }
         }
-        false
+        let typed = self.typing;
+        let make = typed.and_then(|kind| self.take_typed(kind, window, cx));
+        let is_typed = make.is_some();
+        if let Some(make) = make {
+            self.run(make, None, Some(then), window, cx);
+        }
+        is_typed
+    }
+
+    /// The fields are about to belong to another node. A text that makes no sense is dropped.
+    pub(super) fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Then the text that is right is being written.
+        let is_busy = self.busy;
+        if let Some(kind) = self.typing {
+            self.save_typed(kind, window, cx);
+        }
+        for field in Field::ALL {
+            match self.typed(field, cx) {
+                None => {}
+                Some(Ok(_)) if is_busy => {}
+                Some(Ok(make)) => self.change(field, make, None, None, window, cx),
+                Some(Err(problem)) => self.tell_dropped(field, problem, window, cx),
+            }
+        }
+    }
+
+    fn tell_dropped(&self, field: Field, problem: &str, window: &mut Window, cx: &mut App) {
+        let tree = &self.workspace.read(cx).document.tree;
+        // It can have been deleted.
+        if let Some(node) = self.node.and_then(|id| tree.get(id)) {
+            let text =
+                strings::field_not_changed(&visible_text(&node.name), field.label(), problem);
+            window.push_notification(Notification::error(text), cx);
+        }
     }
 }
 
-/// Every try to close the window replaces the last message.
-struct NotClosed;
+/// Every try to close the window or to connect replaces the last message.
+struct NotDone;
 
 /// The field with the error can be out of sight.
-pub(super) fn tell_at_closing(problem: SharedString, window: &mut Window, cx: &mut App) {
-    let notice = Notification::error(problem).id::<NotClosed>();
+pub(super) fn tell_not_done(field: Field, problem: &str, window: &mut Window, cx: &mut App) {
+    let text = strings::of_field(field.label(), problem);
+    let notice = Notification::error(text).id::<NotDone>();
     window.push_notification(notice, cx);
 }

@@ -27,6 +27,8 @@ struct TextField {
     filled: String,
     /// The user has chosen "Own", and the node has no value of its own yet.
     opened: bool,
+    /// Why the text was refused. It stays until this field is right or put back.
+    problem: Option<SharedString>,
 }
 
 pub struct Properties {
@@ -38,7 +40,6 @@ pub struct Properties {
     passphrase: Entity<InputState>,
     /// Which of the two is on the screen.
     typing: Option<SecretKind>,
-    problem: Option<(Field, SharedString)>,
     /// A change is on its way, perhaps with a question.
     busy: bool,
     _events: Vec<Subscription>,
@@ -62,6 +63,7 @@ impl Properties {
                 input,
                 filled: String::new(),
                 opened: false,
+                problem: None,
             }
         });
         let mut secret = |kind| {
@@ -87,7 +89,6 @@ impl Properties {
             password,
             passphrase,
             typing: None,
-            problem: None,
             busy: false,
             _events: events,
         }
@@ -98,19 +99,19 @@ impl Properties {
         if self.node == node {
             return;
         }
-        self.write_next(None, window, cx);
+        self.leave(window, cx);
         self.node = node;
-        self.problem = None;
         for field in Field::ALL {
             self.reset(field, window, cx);
         }
         cx.notify();
     }
 
-    /// For a window that is to close. `false`: nothing was typed. After `true`, `then` is called
-    /// only if the change was made. Otherwise the window has to stay.
-    pub fn finish(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.write_next(Some(then), window, cx)
+    /// Whether the server takes its settings from the node on the screen, among others.
+    pub fn counts_for(&self, server: NodeId, cx: &App) -> bool {
+        let tree = &self.workspace.read(cx).document.tree;
+        let mut above = std::iter::successors(Some(server), |id| tree.get(*id)?.parent);
+        above.any(|id| self.node == Some(id))
     }
 
     fn text(&self, field: Field) -> &TextField {
@@ -133,7 +134,7 @@ impl Properties {
         let node = self.node.and_then(|id| tree.get(id));
         let text = node.and_then(|node| field.own_text(node));
         self.fill(field, text.unwrap_or_default(), false, window, cx);
-        self.problem.take_if(|(other, _)| *other == field);
+        self.texts[field as usize].problem = None;
     }
 
     fn fill(

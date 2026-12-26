@@ -33,7 +33,7 @@ impl MainWindow {
         let Some(workspace) = self.stage.workspace().cloned() else {
             return true;
         };
-        if self.finish_typing(window, cx) {
+        if self.finish_typing(Self::try_to_close, window, cx) {
             return false;
         }
         if workspace.read(cx).is_saved() {

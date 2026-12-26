@@ -68,7 +68,7 @@ fn parse_port(text: &str) -> Option<u16> {
 }
 
 /// The host as it is kept: without blanks around it and brackets. None: not a host.
-pub(crate) fn clean_host(text: &str) -> Option<String> {
+pub fn clean_host(text: &str) -> Option<String> {
     exact_host(text.trim_matches(is_gap))
 }
 
@@ -102,7 +102,7 @@ fn is_gap(c: char) -> bool {
 
 /// The name as it is kept: control characters, such as the line break of a paste,
 /// become spaces. None: nothing is left.
-pub(crate) fn clean_name(text: &str) -> Option<String> {
+pub fn clean_name(text: &str) -> Option<String> {
     let text = text.replace(char::is_control, " ");
     let name = text.trim();
     (!name.is_empty()).then(|| name.to_owned())

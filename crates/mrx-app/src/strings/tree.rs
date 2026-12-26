@@ -25,6 +25,7 @@ pub const NOT_CLEARED: &str = "The clipboard could not be cleared";
 pub const NOT_CLEARED_AT_THE_END: &str = "The clipboard could not be cleared, because another \
     program is using it. It still has the password that you copied. Copy something else.";
 
+pub const NO_NAME: &str = "Enter a name.";
 pub const BAD_HOST: &str = "Enter the name or the address of a host, without a user and a port.";
 pub const BAD_PORT: &str = "The port must be a number from 1 to 65535.";
 
@@ -94,7 +95,7 @@ pub fn command_failed(error: &CommandError) -> String {
     match error {
         CommandError::BadHost => BAD_HOST.to_owned(),
         CommandError::BadPort => BAD_PORT.to_owned(),
-        CommandError::EmptyName => "Enter a name.".to_owned(),
+        CommandError::EmptyName => NO_NAME.to_owned(),
         CommandError::NoSuchNode => "It is not there any more.".to_owned(),
         CommandError::TooDeep => "Not done: the folders would be nested too deeply.".to_owned(),
         CommandError::BadPassword => {

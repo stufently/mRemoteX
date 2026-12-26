@@ -11,7 +11,7 @@ mod login;
 mod props;
 mod tree;
 
-pub use address::{Address, AddressError, parse_address};
+pub use address::{Address, AddressError, clean_host, clean_name, parse_address};
 pub use command::{Command, CommandError, LoginChange, SecretKind};
 pub use document::{Document, HostRecord, SavedTab, Secrets, SessionState};
 pub use props::{

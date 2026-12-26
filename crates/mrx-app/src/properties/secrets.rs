@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::notification::Notification;
 use gpui_kit::{Context, Entity, Window};
 use mrx_core::{Command, SecretKind, SecretSource, Tree};
 use secrecy::SecretString;
@@ -23,6 +25,13 @@ pub enum OwnSecret {
     Saved,
     /// The file with the value is lost.
     Missing,
+}
+
+fn name_of(kind: SecretKind) -> &'static str {
+    match kind {
+        SecretKind::Password => strings::THE_PASSWORD,
+        SecretKind::Passphrase => strings::THE_PASSPHRASE,
+    }
 }
 
 impl Properties {
@@ -102,9 +111,17 @@ impl Properties {
         if self.busy || self.typing != Some(kind) {
             return;
         }
-        if let Some(make) = self.take_typed(kind, window, cx) {
-            self.run(make, None, None, window, cx);
+        let login = [Field::Host, Field::Port, Field::User, Field::Key];
+        let is_unsaved = login.iter().any(|field| self.typed(*field, cx).is_some());
+        let Some(make) = self.take_typed(kind, window, cx) else {
+            return;
+        };
+        if is_unsaved {
+            // The user believes in the login on the screen, but this would go to the former one.
+            let text = strings::secret_waits(name_of(kind));
+            return window.push_notification(Notification::error(text), cx);
         }
+        self.run(make, None, None, window, cx);
     }
 
     /// Takes another source for the secret. A saved one is lost by that, so the user is asked.
@@ -143,13 +160,9 @@ impl Properties {
         let Some(node) = self.node.and_then(|id| tree.get(id)) else {
             return;
         };
-        let what = match kind {
-            SecretKind::Password => strings::THE_PASSWORD,
-            SecretKind::Passphrase => strings::THE_PASSPHRASE,
-        };
         let id = node.id;
         let question = Question {
-            title: strings::remove_question(what, &visible_text(&node.name)).into(),
+            title: strings::remove_question(name_of(kind), &visible_text(&node.name)).into(),
             text: vec![strings::REMOVE_TEXT.into()],
             names: Vec::new(),
             agree: ("remove-agree", strings::REMOVE),

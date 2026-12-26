@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use mrx_core::{Node, NodeKind, Props, Resolved, Source, Tree};
+use mrx_core::{Node, NodeKind, Props, Resolved, Source, Tree, clean_host, clean_name};
 
 use crate::strings;
 use crate::visible::visible_text;
@@ -118,8 +118,8 @@ impl Field {
         };
         let own = (!text.is_empty()).then(|| text.to_owned());
         Ok(match self {
-            Self::Name => Change::Name(text.to_owned()),
-            Self::Host => Change::Host(text.to_owned()),
+            Self::Name => Change::Name(clean_name(text).ok_or(strings::NO_NAME)?),
+            Self::Host => Change::Host(clean_host(text).ok_or(strings::BAD_HOST)?),
             Self::Port => match own.map(|port| port.parse()).transpose() {
                 Ok(Some(0)) | Err(_) => return Err(strings::BAD_PORT),
                 Ok(port) => Change::own(move |own| own.port = port),

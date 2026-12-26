@@ -76,6 +76,12 @@ impl MainWindow {
         if self.stage.keys().is_none() {
             return;
         }
+        let again = move |main: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            main.open_server(id, window, cx);
+        };
+        if self.finish_typing_for(id, again, window, cx) {
+            return;
+        }
         match self.prepare(id, self.grid, cx) {
             Ok((origin, request, login)) => {
                 let tab = self.add_tab(origin, window, cx);
@@ -99,8 +105,21 @@ impl MainWindow {
         if !tab.can_connect() || self.stage.keys().is_none() {
             return;
         }
-        match tab.origin.saved.clone() {
-            SavedTab::Server(server) => match self.prepare(server, tab.measure().1, cx) {
+        let (saved, size, key_file) = (
+            tab.origin.saved.clone(),
+            tab.measure().1,
+            tab.key_file.clone(),
+        );
+        let again = move |main: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            main.reconnect(id, window, cx);
+        };
+        if let SavedTab::Server(server) = saved
+            && self.finish_typing_for(server, again, window, cx)
+        {
+            return;
+        }
+        match saved {
+            SavedTab::Server(server) => match self.prepare(server, size, cx) {
                 Ok((origin, request, login)) => {
                     if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
                         tab.origin = origin;
@@ -115,7 +134,6 @@ impl MainWindow {
                 }
             },
             SavedTab::Address { host, port, user } => {
-                let key_file = tab.key_file.clone();
                 self.ask_quick(Place::Tab(id), (host, port, user), key_file, window, cx);
             }
             SavedTab::Local(_) => {}

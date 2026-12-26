@@ -62,8 +62,7 @@ impl Properties {
                     }
                 }
                 Ok(Err(_)) => {
-                    this.problem = Some((Field::Key, strings::NO_FILE_DIALOG.into()));
-                    cx.notify();
+                    this.show_problem(Field::Key, strings::NO_FILE_DIALOG.into(), cx);
                 }
                 // Cancelled.
                 Ok(Ok(None)) | Err(_) => {}
