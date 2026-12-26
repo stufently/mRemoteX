@@ -11,7 +11,7 @@ use mrx_ssh::HostKeyStore;
 use super::super::MainWindow;
 use super::super::stage::Stage;
 use super::fixture::Fixture;
-use crate::double_click::TOO_FAST;
+use crate::double_click::let_time_pass;
 use crate::unlock::{StartScreen, Unlock};
 use crate::workspace::Workspace;
 
@@ -85,7 +85,7 @@ impl Fixture {
 
     /// Reads for a moment first: a click on something new does not count.
     pub fn choose(&self, id: &'static str, cx: &mut TestAppContext) {
-        std::thread::sleep(TOO_FAST + Duration::from_millis(50));
+        let_time_pass();
         self.click(id, cx);
     }
 

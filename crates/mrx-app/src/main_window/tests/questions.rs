@@ -27,7 +27,7 @@ async fn trust_counts_for_the_key_on_the_screen(cx: &mut TestAppContext) {
     let mut second = fixture.ask("SHA256:B", cx);
     fixture.click("key-trust", cx);
     assert!(no_answer(&mut first), "too fast to have been read");
-    std::thread::sleep(Duration::from_millis(550));
+    crate::double_click::let_time_pass();
     fixture.click("key-trust", cx);
     assert_eq!(first.try_recv(), Ok(true));
     assert!(fixture.has_dialog(cx));

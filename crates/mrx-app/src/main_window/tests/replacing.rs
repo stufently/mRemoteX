@@ -83,7 +83,7 @@ impl Replacing {
     }
 
     fn agree(&self, cx: &mut TestAppContext) {
-        std::thread::sleep(Duration::from_millis(550));
+        crate::double_click::let_time_pass();
         self.fixture.click("key-replace", cx);
         assert!(!self.fixture.has_dialog(cx));
     }
