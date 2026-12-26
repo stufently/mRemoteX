@@ -2,44 +2,16 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, Context, SharedString, Window};
 use mrx_core::{Command, Document, NodeId, SecretKind};
 
+use super::closing::tell_at_closing;
 use super::fields::{Change, Field};
 use super::{Properties, TextField, Then};
 use crate::changes::{self, Make, Outcome};
 use crate::strings;
 
 impl Properties {
-    /// Writes one text that nobody has written yet. A text that makes no sense is dropped.
-    pub(super) fn write_next(
-        &mut self,
-        then: Option<Then>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        if self.busy {
-            return false;
-        }
-        if let Some(kind) = self.typing
-            && let Some(make) = self.take_typed(kind, window, cx)
-        {
-            self.run(make, None, then, window, cx);
-            return true;
-        }
-        for field in Field::ALL {
-            let make = self.typed(field, cx).and_then(Result::ok);
-            // It would drop the passphrase, and nobody can be asked here.
-            let make = make.filter(|_| field != Field::Key || !self.has_passphrase(cx));
-            self.reset(field, window, cx);
-            if let Some(make) = make {
-                self.run(make, None, then, window, cx);
-                return true;
-            }
-        }
-        false
-    }
-
     /// The change that the text of the field stands for. None: nobody has typed anything.
     pub(super) fn typed(&self, field: Field, cx: &App) -> Option<Result<Make, &'static str>> {
         let id = self.node?;
@@ -64,19 +36,39 @@ impl Properties {
         }
         match self.typed(field, cx) {
             None => {}
-            // The passphrase goes with the old key.
-            Some(Ok(make)) if field == Field::Key && self.has_passphrase(cx) => {
-                self.ask_to_remove(SecretKind::Passphrase, make, window, cx);
-            }
-            Some(Ok(make)) => self.run(make, Some(field), None, window, cx),
-            Some(Err(problem)) => {
-                self.problem = Some((field, problem.into()));
-                cx.notify();
-            }
+            Some(Ok(make)) => self.change(field, make, Some(field), None, window, cx),
+            Some(Err(problem)) => self.show_problem(field, problem.into(), cx),
         }
     }
 
-    /// `field`: where to show that it has failed.
+    pub(super) fn show_problem(
+        &mut self,
+        field: Field,
+        problem: SharedString,
+        cx: &mut Context<Self>,
+    ) {
+        self.problem = Some((field, problem));
+        cx.notify();
+    }
+
+    /// Carries out what was typed. The passphrase goes with the old key, so the user is asked.
+    pub(super) fn change(
+        &mut self,
+        field: Field,
+        make: Make,
+        place: Option<Field>,
+        then: Option<Then>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if field == Field::Key && self.has_passphrase(cx) {
+            self.ask_to_remove(SecretKind::Passphrase, make, place, then, window, cx);
+        } else {
+            self.run(make, place, then, window, cx);
+        }
+    }
+
+    /// `field`: where to show that it has failed. Its text stays then.
     pub(super) fn run(
         &mut self,
         make: Make,
@@ -93,7 +85,12 @@ impl Properties {
             window,
             cx,
             move |outcome, window, cx| {
-                let refused = matches!(outcome, Outcome::Refused);
+                let is_done = matches!(outcome, Outcome::Done(_));
+                // The window was to close.
+                if let (Outcome::Failed(error), Some(_), Some(_)) = (&outcome, field, &then) {
+                    let problem = strings::command_failed(error);
+                    tell_at_closing(problem.into(), window, cx);
+                }
                 this.update(cx, |this, cx| {
                     this.busy = false;
                     this.problem = None;
@@ -106,8 +103,8 @@ impl Properties {
                     }
                     cx.notify();
                 });
-                if let Some(then) = then {
-                    then(!refused, window, cx);
+                if let Some(then) = then.filter(|_| is_done) {
+                    then(window, cx);
                 }
             },
         );

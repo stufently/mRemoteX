@@ -129,7 +129,8 @@
   does not remember the open folders.
 - 2026-12-26: The properties of a folder or a server under the tree: what is set there and
   what comes from which folder. Changes that would give a saved password or a key to another
-  login name the servers and ask first. A saved password is never shown.
+  login name the servers and ask first. A saved password is never shown. What was typed there
+  is saved before the window closes; if that fails, the window stays and says why.
 - 2026-12-26: "Copy password…" after a question. Windows keeps the password out of the
   history of the clipboard and out of the cloud, and the program clears it after 30 seconds
   and when it ends, unless something else has been copied. After a crash it stays there.

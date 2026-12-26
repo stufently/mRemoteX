@@ -7,9 +7,9 @@ use gpui_kit::{Context, Entity, Window};
 use mrx_core::{Command, SecretKind, SecretSource, Tree};
 use secrecy::SecretString;
 
-use super::Properties;
 use super::edit::make;
 use super::fields::{Change, Field};
+use super::{Properties, Then};
 use crate::changes::Make;
 use crate::question::{self, Question};
 use crate::strings;
@@ -126,14 +126,16 @@ impl Properties {
         if self.own_secret(kind, cx) != OwnSecret::Saved {
             return self.set(change, window, cx);
         }
-        self.ask_to_remove(kind, make(id, change), window, cx);
+        self.ask_to_remove(kind, make(id, change), None, None, window, cx);
     }
 
-    /// Asks before `make`, which drops the saved one.
+    /// Asks before `make`, which drops the saved one. `place` and `then` are those of `run`.
     pub(super) fn ask_to_remove(
         &mut self,
         kind: SecretKind,
         make: Make,
+        place: Option<Field>,
+        then: Option<Then>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -158,10 +160,12 @@ impl Properties {
         question::ask(question, window, cx, move |yes, window, cx| {
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;
-                if yes && this.node == Some(id) {
-                    this.run(make, None, None, window, cx);
-                } else if kind == SecretKind::Passphrase {
-                    this.reset(Field::Key, window, cx);
+                // Another node can be on the screen by now.
+                let place = place.filter(|_| this.node == Some(id));
+                if yes {
+                    this.run(make, place, then, window, cx);
+                } else if let Some(field) = place {
+                    this.reset(field, window, cx);
                 }
             });
         });

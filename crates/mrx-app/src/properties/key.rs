@@ -31,7 +31,8 @@ impl Properties {
         };
         let make = make(id, key_file(key));
         if self.has_passphrase(cx) {
-            self.ask_to_remove(SecretKind::Passphrase, make, window, cx);
+            let place = Some(Field::Key);
+            self.ask_to_remove(SecretKind::Passphrase, make, place, None, window, cx);
         } else {
             self.run(make, None, None, window, cx);
         }

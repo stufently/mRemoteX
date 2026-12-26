@@ -103,3 +103,44 @@ async fn closing_the_window_keeps_the_edit(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+/// The user sees why, and has the text to correct it.
+#[gpui_kit::test]
+async fn a_change_that_fails_keeps_the_window_open(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    fixture.server(None, "a", cx);
+    fixture.wait_until_saved(cx);
+    fixture.select("a", cx);
+    // A secret does not stay.
+    fixture.click("prop-password-saved", cx);
+    let long = gpui_kit::ClipboardItem::new_string("x".repeat(5000));
+    cx.write_to_clipboard(long);
+    fixture.click("prop-password", cx);
+    fixture.press("ctrl-v", cx);
+    assert_eq!(fixture.typed_secrets(cx), 5000);
+    assert!(!fixture.close(cx) && !fixture.is_gone(cx));
+    assert_eq!(fixture.notices(cx), 1);
+    assert_eq!(fixture.typed_secrets(cx), 0);
+    for (own, input, text, problem) in [
+        (None, "prop-host", "bad host", strings::BAD_HOST),
+        (
+            Some("prop-port-own"),
+            "prop-port",
+            "70000",
+            strings::BAD_PORT,
+        ),
+    ] {
+        if let Some(own) = own {
+            fixture.click(own, cx);
+        }
+        fixture.replace_text(input, text, cx);
+        assert!(!fixture.close(cx) && !fixture.is_gone(cx), "{input}");
+        assert!(fixture.texts(cx).contains(problem), "{input}");
+        assert_eq!(fixture.value_of(input, cx), text);
+        assert_eq!(fixture.notices(cx), 2, "the field can be out of sight");
+        fixture.click(input, cx);
+        fixture.press("escape", cx);
+    }
+    assert!(fixture.close(cx), "nothing is left to write");
+}

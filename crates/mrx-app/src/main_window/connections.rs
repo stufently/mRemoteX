@@ -103,17 +103,9 @@ impl MainWindow {
             return false;
         };
         let main = cx.weak_entity();
-        let then = Box::new(
-            move |agreed: bool, window: &mut Window, cx: &mut gpui_kit::App| {
-                if agreed {
-                    let _ = main.update(cx, |main, cx| {
-                        if main.may_close(window, cx) {
-                            window.remove_window();
-                        }
-                    });
-                }
-            },
-        );
+        let then = Box::new(move |window: &mut Window, cx: &mut gpui_kit::App| {
+            let _ = main.update(cx, |main, cx| main.try_to_close(window, cx));
+        });
         properties.update(cx, |properties, cx| properties.finish(then, window, cx))
     }
 

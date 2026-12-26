@@ -56,6 +56,12 @@ impl MainWindow {
         false
     }
 
+    pub(super) fn try_to_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.may_close(window, cx) {
+            window.remove_window();
+        }
+    }
+
     /// The program ends without a chance to ask. `SaverEnd` waits for this.
     pub(super) fn save_a_last_time(&self, cx: &mut Context<Self>) {
         if let Some(workspace) = self.stage.workspace() {
@@ -77,7 +83,11 @@ impl MainWindow {
             Closing::No => {}
             // The window has just learned about it, and so must the user.
             _ if saved && failed => self.stay_open(window, cx),
-            _ if saved => self.leave(window, cx),
+            // The user can have typed something meanwhile.
+            _ if saved => {
+                self.stay_open(window, cx);
+                self.try_to_close(window, cx);
+            }
             Closing::Waiting { .. } if !saving => self.ask_to_close(window, cx),
             Closing::Waiting { .. } | Closing::Asking(_) => {}
         }

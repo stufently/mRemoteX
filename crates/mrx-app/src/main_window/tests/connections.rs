@@ -133,6 +133,23 @@ impl Fixture {
         self.frame(cx);
     }
 
+    /// How long the passwords in the fields of the properties are.
+    pub fn typed_secrets(&self, cx: &mut TestAppContext) -> usize {
+        self.main.read_with(cx, |main, cx| {
+            main.stage.properties().unwrap().read(cx).typed_secrets(cx)
+        })
+    }
+
+    pub fn wait_until_saved(&self, cx: &mut TestAppContext) {
+        let workspace = self.workspace(cx).unwrap();
+        let start = Instant::now();
+        while !workspace.read_with(cx, |workspace, _| workspace.is_saved()) {
+            assert!(start.elapsed() < Duration::from_secs(20), "not saved");
+            std::thread::sleep(Duration::from_millis(5));
+            cx.run_until_parked();
+        }
+    }
+
     /// Replaces the text of the field.
     pub fn replace_text(&self, id: &'static str, text: &str, cx: &mut TestAppContext) {
         self.click(id, cx);

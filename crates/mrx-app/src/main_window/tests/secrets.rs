@@ -16,11 +16,7 @@ async fn properties_never_receive_a_saved_password(cx: &mut TestAppContext) {
     fixture.click("prop-password-saved", cx);
     fixture.type_into("prop-password", PASSWORD, cx);
     fixture.press("enter", cx);
-    let typed = |cx: &mut TestAppContext| {
-        fixture.main.read_with(cx, |main, cx| {
-            main.stage.properties().unwrap().read(cx).typed_secrets(cx)
-        })
-    };
+    let typed = |cx: &mut TestAppContext| fixture.typed_secrets(cx);
     assert_eq!(typed(cx), 0, "a field that nobody sees still has it");
     let saved = fixture.document(cx, |all| {
         let own = all.tree.get(id).unwrap().own.password;
@@ -122,14 +118,14 @@ async fn a_passphrase_belongs_to_the_own_key(cx: &mut TestAppContext) {
     assert!(own.key_files.is_none() && own.passphrase.is_none());
 }
 
-/// Nobody can answer when the window closes, so the text goes and not the passphrase.
-#[gpui_kit::test]
-async fn closing_with_another_key_keeps_the_passphrase(cx: &mut TestAppContext) {
+/// A server with a key and its saved passphrase, and another key typed for it.
+async fn with_another_key(cx: &mut TestAppContext) -> (Fixture, mrx_core::NodeId) {
     let fixture = Fixture::new(cx).await;
     fixture.make_tall(cx);
     let id = fixture.server(None, "web-01", cx);
     fixture.set(id, cx, |own| {
-        own.key_files = Some(vec!["keys/id_ed25519".into()])
+        own.auth = Some(AuthKind::KeyFile);
+        own.key_files = Some(vec![OLD_KEY.into()]);
     });
     let save = mrx_core::Command::SetSecret {
         id,
@@ -139,8 +135,46 @@ async fn closing_with_another_key_keeps_the_passphrase(cx: &mut TestAppContext) 
     fixture.run(save, cx);
     fixture.select("web-01", cx);
     fixture.replace_text("prop-key", "keys/other", cx);
-    fixture.close(cx);
+    (fixture, id)
+}
+
+const OLD_KEY: &str = "keys/id_ed25519";
+
+#[gpui_kit::test]
+async fn a_refused_login_shows_the_old_key_again(cx: &mut TestAppContext) {
+    let (fixture, id) = with_another_key(cx).await;
+    fixture.press("enter", cx);
+    fixture.choose("remove-agree", cx);
+    assert!(fixture.has("login-agree", cx));
+    fixture.press("enter", cx);
+    assert!(!fixture.has_dialog(cx));
+    assert_eq!(fixture.value_of("prop-key", cx), OLD_KEY);
+    assert!(fixture.own(id, cx).passphrase.is_some());
+}
+
+/// The same question as after Enter.
+#[gpui_kit::test]
+async fn closing_asks_about_the_passphrase(cx: &mut TestAppContext) {
+    let (fixture, id) = with_another_key(cx).await;
+    // Twice: somebody is impatient.
+    assert!(!fixture.close(cx) && !fixture.close(cx));
+    assert!(fixture.has("remove-agree", cx));
+    fixture.press("enter", cx);
+    assert!(!fixture.has_dialog(cx) && !fixture.is_gone(cx));
+    assert!(fixture.own(id, cx).passphrase.is_some());
+    assert_eq!(fixture.value_of("prop-key", cx), OLD_KEY);
+
+    fixture.replace_text("prop-key", "keys/other", cx);
+    assert!(!fixture.close(cx));
+    fixture.choose("remove-agree", cx);
+    fixture.choose("login-agree", cx);
     let own = fixture.own(id, cx);
-    assert!(own.passphrase.is_some());
-    assert_eq!(own.key_files, Some(vec!["keys/id_ed25519".into()]));
+    assert!(own.passphrase.is_none());
+    assert_eq!(own.key_files, Some(vec!["keys/other".into()]));
+    // Without the passphrase there is nothing that this system cannot save.
+    let start = Instant::now();
+    while !fixture.is_gone(cx) {
+        assert!(start.elapsed() < Duration::from_secs(20), "it stays open");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }

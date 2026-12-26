@@ -76,3 +76,21 @@ async fn without_changes_the_window_closes_at_once(cx: &mut TestAppContext) {
     assert!(fixture.close(cx));
     assert!(jobs.next().is_none());
 }
+
+/// The user goes on typing while the disk is slow.
+#[gpui_kit::test]
+async fn what_is_typed_while_closing_waits_is_saved_too(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (fixture, jobs, _news) = Fixture::with_jobs(dir, cx).await;
+    fixture.add_server("a", cx);
+    let slow = jobs.next().unwrap();
+    fixture.select("a", cx);
+    assert!(!fixture.close(cx));
+    fixture.replace_text("prop-name", "b", cx);
+    slow.send(Ok(())).unwrap();
+    assert!(!fixture.is_gone(cx), "the name is lost");
+    assert!(fixture.has_row("b", cx));
+    // It still closes by itself.
+    jobs.next().unwrap().send(Ok(())).unwrap();
+    assert!(fixture.is_gone(cx));
+}

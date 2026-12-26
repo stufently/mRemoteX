@@ -1,5 +1,6 @@
 //! The properties of the selected node, under the tree. A saved password never comes here.
 
+mod closing;
 mod edit;
 mod fields;
 mod key;
@@ -16,8 +17,8 @@ use crate::strings;
 use crate::workspace::Workspace;
 use fields::Field;
 
-/// Called with `false` if the user does not want a change after all.
-type Then = Box<dyn FnOnce(bool, &mut Window, &mut App)>;
+/// Called after a change that was made.
+type Then = Box<dyn FnOnce(&mut Window, &mut App)>;
 
 /// They are in the order of `Field::ALL`.
 struct TextField {
@@ -106,7 +107,8 @@ impl Properties {
         cx.notify();
     }
 
-    /// For a window that is to close. `false`: nothing was typed, and nobody calls `then`.
+    /// For a window that is to close. `false`: nothing was typed. After `true`, `then` is called
+    /// only if the change was made. Otherwise the window has to stay.
     pub fn finish(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.write_next(Some(then), window, cx)
     }
