@@ -12,7 +12,7 @@ use std::time::Duration;
 use gpui_kit::PathPromptOptions;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowTextW, IDCANCEL, IDOK, PostMessageW, WM_CLOSE, WM_COMMAND,
+    GetWindowTextW, IDCANCEL, PostMessageW, WM_CLOSE, WM_COMMAND,
 };
 
 use crate::instance::find_window;
@@ -45,7 +45,14 @@ pub fn close_all_messages() {
     end_after_a_minute();
     thread::spawn(|| {
         loop {
-            with_window(|_| true, |window| post(window, WM_COMMAND, IDOK as usize));
+            // The only button of a message has the id of "Cancel".
+            with_window(
+                |_| true,
+                |window| {
+                    post(window, WM_COMMAND, IDCANCEL as usize);
+                    post(window, WM_CLOSE, 0);
+                },
+            );
             sleep(Duration::from_millis(50));
         }
     });
