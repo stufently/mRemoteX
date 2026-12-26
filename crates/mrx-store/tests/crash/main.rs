@@ -19,6 +19,7 @@ mod starting_over;
 mod stops;
 mod turning_off;
 mod turning_on;
+mod unreadable;
 mod vault;
 
 use std::sync::{Arc, Mutex};

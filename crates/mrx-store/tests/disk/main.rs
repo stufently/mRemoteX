@@ -167,3 +167,17 @@ fn reader_never_sees_a_missing_file() {
         written.unwrap();
     });
 }
+
+#[cfg(unix)]
+#[test]
+fn other_users_cannot_read_the_files() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (dir, mut disk) = real_disk();
+    replace(&mut disk, TREE, OLD).unwrap();
+    replace(&mut disk, TREE, NEW).unwrap();
+    for name in ["connections.json", "connections.json.bak"] {
+        let mode = fs::metadata(dir.path().join(name)).unwrap().permissions();
+        assert_eq!(mode.mode() & 0o777, 0o600, "{name}");
+    }
+}

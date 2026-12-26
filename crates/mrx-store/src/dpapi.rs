@@ -97,7 +97,14 @@ impl Drop for SystemMemory {
 
 #[cfg(test)]
 mod tests {
+    use windows_sys::Win32::Security::Cryptography::CRYPTPROTECT_LOCAL_MACHINE;
+
     use super::*;
+
+    #[test]
+    fn other_accounts_do_not_get_the_key() {
+        assert_eq!(FLAGS & CRYPTPROTECT_LOCAL_MACHINE, 0);
+    }
 
     #[test]
     fn the_blob_opens_only_for_this_purpose() {

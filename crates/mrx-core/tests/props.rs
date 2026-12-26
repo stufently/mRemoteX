@@ -1,7 +1,7 @@
 mod common;
 
 use common::{folder, run, save_password, secret, server, set_props, use_key};
-use mrx_core::{AuthKind, Document, NodeId, Secret, SecretKind, SecretSource, Source};
+use mrx_core::{AuthKind, Document, NodeId, Secret, SecretKind, SecretSource, Secrets, Source};
 
 fn prod_eu_web() -> (Document, NodeId, NodeId, NodeId) {
     let mut doc = Document::default();
@@ -144,4 +144,15 @@ fn own_ask_stops_the_folder_password() {
     let r = doc.tree.resolve(web).unwrap();
     assert!(matches!(r.password.value, Secret::Ask));
     assert_eq!(r.password.from, Source::Own);
+}
+
+/// The store decides by this whether a password still has to be saved.
+#[test]
+fn secrets_with_another_value_or_place_are_not_equal() {
+    let (mut doc, _, eu, web) = prod_eu_web();
+    let ids = [web, eu].map(|id| save_password(&mut doc, id, "one"));
+    let with = |id, value: &str| -> Secrets { [(id, value.into())].into_iter().collect() };
+    assert!(with(ids[0], "one") == with(ids[0], "one"));
+    assert!(with(ids[0], "one") != with(ids[0], "two"));
+    assert!(with(ids[0], "one") != with(ids[1], "one"));
 }

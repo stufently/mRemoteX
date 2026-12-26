@@ -3,6 +3,7 @@
 mod changing;
 #[path = "../common/mod.rs"]
 mod common;
+mod lists;
 mod resolving;
 mod starting_over;
 mod turning_off;
