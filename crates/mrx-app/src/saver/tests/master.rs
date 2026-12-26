@@ -39,3 +39,20 @@ fn a_change_of_the_master_password_knows_about_the_document() {
         }
     }
 }
+
+/// Nothing was saved before, but the program must not end in the middle of this.
+#[test]
+fn the_end_waits_for_a_change_of_the_master_password() {
+    let disk = Disk::new(Mutex::new(FailingDisk::new::<String>([])));
+    let started = start(Path::new("not used"), move || {
+        mrx_store::open_on(Box::new(disk.clone()), Arc::new(NoProtector))
+    });
+    assert!(started.first.blocking_recv().is_ok());
+    let change = MasterChange::TurnOn {
+        new: "correct horse battery".into(),
+        delete: Vec::new(),
+    };
+    let mut changed = started.saver.change_master(Vec::new(), change);
+    assert_eq!(started.end.finish(LONG), End::Done);
+    assert!(changed.try_recv().expect("it is not done").is_on);
+}

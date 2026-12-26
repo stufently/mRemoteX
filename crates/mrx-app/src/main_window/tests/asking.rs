@@ -16,7 +16,7 @@ pub fn password(retry: bool) -> LoginQuestion {
     }
 }
 
-fn code() -> LoginQuestion {
+pub fn code() -> LoginQuestion {
     let prompt = |text: &str, echo| ServerPrompt {
         text: text.into(),
         echo,
@@ -38,7 +38,7 @@ pub fn answer_of(answer: &mut Answer) -> Option<Vec<String>> {
     answers.map(|answers| answers.into_iter().map(open).collect())
 }
 
-fn is_waiting(answer: &mut Answer) -> bool {
+pub fn is_waiting(answer: &mut Answer) -> bool {
     matches!(answer.try_recv(), Err(oneshot::error::TryRecvError::Empty))
 }
 
