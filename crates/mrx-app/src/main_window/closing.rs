@@ -34,6 +34,11 @@ impl MainWindow {
         let Some(workspace) = self.stage.workspace().cloned() else {
             return true;
         };
+        let properties = self.stage.properties();
+        if properties.is_some_and(|properties| properties.read(cx).is_busy()) {
+            tell_to_answer(window, cx);
+            return false;
+        }
         if self.finish_typing(Self::try_to_close, window, cx) {
             return false;
         }
@@ -54,6 +59,8 @@ impl MainWindow {
             });
             self.closing = Closing::Waiting { _limit: limit };
             cx.notify();
+        } else if matches!(self.closing, Closing::Asking(_)) {
+            tell_to_answer(window, cx);
         }
         false
     }
@@ -142,6 +149,12 @@ impl MainWindow {
         }
         self.leave(window, cx);
     }
+}
+
+/// Every click on X replaces the last message.
+fn tell_to_answer(window: &mut Window, cx: &mut Context<MainWindow>) {
+    let notice = readable::info(strings::ANSWER_FIRST).id::<Closing>();
+    window.push_notification(notice, cx);
 }
 
 /// The dialog gives the focus to its first control: the one that loses nothing.

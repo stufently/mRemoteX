@@ -10,6 +10,11 @@ use crate::strings;
 use crate::visible::visible_text;
 
 impl Properties {
+    /// A change goes on. It can wait only for the answer to a question.
+    pub fn is_busy(&self) -> bool {
+        self.busy
+    }
+
     /// Writes one text that nobody has written yet. `false`: nothing was typed. After `true`,
     /// `then` is called only if the change was made. Otherwise the text stays, and the user sees
     /// why.

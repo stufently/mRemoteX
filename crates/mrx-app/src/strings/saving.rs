@@ -24,6 +24,7 @@ pub const RESTART: &str = "Restart";
 pub const KEEP_MINE: &str = "Keep mine";
 pub const NEW_SECRETS: &str = "Start new saved passwords";
 pub const SAVING_BEFORE_CLOSE: &str = "Saving your changes before mRemoteX closes…";
+pub const ANSWER_FIRST: &str = "Answer the question first, then close the window.";
 pub const CLOSE_WITHOUT_SAVING: &str = "Close without saving";
 pub const CLOSE_QUESTION: &str = "Close without your last changes?";
 pub const NOT_SAVED_YET: &str =

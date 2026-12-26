@@ -308,3 +308,5 @@
 - 2026-12-26: A screen reader finds the address, the fingerprints and the explanation in the
   questions about the key of a server, the reason in the questions before closing and before a
   paste, and the short messages, which it also reads aloud when they appear.
+- 2026-12-26: X on a window with an open question about a change says that the question has to
+  be answered first. The window stayed open without a word.
