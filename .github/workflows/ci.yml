@@ -72,6 +72,20 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  # Before Windows 11 24H2 a pseudo console closes in another way. This is the last system
+  # on GitHub that still does it like that.
+  local-shells-windows-2022:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p mrx-local --locked
+
   licenses:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -130,7 +144,7 @@ jobs:
   # repository or its dependencies.
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [linux, windows, licenses]
+    needs: [linux, windows, local-shells-windows-2022, licenses]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

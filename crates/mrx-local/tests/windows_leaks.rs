@@ -14,9 +14,12 @@ use common::windows::{cmd, system32};
 use mrx_local::LocalEnd;
 use windows_sys::Win32::System::Console::{COORD, ClosePseudoConsole, CreatePseudoConsole};
 
-const SHELLS: usize = 20;
 /// What the runtime and the system may keep once for all shells.
 const SLACK: usize = 8;
+/// How often each of the three cases runs. More than `SLACK`: one handle or thread that a
+/// single case leaves behind has to fail the test.
+const ROUNDS: usize = SLACK + 4;
+const SHELLS: usize = 3 * ROUNDS;
 
 /// Threads and handles of this process.
 fn count() -> (usize, usize) {
