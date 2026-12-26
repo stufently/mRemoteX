@@ -11,15 +11,19 @@ mod tab_bar;
 use std::io::Read;
 use std::net::{TcpListener, TcpStream};
 
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AnyWindowHandle, TestAppContext, WindowOptions, px, size};
-use mrx_ssh::{HostId, HostKeyPrompt as _, HostKeyQuestion, SshError};
+use mrx_ssh::{HostId, HostKeyPrompt as _, HostKeyQuestion, HostKeyStore, SessionEvent, SshError};
 use tokio::sync::oneshot;
 
 use super::known_keys::KnownKeys;
+use super::questions::QUESTION_TICK;
+use super::sizes::{RESIZE_DELAY, RESIZE_PAUSE};
 use super::*;
 use crate::host_keys::Notice;
 use crate::session_tab::TabState;
+use crate::strings;
 use fixture::Fixture;
 
 /// A server that accepts connections and says nothing.
