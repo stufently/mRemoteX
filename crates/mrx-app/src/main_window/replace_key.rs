@@ -14,7 +14,7 @@ impl MainWindow {
     pub(super) fn ask_to_replace(&mut self, tab: u64, window: &mut Window, cx: &mut Context<Self>) {
         let tab = self.tabs.iter().find(|other| other.id == tab);
         let Some((host, (old, new))) =
-            tab.and_then(|tab| Some((tab.origin.host.clone(), tab.changed_key.clone()?)))
+            tab.and_then(|tab| Some((tab.origin.host.clone()?, tab.changed_key.clone()?)))
         else {
             return;
         };
@@ -74,7 +74,10 @@ impl MainWindow {
     ) {
         match result {
             Ok(()) => {
-                for tab in self.tabs.iter_mut().filter(|tab| tab.origin.host == *host) {
+                for tab in self.tabs.iter_mut() {
+                    if tab.origin.host.as_ref() != Some(host) {
+                        continue;
+                    }
                     // Another tab can know of a later change.
                     tab.changed_key.take_if(|(trusted, _)| trusted == old);
                 }

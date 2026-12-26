@@ -1,8 +1,9 @@
 //! The window without tabs.
 
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Rems, canvas, div, rems};
+use gpui_kit::{Anchor, Context, Rems, canvas, div, rems};
 
 use super::super::MainWindow;
 use super::session::state_line;
@@ -27,14 +28,24 @@ impl MainWindow {
             },
             |_, _, _, _| {},
         );
-        let hint = div()
+        let hint = v_flex()
             .flex_1()
             .p_4()
-            .flex()
+            .gap_2()
             .items_center()
             .justify_center()
             .text_color(cx.theme().muted_foreground)
-            .child(div().max_w_full().text_center().child(strings::START_HINT));
+            .child(div().max_w_full().text_center().child(strings::START_HINT))
+            .child(
+                self.shells_menu(
+                    Button::new("first-shell")
+                        .small()
+                        .label(strings::LOCAL_SHELL)
+                        .dropdown_caret(true),
+                    Anchor::TopLeft,
+                    cx,
+                ),
+            );
         div()
             .relative()
             .flex_1()

@@ -4,6 +4,7 @@
 mod closing;
 mod connect;
 mod connections;
+mod listen;
 mod logged_in;
 mod logins;
 mod measure;
@@ -13,6 +14,7 @@ mod render;
 mod replace_key;
 mod restore;
 mod sessions;
+mod shells;
 mod sizes;
 mod stage;
 
@@ -24,13 +26,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Entity, KeyBinding, ScrollHandle, SharedString, Task, Window, actions,
 };
-use mrx_core::SavedTab;
 use mrx_term::GridSize;
 use tokio::runtime::Handle;
 
 use crate::connect_form::{Connect, ConnectForm};
 use crate::host_keys::{Notices, WindowPrompt};
 use crate::load_test::Flood;
+use crate::local_shells::{Found, LocalShells};
 use crate::login_dialog::Opened;
 use crate::logins::Logins;
 use crate::memory::{MemoryUsage, memory_usage};
@@ -80,8 +82,7 @@ pub struct MainWindow {
     problem: Option<SharedString>,
     tabs: TabList<SessionTab>,
     last_tab: u64,
-    /// Tabs that this window cannot show, with their places in `session.json`.
-    not_shown: Vec<(usize, SavedTab)>,
+    shells: Entity<LocalShells>,
     tab_scroll: ScrollHandle,
     /// The size of the visible terminal, and soon of all others. Without tabs, the
     /// size that the first one is going to have.
@@ -127,6 +128,11 @@ impl MainWindow {
             async {}
         })
         .detach();
+        let shells = cx.new(|cx| LocalShells::new(start.find_shells.clone(), cx));
+        cx.subscribe_in(&shells, window, |main, _, _: &Found, window, cx| {
+            main.shells_found(window, cx);
+        })
+        .detach();
         let stage = Stage::start(start, window, cx);
 
         let (prompt, of_keys) = WindowPrompt::new();
@@ -158,7 +164,7 @@ impl MainWindow {
             problem: None,
             tabs: TabList::default(),
             last_tab: 0,
-            not_shown: Vec::new(),
+            shells,
             tab_scroll: ScrollHandle::new(),
             grid: FIRST_GRID,
             memory: memory_usage(),

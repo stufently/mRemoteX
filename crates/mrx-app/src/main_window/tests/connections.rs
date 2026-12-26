@@ -106,6 +106,11 @@ impl Fixture {
     pub fn choose_in_menu(&self, name: &str, command: &str, cx: &mut TestAppContext) {
         let at = self.row_at(name, 0.5, cx);
         self.click_at(at, MouseButton::Right, cx);
+        self.choose_item(command, cx);
+    }
+
+    /// In the menu that is open.
+    pub fn choose_item(&self, command: &str, cx: &mut TestAppContext) {
         let at = self.window(cx, |window, _| {
             let items = window.find_all_by_role(Role::MenuItem);
             let item = items.iter().find(|item| item.label() == Some(command));

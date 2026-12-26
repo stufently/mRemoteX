@@ -5,6 +5,7 @@ use std::time::Instant;
 use gpui_kit::{Context, Focusable as _, Window};
 use mrx_ssh::{ConnectRequest, SessionEvent};
 
+use super::listen::listen;
 use super::{MainWindow, NextTab, PreviousTab};
 use crate::session_tab::{Login, Origin, SessionTab, TabState};
 use crate::terminal_view::{GridChanged, Reconnect};
@@ -51,20 +52,8 @@ impl MainWindow {
         let (Some(keys), Some(tab)) = (keys, tab.filter(|tab| tab.can_connect())) else {
             return;
         };
-        let mut events = tab.connect(request, login, &self.runtime, keys, self.prompt.clone(), cx);
-        tab.events = Some(cx.spawn_in(window, async move |main, cx| {
-            while let Some(event) = events.recv().await {
-                let update = main.update_in(cx, |main, window, cx| {
-                    main.on_session_event(id, Some(event), window, cx);
-                });
-                if update.is_err() {
-                    return;
-                }
-            }
-            let _ = main.update_in(cx, |main, window, cx| {
-                main.on_session_event(id, None, window, cx);
-            });
-        }));
+        let events = tab.connect(request, login, &self.runtime, keys, self.prompt.clone(), cx);
+        tab.events = Some(listen(events, id, Self::on_session_event, window, cx));
         self.remember_tabs(cx);
         cx.notify();
     }
@@ -106,7 +95,7 @@ impl MainWindow {
                 self.logins.end(login);
             }
         }
-        if let Some((old, new)) = changed {
+        if let (Some((old, new)), Some(host)) = (changed, host) {
             self.notices.changed(host, old, new);
         }
         self.show_questions(window, cx);

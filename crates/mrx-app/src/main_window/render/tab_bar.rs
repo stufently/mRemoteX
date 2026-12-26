@@ -1,17 +1,37 @@
-//! The tabs and the menu of a tab.
+//! The tabs, the menu of a tab and the menu "+".
+
+use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{IconName, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, div, px};
+use gpui_kit::{Anchor, Context, div, px};
 
 use super::super::MainWindow;
 use super::session::{dot, state_color};
+use crate::local_shells::{self, Choose};
 use crate::strings;
 
 impl MainWindow {
+    /// The button opens a menu with the shells of this computer.
+    pub(super) fn shells_menu(
+        &self,
+        button: Button,
+        anchor: Anchor,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let (main, shells) = (cx.weak_entity(), self.shells.clone());
+        let choose: Rc<Choose> = Rc::new(move |id, window, cx| {
+            let _ = main.update(cx, |main, cx| main.open_shell(id, window, cx));
+        });
+        let button = button.tooltip(strings::NEW_SHELL);
+        button.dropdown_menu_with_anchor(anchor, move |menu, window, cx| {
+            local_shells::fill(menu, &shells, choose.clone(), window, cx)
+        })
+    }
+
     pub(super) fn tab_bar(&self, active: usize, cx: &Context<Self>) -> impl IntoElement + use<> {
         let menus: Vec<_> = self
             .tabs
@@ -43,6 +63,18 @@ impl MainWindow {
             .max_width(px(220.))
             .menu(true)
             .track_scroll(&self.tab_scroll)
+            .suffix(
+                div().px_1().child(
+                    self.shells_menu(
+                        Button::new("new-shell")
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::Plus),
+                        Anchor::TopRight,
+                        cx,
+                    ),
+                ),
+            )
             .children(tabs)
             .on_click(cx.listener(|main, index: &usize, window, cx| {
                 main.select_tab(*index, window, cx);

@@ -4,6 +4,7 @@
 use std::rc::Rc;
 
 use gpui_kit::{Context, EventEmitter, KeyDownEvent};
+use mrx_local::LocalHandle;
 use mrx_ssh::{PtySize, SessionHandle};
 
 use super::TerminalView;
@@ -25,6 +26,20 @@ impl Remote for SessionHandle {
 
     fn resize(&self, size: PtySize) {
         self.resize(size);
+    }
+
+    fn close(&self) {
+        self.close();
+    }
+}
+
+impl Remote for LocalHandle {
+    fn send(&self, bytes: Vec<u8>) {
+        self.send(bytes);
+    }
+
+    fn resize(&self, size: PtySize) {
+        self.resize(size.cols, size.rows);
     }
 
     fn close(&self) {

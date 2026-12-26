@@ -60,7 +60,9 @@ impl MainWindow {
             return;
         };
         let host = HostId::new(&target.host, target.port);
-        let is_changed = |tab: &&SessionTab| tab.origin.host == host && tab.changed_key.is_some();
+        let is_changed = |tab: &&SessionTab| {
+            tab.origin.host.as_ref() == Some(&host) && tab.changed_key.is_some()
+        };
         let tab = self.tabs.iter().find(is_changed).map(|tab| tab.id);
         match tab {
             Some(tab) => self.ask_to_replace(tab, window, cx),

@@ -115,7 +115,7 @@ impl Fixture {
     }
 
     pub(super) fn output(&self, text: &str) {
-        ViewSink::new(self.shared.clone())
+        ViewSink::<mrx_ssh::SessionEvent>::new(self.shared.clone())
             .0
             .on_output(text.as_bytes());
     }

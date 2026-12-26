@@ -91,6 +91,11 @@ impl MainWindow {
         let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) else {
             return;
         };
+        if tab.is_local() {
+            // Without a key of a server, so before the store of the keys counts.
+            self.start_shell(id, window, cx);
+            return;
+        }
         if !tab.can_connect() || self.stage.keys().is_none() {
             return;
         }
@@ -149,7 +154,7 @@ pub(super) fn server_origin(document: &Document, id: NodeId) -> Option<Origin> {
     Some(Origin {
         saved: SavedTab::Server(id),
         name: visible_text(&document.tree.get(id)?.name),
-        host: HostId::new(&target.host, target.port),
+        host: Some(HostId::new(&target.host, target.port)),
     })
 }
 

@@ -47,7 +47,7 @@ fn sink_marks_dirty_and_returns_replies() {
 #[test]
 fn flood_lets_the_window_look_at_the_model() {
     let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(120, 40), 1000));
-    let (mut sink, _events) = ViewSink::new(shared.clone());
+    let (mut sink, _events) = ViewSink::<SessionEvent>::new(shared.clone());
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
     let flood = std::thread::spawn(move || {

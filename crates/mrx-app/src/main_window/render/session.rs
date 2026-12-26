@@ -11,11 +11,19 @@ use crate::strings;
 
 /// The terminal under a line that says how the session is doing.
 pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
+    let is_local = tab.is_local();
     let state: SharedString = match &tab.state {
+        TabState::Waiting if is_local => strings::SHELL_NOT_STARTED_YET.into(),
+        TabState::Connecting if is_local => strings::LOOKING_FOR_SHELL.into(),
+        TabState::Connected if is_local => strings::SHELL_RUNS.into(),
         TabState::Waiting => strings::NOT_CONNECTED_YET.into(),
         TabState::Connecting => strings::CONNECTING.into(),
         TabState::Connected => strings::CONNECTED.into(),
         TabState::Ended(reason) => reason.clone(),
+    };
+    let place = match &tab.origin.host {
+        Some(host) => strings::address(host),
+        None => tab.origin.name.clone(),
     };
     let color = state_color(tab, cx);
     let line = state_line(color)
@@ -24,7 +32,7 @@ pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement 
                 .flex_shrink_0()
                 .max_w(px(400.))
                 .truncate()
-                .child(strings::address(&tab.origin.host)),
+                .child(place),
         )
         .child(
             div()
@@ -37,9 +45,11 @@ pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement 
             let id = tab.id;
             Button::new("connect-tab")
                 .xsmall()
-                .label(match tab.state {
-                    TabState::Waiting => strings::CONNECT,
-                    _ => strings::CONNECT_AGAIN,
+                .label(match (&tab.state, is_local) {
+                    (TabState::Waiting, false) => strings::CONNECT,
+                    (_, false) => strings::CONNECT_AGAIN,
+                    (TabState::Waiting, true) => strings::START_SHELL,
+                    (_, true) => strings::START_SHELL_AGAIN,
                 })
                 .on_click(cx.listener(move |main, _, window, cx| {
                     // Before the question of the login, so that the keyboard comes back here.

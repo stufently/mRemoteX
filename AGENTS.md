@@ -1,6 +1,6 @@
 # mRemoteX
 
-Native SSH connection manager for Windows 10 and 11 (x64) with an mRemoteNG-like
+Native SSH connection manager for Windows 10 (1809 or newer) and 11 (x64) with an mRemoteNG-like
 layout. The goal is to show the state of remote AI agents in the connection tree.
 
 State: stage 0 is done. The prototype (SSH tabs and a load test) passed the memory and
@@ -78,18 +78,19 @@ Where to look:
   `main_window/connect.rs` makes a request from the document of now, for every connection anew;
   only `start_session` begins one. `logins.rs` brings the questions of a login to
   `login_dialog.rs`, `login_target.rs` decides whether a typed password may still be saved,
-  `main_window/logged_in.rs` does it. `main_window/restore.rs` opens the tabs again;
-  `workspace/session.rs` saves them: nobody waits for that or hears of an error. A change that a
-  person makes goes through `changes.rs`, which asks before a saved password gets another login,
-  and a question through `question.rs`: its first button changes nothing. `password_clipboard.rs`
-  and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the
-  window only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it.
-  `settings.rs` has the settings: read them with `settings::current`, change them with
+  `main_window/logged_in.rs` does it. `local_shells.rs` finds the shells of this computer, and only
+  `main_window/shells.rs` starts one: a program never comes from a file. `main_window/restore.rs`
+  opens the tabs again; `workspace/session.rs` saves them: nobody waits for that or hears of an
+  error. A change that a person makes goes through `changes.rs`, which asks before a saved password
+  gets another login, and a question through `question.rs`: its first button changes nothing.
+  `password_clipboard.rs` and `workspace/copying.rs` are the only way of a saved password to the
+  clipboard. Close the window only with `MainWindow::try_to_close`, or `leave` to lose changes: both
+  clear it. `settings.rs` has the settings: read them with `settings::current`, change them with
   `settings::change`. `settings/place.rs` is the place of the window, `settings/master.rs` the
   dialogs of the master password; `workspace/master.rs` and `saver/master.rs` carry it out. A new
   saved part of the document belongs into `Workspace::saved_first`. `instance.rs` shows the window
-  of a running copy. `visible.rs` makes text from outside safe to show. `test_program.rs` starts
-  the test program again for a test that needs its own process.
+  of a running copy. `visible.rs` makes text from outside safe to show. `test_program.rs` starts the
+  test program again for a test that needs its own process.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal
 library keeps up to twice the memory. `MainWindow` does this for all tabs.
@@ -106,8 +107,8 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 - The same script starts the sshd servers of `tests/fixture` for the tests in
   `crates/mrx-ssh/tests` marked `#[ignore = "needs tests/fixture"]`. Keys and
   passwords are made for each run, no port is published, everything is removed.
-- `mrx-app` needs GUI system libraries, so the script does not build it. The
-  `windows` CI job runs clippy and tests for the whole workspace and builds the ZIP.
+- `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs
+  clippy and all tests and builds the ZIP; `local-shells-windows-2022` tests only `mrx-local`.
 - The exe has the C runtime inside (`.cargo/config.toml`). `scripts/check-imports.ps1`
   fails in CI if the exe needs a DLL that Windows 10 does not have. The same file tells the
   linker that DLLs come only from System32; `scripts/check-dll-search.ps1` checks this by
@@ -130,8 +131,7 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 
 ## Rules
 
-- Install nothing on the development host. Build and test in Docker as the
-  current non-root user.
+- Install nothing on the development host. Build and test in Docker as the current non-root user.
 - No Electron and no WebView.
 - Do not write an SSH protocol or a terminal parser of our own.
 - Do not copy code, test files or icons from mRemoteNG, muxel or Oryxis. Code from

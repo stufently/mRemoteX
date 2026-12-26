@@ -20,9 +20,11 @@ impl MainWindow {
         let mut active = 0;
         let mut origins = Vec::new();
         for (index, saved) in session.tabs.iter().enumerate() {
-            if let SavedTab::Local(_) = saved {
-                self.not_shown.push((index, saved.clone()));
-            } else if let Some(origin) = origin(document, saved) {
+            let origin = match saved {
+                SavedTab::Local(id) => Some(self.shell_origin(id, cx)),
+                _ => origin(document, saved),
+            };
+            if let Some(origin) = origin {
                 origins.push(origin);
                 // The active tab, or the nearest one before it.
                 if session.active.is_some_and(|active| index <= active) {
@@ -43,17 +45,8 @@ impl MainWindow {
         let Some(workspace) = self.stage.workspace() else {
             return;
         };
-        let mut tabs: Vec<_> = self
-            .tabs
-            .iter()
-            .map(|tab| tab.origin.saved.clone())
-            .collect();
-        let mut active = self.tabs.active();
-        for (index, saved) in &self.not_shown {
-            let index = (*index).min(tabs.len());
-            tabs.insert(index, saved.clone());
-            active = active.map(|active| active + usize::from(index <= active));
-        }
+        let tabs = self.tabs.iter().map(|tab| tab.origin.saved.clone());
+        let (tabs, active) = (tabs.collect(), self.tabs.active());
         workspace.update(cx, |workspace, cx| workspace.set_tabs(tabs, active, cx));
     }
 }
@@ -65,7 +58,7 @@ fn origin(document: &Document, saved: &SavedTab) -> Option<Origin> {
         SavedTab::Address { host, port, .. } => Some(Origin {
             saved: saved.clone(),
             name: visible_text(host),
-            host: HostId::new(host, *port),
+            host: Some(HostId::new(host, *port)),
         }),
         SavedTab::Local(_) => None,
     }

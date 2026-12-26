@@ -92,7 +92,7 @@ impl MainWindow {
                 user: chosen.user.clone(),
             },
             name: visible_text(host),
-            host: HostId::new(host, port),
+            host: Some(HostId::new(host, port)),
         };
         let tabs = match place {
             Place::New(count) => (0..count)

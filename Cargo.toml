@@ -18,6 +18,7 @@ argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "z
 base64 = "=0.23.1"
 getrandom = "=0.4.4"
 mrx-core = { path = "crates/mrx-core" }
+mrx-local = { path = "crates/mrx-local" }
 mrx-ssh = { path = "crates/mrx-ssh" }
 mrx-store = { path = "crates/mrx-store" }
 mrx-term = { path = "crates/mrx-term" }

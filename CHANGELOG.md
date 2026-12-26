@@ -150,9 +150,14 @@
   reconnects by itself. Tabs can be moved with the mouse.
 - 2026-12-26: The next start shows the same tabs and open folders. The tabs connect only when
   somebody clicks on them or presses Enter. A failed save of `session.json` stops nothing.
+- 2026-12-26: Tabs with shells of this computer: "+" at the tabs, or "Local shell" in the empty
+  window, lists PowerShell, Command Prompt and the distributions of WSL. A shell that has ended
+  says so with its exit code, and Enter starts it again. The next start shows these tabs too; a
+  shell starts only after a click or Enter, and only if this computer still has it.
 
 ### Changed
 
+- 2026-12-26: mRemoteX needs Windows 10 version 1809 or newer, for the shells of this computer.
 - 2026-12-26: "Load test" and "Copy report" are there only after a start with `--load-test`.
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone
   owns the list and gives it to the saver. If another program changes `known_hosts.json`

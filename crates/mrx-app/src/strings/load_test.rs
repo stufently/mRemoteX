@@ -4,7 +4,7 @@ use super::mb;
 use crate::load_test::Validity;
 
 pub const LOAD_TEST: &str = "Load test";
-pub const LOAD_TEST_WARNING: &str = "Load test types commands into the shells of your servers: \
+pub const LOAD_TEST_WARNING: &str = "Load test types commands into the shells of your tabs: \
     Fill scrollback in every connected tab, Flood in the active one. Both end by themselves.";
 pub const FILL_SCROLLBACK: &str = "Fill scrollback (all connected tabs)";
 pub const FLOOD: &str = "Flood active tab 60 s";

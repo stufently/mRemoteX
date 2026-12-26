@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use mrx_local::{LocalEnd, LocalSink};
 use mrx_ssh::{SessionEvent, SessionSink};
 use mrx_term::TerminalModel;
 use parking_lot::Mutex;
@@ -47,38 +48,64 @@ impl SharedTerminal {
         self.dirty.store(true, Ordering::Release);
     }
 
-    /// Before a new session writes under the line of the window.
+    /// Before a new local shell. Its console believes that the screen is empty and writes to
+    /// places on it. What is there goes into the scrollback.
+    pub fn new_screen(&self) {
+        let mut model = self.model.lock();
+        model.feed(b"\x1b[2J\x1b[H");
+        model.forget_title();
+        drop(model);
+        self.dirty.store(true, Ordering::Release);
+    }
+
+    /// Before a new session writes under the line of the window. The title is of the last one.
     pub fn new_line(&self) {
         let mut model = self.model.lock();
         if model.cursor_column() > 0 {
             model.feed(b"\r\n");
         }
+        model.forget_title();
         drop(model);
         self.dirty.store(true, Ordering::Release);
     }
 }
 
-/// Parses the output of a session into a `SharedTerminal` and passes its events
-/// to the window.
-pub struct ViewSink {
+/// Parses the output of a session into a `SharedTerminal` and passes its events, `E`, to the
+/// window. It never waits for the window, only for the model: a local shell cannot be closed
+/// while the sink is busy.
+pub struct ViewSink<E> {
     shared: Arc<SharedTerminal>,
-    events: mpsc::UnboundedSender<SessionEvent>,
+    events: mpsc::UnboundedSender<E>,
 }
 
-impl ViewSink {
+impl<E> ViewSink<E> {
     /// The receiver works on the GUI thread: it needs no runtime.
-    pub fn new(shared: Arc<SharedTerminal>) -> (Self, mpsc::UnboundedReceiver<SessionEvent>) {
+    pub fn new(shared: Arc<SharedTerminal>) -> (Self, mpsc::UnboundedReceiver<E>) {
         let (events, receiver) = mpsc::unbounded_channel();
         (Self { shared, events }, receiver)
     }
-}
 
-impl SessionSink for ViewSink {
-    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
+    fn feed(&self, bytes: &[u8]) -> Vec<u8> {
         let mut model = self.shared.model.lock();
         let reply = model.feed(bytes);
         self.shared.dirty.store(true, Ordering::Release);
         reply
+    }
+}
+
+impl LocalSink for ViewSink<LocalEnd> {
+    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
+        self.feed(bytes)
+    }
+
+    fn on_end(&mut self, end: LocalEnd) {
+        let _ = self.events.send(end);
+    }
+}
+
+impl SessionSink for ViewSink<SessionEvent> {
+    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
+        self.feed(bytes)
     }
 
     fn on_event(&mut self, event: SessionEvent) {

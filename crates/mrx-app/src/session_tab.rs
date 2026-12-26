@@ -2,6 +2,9 @@
 //! session ends, and the next session goes on under its output.
 
 mod events;
+mod local;
+#[cfg(test)]
+mod test_screen;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -33,9 +36,10 @@ pub enum TabState {
 /// What a tab is for.
 pub struct Origin {
     pub saved: SavedTab,
-    /// The name in the tree, or the host.
+    /// The name in the tree, the host or the shell.
     pub name: String,
-    pub host: HostId,
+    /// None: a local shell.
+    pub host: Option<HostId>,
 }
 
 /// A login that is on its way.
@@ -62,6 +66,8 @@ pub struct SessionTab {
     pub events: Option<Task<()>>,
     /// Until the shell starts.
     pub login: Option<Login>,
+    /// The program of a local shell. Windows makes it the title.
+    program: Option<String>,
     shared: Arc<SharedTerminal>,
     session: Option<Rc<dyn Remote>>,
 }
@@ -82,6 +88,7 @@ impl SessionTab {
             traffic: Arc::default(),
             events: None,
             login: None,
+            program: None,
             shared,
             session: None,
         }
@@ -89,7 +96,10 @@ impl SessionTab {
 
     /// The terminal says how to begin.
     pub fn wait(&self) {
-        self.shared.write_line(strings::WAITING_LINE);
+        self.shared.write_line(match self.is_local() {
+            true => strings::SHELL_WAITING_LINE,
+            false => strings::WAITING_LINE,
+        });
     }
 
     /// Starts a session in the place of the last one. The receiver gets its events.
@@ -104,11 +114,10 @@ impl SessionTab {
     ) -> mpsc::UnboundedReceiver<SessionEvent> {
         // The task of the last session first: its events are not about this one.
         self.events = None;
-        self.origin.host = HostId::new(&request.host, request.port);
+        self.origin.host = Some(HostId::new(&request.host, request.port));
         self.changed_key = None;
         self.state = TabState::Connecting;
         self.shared.new_line();
-        self.shared.model.lock().forget_title();
         self.update_title();
         let (view, events) = ViewSink::new(self.shared.clone());
         let sink = Box::new(CountingSink {
@@ -151,32 +160,17 @@ impl SessionTab {
         }
     }
 
-    /// As if the server had sent this.
-    #[cfg(test)]
-    pub fn show(&self, text: &str) {
-        self.shared.model.lock().feed(text.as_bytes());
-    }
-
-    /// Everything on the screen that is not empty.
-    #[cfg(test)]
-    pub fn lines(&self) -> Vec<String> {
-        let screen = self.shared.model.lock().screen();
-        let rows = 0..self.measure().1.rows;
-        let lines = rows.map(|row| screen.line_text(row).trim_end().to_owned());
-        lines.filter(|line| !line.is_empty()).collect()
-    }
-
     /// Scrollback and size of the terminal.
     pub fn measure(&self) -> (usize, GridSize) {
         let model = self.shared.model.lock();
         (model.history_len(), model.size())
     }
 
-    /// Takes over the title that the server has set.
+    /// Takes over the title that the server or the shell has set.
     pub fn update_title(&mut self) {
         let title = {
             let model = self.shared.model.lock();
-            model.title().and_then(tab_title)
+            model.title().and_then(|title| self.program_title(title))
         };
         let title = title.or_else(|| tab_title(&self.origin.name));
         self.title = title.unwrap_or_default().into();

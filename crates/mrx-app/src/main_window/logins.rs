@@ -64,7 +64,7 @@ impl MainWindow {
     fn login_form(&self, asked: &Asked, cx: &Context<Self>) -> Option<Form> {
         let (index, tab) = self.asking(asked.login)?;
         let prompt = &tab.login.as_ref()?.prompt;
-        let address = strings::address(&tab.origin.host);
+        let address = strings::address(tab.origin.host.as_ref()?);
         let user = visible_text(&prompt.user);
         let mut lines = vec![strings::asking_tab(index + 1, &tab.origin.name)];
         let secret = |label: &str| Field {

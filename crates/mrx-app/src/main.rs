@@ -10,6 +10,7 @@ mod host_keys;
 mod input_order;
 mod instance;
 mod load_test;
+mod local_shells;
 mod login_dialog;
 mod login_target;
 mod logins;

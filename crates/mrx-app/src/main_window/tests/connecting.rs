@@ -196,5 +196,5 @@ async fn a_reconnect_goes_to_the_address_of_now(cx: &mut TestAppContext) {
     assert!(has_connection(&new) && !has_connection(&old));
     let host = |main: &MainWindow, _: &App| main.tabs.active_tab().unwrap().origin.host.clone();
     let host = fixture.main.read_with(cx, host);
-    assert_eq!(host, HostId::new("127.0.0.1", new_port));
+    assert_eq!(host, Some(HostId::new("127.0.0.1", new_port)));
 }

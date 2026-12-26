@@ -1,6 +1,7 @@
 //! The data folder at the start of the program.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,7 +13,7 @@ use tokio::time::timeout;
 
 use crate::instance::{second_copy, show_running_copy};
 use crate::saver::{Folder, Found, Loaded, News, Saver, SaverEnd, Started, Step};
-use crate::{settings, strings};
+use crate::{local_shells, settings, strings};
 
 /// The window waits so long for the data. A disk that needs more time must not look like a
 /// program that does not start.
@@ -31,6 +32,7 @@ pub struct Start {
     settings: Option<oneshot::Receiver<Loaded>>,
     /// The buttons for testers.
     pub load_test: bool,
+    pub find_shells: local_shells::Find,
 }
 
 /// What is in the folder.
@@ -49,6 +51,7 @@ impl Start {
             show_copy: show_running_copy,
             settings: None,
             load_test: false,
+            find_shells: Rc::new(local_shells::search),
         }
     }
 
@@ -67,6 +70,7 @@ impl Start {
             show_copy: show_running_copy,
             settings: Some(settings),
             load_test: false,
+            find_shells: Rc::new(local_shells::search),
         };
         Ok((start, end))
     }

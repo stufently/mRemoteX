@@ -1,6 +1,7 @@
 //! The window with a data folder of its own.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui_kit::test::TestWindowExt as _;
 use mrx_store::{NoProtector, OpenError, Opened};
@@ -34,6 +35,8 @@ pub fn open_with(
     let (mut start, end) = Start::new(folder.clone(), Folder::new(folder, open)).unwrap();
     // For the tests of these buttons.
     start.load_test = true;
+    // Not the shells of the computer that runs the tests.
+    start.find_shells = Rc::new(|| Box::pin(std::future::ready(Vec::new())));
     (start, end)
 }
 

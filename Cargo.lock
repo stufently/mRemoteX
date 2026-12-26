@@ -4843,6 +4843,7 @@ version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "mrx-core",
+ "mrx-local",
  "mrx-ssh",
  "mrx-store",
  "mrx-term",

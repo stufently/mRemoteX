@@ -57,7 +57,7 @@ impl Fixture {
         })
     }
 
-    fn active(&self, cx: &TestAppContext) -> Option<usize> {
+    pub fn active(&self, cx: &TestAppContext) -> Option<usize> {
         self.main.read_with(cx, |main, _| main.tabs.active())
     }
 
@@ -138,9 +138,9 @@ async fn tab_of_a_deleted_server_is_not_restored(cx: &mut TestAppContext) {
     );
 }
 
-/// Task 15b shows them. Until then they must not get lost.
+/// Between the others, as it was left.
 #[gpui_kit::test]
-async fn a_local_tab_stays_in_the_file(cx: &mut TestAppContext) {
+async fn a_local_tab_keeps_its_place(cx: &mut TestAppContext) {
     let (_server, port) = silent_server();
     let local = SavedTab::Local("powershell".into());
     let tabs = |first: NodeId, second: NodeId| {
@@ -158,8 +158,8 @@ async fn a_local_tab_stays_in_the_file(cx: &mut TestAppContext) {
     });
     let (first, second) = ids.unwrap();
     let fixture = Fixture::with_folder(dir, cx).await;
-    assert_eq!(fixture.titles(cx), ["web-01", "web-02"]);
-    assert_eq!(fixture.active(cx), Some(0), "the nearest one");
+    assert_eq!(fixture.titles(cx), ["web-01", "powershell", "web-02"]);
+    assert_eq!(fixture.active(cx), Some(1));
     fixture.press("ctrl-tab", cx);
     let dir = fixture.quit(cx);
     let session = saved(dir.path());
