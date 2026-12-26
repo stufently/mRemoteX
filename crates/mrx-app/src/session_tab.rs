@@ -5,8 +5,8 @@ use std::sync::Arc;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, Task};
 use mrx_ssh::{
-    ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, SessionHandle, SshError,
-    spawn_session,
+    ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, NoLogin, SessionEvent, SessionHandle,
+    SshError, spawn_session,
 };
 use mrx_term::{GridSize, TerminalModel};
 use tokio::runtime::Handle;
@@ -61,7 +61,9 @@ impl SessionTab {
             view,
             traffic: traffic.clone(),
         });
-        let session = spawn_session(runtime, request, keys, prompt, sink);
+        // There is no window for the questions of a login yet.
+        let login = Arc::new(NoLogin);
+        let session = spawn_session(runtime, request, keys, prompt, login, sink);
         let tab = Self {
             id,
             title: tab_title(host.host()).unwrap_or_default().into(),

@@ -3,8 +3,11 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod host_key;
+mod key_files;
+mod questions;
 mod server;
 mod shell_exit;
+mod waiting;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,7 +19,11 @@ use tokio::net::TcpListener;
 
 const PASSWORD: &str = "open sesame";
 fn with_password(port: u16) -> ConnectRequest {
-    request("127.0.0.1", port, AuthMethod::Password(PASSWORD.into()))
+    request(
+        "127.0.0.1",
+        port,
+        AuthMethod::Password(Some(PASSWORD.into())),
+    )
 }
 
 /// Logs in with PASSWORD. Gives the end of the session, what the server got and
@@ -60,7 +67,7 @@ async fn only_a_hidden_password_question_gets_the_password() {
     ] {
         let (event, received, _) = log_in(Behavior::Asks(prompts)).await;
         assert!(
-            matches!(event, SessionEvent::Failed(SshError::UnsupportedPrompt)),
+            matches!(event, SessionEvent::Failed(SshError::LoginCancelled)),
             "{event:?}"
         );
         assert_eq!(received, [""; 0], "{prompts:?}");
@@ -72,21 +79,21 @@ async fn password_is_not_repeated() {
     let prompts = &[("Password: ", false), ("Password: ", false)];
     let (event, received, _) = log_in(Behavior::Asks(prompts)).await;
     assert!(
-        matches!(event, SessionEvent::Failed(SshError::AuthFailed)),
+        matches!(event, SessionEvent::Failed(SshError::LoginCancelled)),
         "{event:?}"
     );
     assert_eq!(received, [PASSWORD]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn second_factor_is_unsupported() {
+async fn second_factor_never_gets_the_password() {
     for behavior in [
-        Behavior::PasswordIsHalf,
+        Behavior::PasswordIsHalf(&[("Password: ", false)]),
         Behavior::Asks(&[("Password: ", false), ("Verification code: ", false)]),
     ] {
         let (event, received, _) = log_in(behavior).await;
         assert!(
-            matches!(event, SessionEvent::Failed(SshError::UnsupportedPrompt)),
+            matches!(event, SessionEvent::Failed(SshError::LoginCancelled)),
             "{event:?}"
         );
         assert_eq!(received, [PASSWORD]);
@@ -132,7 +139,11 @@ async fn silent_server_times_out() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (_file, keys) = new_store();
-    let mut request = request("127.0.0.1", port, AuthMethod::Password(PASSWORD.into()));
+    let mut request = request(
+        "127.0.0.1",
+        port,
+        AuthMethod::Password(Some(PASSWORD.into())),
+    );
     request.timeouts.handshake = Duration::from_millis(200);
     let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
     let event = session.end().await;
@@ -156,8 +167,8 @@ async fn wrong_path_and_wrong_file_are_told_apart() {
         (dir.path().join("missing"), false),
         (dir.path().to_owned(), false),
     ] {
-        let auth = AuthMethod::KeyFile {
-            path,
+        let auth = AuthMethod::KeyFiles {
+            paths: vec![path],
             passphrase: Some(PASSWORD.into()),
         };
         // Port 9 is never reached: the key is read first.

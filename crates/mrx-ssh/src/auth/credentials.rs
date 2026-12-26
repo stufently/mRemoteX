@@ -1,16 +1,20 @@
 //! What a login is done with. A key is read and decrypted before the connection.
 
 use std::fs::File;
+use std::future::pending;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use russh::keys::{Error as KeyError, PrivateKey, decode_secret_key};
 use secrecy::{ExposeSecret, SecretString};
 use tokio::sync::Semaphore;
 use tokio::task::{JoinError, spawn_blocking};
+use tokio::time::timeout;
 
 use crate::error::SshError;
+use crate::login::{LoginPrompt, LoginQuestion, ask_one};
 
 /// No private key is this big. The path may lead to any file.
 const MAX_KEY_FILE: u64 = 1024 * 1024;
@@ -19,42 +23,100 @@ const MAX_KEY_FILE: u64 = 1024 * 1024;
 /// up to 1 GB. Many tabs may open the same key at once, so they take turns.
 pub(super) static DECRYPTING: Semaphore = Semaphore::const_new(1);
 
+/// How often a passphrase may be wrong before the key is given up.
+const MAX_TRIES: usize = 3;
+
 pub enum AuthMethod {
-    Password(SecretString),
-    /// An OpenSSH, PEM or PuTTY (.ppk) private key.
-    KeyFile {
-        path: PathBuf,
+    /// `None`: the user is asked.
+    Password(Option<SecretString>),
+    /// OpenSSH, PEM or PuTTY (.ppk) private keys, tried in this order. The passphrase
+    /// belongs to the first one and is never tried on another.
+    KeyFiles {
+        paths: Vec<PathBuf>,
         passphrase: Option<SecretString>,
     },
 }
 
-/// What is sent to the server. A key is read and decrypted by now.
+/// What a login begins with. A key is read and decrypted by now.
 pub(crate) enum Credentials {
-    Password(SecretString),
-    Key(Arc<PrivateKey>),
+    Password(Option<SecretString>),
+    Keys {
+        /// At least one.
+        keys: Vec<Arc<PrivateKey>>,
+        /// Why the first of the other files gave no key.
+        unusable: Option<SshError>,
+    },
 }
 
 impl Credentials {
-    pub(crate) async fn load(auth: AuthMethod) -> Result<Self, SshError> {
-        match auth {
-            AuthMethod::Password(password) => Ok(Self::Password(password)),
-            AuthMethod::KeyFile { path, passphrase } => {
-                // The disk may be slow. Nobody waits for the file of another tab: it
-                // may be on a dead network drive.
-                let file = spawn_blocking(move || open_key(&path));
-                let key = match file.await.unwrap_or(Err(DECODER_PANICKED))? {
-                    KeyFile::Open(key) => key,
-                    KeyFile::Encrypted(text) => {
-                        let passphrase = passphrase.ok_or(SshError::WrongPassphrase)?;
-                        one_at_a_time(&DECRYPTING, move || decrypt_key(&text, &passphrase))
-                            .await
-                            .unwrap_or(Err(DECODER_PANICKED))?
-                    }
-                };
-                Ok(Self::Key(key))
+    /// `read_limit` is for each file.
+    pub(crate) async fn load(
+        auth: AuthMethod,
+        prompt: &dyn LoginPrompt,
+        read_limit: Duration,
+    ) -> Result<Self, SshError> {
+        let (paths, mut passphrase) = match auth {
+            AuthMethod::Password(password) => return Ok(Self::Password(password)),
+            AuthMethod::KeyFiles { paths, passphrase } => (paths, passphrase),
+        };
+        let mut keys = Vec::new();
+        let mut unusable = None;
+        for path in paths {
+            // Gone after the first file, whether it was needed or not.
+            let own_passphrase = passphrase.take();
+            match load_key(path, own_passphrase, prompt, read_limit).await {
+                Ok(key) => keys.push(key),
+                Err(SshError::LoginCancelled) => return Err(SshError::LoginCancelled),
+                Err(error) => {
+                    unusable.get_or_insert(error);
+                }
             }
         }
+        if keys.is_empty() {
+            return Err(unusable.unwrap_or(SshError::KeyFileUnreadable));
+        }
+        Ok(Self::Keys { keys, unusable })
     }
+}
+
+async fn load_key(
+    path: PathBuf,
+    mut passphrase: Option<SecretString>,
+    prompt: &dyn LoginPrompt,
+    read_limit: Duration,
+) -> Result<Arc<PrivateKey>, SshError> {
+    // The disk may be slow. Nobody waits for the file of another tab: it may be on a
+    // dead network drive. Then the thread stays behind, nothing can stop it.
+    let file = spawn_blocking({
+        let path = path.clone();
+        move || open_key(&path)
+    });
+    let file = timeout(read_limit, file)
+        .await
+        .map_err(|_| SshError::KeyFileTimeout)?;
+    let text = match file.unwrap_or(Err(DECODER_PANICKED))? {
+        KeyFile::Open(key) => return Ok(key),
+        KeyFile::Encrypted(text) => Arc::new(text),
+    };
+    for tries in 0..MAX_TRIES {
+        let passphrase = match passphrase.take() {
+            Some(passphrase) => passphrase,
+            None => {
+                let question = LoginQuestion::Passphrase {
+                    path: path.clone(),
+                    retry: tries > 0,
+                };
+                ask_one(prompt, question, pending()).await?
+            }
+        };
+        let text = text.clone();
+        match one_at_a_time(&DECRYPTING, move || decrypt_key(&text, &passphrase)).await {
+            Err(_) => return Err(DECODER_PANICKED),
+            Ok(Err(SshError::WrongPassphrase)) => {}
+            Ok(result) => return result,
+        }
+    }
+    Err(SshError::WrongPassphrase)
 }
 
 const DECODER_PANICKED: SshError = SshError::KeyFileInvalid;

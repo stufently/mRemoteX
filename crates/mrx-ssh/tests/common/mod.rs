@@ -4,20 +4,25 @@
 #![allow(dead_code)]
 
 pub mod flood;
+mod host_key;
+pub mod login;
+pub mod relay;
 mod store;
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use mrx_ssh::{
-    AuthMethod, ConnectRequest, HostKeyPrompt, HostKeyQuestion, HostKeyStore, PtySize,
+    AuthMethod, ConnectRequest, HostKeyPrompt, HostKeyStore, LoginPrompt, NoLogin, PtySize,
     SessionEvent, SessionHandle, SessionSink, Timeouts, spawn_session,
 };
 use tokio::runtime::Handle;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
 use tokio::time::timeout;
 
 #[allow(unused_imports)] // As above.
+pub use host_key::{AskTest, TrustAll};
+#[allow(unused_imports)]
 pub use store::{MemoryFile, new_store};
 
 /// Long enough for a busy CI machine. Tests of speed have their own limits.
@@ -44,36 +49,6 @@ impl SessionSink for Recorder {
     }
 }
 
-/// Passes each question to the test.
-pub struct AskTest(mpsc::UnboundedSender<(HostKeyQuestion, oneshot::Sender<bool>)>);
-
-pub type Questions = mpsc::UnboundedReceiver<(HostKeyQuestion, oneshot::Sender<bool>)>;
-
-impl AskTest {
-    pub fn new() -> (Arc<Self>, Questions) {
-        let (sender, questions) = mpsc::unbounded_channel();
-        (Arc::new(Self(sender)), questions)
-    }
-}
-
-impl HostKeyPrompt for AskTest {
-    fn ask(&self, question: HostKeyQuestion) -> oneshot::Receiver<bool> {
-        let (answer, receiver) = oneshot::channel();
-        let _ = self.0.send((question, answer));
-        receiver
-    }
-}
-
-pub struct TrustAll;
-
-impl HostKeyPrompt for TrustAll {
-    fn ask(&self, _: HostKeyQuestion) -> oneshot::Receiver<bool> {
-        let (answer, receiver) = oneshot::channel();
-        let _ = answer.send(true);
-        receiver
-    }
-}
-
 pub fn request(host: &str, port: u16, auth: AuthMethod) -> ConnectRequest {
     ConnectRequest {
         host: host.to_owned(),
@@ -82,6 +57,7 @@ pub fn request(host: &str, port: u16, auth: AuthMethod) -> ConnectRequest {
         auth,
         size: PtySize { cols: 80, rows: 24 },
         timeouts: Timeouts::default(),
+        keepalive: None,
     }
 }
 
@@ -93,7 +69,7 @@ pub fn env(name: &str) -> String {
 }
 
 pub fn password() -> AuthMethod {
-    AuthMethod::Password(env("MRX_FIXTURE_PASSWORD").into())
+    AuthMethod::Password(Some(env("MRX_FIXTURE_PASSWORD").into()))
 }
 
 pub fn to_fixture(port: u16, auth: AuthMethod) -> ConnectRequest {
@@ -122,13 +98,23 @@ impl TestSession {
         prompt: Arc<dyn HostKeyPrompt>,
         reply: Option<Vec<u8>>,
     ) -> Self {
+        Self::spawn(request, keys, prompt, Arc::new(NoLogin), reply)
+    }
+
+    fn spawn(
+        request: ConnectRequest,
+        keys: Arc<HostKeyStore>,
+        prompt: Arc<dyn HostKeyPrompt>,
+        login: Arc<dyn LoginPrompt>,
+        reply: Option<Vec<u8>>,
+    ) -> Self {
         let (sender, seen) = mpsc::unbounded_channel();
         let recorder = Box::new(Recorder {
             seen: sender,
             reply,
         });
         Self {
-            handle: spawn_session(&Handle::current(), request, keys, prompt, recorder),
+            handle: spawn_session(&Handle::current(), request, keys, prompt, login, recorder),
             seen,
             output: String::new(),
         }

@@ -1,49 +1,27 @@
 //! An SSH server that does what the test wants.
 
+mod behavior;
+mod prompts;
 mod shell;
 
-use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use russh::keys::key::safe_rng;
 use russh::keys::{Algorithm, PrivateKey};
-use russh::server::{Auth, ChannelOpenHandle, Config, Handler, Msg, Response, Session};
+use russh::server::{
+    Auth, ChannelOpenHandle, Config, Handle, Handler, Msg, Response, Session, VerifiedPublicKey,
+};
 use russh::{Channel, ChannelId, MethodKind, MethodSet};
 use tokio::net::TcpListener;
+use tokio::sync::oneshot;
+
+pub use behavior::Behavior;
+pub use prompts::HOSTILE;
 
 /// How long a session waits for more output after the exit of the shell.
 pub const EXIT_SILENCE: Duration = Duration::from_secs(3);
 pub const SLOW_OUTPUT: Duration = Duration::from_millis(1200);
-
-#[derive(Clone, Copy)]
-pub enum Behavior {
-    /// Keyboard-interactive only, with these prompts (text, echo) in turn.
-    Asks(&'static [(&'static str, bool)]),
-    /// The password is right, but the server wants more.
-    PasswordIsHalf,
-    /// The connection breaks when the password comes.
-    HangsUp,
-    /// Login works. The shell writes this and the connection breaks.
-    Drops(&'static str),
-    /// Login works. The shell reports status 7, writes this and ends.
-    StatusFirst(&'static str),
-    /// Login works. The shell reports status 7 and writes these one by one, with
-    /// SLOW_OUTPUT before each. The channel stays open.
-    StatusWithoutClose(&'static [&'static str]),
-    /// Login works. A signal ends the shell. The channel stays open.
-    SignalWithoutClose,
-    /// Login works. The shell writes this and ends with status 7, or by a signal,
-    /// before it is confirmed. The channel stays open.
-    EndsEarly(&'static str, Option<u32>),
-    /// Login works. The shell reports status 7. The channel stays open, and
-    /// messages without output keep coming.
-    StatusThenNoise,
-    /// Login works. The shell writes this many bytes before it is confirmed.
-    WritesEarly(usize),
-    /// Never answers a login request.
-    Stalls,
-}
 
 #[derive(Clone)]
 struct Server {
@@ -52,35 +30,15 @@ struct Server {
     received: Arc<Mutex<Vec<String>>>,
 }
 
-impl Server {
-    fn next_prompt(&mut self) -> Auth {
-        let Behavior::Asks(prompts) = self.behavior else {
-            return Auth::reject();
-        };
-        let Some(prompt) = prompts.get(self.prompts_sent) else {
-            return Auth::Accept;
-        };
-        self.prompts_sent += 1;
-        let prompts = if prompt.0.is_empty() {
-            Vec::new()
-        } else {
-            vec![(Cow::Borrowed(prompt.0), prompt.1)]
-        };
-        Auth::Partial {
-            name: "".into(),
-            instructions: "".into(),
-            prompts: prompts.into(),
-        }
-    }
-}
-
 impl Handler for Server {
     type Error = russh::Error;
 
     async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
         let method = match self.behavior {
             Behavior::Stalls => std::future::pending().await,
-            Behavior::Asks(_) => MethodKind::KeyboardInteractive,
+            Behavior::Asks(_) | Behavior::AsksAtOnce(_) | Behavior::StallsAfterCode => {
+                MethodKind::KeyboardInteractive
+            }
             _ => MethodKind::Password,
         };
         Ok(Auth::Reject {
@@ -93,19 +51,33 @@ impl Handler for Server {
         self.received.lock().unwrap().push(password.to_owned());
         match self.behavior {
             Behavior::HangsUp => Err(russh::Error::Disconnect),
-            Behavior::PasswordIsHalf => Ok(Auth::Reject {
-                proceed_with_methods: Some(MethodSet::from(&[MethodKind::KeyboardInteractive][..])),
-                partial_success: true,
-            }),
+            Behavior::PasswordIsHalf(_) => Ok(go_on(true, &[MethodKind::KeyboardInteractive])),
+            Behavior::PasswordNeverAlone(_) => Ok(go_on(
+                false,
+                &[MethodKind::Password, MethodKind::KeyboardInteractive],
+            )),
             Behavior::Drops(_)
             | Behavior::StatusFirst(_)
             | Behavior::StatusWithoutClose(_)
             | Behavior::SignalWithoutClose
             | Behavior::EndsEarly(..)
             | Behavior::StatusThenNoise
+            | Behavior::KeyIsHalf
             | Behavior::WritesEarly(_) => Ok(Auth::Accept),
-            Behavior::Asks(_) | Behavior::Stalls => Ok(Auth::reject()),
+            _ => Ok(Auth::reject()),
         }
+    }
+
+    async fn auth_publickey(
+        &mut self,
+        _: &str,
+        _: VerifiedPublicKey<'_>,
+    ) -> Result<Auth, Self::Error> {
+        Ok(match self.behavior {
+            Behavior::KeyIsHalf => go_on(true, &[MethodKind::Password]),
+            Behavior::KeyIsNotEnough => go_on(true, &[MethodKind::HostBased]),
+            _ => Auth::reject(),
+        })
     }
 
     async fn auth_keyboard_interactive<'a>(
@@ -117,6 +89,9 @@ impl Handler for Server {
         for answer in response.into_iter().flatten() {
             let answer = String::from_utf8_lossy(&answer).into_owned();
             self.received.lock().unwrap().push(answer);
+            if let Behavior::StallsAfterCode = self.behavior {
+                std::future::pending::<()>().await;
+            }
         }
         Ok(self.next_prompt())
     }
@@ -154,8 +129,24 @@ impl Handler for Server {
     }
 }
 
+fn go_on(partial_success: bool, methods: &[MethodKind]) -> Auth {
+    Auth::Reject {
+        proceed_with_methods: Some(MethodSet::from(methods)),
+        partial_success,
+    }
+}
+
 /// Starts a server for one connection. Gives its port and what it gets.
 pub async fn serve(behavior: Behavior) -> (u16, Arc<Mutex<Vec<String>>>) {
+    let (port, received, _) = serve_and_control(behavior).await;
+    (port, received)
+}
+
+/// The last part can end the connection at any time.
+pub async fn serve_and_control(
+    behavior: Behavior,
+) -> (u16, Arc<Mutex<Vec<String>>>, oneshot::Receiver<Handle>) {
+    let (control, controlled) = oneshot::channel();
     let received = Arc::new(Mutex::new(Vec::new()));
     let server = Server {
         behavior,
@@ -171,8 +162,9 @@ pub async fn serve(behavior: Behavior) -> (u16, Arc<Mutex<Vec<String>>>) {
         let (stream, _) = listener.accept().await.unwrap();
         // A client that leaves early is no concern of the server.
         if let Ok(session) = russh::server::run_stream(Arc::new(config), stream, server).await {
+            let _ = control.send(session.handle());
             let _ = session.await;
         }
     });
-    (port, received)
+    (port, received, controlled)
 }

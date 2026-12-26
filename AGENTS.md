@@ -50,8 +50,11 @@ Where to look:
   the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
   `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs`
-  (TCP, key exchange), `hostkey.rs`, `auth.rs` and `shell.rs` (PTY); `error.rs` has
-  the texts that are safe to show. `HostKeyStore` alone owns the trusted keys and saves
+  (TCP, key exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs`
+  has the questions of the server) and `shell.rs` (PTY); `login.rs` asks the user,
+  `error.rs` has the texts that are safe to show, and `visible.rs` cleans what the server
+  writes. While the server waits for an answer russh reads nothing:
+  `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the trusted keys and saves
   them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
 - `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a
   shell on a thread of its own (`session/serve.rs`). `session/ending/windows.rs` closes the

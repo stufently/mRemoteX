@@ -10,7 +10,8 @@ use tokio::task::{JoinSet, yield_now};
 use tokio::time::{Instant, timeout_at};
 
 use crate::error::SshError;
-use crate::session::{PtySize, SessionEvent, SessionSink};
+use crate::request::PtySize;
+use crate::session::{SessionEvent, SessionSink};
 use crate::transport::Deadline;
 
 const TERM: &str = "xterm-256color";

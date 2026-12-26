@@ -15,24 +15,29 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{SshError, printable};
 use crate::hostkey::{HostId, HostKeyError, HostKeyStatus, HostKeyStore, fingerprint};
-use crate::session::{HostKeyPrompt, HostKeyQuestion, Timeouts};
+use crate::request::Timeouts;
+use crate::session::{HostKeyPrompt, HostKeyQuestion};
 pub(crate) use deadline::Deadline;
 use stream::EndingStream;
+pub(crate) use stream::Incoming;
 
-const KEEPALIVE: Duration = Duration::from_secs(30);
+/// So many requests may stay without a sign of life. russh counts at each interval and
+/// gives up when the count is above this: after one interval more.
+const KEEPALIVE_MAX: usize = 3;
 
 pub(crate) struct Connector {
     pub(crate) host: HostId,
     pub(crate) keys: Arc<HostKeyStore>,
     pub(crate) prompt: Arc<dyn HostKeyPrompt>,
     pub(crate) timeouts: Timeouts,
+    pub(crate) keepalive: Option<Duration>,
     pub(crate) deadline: Deadline,
     /// Ends the connection, whatever russh is doing.
     pub(crate) end: CancellationToken,
 }
 
 impl Connector {
-    pub(crate) async fn connect(self) -> Result<Handle<ServerCheck>, SshError> {
+    pub(crate) async fn connect(self) -> Result<(Handle<ServerCheck>, Incoming), SshError> {
         self.deadline.set(self.timeouts.tcp);
         let stream = TcpStream::connect((self.host.host(), self.host.port()))
             .await
@@ -42,16 +47,20 @@ impl Connector {
 
         self.deadline.set(self.timeouts.handshake);
         let stream = EndingStream::new(stream, &self.end);
+        let incoming = stream.incoming();
         let mut config = Config::default();
-        config.keepalive_interval = Some(KEEPALIVE);
+        // Zero would ask all the time.
+        config.keepalive_interval = self.keepalive.filter(|interval| !interval.is_zero());
+        config.keepalive_max = KEEPALIVE_MAX;
         let refusal = Refusal::default();
         let check = ServerCheck {
             connector: self,
             refusal: refusal.clone(),
         };
-        connect_stream(Arc::new(config), stream, check)
+        let server = connect_stream(Arc::new(config), stream, check)
             .await
-            .map_err(|error| refusal.take().unwrap_or(SshError::protocol(&error)))
+            .map_err(|error| refusal.take().unwrap_or(SshError::protocol(&error)))?;
+        Ok((server, incoming))
     }
 }
 

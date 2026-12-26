@@ -125,7 +125,7 @@ async fn start(on_output: OnOutput) -> (FloodSession, FarSide) {
             let _ = session.await;
         }
     });
-    let request = request("127.0.0.1", port, AuthMethod::Password("any".into()));
+    let request = request("127.0.0.1", port, AuthMethod::Password(Some("any".into())));
     let session = FloodSession::start(request, on_output).await;
     let channel = channels.recv().await.unwrap();
     (session, FarSide { channel, received })

@@ -10,10 +10,11 @@ use tokio::sync::{Semaphore, mpsc, oneshot};
 use tokio::time::{sleep, timeout};
 
 use super::credentials::{DECRYPTING, one_at_a_time};
+use super::keyboard::is_password_prompt;
 use super::*;
 use crate::test_store::new_store;
 use crate::{
-    ConnectRequest, HostKeyPrompt, HostKeyQuestion, HostKeyStore, PtySize, SessionEvent,
+    ConnectRequest, HostKeyPrompt, HostKeyQuestion, HostKeyStore, NoLogin, PtySize, SessionEvent,
     SessionHandle, SessionSink, Timeouts, spawn_session,
 };
 
@@ -93,22 +94,32 @@ fn open_tab(
         host: "127.0.0.1".to_owned(),
         port: 9,
         user: "mrx".to_owned(),
-        auth: AuthMethod::KeyFile {
-            path: path.to_owned(),
+        auth: AuthMethod::KeyFiles {
+            paths: vec![path.to_owned()],
             passphrase: Some("open sesame".into()),
         },
         size: PtySize { cols: 80, rows: 24 },
         timeouts: Timeouts {
             tcp: limit,
             handshake: limit,
-            save: limit,
+            // Reading the file is a job for the disk of a busy computer.
+            save: PATIENCE,
             auth: limit,
         },
+        keepalive: None,
     };
     let (sender, events) = mpsc::unbounded_channel();
     let sink = Box::new(Events(sender));
     let prompt = Arc::new(NoAnswer);
-    let handle = spawn_session(&Handle::current(), request, keys.clone(), prompt, sink);
+    let login = Arc::new(NoLogin);
+    let handle = spawn_session(
+        &Handle::current(),
+        request,
+        keys.clone(),
+        prompt,
+        login,
+        sink,
+    );
     (handle, events)
 }
 
@@ -149,7 +160,8 @@ async fn waiting_for_the_key_of_another_tab_is_no_timeout() {
     assert!(
         matches!(
             event,
-            Ok(Some(SessionEvent::Failed(SshError::WrongPassphrase)))
+            // The passphrase is wrong, and nobody is there to give another one.
+            Ok(Some(SessionEvent::Failed(SshError::LoginCancelled)))
         ),
         "{event:?}"
     );

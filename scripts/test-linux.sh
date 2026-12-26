@@ -56,7 +56,9 @@ in_rust --name "mrx-test-linux-$$" -- bash -euc '
 # Docker gets the secrets by name: values on a command line are visible to all.
 MRX_FIXTURE_PASSWORD=$(random)
 MRX_FIXTURE_PASSPHRASE=$(random)
-export MRX_FIXTURE_PASSWORD MRX_FIXTURE_PASSPHRASE
+# A spare code of pam_google_authenticator has eight digits and does not begin with 0.
+MRX_FIXTURE_CODE=$((10000000 + $(od -An -N4 -tu4 /dev/urandom) % 90000000))
+export MRX_FIXTURE_PASSWORD MRX_FIXTURE_PASSPHRASE MRX_FIXTURE_CODE
 
 trap cleanup EXIT
 mkdir -p "$MRX_FIXTURE_DIR"
@@ -89,4 +91,5 @@ in_rust \
     --env "MRX_FIXTURE_KEYS=/work/target/fixture/$run" \
     --env MRX_FIXTURE_PASSWORD \
     --env MRX_FIXTURE_PASSPHRASE \
+    --env MRX_FIXTURE_CODE \
     -- cargo test -p mrx-core -p mrx-local -p mrx-store -p mrx-term -p mrx-ssh --locked --offline -- --include-ignored

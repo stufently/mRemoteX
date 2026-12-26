@@ -3,6 +3,7 @@
 mod view;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use mrx_ssh::{AuthMethod, ConnectRequest, PtySize, Timeouts};
 use secrecy::{ExposeSecret, SecretString};
@@ -10,6 +11,8 @@ use secrecy::{ExposeSecret, SecretString};
 pub use view::{Connect, ConnectForm};
 
 const DEFAULT_PORT: u16 = 22;
+/// Until the settings have one.
+const KEEPALIVE: Duration = Duration::from_secs(30);
 
 /// The fields as they are. No `Debug`: one of them is a secret.
 pub struct FormInput {
@@ -50,12 +53,12 @@ pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, Fo
     let key_path = input.key_path.trim().trim_matches('"');
     let secret = (!input.secret.expose_secret().is_empty()).then(|| input.secret.clone());
     let auth = if !key_path.is_empty() {
-        AuthMethod::KeyFile {
-            path: PathBuf::from(key_path),
+        AuthMethod::KeyFiles {
+            paths: vec![PathBuf::from(key_path)],
             passphrase: secret,
         }
     } else {
-        AuthMethod::Password(secret.ok_or(FormError::SecretOrKeyRequired)?)
+        AuthMethod::Password(Some(secret.ok_or(FormError::SecretOrKeyRequired)?))
     };
     Ok(ConnectRequest {
         host: host.to_owned(),
@@ -64,6 +67,7 @@ pub fn parse_form(input: &FormInput, size: PtySize) -> Result<ConnectRequest, Fo
         auth,
         size,
         timeouts: Timeouts::default(),
+        keepalive: Some(KEEPALIVE),
     })
 }
 
@@ -105,6 +109,7 @@ mod tests {
                 port: port.into(),
                 ..input()
             });
+            assert_eq!(request.keepalive, Some(Duration::from_secs(30)));
             assert_eq!(request.port, expected, "{port:?}");
             assert_eq!(request.size, SIZE);
         }
@@ -131,7 +136,7 @@ mod tests {
         });
         assert_eq!(request.host, "web-01");
         assert_eq!(request.user, "admin");
-        let AuthMethod::Password(password) = request.auth else {
+        let AuthMethod::Password(Some(password)) = request.auth else {
             panic!("not a password");
         };
         assert_eq!(password.expose_secret(), " p ss ");
@@ -156,8 +161,11 @@ mod tests {
                 secret: secret.into(),
                 ..input()
             });
-            let AuthMethod::KeyFile { path, passphrase } = request.auth else {
+            let AuthMethod::KeyFiles { paths, passphrase } = request.auth else {
                 panic!("not a key");
+            };
+            let [path] = &paths[..] else {
+                panic!("not one key");
             };
             let passphrase = passphrase.map(|secret| secret.expose_secret().to_owned());
             (path.to_str().unwrap().to_owned(), passphrase)

@@ -3,7 +3,10 @@
 mod slow_disk;
 
 use russh::keys::Certificate;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
 use tokio::sync::oneshot;
+use tokio::time::timeout;
 
 use super::*;
 use crate::test_store::new_store;
@@ -30,9 +33,36 @@ fn connector(port: u16, keys: &Arc<HostKeyStore>) -> Connector {
             save: Duration::from_millis(200),
             ..Timeouts::default()
         },
+        keepalive: None,
         deadline: Deadline::none(),
         end: CancellationToken::new(),
     }
+}
+
+/// While the user thinks, somebody else than russh waits for the end of the connection.
+#[tokio::test]
+async fn what_comes_during_a_question_is_kept() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let near = TcpStream::connect(listener.local_addr().unwrap());
+    let (near, far) = tokio::join!(near, listener.accept());
+    let mut far = far.unwrap().0;
+    let mut stream = EndingStream::new(near.unwrap(), &CancellationToken::new());
+    let incoming = stream.incoming();
+
+    far.write_all(b"first ").await.unwrap();
+    let pause = Duration::from_millis(200);
+    assert!(timeout(pause, incoming.ended()).await.is_err());
+    far.write_all(b"second ").await.unwrap();
+    assert!(timeout(pause, incoming.ended()).await.is_err());
+    let mut start = [0; 3];
+    let read = timeout(pause * 10, stream.read_exact(&mut start)).await;
+    read.expect("what came is there").unwrap();
+    far.write_all(b"third").await.unwrap();
+    drop(far);
+    incoming.ended().await;
+    let mut rest = String::new();
+    stream.read_to_string(&mut rest).await.unwrap();
+    assert_eq!((&start, &*rest), (b"fir", "st second third"));
 }
 
 #[tokio::test]

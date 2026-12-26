@@ -1,135 +1,166 @@
-//! Login with a private key, a password or keyboard-interactive.
+//! Login with private keys, a password or keyboard-interactive.
 
 mod credentials;
+mod keyboard;
+mod keys;
+mod password;
 #[cfg(test)]
 mod tests;
 
-use russh::client::{AuthResult, Handle, Handler, KeyboardInteractiveAuthResponse, Prompt};
-use russh::keys::PrivateKeyWithHashAlg;
+use std::time::Duration;
+
+use russh::client::{AuthResult, Handle, Handler};
 use russh::{MethodKind, MethodSet};
-use secrecy::{ExposeSecret, SecretString};
+use secrecy::SecretString;
 
 use crate::error::SshError;
+use crate::hostkey::HostId;
+use crate::login::LoginPrompt;
+use crate::transport::{Deadline, Incoming};
 pub use credentials::AuthMethod;
 pub(crate) use credentials::Credentials;
 
+/// How many passwords go to the server in one login, a saved one included. Also how
+/// often keyboard-interactive begins again after a refusal.
+const MAX_TRIES: usize = 3;
+
+/// Who logs in, and who answers for them.
+pub(crate) struct Account<'a> {
+    pub(crate) host: HostId,
+    pub(crate) user: String,
+    pub(crate) prompt: &'a dyn LoginPrompt,
+    pub(crate) deadline: &'a Deadline,
+    /// For the server. It begins again after each answer of the user.
+    pub(crate) limit: Duration,
+}
+
+/// Logs in, with as many methods as the server wants.
 pub(crate) async fn log_in<H: Handler>(
     server: &mut Handle<H>,
-    user: &str,
+    incoming: Incoming,
+    account: Account<'_>,
     credentials: Credentials,
 ) -> Result<(), SshError> {
-    let result = match credentials {
-        Credentials::Key(key) => {
-            let hash = if key.algorithm().is_rsa() {
-                // No answer about the algorithms: SHA-512 is what all but very
-                // old servers accept.
-                let best = server.best_supported_rsa_hash().await.map_err(lost)?;
-                best.unwrap_or(Some(russh::keys::HashAlg::Sha512))
-            } else {
-                None
-            };
-            let key = PrivateKeyWithHashAlg::new(key, hash);
-            server.authenticate_publickey(user, key).await
-        }
+    account.deadline.set(account.limit);
+    let mut login = Login {
+        server,
+        incoming,
+        account,
+        password: None,
+        passwords_sent: 0,
+        password_refused: false,
+    };
+    match credentials {
         Credentials::Password(password) => {
-            // Ask for the methods first: the password goes out only once, so it
+            login.password = password;
+            // Ask for the methods first: a saved password goes out only once, so it
             // must not be spent on a method that the server does not have.
-            let methods = match server.authenticate_none(user).await.map_err(lost)? {
-                AuthResult::Success => return Ok(()),
-                AuthResult::Failure {
-                    remaining_methods, ..
-                } => remaining_methods,
-            };
-            if methods.contains(&MethodKind::Password) {
-                server
-                    .authenticate_password(user, password.expose_secret())
-                    .await
-            } else if methods.contains(&MethodKind::KeyboardInteractive) {
-                return keyboard_interactive(server, user, password).await;
-            } else {
-                return Err(refused(server, &methods, false));
+            let user = login.account.user.clone();
+            let first = login.server.authenticate_none(user).await.map_err(lost)?;
+            match login.check(first)? {
+                Step::Done => Ok(()),
+                Step::Refused(methods) => login.with_answers(methods, false).await,
+                Step::GoOn(methods) => login.with_answers(methods, true).await,
             }
         }
-    };
-    match result.map_err(lost)? {
-        AuthResult::Success => Ok(()),
-        AuthResult::Failure {
-            remaining_methods,
-            partial_success,
-        } => Err(refused(server, &remaining_methods, partial_success)),
+        Credentials::Keys { keys, unusable } => match login.with_keys(keys).await? {
+            Step::Done => Ok(()),
+            // The reason can be the file that gave no key.
+            Step::Refused(_) => Err(unusable.unwrap_or(SshError::AuthFailed)),
+            Step::GoOn(methods) => login.with_answers(methods, true).await,
+        },
     }
 }
 
-async fn keyboard_interactive<H: Handler>(
-    server: &mut Handle<H>,
-    user: &str,
-    password: SecretString,
-) -> Result<(), SshError> {
-    let mut password = Some(password);
-    let mut response = server
-        .authenticate_keyboard_interactive_start(user, None)
-        .await
-        .map_err(lost)?;
-    loop {
-        let prompts = match response {
-            KeyboardInteractiveAuthResponse::Success => return Ok(()),
-            KeyboardInteractiveAuthResponse::Failure {
+struct Login<'a, H: Handler> {
+    server: &'a mut Handle<H>,
+    incoming: Incoming,
+    account: Account<'a>,
+    /// The saved password until it is sent.
+    password: Option<SecretString>,
+    passwords_sent: usize,
+    /// The last password was wrong.
+    password_refused: bool,
+}
+
+/// What the server says to one method, and the methods it takes next.
+enum Step {
+    Done,
+    Refused(MethodSet),
+    /// Right so far, but the server wants more.
+    GoOn(MethodSet),
+}
+
+impl<H: Handler> Login<'_, H> {
+    fn check(&self, result: AuthResult) -> Result<Step, SshError> {
+        match result {
+            AuthResult::Success => Ok(Step::Done),
+            AuthResult::Failure {
                 remaining_methods,
                 partial_success,
-            } => return Err(refused(server, &remaining_methods, partial_success)),
-            KeyboardInteractiveAuthResponse::InfoRequest { prompts, .. } => prompts,
-        };
-        let answers = match prompts.as_slice() {
-            [] => Vec::new(),
-            [
-                Prompt {
-                    prompt,
-                    echo: false,
-                },
-            ] if is_password_prompt(prompt) => match password.take() {
-                Some(password) => vec![password.expose_secret().to_owned()],
-                // The same question again: the first answer was wrong.
-                None => return Err(SshError::AuthFailed),
-            },
-            _ => return Err(SshError::UnsupportedPrompt),
-        };
-        response = server
-            .authenticate_keyboard_interactive_respond(answers)
-            .await
-            .map_err(lost)?;
+            } => self.next_step(remaining_methods, partial_success),
+        }
+    }
+
+    fn next_step(&self, methods: MethodSet, partial_success: bool) -> Result<Step, SshError> {
+        if partial_success {
+            Ok(Step::GoOn(methods))
+        } else if methods.is_empty() && self.server.is_closed() {
+            // This is how russh reports a connection that broke during the login.
+            Err(SshError::ConnectionLost)
+        } else {
+            Ok(Step::Refused(methods))
+        }
+    }
+
+    /// Goes on with a password or keyboard-interactive until the server is content.
+    /// `accepted`: it has taken something already.
+    async fn with_answers(
+        &mut self,
+        mut methods: MethodSet,
+        mut accepted: bool,
+    ) -> Result<(), SshError> {
+        let mut password_method_refused = false;
+        let mut exchanges = 0;
+        loop {
+            let may_send = self.passwords_sent < MAX_TRIES;
+            // A code after the last password is still possible.
+            let can_answer = methods.contains(&MethodKind::KeyboardInteractive)
+                && exchanges < MAX_TRIES
+                && (may_send || accepted);
+            let can_send = methods.contains(&MethodKind::Password) && may_send;
+            // Some servers offer both, but take a password only together with a code:
+            // then the other method has to be tried after a refusal.
+            let step = if can_send && !(password_method_refused && can_answer) {
+                let step = self.send_password().await?;
+                password_method_refused = matches!(step, Step::Refused(_));
+                step
+            } else if can_answer {
+                exchanges += 1;
+                self.keyboard_interactive().await?
+            } else {
+                let known = [MethodKind::Password, MethodKind::KeyboardInteractive];
+                return Err(
+                    match accepted && !known.iter().any(|kind| methods.contains(kind)) {
+                        true => SshError::UnsupportedMethod,
+                        false => SshError::AuthFailed,
+                    },
+                );
+            };
+            methods = match step {
+                Step::Done => return Ok(()),
+                Step::Refused(methods) => methods,
+                Step::GoOn(methods) => {
+                    accepted = true;
+                    password_method_refused = false;
+                    exchanges = 0;
+                    methods
+                }
+            };
+        }
     }
 }
 
 fn lost(error: russh::Error) -> SshError {
     SshError::protocol(&error)
-}
-
-fn refused<H: Handler>(
-    server: &Handle<H>,
-    remaining: &MethodSet,
-    partial_success: bool,
-) -> SshError {
-    if partial_success {
-        // Right so far, but the server wants a second factor.
-        SshError::UnsupportedPrompt
-    } else if remaining.is_empty() && server.is_closed() {
-        // This is how russh reports a connection that broke during the login.
-        SshError::ConnectionLost
-    } else {
-        SshError::AuthFailed
-    }
-}
-
-/// Is this a question for the password of the account? A one-time code or a new
-/// password must not be answered with it, so only known texts count.
-pub(crate) fn is_password_prompt(prompt: &str) -> bool {
-    let prompt = prompt.trim().to_lowercase();
-    let prompt = prompt.strip_suffix(':').unwrap_or(&prompt);
-    let is_account =
-        |text: &str| text.contains('@') && !text.contains(|c: char| c.is_whitespace() || c == ':');
-    matches!(prompt, "password" | "пароль")
-        // OpenSSH.
-        || prompt.strip_suffix("'s password").is_some_and(is_account)
-        // PAM of FreeBSD.
-        || prompt.strip_prefix("password for ").is_some_and(is_account)
 }

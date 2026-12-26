@@ -1,0 +1,78 @@
+//! Questions during a login, answered by the test.
+
+use std::sync::Arc;
+
+use mrx_ssh::{ConnectRequest, HostKeyStore, LoginPrompt, LoginQuestion};
+use secrecy::SecretString;
+use tokio::sync::{mpsc, oneshot};
+use tokio::time::timeout;
+
+use super::{PATIENCE, TestSession, TrustAll};
+
+pub type Answer = oneshot::Sender<Option<Vec<SecretString>>>;
+
+struct AskTest(mpsc::UnboundedSender<(LoginQuestion, Answer)>);
+
+impl LoginPrompt for AskTest {
+    fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
+        let (answer, receiver) = oneshot::channel();
+        let _ = self.0.send((question, answer));
+        receiver
+    }
+}
+
+/// The questions of one session, in order.
+pub struct LoginQuestions(mpsc::UnboundedReceiver<(LoginQuestion, Answer)>);
+
+impl LoginQuestions {
+    pub async fn next(&mut self) -> (LoginQuestion, Answer) {
+        let question = timeout(PATIENCE, self.0.recv()).await;
+        question.expect("no question").expect("the session is over")
+    }
+
+    /// The next question must be for the password. Gives `retry`.
+    pub async fn password(&mut self) -> (bool, Answer) {
+        match self.next().await {
+            (LoginQuestion::Password { retry, user, .. }, answer) => {
+                assert_eq!(user, "mrx");
+                (retry, answer)
+            }
+            (question, _) => panic!("{question:?}"),
+        }
+    }
+
+    /// The next question must come from the server. Gives its prompts.
+    pub async fn server(&mut self) -> (Vec<String>, Answer) {
+        match self.next().await {
+            (LoginQuestion::Server { prompts, .. }, answer) => (
+                prompts.into_iter().map(|prompt| prompt.text).collect(),
+                answer,
+            ),
+            (question, _) => panic!("{question:?}"),
+        }
+    }
+
+    pub fn assert_none(&mut self) {
+        if let Ok((question, _)) = self.0.try_recv() {
+            panic!("one question too many: {question:?}");
+        }
+    }
+}
+
+pub fn answer(sender: Answer, texts: &[&str]) {
+    let answers = texts.iter().map(|text| (*text).into()).collect();
+    sender.send(Some(answers)).expect("somebody waits for it");
+}
+
+impl TestSession {
+    /// Trusts every host. The test answers the questions of the login.
+    pub fn start_asking(
+        request: ConnectRequest,
+        keys: Arc<HostKeyStore>,
+    ) -> (Self, LoginQuestions) {
+        let (sender, questions) = mpsc::unbounded_channel();
+        let login = Arc::new(AskTest(sender));
+        let session = Self::spawn(request, keys, Arc::new(TrustAll), login, None);
+        (session, LoginQuestions(questions))
+    }
+}

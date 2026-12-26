@@ -6,6 +6,7 @@ services:
     init: true
     environment:
       - MRX_FIXTURE_PASSWORD
+      - MRX_FIXTURE_CODE
     volumes:
       - ${MRX_FIXTURE_DIR:?}/public:/keys:ro
       - logs:/logs
@@ -14,7 +15,7 @@ services:
         - CMD
         - bash
         - -c
-        - "for port in 2222 2223 2224; do : </dev/tcp/127.0.0.1/$$port || exit 1; done"
+        - "for port in 2222 2223 2224 2225; do : </dev/tcp/127.0.0.1/$$port || exit 1; done"
       interval: 1s
       timeout: 5s
       retries: 30

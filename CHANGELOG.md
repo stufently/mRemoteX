@@ -114,6 +114,14 @@
   PowerShell, PowerShell 7, the Command Prompt and the distributions of WSL. A shell starts
   in the home folder. Its output comes to the end before the exit code, a slow window stops
   a flood, and closing never waits for the shell.
+- 2026-12-26: Logins that need the user, in `mrx-ssh`; the window has no dialog for them yet.
+  A missing or wrong password is asked for, with three tries in all, and so are the
+  passphrase of a key (before the connection) and one-time codes. A saved password goes out
+  once and only to the question for the password, a passphrase only to its own key file.
+  Several key files are tried in order, and a server can want more than one method. Texts
+  of the server are cut and cannot hide or reorder anything, and more than 10 questions at
+  once end the login. The time limit stops while a person thinks. A server that leaves
+  meanwhile ends the question. The keepalive interval is a setting of each connection.
 
 ### Changed
 
@@ -122,9 +130,13 @@
   while mRemoteX runs, a new key is refused with the advice to start mRemoteX again; the
   files are no longer merged. `known_hosts.json.lock` is not used any more. A list with a
   bad key or with two keys for one host is refused as a whole.
+- 2026-12-26: Until the window can ask, a wrong password or passphrase and a one-time code
+  end with one message that names all three.
 
 ### Fixed
 
+- 2026-12-26: A key file on a disk that does not answer ends the login with a reason after
+  15 seconds. The tab waited forever.
 - 2026-12-24: If the window cannot open, the application shows an error and exits
   with code 1 instead of staying alive invisibly. A panic also shows a message.
 - 2026-12-24: More than 64 KB of output before the server confirms the shell ends

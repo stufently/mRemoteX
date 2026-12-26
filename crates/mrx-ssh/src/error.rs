@@ -1,6 +1,7 @@
 //! Why a session failed, in words that are safe to show.
 
 use crate::hostkey::HostKeyError;
+use crate::visible;
 
 const MAX_DETAIL: usize = 300;
 
@@ -20,14 +21,20 @@ pub enum SshError {
     HostKeyNotSaved(String),
     #[error("cannot read the private key file")]
     KeyFileUnreadable,
+    #[error("the disk with the private key file did not answer in time")]
+    KeyFileTimeout,
     #[error("the key file is not an OpenSSH, PEM or PuTTY private key")]
     KeyFileInvalid,
     #[error("the passphrase of the private key is missing or wrong")]
     WrongPassphrase,
     #[error("the server refused the login")]
     AuthFailed,
-    #[error("the server asks for more than a password, which is not supported yet")]
-    UnsupportedPrompt,
+    /// Somebody closed the question without an answer.
+    #[error("the login was cancelled")]
+    LoginCancelled,
+    /// What was sent is right, but the server wants more.
+    #[error("the server also asks for a way to log in that is not supported")]
+    UnsupportedMethod,
     #[error("the connection was lost")]
     ConnectionLost,
     #[error("SSH protocol error: {0}")]
@@ -65,10 +72,7 @@ impl SshError {
 
 /// Text that may come from the server, made safe for a one-line message.
 pub(crate) fn printable(text: &str) -> String {
-    text.chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(MAX_DETAIL)
-        .collect()
+    visible::printable(text, MAX_DETAIL)
 }
 
 #[cfg(test)]
@@ -77,7 +81,6 @@ mod tests {
 
     #[test]
     fn server_text_is_made_printable() {
-        assert_eq!(printable("a\x1b[2J\r\nb\u{9b}c"), "a [2J  b c");
         assert_eq!(printable(&"x".repeat(1000)).len(), MAX_DETAIL);
 
         let error = russh::Error::InvalidConfig("bad\x07".to_owned());

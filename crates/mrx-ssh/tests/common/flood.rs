@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use mrx_ssh::{ConnectRequest, SessionEvent, SessionHandle, SessionSink, spawn_session};
+use mrx_ssh::{ConnectRequest, NoLogin, SessionEvent, SessionHandle, SessionSink, spawn_session};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::{sleep, timeout};
@@ -63,7 +63,8 @@ impl FloodSession {
             progress: progress.clone(),
             events: sender,
         });
-        let handle = spawn_session(&Handle::current(), request, keys, Arc::new(TrustAll), sink);
+        let (trust, login) = (Arc::new(TrustAll), Arc::new(NoLogin));
+        let handle = spawn_session(&Handle::current(), request, keys, trust, login, sink);
         let mut session = Self {
             handle,
             progress,

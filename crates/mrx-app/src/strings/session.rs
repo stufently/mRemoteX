@@ -34,6 +34,9 @@ pub const CONNECTION_CLOSED: &str = "Connection closed";
 pub const SESSION_BROKE: &str =
     "Connection closed: the session stopped because of an internal error.";
 
+const LOGIN_NEEDS_MORE: &str = "Not connected: the password or the passphrase is missing or \
+    wrong, or the server asks for more, such as a code. The program cannot ask for it yet.";
+
 /// Safe to show: the name can come from an imported file.
 pub fn address(host: &HostId) -> String {
     let name: String = host.host().chars().map(visible).collect();
@@ -49,6 +52,8 @@ pub fn shell_exited(status: u32) -> String {
 
 pub fn session_failed(error: &SshError) -> String {
     match error {
+        // Nobody can cancel anything yet: the window has no questions for a login.
+        SshError::LoginCancelled => LOGIN_NEEDS_MORE.to_owned(),
         SshError::HostKeyNotSaved(reason) => {
             format!("Not connected: you accepted the host key, but it was not saved: {reason}")
         }
@@ -69,6 +74,13 @@ mod tests {
         let not_saved = session_failed(&SshError::HostKeyNotSaved("disk full".into()));
         assert!(not_saved.contains("you accepted"), "{not_saved}");
         assert!(not_saved.ends_with(": disk full"), "{not_saved}");
+    }
+
+    #[test]
+    fn a_login_without_an_answer_names_what_is_missing() {
+        let text = session_failed(&SshError::LoginCancelled);
+        assert!(text.contains("password") && text.contains("code"), "{text}");
+        assert!(!text.contains("cancelled"), "{text}");
     }
 
     #[test]

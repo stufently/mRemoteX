@@ -1,63 +1,18 @@
 //! A session from the first packet to the last event.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
-use crate::auth::{AuthMethod, Credentials, log_in};
+use crate::auth::{Account, Credentials, log_in};
 use crate::error::SshError;
 use crate::hostkey::{HostId, HostKeyStore};
+use crate::login::LoginPrompt;
+use crate::request::{ConnectRequest, PtySize};
 use crate::shell::{self, Commands};
 use crate::transport::{Connector, Deadline};
-
-/// Size of the terminal in cells.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct PtySize {
-    pub cols: u16,
-    pub rows: u16,
-}
-
-impl PtySize {
-    /// Columns and rows for the server. Zero would mean "unknown".
-    pub(crate) fn at_least_one(self) -> (u32, u32) {
-        (self.cols.max(1).into(), self.rows.max(1).into())
-    }
-}
-
-/// How long each phase may take. `auth` includes the start of the shell. The time a
-/// human needs for a host key question does not count.
-#[derive(Clone, Copy, Debug)]
-pub struct Timeouts {
-    pub tcp: Duration,
-    pub handshake: Duration,
-    /// For saving a host key the user has agreed to: the disk may not answer.
-    pub save: Duration,
-    pub auth: Duration,
-}
-
-impl Default for Timeouts {
-    fn default() -> Self {
-        let limit = Duration::from_secs(15);
-        Self {
-            tcp: limit,
-            handshake: limit,
-            save: limit,
-            auth: limit,
-        }
-    }
-}
-
-pub struct ConnectRequest {
-    pub host: String,
-    pub port: u16,
-    pub user: String,
-    pub auth: AuthMethod,
-    pub size: PtySize,
-    pub timeouts: Timeouts,
-}
 
 #[derive(Debug)]
 pub enum SessionEvent {
@@ -127,6 +82,7 @@ pub fn spawn_session(
     request: ConnectRequest,
     keys: Arc<HostKeyStore>,
     prompt: Arc<dyn HostKeyPrompt>,
+    login: Arc<dyn LoginPrompt>,
     mut sink: Box<dyn SessionSink>,
 ) -> SessionHandle {
     let (input, input_receiver) = mpsc::unbounded_channel();
@@ -146,11 +102,15 @@ pub fn spawn_session(
         // Cancelled when this task ends for any reason, a panic too.
         let end = CancellationToken::new();
         let _guard = end.clone().drop_guard();
+        let prompts = Prompts {
+            host_key: prompt,
+            login,
+        };
         let result = tokio::select! {
             biased;
             () = close.cancelled() => Ok(None),
             () = deadline.passed() => Err(SshError::ConnectTimeout),
-            result = serve(request, keys, prompt, commands, &deadline, end, &mut *sink) => result,
+            result = serve(request, keys, prompts, commands, &deadline, end, &mut *sink) => result,
         };
         sink.on_event(match result {
             Ok(exit_status) => SessionEvent::Closed { exit_status },
@@ -160,29 +120,44 @@ pub fn spawn_session(
     handle
 }
 
+/// Who answers the questions.
+struct Prompts {
+    host_key: Arc<dyn HostKeyPrompt>,
+    login: Arc<dyn LoginPrompt>,
+}
+
 async fn serve(
     request: ConnectRequest,
     keys: Arc<HostKeyStore>,
-    prompt: Arc<dyn HostKeyPrompt>,
+    prompts: Prompts,
     commands: Commands,
     deadline: &Deadline,
     end: CancellationToken,
     sink: &mut dyn SessionSink,
 ) -> Result<Option<u32>, SshError> {
     // Before the connection: a wrong passphrase needs no server.
-    let credentials = Credentials::load(request.auth).await?;
+    let read_limit = request.timeouts.save;
+    let credentials = Credentials::load(request.auth, &*prompts.login, read_limit).await?;
+    let host = HostId::new(&request.host, request.port);
     let connector = Connector {
-        host: HostId::new(&request.host, request.port),
+        host: host.clone(),
         keys,
-        prompt,
+        prompt: prompts.host_key,
         timeouts: request.timeouts,
+        keepalive: request.keepalive,
         deadline: deadline.clone(),
         end,
     };
-    let mut server = connector.connect().await?;
+    let (mut server, incoming) = connector.connect().await?;
 
-    deadline.set(request.timeouts.auth);
-    log_in(&mut server, &request.user, credentials).await?;
+    let account = Account {
+        host,
+        user: request.user,
+        prompt: &*prompts.login,
+        deadline,
+        limit: request.timeouts.auth,
+    };
+    log_in(&mut server, incoming, account, credentials).await?;
     let channel = server
         .channel_open_session()
         .await
