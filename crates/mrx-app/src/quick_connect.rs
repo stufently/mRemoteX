@@ -1,6 +1,7 @@
 //! The login of a quick connection. It asks every time: nothing of the answer is saved but the
 //! server itself, if the user wants that.
 
+mod chosen;
 mod view;
 
 use std::cell::Cell;
@@ -12,12 +13,12 @@ use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window, px};
-use mrx_ssh::AuthMethod;
-use secrecy::{ExposeSecret as _, SecretString};
 
 use crate::double_click::Shown;
 use crate::strings;
 use crate::visible::visible_text;
+pub use chosen::Chosen;
+use chosen::key_path;
 
 /// What is known already.
 pub struct Known {
@@ -27,53 +28,20 @@ pub struct Known {
     pub key_file: Option<PathBuf>,
 }
 
-/// What the user has typed. No `Debug`: there is a secret in it.
-pub struct Chosen {
-    pub user: String,
-    pub key_file: Option<PathBuf>,
-    secret: SecretString,
-    pub to_tree: bool,
-}
-
-impl Chosen {
-    /// None: no user. With a key file the secret is its passphrase. An empty one is asked for
-    /// when the login needs it.
-    fn new(user: &str, key_file: &str, secret: SecretString, to_tree: bool) -> Option<Self> {
-        // "Copy as path" in the Windows Explorer puts the path in quotes.
-        let key_file = key_file.trim().trim_matches('"');
-        let user = user.trim();
-        (!user.is_empty()).then(|| Self {
-            user: user.to_owned(),
-            key_file: (!key_file.is_empty()).then(|| PathBuf::from(key_file)),
-            secret,
-            to_tree,
-        })
-    }
-
-    pub fn auth(&self) -> AuthMethod {
-        let secret = (!self.secret.expose_secret().is_empty()).then(|| self.secret.clone());
-        match &self.key_file {
-            Some(path) => AuthMethod::KeyFiles {
-                paths: vec![path.clone()],
-                passphrase: secret,
-            },
-            None => AuthMethod::Password(secret),
-        }
-    }
-}
-
 type Then = Box<dyn FnOnce(Chosen, &mut Window, &mut App)>;
 
 struct QuickLogin {
     user: Entity<InputState>,
     key_file: Entity<InputState>,
     secret: Entity<InputState>,
+    /// What the secret was typed for: the key file or, without one, the server.
+    for_key: bool,
     to_tree: bool,
     problem: Option<SharedString>,
     shown: Shown,
     then: Option<Then>,
     dialog: Rc<Cell<Option<DialogId>>>,
-    _enter: [Subscription; 3],
+    _events: [Subscription; 3],
 }
 
 /// Asks for the login. `then` is not called if the user does not want to connect.
@@ -129,15 +97,21 @@ impl QuickLogin {
             field(key_file.to_string_lossy().into_owned(), false),
             field(String::new(), true),
         ];
-        let enter = fields.each_ref().map(|field| {
-            cx.subscribe_in(field, window, |form, _, event, window, cx| {
-                if let InputEvent::PressEnter { .. } = event {
-                    form.connect(window, cx);
-                }
-            })
+        let events = fields.each_ref().map(|field| {
+            cx.subscribe_in(
+                field,
+                window,
+                |form, field, event, window, cx| match event {
+                    InputEvent::PressEnter { .. } => form.connect(window, cx),
+                    InputEvent::Change if *field == form.key_file => form.key_changed(window, cx),
+                    InputEvent::Change if *field == form.secret => form.problem = None,
+                    _ => {}
+                },
+            )
         });
         let [user, key_file, secret] = fields;
         Self {
+            for_key: known.key_file.is_some(),
             user,
             key_file,
             secret,
@@ -146,7 +120,7 @@ impl QuickLogin {
             shown: Shown::now(),
             then: Some(then),
             dialog,
-            _enter: enter,
+            _events: events,
         }
     }
 
@@ -154,6 +128,21 @@ impl QuickLogin {
     fn forget(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.secret
             .update(cx, |secret, cx| secret.set_value("", window, cx));
+    }
+
+    /// A passphrase must not go to the server as a password, and a password opens no key.
+    fn key_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let for_key = key_path(&self.key_file.read(cx).text().to_string()).is_some();
+        let was_for_key = std::mem::replace(&mut self.for_key, for_key);
+        if was_for_key != for_key && self.secret.read(cx).text().len() > 0 {
+            self.forget(window, cx);
+            let text = match was_for_key {
+                true => strings::PASSPHRASE_CLEARED,
+                false => strings::PASSWORD_CLEARED,
+            };
+            self.problem = Some(text.into());
+        }
+        cx.notify();
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -168,6 +157,8 @@ impl QuickLogin {
         if self.shown.is_too_fresh() {
             return;
         }
+        // An input method can change a text without an event.
+        self.key_changed(window, cx);
         let text = |field: &Entity<InputState>| field.read(cx).text().to_string();
         let (user, key_file, secret) = (text(&self.user), text(&self.key_file), text(&self.secret));
         let Some(chosen) = Chosen::new(&user, &key_file, secret.into(), self.to_tree) else {
@@ -182,6 +173,3 @@ impl QuickLogin {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

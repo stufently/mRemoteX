@@ -14,6 +14,10 @@ pub const USER: &str = "User";
 pub const NO_USER: &str = "Enter the user.";
 pub const KEY_FILE: &str = "Key file (empty: use password)";
 pub const SECRET: &str = "Password, or passphrase of the key (empty: ask when it is needed)";
+pub const PASSWORD_CLEARED: &str =
+    "The password was cleared: with a key file this field is for the passphrase of the key.";
+pub const PASSPHRASE_CLEARED: &str =
+    "The passphrase was cleared: without a key file this field is for the password.";
 pub const SAVE_TO_TREE: &str = "Save to the tree";
 pub const SAVE_TO_TREE_TEXT: &str =
     "After the login, without the password. The next login from the tree can save it.";
