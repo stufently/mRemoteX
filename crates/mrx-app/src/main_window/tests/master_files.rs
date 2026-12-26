@@ -105,3 +105,26 @@ async fn changing_names_files_with_older_passwords(cx: &mut TestAppContext) {
     assert!(!fixture.has("master-submit", cx) && !fixture.there(older));
     assert_ne!(files(fixture.dir.path())["vault.mrx"], before["vault.mrx"]);
 }
+
+/// The file is not what this program has written. The window has the way on.
+#[gpui_kit::test]
+async fn files_from_outside_stop_the_change(cx: &mut TestAppContext) {
+    let fixture = Fixture::with_folder(folder(), cx).await;
+    fixture.master(Kind::TurnOn, cx);
+    fixture.agree(cx);
+    let theirs = r#"{"version":1,"nodes":[]}"#;
+    std::fs::write(fixture.dir.path().join("connections.json"), theirs).unwrap();
+    let before = files(fixture.dir.path());
+    fixture.type_into("master-new", NEW, cx);
+    fixture.type_into("master-again", NEW, cx);
+    fixture.press("enter", cx);
+    fixture.wait_for_the_change(cx);
+    assert!(!fixture.is_on(cx) && !fixture.has_dialog(cx));
+    assert_eq!(files(fixture.dir.path()), before);
+    let texts = fixture.texts(cx);
+    assert!(
+        texts.contains("The master password was not changed"),
+        "{texts}"
+    );
+    assert!(fixture.has("restart", cx) && fixture.has("keep-mine", cx));
+}

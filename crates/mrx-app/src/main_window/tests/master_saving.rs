@@ -6,7 +6,7 @@ use mrx_store::{FailingDisk, NoProtector, Part, Warning};
 use secrecy::ExposeSecret as _;
 
 use super::super::closing::CLOSE_LIMIT;
-use super::files::{MASTER, files, folder};
+use super::files::{MASTER, folder};
 use super::fixture::open_with;
 use super::*;
 use crate::saver::{Changed, ExtraInfo, MasterChange, NotChanged, NotSaved};
@@ -183,27 +183,4 @@ async fn nothing_begins_after_a_failed_save(cx: &mut TestAppContext) {
     };
     let (_, document, _) = locked.unlock(&NEW.into()).ok().unwrap();
     assert_eq!(document.tree.find("unsaved").len(), 1);
-}
-
-/// The file is not what this program has written. The window has the way on.
-#[gpui_kit::test]
-async fn files_from_outside_stop_the_change(cx: &mut TestAppContext) {
-    let fixture = Fixture::with_folder(folder(), cx).await;
-    fixture.master(Kind::TurnOn, cx);
-    fixture.agree(cx);
-    let theirs = r#"{"version":1,"nodes":[]}"#;
-    std::fs::write(fixture.dir.path().join("connections.json"), theirs).unwrap();
-    let before = files(fixture.dir.path());
-    fixture.type_into("master-new", NEW, cx);
-    fixture.type_into("master-again", NEW, cx);
-    fixture.press("enter", cx);
-    fixture.wait_for_the_change(cx);
-    assert!(!fixture.is_on(cx) && !fixture.has_dialog(cx));
-    assert_eq!(files(fixture.dir.path()), before);
-    let texts = fixture.texts(cx);
-    assert!(
-        texts.contains("The master password was not changed"),
-        "{texts}"
-    );
-    assert!(fixture.has("restart", cx) && fixture.has("keep-mine", cx));
 }
