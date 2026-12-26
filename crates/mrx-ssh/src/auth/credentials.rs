@@ -14,7 +14,7 @@ use tokio::task::{JoinError, spawn_blocking};
 use tokio::time::timeout;
 
 use crate::error::SshError;
-use crate::login::{LoginPrompt, LoginQuestion, ask_one};
+use crate::login::{LoginPrompt, LoginQuestion, Refused, ask_one};
 
 /// No private key is this big. The path may lead to any file.
 const MAX_KEY_FILE: u64 = 1024 * 1024;
@@ -112,7 +112,7 @@ async fn load_key(
         let text = text.clone();
         match one_at_a_time(&DECRYPTING, move || decrypt_key(&text, &passphrase)).await {
             Err(_) => return Err(DECODER_PANICKED),
-            Ok(Err(SshError::WrongPassphrase)) => {}
+            Ok(Err(SshError::WrongPassphrase)) => prompt.refused(Refused::Passphrase(&path)),
             Ok(result) => return result,
         }
     }

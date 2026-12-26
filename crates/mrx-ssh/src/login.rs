@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use secrecy::SecretString;
 use tokio::sync::oneshot;
@@ -51,12 +51,25 @@ impl fmt::Debug for LoginQuestion {
     }
 }
 
+/// An answer that was wrong.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Refused<'a> {
+    Password,
+    /// Of this key file.
+    Passphrase(&'a Path),
+}
+
 /// Asks the user for what the login needs.
 pub trait LoginPrompt: Send + Sync + 'static {
     /// Must not block. One answer for a password or a passphrase, otherwise one for each
     /// prompt. `None`, a dropped sender or another number of answers cancels the login.
     /// The sender sees the receiver closed when the session no longer needs the answer.
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>>;
+
+    /// What was sent last was wrong, whether somebody has typed it or it was saved. Comes
+    /// before the next question. The login can still work in another way, so `Connected`
+    /// alone does not make an answer right.
+    fn refused(&self, _: Refused<'_>) {}
 }
 
 /// Nobody is there to answer: a login that needs a question is cancelled.

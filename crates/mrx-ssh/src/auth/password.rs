@@ -5,7 +5,7 @@ use secrecy::{ExposeSecret, SecretString};
 
 use super::{Login, MAX_TRIES, Step, lost};
 use crate::error::SshError;
-use crate::login::{LoginQuestion, ask, one};
+use crate::login::{LoginQuestion, Refused, ask, one};
 
 impl<H: Handler> Login<'_, H> {
     pub(super) async fn send_password(&mut self) -> Result<Step, SshError> {
@@ -16,8 +16,16 @@ impl<H: Handler> Login<'_, H> {
             .authenticate_password(user, password.expose_secret())
             .await;
         let step = self.check(result.map_err(lost)?)?;
-        self.password_refused = matches!(step, Step::Refused(_));
+        self.password_was(&step);
         Ok(step)
+    }
+
+    /// Notes what the server says to the last password.
+    pub(super) fn password_was(&mut self, step: &Step) {
+        self.password_refused = matches!(step, Step::Refused(_));
+        if self.password_refused {
+            self.account.prompt.refused(Refused::Password);
+        }
     }
 
     /// The saved password if it has not been sent yet. Otherwise the user is asked.

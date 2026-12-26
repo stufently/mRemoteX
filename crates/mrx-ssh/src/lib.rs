@@ -22,7 +22,7 @@ pub use error::SshError;
 pub use hostkey::{
     HostId, HostKeyError, HostKeyStatus, HostKeyStore, KnownHostsFile, SaveKeysError, fingerprint,
 };
-pub use login::{LoginPrompt, LoginQuestion, NoLogin, ServerPrompt};
+pub use login::{LoginPrompt, LoginQuestion, NoLogin, Refused, ServerPrompt};
 pub use request::{ConnectRequest, PtySize, Timeouts};
 pub use session::{
     HostKeyPrompt, HostKeyQuestion, SessionEvent, SessionHandle, SessionSink, spawn_session,

@@ -78,6 +78,9 @@ async fn a_wrong_passphrase_is_asked_for_three_times_at_most() {
     for expected in [false, true, true] {
         let (asked, retry, sender) = passphrase(&mut questions).await;
         assert_eq!((&asked, retry), (&path, expected));
+        let refused = questions.refused();
+        assert_eq!(refused.len(), usize::from(expected));
+        assert!(refused.iter().all(|key| *key == path.display().to_string()));
         answer(sender, &["wrong"]);
     }
     let event = session.end().await;

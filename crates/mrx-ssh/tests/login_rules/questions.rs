@@ -36,6 +36,7 @@ async fn second_password_question_goes_to_the_user() {
     let (prompts, sender) = questions.server().await;
     assert_eq!(prompts, ["Password: "]);
     assert_eq!(*received.lock().unwrap(), [PASSWORD]);
+    assert_eq!(questions.refused(), ["password"]);
     answer(sender, &["typed"]);
     session.connected().await;
     assert_eq!(*received.lock().unwrap(), [PASSWORD, "typed"]);
@@ -72,6 +73,7 @@ async fn code_after_the_password_goes_to_the_user() {
         if sent.len() == 3 {
             let (retry, sender) = questions.password().await;
             assert!(retry);
+            assert_eq!(questions.refused(), ["password"]);
             answer(sender, &["typed"]);
         }
         let (prompts, sender) = questions.server().await;

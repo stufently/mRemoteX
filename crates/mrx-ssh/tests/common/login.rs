@@ -1,8 +1,8 @@
 //! Questions during a login, answered by the test.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use mrx_ssh::{ConnectRequest, HostKeyStore, LoginPrompt, LoginQuestion};
+use mrx_ssh::{ConnectRequest, HostKeyStore, LoginPrompt, LoginQuestion, Refused};
 use secrecy::SecretString;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
@@ -11,7 +11,10 @@ use super::{PATIENCE, TestSession, TrustAll};
 
 pub type Answer = oneshot::Sender<Option<Vec<SecretString>>>;
 
-struct AskTest(mpsc::UnboundedSender<(LoginQuestion, Answer)>);
+struct AskTest(
+    mpsc::UnboundedSender<(LoginQuestion, Answer)>,
+    Arc<Mutex<Vec<String>>>,
+);
 
 impl LoginPrompt for AskTest {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
@@ -19,10 +22,21 @@ impl LoginPrompt for AskTest {
         let _ = self.0.send((question, answer));
         receiver
     }
+
+    fn refused(&self, what: Refused<'_>) {
+        let what = match what {
+            Refused::Password => "password".to_owned(),
+            Refused::Passphrase(path) => path.display().to_string(),
+        };
+        self.1.lock().unwrap().push(what);
+    }
 }
 
 /// The questions of one session, in order.
-pub struct LoginQuestions(mpsc::UnboundedReceiver<(LoginQuestion, Answer)>);
+pub struct LoginQuestions(
+    mpsc::UnboundedReceiver<(LoginQuestion, Answer)>,
+    Arc<Mutex<Vec<String>>>,
+);
 
 impl LoginQuestions {
     pub async fn next(&mut self) -> (LoginQuestion, Answer) {
@@ -52,6 +66,11 @@ impl LoginQuestions {
         }
     }
 
+    /// What the session has called wrong since the last call: "password", or the path of a key.
+    pub fn refused(&self) -> Vec<String> {
+        std::mem::take(&mut *self.1.lock().unwrap())
+    }
+
     pub fn assert_none(&mut self) {
         if let Ok((question, _)) = self.0.try_recv() {
             panic!("one question too many: {question:?}");
@@ -71,8 +90,9 @@ impl TestSession {
         keys: Arc<HostKeyStore>,
     ) -> (Self, LoginQuestions) {
         let (sender, questions) = mpsc::unbounded_channel();
-        let login = Arc::new(AskTest(sender));
+        let refused = Arc::<Mutex<Vec<String>>>::default();
+        let login = Arc::new(AskTest(sender, refused.clone()));
         let session = Self::spawn(request, keys, Arc::new(TrustAll), login, None);
-        (session, LoginQuestions(questions))
+        (session, LoginQuestions(questions, refused))
     }
 }
