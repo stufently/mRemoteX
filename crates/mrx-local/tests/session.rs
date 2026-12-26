@@ -53,6 +53,14 @@ fn echo_and_exit_code() {
     assert_eq!(session.output, "first\r\nsecond\r\nlast\r\n");
 }
 
+/// This checks the test session itself: the other tests rely on it.
+#[test]
+fn a_letter_in_two_pieces_is_one_letter() {
+    let mut session = sh(r"printf '\320'; sleep 0.3; printf '\237\321'; sleep 0.3; printf '\200'");
+    session.end();
+    assert_eq!(session.output, "Пр");
+}
+
 #[test]
 fn a_killed_shell_has_no_code() {
     assert_eq!(sh("kill -9 $$").end(), LocalEnd::Exited(None));

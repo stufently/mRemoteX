@@ -41,6 +41,8 @@ pub struct TestSession {
     pub handle: LocalHandle,
     /// Everything that the shell has printed.
     pub output: String,
+    /// The first bytes of a letter whose rest has not come yet.
+    cut: Vec<u8>,
     seen: Receiver<Seen>,
 }
 
@@ -64,6 +66,7 @@ impl TestSession {
         Self {
             handle: spawn_local(&shell, 100, 30, Box::new(sink)),
             output: String::new(),
+            cut: Vec::new(),
             seen,
         }
     }
@@ -111,11 +114,22 @@ impl TestSession {
         let left = deadline.saturating_duration_since(Instant::now());
         match self.seen.recv_timeout(left) {
             Ok(Seen::Output(bytes)) => {
-                self.output.push_str(&String::from_utf8_lossy(&bytes));
+                self.decode(&bytes);
                 None
             }
             Ok(Seen::End(end)) => Some(end),
             Err(error) => panic!("{error} after {:?}", self.output),
         }
+    }
+
+    /// A piece of output can end inside a letter.
+    fn decode(&mut self, bytes: &[u8]) {
+        self.cut.extend_from_slice(bytes);
+        let whole = match std::str::from_utf8(&self.cut) {
+            Err(error) if error.error_len().is_none() => error.valid_up_to(),
+            _ => self.cut.len(),
+        };
+        let bytes: Vec<u8> = self.cut.drain(..whole).collect();
+        self.output.push_str(&String::from_utf8_lossy(&bytes));
     }
 }
