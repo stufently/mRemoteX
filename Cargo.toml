@@ -23,9 +23,13 @@ mrx-store = { path = "crates/mrx-store" }
 mrx-term = { path = "crates/mrx-term" }
 # The version that GPUI already uses, so that the binary has one copy.
 parking_lot = "=0.12.5"
+# The version that alacritty_terminal uses: its type is a part of the interface there.
+polling = "=3.12.0"
 # The version that GPUI already uses. It only names the handle of a window.
 raw-window-handle = "=0.6.2"
 russh = "=0.67.1"
+# Only for tests of local shells: there is no build of the program for Linux.
+rustix = { version = "=1.1.7", features = ["process"] }
 secrecy = "=0.10.3"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"

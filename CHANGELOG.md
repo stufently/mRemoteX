@@ -102,6 +102,10 @@
   the prototype has trusted stay trusted. A damaged, missing or newer file, or a master
   password, stops connections with a reason and changes nothing: the window cannot ask
   about it yet. The end of the program waits up to 30 seconds for what is being saved.
+- 2026-12-26: Local shells in the new crate `mrx-local`, not in the window yet: Windows
+  PowerShell, PowerShell 7, the Command Prompt and the distributions of WSL. A shell starts
+  in the home folder. Its output comes to the end before the exit code, a slow window stops
+  a flood, and closing never waits for the shell.
 
 ### Changed
 
