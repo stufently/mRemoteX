@@ -187,7 +187,7 @@ jobs:
           sha256sum -c "$zip.sha256" || fail "This is not the ZIP of the windows job."
 
           cat > notes.md << EOF
-          **Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Сейчас это прототип: дерева серверов и сохранённых паролей в нём ещё нет.
+          **Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Это ранняя версия: есть дерево серверов, сохранённые пароли и мастер-пароль. Пока держите в ней только тестовые серверы.
 
           **Как запустить.** Скачайте \`$zip\`, распакуйте в новую папку и запустите \`mRemoteX.exe\`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
 
@@ -197,7 +197,7 @@ jobs:
 
           ---
 
-          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), a prototype for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
+          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords and a master password. Use it with test servers for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
 
           The licenses and the terms of the built-in Microsoft C runtime are in \`THIRD-PARTY-LICENSES.html\` in the ZIP.
 
