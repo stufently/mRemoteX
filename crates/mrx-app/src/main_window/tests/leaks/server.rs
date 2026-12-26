@@ -1,0 +1,127 @@
+//! An SSH server that lets this password in, or nobody.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use russh::keys::key::safe_rng;
+use russh::keys::{Algorithm, PrivateKey};
+use russh::server::{Auth, ChannelOpenHandle, Config, Handler, Msg, Session, run_stream};
+use russh::{Channel, ChannelId, MethodKind, MethodSet};
+use tokio::net::TcpListener;
+use tokio::runtime::Runtime;
+
+use super::SECRET;
+
+pub struct Server {
+    pub port: u16,
+    received: Arc<Mutex<Vec<String>>>,
+    _runtime: Runtime,
+}
+
+impl Server {
+    pub fn start(lets_in: bool) -> Self {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut config = Config::default();
+        config.keys = vec![PrivateKey::random(&mut safe_rng(), Algorithm::Ed25519).unwrap()];
+        config.auth_rejection_time = Duration::ZERO;
+        let config = Arc::new(config);
+        let received = Arc::<Mutex<Vec<String>>>::default();
+        let connection = Connection {
+            lets_in,
+            received: received.clone(),
+        };
+        let listener = runtime.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        runtime.spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (config, connection) = (config.clone(), connection.clone());
+                tokio::spawn(async move {
+                    // A client that leaves early is no concern of the server.
+                    if let Ok(session) = run_stream(config, stream, connection).await {
+                        let _ = session.await;
+                    }
+                });
+            }
+        });
+        Self {
+            port,
+            received,
+            _runtime: runtime,
+        }
+    }
+
+    /// How many passwords have come since the last time. All of them must be the right one:
+    /// without it there is nothing that could leak.
+    pub fn received(&self) -> usize {
+        let received = std::mem::take(&mut *self.received.lock().unwrap());
+        assert!(received.iter().all(|password| password == SECRET));
+        received.len()
+    }
+}
+
+/// Also after a wrong one, as sshd does.
+fn try_a_password() -> Auth {
+    Auth::Reject {
+        proceed_with_methods: Some(MethodSet::from(&[MethodKind::Password][..])),
+        partial_success: false,
+    }
+}
+
+#[derive(Clone)]
+struct Connection {
+    lets_in: bool,
+    received: Arc<Mutex<Vec<String>>>,
+}
+
+impl Handler for Connection {
+    type Error = russh::Error;
+
+    async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
+        Ok(try_a_password())
+    }
+
+    async fn auth_password(&mut self, _: &str, password: &str) -> Result<Auth, Self::Error> {
+        self.received.lock().unwrap().push(password.to_owned());
+        Ok(match self.lets_in {
+            true => Auth::Accept,
+            false => try_a_password(),
+        })
+    }
+
+    async fn channel_open_session(
+        &mut self,
+        _: Channel<Msg>,
+        reply: ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<(), Self::Error> {
+        reply.accept().await;
+        Ok(())
+    }
+
+    async fn pty_request(
+        &mut self,
+        channel: ChannelId,
+        _: &str,
+        _: u32,
+        _: u32,
+        _: u32,
+        _: u32,
+        _: &[(russh::Pty, u32)],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        session.channel_success(channel)
+    }
+
+    async fn shell_request(
+        &mut self,
+        channel: ChannelId,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        session.channel_success(channel)?;
+        session.data(channel, &b"welcome"[..])
+    }
+}

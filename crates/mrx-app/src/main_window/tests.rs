@@ -11,6 +11,7 @@ mod files;
 mod fixture;
 mod interrupted;
 mod jobs;
+mod leaks;
 mod line;
 mod locked;
 mod logins;

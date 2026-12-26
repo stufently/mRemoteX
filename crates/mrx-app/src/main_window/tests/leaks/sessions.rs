@@ -1,0 +1,116 @@
+//! Sessions without a window: everything that they say, and one that breaks.
+
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::Duration;
+
+use mrx_ssh::{
+    AuthMethod, ConnectRequest, HostId, HostKeyPrompt, HostKeyQuestion, HostKeyStore, LoginPrompt,
+    LoginQuestion, PtySize, Refused, ServerPrompt, SessionEvent, SessionSink, Timeouts,
+    spawn_session,
+};
+use secrecy::SecretString;
+use tokio::runtime::Handle;
+use tokio::sync::oneshot;
+
+use super::server::Server;
+use super::{SECRET, tell};
+
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// Trusts the server and gives the same password again.
+struct User;
+
+impl HostKeyPrompt for User {
+    fn ask(&self, _: HostKeyQuestion) -> oneshot::Receiver<bool> {
+        let (answer, receiver) = oneshot::channel();
+        answer.send(true).unwrap();
+        receiver
+    }
+}
+
+impl LoginPrompt for User {
+    fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
+        tell("question", format!("{question:?}"));
+        let (answer, receiver) = oneshot::channel();
+        assert!(answer.send(Some(vec![SECRET.into()])).is_ok());
+        receiver
+    }
+
+    fn refused(&self, what: Refused<'_>) {
+        tell("question", format!("{what:?}"));
+    }
+}
+
+struct Sink {
+    breaks: bool,
+    connected: Sender<()>,
+}
+
+impl SessionSink for Sink {
+    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
+        assert!(!self.breaks, "{SECRET}: {bytes:?}");
+        Vec::new()
+    }
+
+    fn on_event(&mut self, event: SessionEvent) {
+        tell("event", format!("{event:?}"));
+        match event {
+            SessionEvent::Failed(error) => tell("event", error),
+            SessionEvent::Connected => self.connected.send(()).unwrap(),
+            SessionEvent::Closed { .. } => {}
+        }
+    }
+}
+
+/// Goes through a login that works, one that is refused, a server that repeats the password in
+/// its question, and a panic on the thread of a session.
+pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStore>) {
+    let start = |server: &Server, breaks| {
+        let request = ConnectRequest {
+            host: "127.0.0.1".to_owned(),
+            port: server.port,
+            user: "admin".to_owned(),
+            auth: AuthMethod::Password(Some(SECRET.into())),
+            size: PtySize { cols: 80, rows: 24 },
+            timeouts: Timeouts::default(),
+            keepalive: None,
+        };
+        let (connected, events) = channel();
+        let sink = Box::new(Sink { breaks, connected });
+        let (key, login) = (Arc::new(User), Arc::new(User));
+        let session = spawn_session(runtime, request, keys.clone(), key, login, sink);
+        (session, events)
+    };
+    let (session, events) = start(good, false);
+    events.recv_timeout(PATIENCE).expect("not connected");
+    session.close();
+    wait_for_the_end(&events);
+    assert_eq!(good.received(), 1);
+
+    let (_session, events) = start(bad, false);
+    wait_for_the_end(&events);
+    assert!(bad.received() > 1, "nobody was asked again");
+
+    let question = LoginQuestion::Server {
+        host: HostId::new("127.0.0.1", bad.port),
+        name: SECRET.to_owned(),
+        instructions: SECRET.to_owned(),
+        prompts: vec![ServerPrompt {
+            text: format!("{SECRET} was wrong. Password:"),
+            echo: true,
+        }],
+    };
+    tell("question", format!("{question:?}"));
+
+    let (_session, events) = start(good, true);
+    events.recv_timeout(PATIENCE).expect("not connected");
+    wait_for_the_end(&events);
+    tell("panic", "the session is gone");
+}
+
+/// The sink is dropped with the session.
+fn wait_for_the_end(events: &Receiver<()>) {
+    let end = events.recv_timeout(PATIENCE);
+    assert_eq!(end, Err(RecvTimeoutError::Disconnected));
+}
