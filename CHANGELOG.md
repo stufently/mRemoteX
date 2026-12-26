@@ -154,6 +154,10 @@
   window, lists PowerShell, Command Prompt and the distributions of WSL. A shell that has ended
   says so with its exit code, and Enter starts it again. The next start shows these tabs too; a
   shell starts only after a click or Enter, and only if this computer still has it.
+- 2026-12-26: A test lets a copy of the program live through logins, damaged files, failed saves
+  and a panic, and looks for the password in its output, its texts and its data folder.
+- 2026-12-26: Checklist for stage 1 on a real Windows: `docs/stage1-check.md`. The README says what
+  the program does, what it does not do yet and what the protection does not give.
 
 ### Changed
 

@@ -3,14 +3,13 @@
 Native SSH connection manager for Windows 10 (1809 or newer) and 11 (x64) with an mRemoteNG-like
 layout. The goal is to show the state of remote AI agents in the connection tree.
 
-State: stage 0 is done. The prototype (SSH tabs and a load test) passed the memory and
-flood limits on a real Windows 11 x64, and the GPUI stack stays: the decision, the tested
-builds and what is not checked yet are in [docs/prototype-gate.md](docs/prototype-gate.md).
-Now: stage 1, the connection manager.
+State: stage 0, the prototype, passed the memory and flood limits on a real Windows 11 x64, and
+the GPUI stack stays: [docs/prototype-gate.md](docs/prototype-gate.md). Stage 1, the connection
+manager, is written. What a person still has to see on a real Windows:
+[docs/stage1-check.md](docs/stage1-check.md). A new feature adds its line there.
 
 - Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
-- Stage 0 plan: [docs/superpowers/plans/2026-12-24-stage0-prototype.md](docs/superpowers/plans/2026-12-24-stage0-prototype.md)
-- Stage 1 plan: [docs/superpowers/plans/2026-12-25-stage1-connections.md](docs/superpowers/plans/2026-12-25-stage1-connections.md)
+- Plans of the stages: [docs/superpowers/plans](docs/superpowers/plans)
 - History of changes: [CHANGELOG.md](CHANGELOG.md)
 
 ## Crates
@@ -141,7 +140,8 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
   AGPL or an unknown license: stop and ask the owner.
 - The interface is in English. All its strings are in
   `crates/mrx-app/src/strings.rs` and `strings/`, by topic.
-- Secrets never appear in logs, `Debug` output, error texts or panics.
+- Secrets never appear in logs, `Debug` output, error texts or panics. A new event, error or data
+  file belongs into the test `no_secret_leaves_the_program` (`main_window/tests/leaks.rs`).
 - Memory budget: 10 tabs of 120 columns with 10,000 lines of scrollback take at
   most 500 MB of Private Bytes.
 - GitHub Actions are pinned by commit SHA with the version in a comment.
