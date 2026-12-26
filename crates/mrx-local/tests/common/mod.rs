@@ -3,6 +3,9 @@
 // Each file in `tests` is a program of its own and uses a part of this.
 #![allow(dead_code)]
 
+#[cfg(windows)]
+pub mod windows;
+
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};

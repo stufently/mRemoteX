@@ -4,17 +4,32 @@ use std::collections::VecDeque;
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
-
-use polling::Poller;
+use std::time::Duration;
 
 use crate::shells::LocalShell;
 
-mod ending;
 mod options;
 mod outgoing;
-mod serve;
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(unix)]
+use unix as system;
+#[cfg(windows)]
+use windows as system;
 
 const MAX_DETAIL: usize = 300;
+/// The largest piece of output for one call of the sink.
+const MAX_OUTPUT: usize = 16 * 1024;
+/// How much is read after the end of the shell. More than the pipes can hold, so it comes
+/// from a program that the shell has left behind.
+const MAX_REST: usize = 4 * 1024 * 1024;
+/// How long the shell may take to end before it is killed.
+const KILL_AFTER: Duration = Duration::from_secs(1);
+/// How long the end of a session may take in all. No tab waits for it, only its thread.
+const CLOSE_LIMIT: Duration = Duration::from_secs(5);
 
 /// Receives everything that happens in a session, in order, on the thread of the
 /// session. While a call runs, no more output is read, so a slow sink slows the
@@ -82,8 +97,8 @@ struct Commands {
 #[derive(Default)]
 struct Shared {
     commands: Mutex<Commands>,
-    /// Wakes the thread of the session, once that waits for something.
-    poller: OnceLock<Arc<Poller>>,
+    /// Wakes the thread that waits for commands, once there is one.
+    waker: OnceLock<system::Waker>,
 }
 
 impl Shared {
@@ -100,10 +115,13 @@ impl Shared {
             }
             change(&mut commands);
         }
-        // Without a poller the session has not looked at the commands yet.
-        if let Some(poller) = self.poller.get() {
-            // Fails only if the system refuses to post an event to its own queue.
-            let _ = poller.notify();
+        self.wake();
+    }
+
+    /// Without a waker nobody has looked at the commands yet.
+    fn wake(&self) {
+        if let Some(waker) = self.waker.get() {
+            waker.wake();
         }
     }
 
@@ -122,9 +140,12 @@ impl Shared {
     }
 
     fn end(&self) {
-        let mut commands = self.commands();
-        commands.closed = true;
-        commands.input = VecDeque::new();
+        {
+            let mut commands = self.commands();
+            commands.closed = true;
+            commands.input = VecDeque::new();
+        }
+        self.wake();
     }
 }
 
@@ -146,7 +167,10 @@ pub fn spawn_local(
     let thread = thread::Builder::new().name("local-shell".to_owned());
     // Nobody waits for the thread: a tab and the program close without it.
     let _ = thread.spawn(move || {
-        let end = serve::run(&shell, (cols, rows), &shared, &mut *sink);
+        let end = match shared.is_closed() {
+            true => LocalEnd::Exited(None),
+            false => system::run(&shell, (cols, rows), &shared, &mut *sink),
+        };
         shared.end();
         sink.on_end(end);
     });
@@ -154,28 +178,4 @@ pub fn spawn_local(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_error_is_one_line_of_text() {
-        let error = io::Error::other(format!("no\r\n\x1b[2J{}", "x".repeat(1000)));
-        let LocalEnd::Failed(text) = LocalEnd::failed(&error) else {
-            panic!("not an error");
-        };
-        assert!(text.starts_with("no   [2Jx"));
-        assert_eq!(text.len(), MAX_DETAIL);
-    }
-
-    #[test]
-    fn commands_do_not_pile_up_after_the_end() {
-        let handle = LocalHandle {
-            shared: Arc::default(),
-        };
-        handle.send(b"before".to_vec());
-        handle.shared.end();
-        handle.send(b"after".to_vec());
-        let commands = handle.shared.take();
-        assert!(commands.closed && commands.input.is_empty());
-    }
-}
+mod tests;

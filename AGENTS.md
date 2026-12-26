@@ -57,9 +57,10 @@ Where to look:
   `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the trusted keys and saves
   them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
 - `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a
-  shell on a thread of its own (`session/serve.rs`). `session/ending/windows.rs` closes the
-  console on another thread while its output is read: before Windows 11 24H2 closing hangs
-  otherwise.
+  shell on a thread of its own. `session/unix.rs` uses `alacritty_terminal` and is only
+  for tests. `session/windows.rs` starts the console itself, because the library never
+  closes its handles. Only the thread of `console.rs` closes the console, while another one
+  reads: before Windows 11 24H2 closing hangs otherwise.
 - `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
   takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`,

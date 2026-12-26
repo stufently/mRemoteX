@@ -113,7 +113,8 @@
 - 2026-12-26: Local shells in the new crate `mrx-local`, not in the window yet: Windows
   PowerShell, PowerShell 7, the Command Prompt and the distributions of WSL. A shell starts
   in the home folder. Its output comes to the end before the exit code, a slow window stops
-  a flood, and closing never waits for the shell.
+  a flood, and closing never waits for the shell. A closed shell leaves no thread and no
+  memory behind.
 - 2026-12-26: Logins that need the user, in `mrx-ssh`; the window has no dialog for them yet.
   A missing or wrong password is asked for, with three tries in all, and so are the
   passphrase of a key (before the connection) and one-time codes. A saved password goes out

@@ -1,4 +1,6 @@
-//! The thread of a session: reads the output of the shell and writes to it.
+//! A shell in a pseudo terminal of Unix. Here only the tests use it.
+//!
+//! The thread of the session reads the output of the shell and writes to it.
 
 use std::io::{self, ErrorKind, Read, Write as _};
 use std::process::ExitStatus;
@@ -10,23 +12,27 @@ use alacritty_terminal::event::OnResize as _;
 use alacritty_terminal::tty::{self, ChildEvent, EventedPty as _, EventedReadWrite as _, Pty};
 use polling::{Event, Events, PollMode, Poller};
 
-use super::ending::Ending;
-use super::options::{options, window_size};
 use super::outgoing::Outgoing;
-use super::{LocalEnd, LocalSink, Shared};
+use super::{CLOSE_LIMIT, KILL_AFTER, LocalEnd, LocalSink, MAX_OUTPUT, MAX_REST, Shared};
 use crate::shells::LocalShell;
 
-/// The largest piece of output for one call of the sink.
-const MAX_OUTPUT: usize = 16 * 1024;
-/// How much is read after the end of the shell. More than the pipes can hold, so it comes
-/// from a program that the shell has left behind.
-const MAX_REST: usize = 4 * 1024 * 1024;
-/// How long the shell may take to end before it is killed.
-const KILL_AFTER: Duration = Duration::from_secs(1);
-/// How long `close()` may take in all. No tab waits for it, only this thread.
-const CLOSE_LIMIT: Duration = Duration::from_secs(5);
 /// How often to look again where the system cannot wake the thread.
 const PAUSE: Duration = Duration::from_millis(10);
+
+mod ending;
+mod start;
+
+use ending::Ending;
+use start::{start_options, window_size};
+
+pub(super) struct Waker(Arc<Poller>);
+
+impl Waker {
+    pub(super) fn wake(&self) {
+        // Fails only if the system refuses to post an event to its own queue.
+        let _ = self.0.notify();
+    }
+}
 
 pub(super) fn run(
     shell: &LocalShell,
@@ -34,9 +40,6 @@ pub(super) fn run(
     shared: &Shared,
     sink: &mut dyn LocalSink,
 ) -> LocalEnd {
-    if shared.is_closed() {
-        return LocalEnd::Exited(None);
-    }
     match Session::start(shell, size, shared) {
         Ok(session) => session.serve(sink),
         Err(error) => LocalEnd::failed(&error),
@@ -55,14 +58,13 @@ struct Session<'a> {
 
 impl<'a> Session<'a> {
     fn start(shell: &LocalShell, size: (u16, u16), shared: &'a Shared) -> io::Result<Self> {
-        let options = options(shell)?;
         let poller = Arc::new(Poller::new()?);
-        let mut pty = tty::new(&options, window_size(size), 0)?;
+        let mut pty = tty::new(&start_options(shell)?, window_size(size), 0)?;
         // SAFETY: `finish` and `close` deregister the terminal before it goes away. After
         // an error or a panic it closes its files, and the poller goes with it.
         unsafe { pty.register(&poller, Event::readable(0), PollMode::Level)? };
         // From now on commands wake the poller. Earlier ones are seen before the first wait.
-        let _ = shared.poller.set(poller.clone());
+        let _ = shared.waker.set(Waker(poller.clone()));
         Ok(Self {
             pty,
             poller,
@@ -79,7 +81,6 @@ impl<'a> Session<'a> {
             if commands.closed {
                 return self.close();
             }
-            // On Windows an empty read is not the end: only this event is.
             if let Some(ChildEvent::Exited(status)) = self.pty.next_child_event() {
                 return self.finish(status, sink);
             }
@@ -88,7 +89,6 @@ impl<'a> Session<'a> {
             }
             self.outgoing.input(commands.input);
             let result = match (self.write(), self.read(sink)) {
-                // Something may be left. On Windows no event would tell about it.
                 (Ok(true), _) | (_, Ok(true)) => Ok(()),
                 (Ok(false), Ok(false)) => self.wait(),
                 (Err(error), _) | (_, Err(error)) => Err(error),
@@ -137,18 +137,16 @@ impl<'a> Session<'a> {
     /// The shell has ended by itself: reads the rest of the output.
     fn finish(mut self, status: Option<ExitStatus>, sink: &mut dyn LocalSink) -> LocalEnd {
         let _ = self.pty.deregister(&self.poller);
-        let mut ending = Ending::of_an_ended_shell(self.pty);
+        let mut ending = Ending::new(self.pty);
         let mut rest = 0;
-        let mut last_output = Instant::now();
         while rest < MAX_REST && !self.shared.is_closed() {
             match or_nothing(ending.read(&mut self.buffer)) {
-                Ok(0) if last_output.elapsed() < ending.patience() => thread::sleep(PAUSE),
+                // The system has all of it already.
                 Ok(0) | Err(_) => break,
                 Ok(read) => {
                     // Nobody is there to read the reply.
                     sink.on_output(&self.buffer[..read]);
                     rest += read;
-                    last_output = Instant::now();
                 }
             }
         }
@@ -158,7 +156,8 @@ impl<'a> Session<'a> {
     /// `close()` was called: ends the shell, nobody needs its output.
     fn close(mut self) -> LocalEnd {
         let _ = self.pty.deregister(&self.poller);
-        let mut ending = Ending::of_a_running_shell(self.pty);
+        let mut ending = Ending::new(self.pty);
+        ending.hang_up();
         let start = Instant::now();
         let mut killed = false;
         while !ending.is_over() && start.elapsed() < CLOSE_LIMIT {
@@ -166,7 +165,6 @@ impl<'a> Session<'a> {
                 ending.kill();
                 killed = true;
             }
-            // Windows waits until its last output is read.
             if !matches!(or_nothing(ending.read(&mut self.buffer)), Ok(read) if read > 0) {
                 thread::sleep(PAUSE);
             }
