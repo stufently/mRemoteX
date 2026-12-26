@@ -42,18 +42,29 @@ fn a_foreign_version_is_never_lost() {
         write_outside(disk, &foreign);
         store
     };
+    // Or it goes, and theirs is still waiting for its rename.
+    let open_unfinished = |disk: &Shared| {
+        let store = store(disk);
+        replace_outside(disk, "connections.json.new", &foreign);
+        let mut disk = disk.lock().unwrap();
+        disk.erase("connections.json").unwrap();
+        disk.sync_dir().unwrap();
+        store
+    };
     let act = |mut store: Box<Store>| {
         if store.keep_mine(DataFile::Connections).is_ok() {
             let _ = store.save(connections(&steps.documents[2]));
         }
     };
-    everywhere(&before, open, act, |disk, context| {
+    let check = |disk: FailingDisk, context: &str| {
         assert!(has(&disk, &foreign), "{context}");
         let read = restart(disk).1;
         if read.tree != theirs.tree {
             steps.which(&read, context);
         }
-    });
+    };
+    everywhere(&before, open, act, check);
+    everywhere(&before, open_unfinished, act, check);
 }
 
 #[test]

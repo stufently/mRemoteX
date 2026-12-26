@@ -119,3 +119,25 @@ fn a_copy_that_appears_stops_the_first_save() {
         }
     }
 }
+
+/// A program that syncs the folder has removed the file, and its own one is not renamed yet.
+#[test]
+fn an_unfinished_foreign_file_is_kept() {
+    for file in [DataFile::Connections, DataFile::Secrets, DataFile::Session] {
+        let theirs = files(folder().0.path())[file.name()].clone();
+        let (dir, document) = folder();
+        let (mut store, ..) = open(dir.path());
+        let path = dir.path().join(file.name());
+        let mine = fs::read(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        fs::write(dir.path().join(format!("{}.new", file.name())), &theirs).unwrap();
+        store.keep_mine(file).unwrap();
+        let after = files(dir.path());
+        assert_eq!(after[file.name()], mine);
+        let outside = format!("{}.outside-", file.name());
+        assert!(named(&after, &outside) == [theirs], "{file:?}");
+        save_all(&mut store, &document);
+        drop(store);
+        assert!(open(dir.path()).1 == document);
+    }
+}

@@ -4,9 +4,9 @@ use std::io;
 
 use mrx_core::Secrets;
 
-use super::aside::set_aside;
+use super::aside::{exists, set_aside};
 use super::{SecretsKey, Store, StoreError};
-use crate::disk::{copy_name, new_name};
+use crate::disk::{Disk, copy_name, new_name};
 use crate::files::DataFile;
 use crate::leftovers::{OpenFiles, old_versions, split};
 
@@ -58,11 +58,19 @@ impl Store {
     fn put_back(&mut self, file: DataFile) -> io::Result<()> {
         let (name, disk) = (file.name(), self.folder.disk.as_mut());
         if let Some(mine) = self.files.get(&file) {
-            // First, so that the next start finds it if the program stops between the
-            // two renames.
-            disk.write_new(name, mine)?;
-            set_aside(disk, name, file, "outside")?;
-            disk.rename(&new_name(name), name)?;
+            let new = new_name(name);
+            // Without the file a whole `.new` is the file, as at the start. Writing would
+            // destroy it. It is the own one if an error came between the two renames.
+            if !exists(disk, name)? && !disk.is_link(&new)? && is_whole(disk, &new, file)? {
+                disk.rename(&new, name)?;
+            }
+            if !matches!(disk.read(name), Ok(Some(now)) if now == *mine) {
+                // First, so that the next start finds it if the program stops between the
+                // two renames.
+                disk.write_new(name, mine)?;
+                set_aside(disk, name, file, "outside")?;
+                disk.rename(&new, name)?;
+            }
         } else {
             // There was no such file. A copy alone would count as a missing file.
             let mut others = vec![copy_name(name), new_name(name)];
@@ -94,5 +102,12 @@ impl Store {
         // No error: if the names go back, the next start asks again, and nothing is lost.
         let _ = self.folder.disk.sync_dir();
         Ok(())
+    }
+}
+
+fn is_whole(disk: &dyn Disk, name: &str, file: DataFile) -> io::Result<bool> {
+    match disk.read(name) {
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Ok(false),
+        found => Ok(found?.is_some_and(|bytes| file.is_whole(&bytes))),
     }
 }

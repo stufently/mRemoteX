@@ -29,6 +29,33 @@ fn keep_mine_works_after_an_error() {
     }
 }
 
+/// The file has gone and theirs is only a whole `.new`. What this program has left there
+/// itself is not put away as the version of somebody else.
+#[test]
+fn keep_mine_knows_its_own_unfinished_file() {
+    let steps = steps();
+    let before = saved(&[&steps.documents[0]]);
+    let foreign = br#"{"version": 1, "nodes": []}"#;
+    let changed = |disk: &Shared| {
+        let store = store(disk);
+        replace_outside(disk, "connections.json.new", foreign);
+        disk.lock().unwrap().erase("connections.json").unwrap();
+        store
+    };
+    let (first, end) = operations(&before, changed, |mut store| {
+        store.keep_mine(DataFile::Connections).unwrap();
+    });
+    for failed in first..end {
+        let disk = share(before.clone().fail([failed]));
+        let mut store = changed(&disk);
+        assert!(store.keep_mine(DataFile::Connections).is_err());
+        store.keep_mine(DataFile::Connections).unwrap();
+        let kept = named(&look(&disk).files(), "connections.json.outside-");
+        assert!(kept == [foreign.to_vec()], "failed {failed}");
+        assert!(restart(look(&disk)).1 == steps.documents[0]);
+    }
+}
+
 /// The same for the passwords of another account.
 #[test]
 fn new_secrets_work_after_an_error() {
