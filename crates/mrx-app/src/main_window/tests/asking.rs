@@ -127,14 +127,11 @@ async fn an_answer_goes_to_the_login_that_has_asked(cx: &mut TestAppContext) {
     assert_eq!(answer_of(&mut answers[1]), None);
     assert!(is_waiting(&mut answers[2]));
 
-    // The question goes with its tab.
     assert!(fixture.texts(cx).contains("Tab 3: web-03"));
     let mut again = fixture.login_asks(0, password(true), cx);
     fixture.update(cx, |main, window, cx| main.close_tab(2, window, cx));
     assert!(answers[2].try_recv().is_err());
-    // The questions of the others stay.
-    let texts = fixture.texts(cx);
-    assert!(texts.contains("Tab 1: web-01"), "{texts}");
+    assert!(fixture.texts(cx).contains("Tab 1: web-01"));
     assert!(is_waiting(&mut again));
 }
 
@@ -165,10 +162,8 @@ async fn a_one_time_code_is_never_offered_for_saving(cx: &mut TestAppContext) {
     let texts = fixture.texts(cx);
     assert!(texts.contains(strings::SERVER_WRITES), "{texts}");
     assert!(texts.contains("Second step") && texts.contains("Name of the device:"));
-    assert!(
-        !fixture.has("login-save", cx),
-        "even if it says \"Password\""
-    );
+    let offered = fixture.has("login-save", cx);
+    assert!(!offered, "even if it says \"Password\"");
     fixture.window(cx, |window, cx| window.input("phone", cx));
     crate::double_click::let_time_pass();
     // To the second field, and from there to the server.
