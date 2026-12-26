@@ -312,3 +312,5 @@
   be answered first. The window stayed open without a word.
 - 2026-12-26: X also waits for the question about a server that was moved in the tree, and for the
   one before deleting. The program closed, and the change was lost without a word.
+- 2026-12-26: The questions about the key of a server, before closing and before a paste have
+  their explanation as the description of the dialog again, besides the element inside.

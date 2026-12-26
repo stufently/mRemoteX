@@ -1,17 +1,24 @@
 //! Texts that a screen reader finds. What the kit draws from a plain text it does not.
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::label::Label;
+use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, SharedString, rems};
+use gpui_kit::{Role, SharedString, TestSupportExt as _, div, rems};
 
-/// The explanation under the title of a dialog.
-pub fn description(text: impl Into<SharedString>, cx: &App) -> Label {
-    Label::new(text)
+/// The explanation under the title of a dialog. The kit draws it and gives it to the dialog, so
+/// that it is read when the dialog opens, but there is no element with it inside. So one lies over
+/// the title and the text, and draws nothing. The place of the icon is the only one there.
+pub fn explain(dialog: AlertDialog, text: impl Into<SharedString>) -> AlertDialog {
+    let text = text.into();
+    let element = div()
         .id("description")
-        .text_color(cx.theme().muted_foreground)
+        .test_support()
+        .role(Role::Label)
+        .aria_value(text.clone())
+        .absolute()
+        .inset_0();
+    dialog.description(text).icon(element)
 }
 
 /// A short message over the window. It is read aloud when it appears. The text must be safe to

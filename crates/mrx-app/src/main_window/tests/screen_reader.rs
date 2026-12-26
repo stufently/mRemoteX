@@ -25,6 +25,26 @@ impl Fixture {
         texts.collect::<Vec<_>>().join("\n")
     }
 
+    /// What a dialog explains: a screen reader says it when the dialog opens, and finds it once
+    /// more as an element inside.
+    fn explains(&self, text: &str, cx: &mut TestAppContext) {
+        let tree = self.accessibility_tree(cx);
+        // The properties of each node, of which the role is one.
+        let mut nodes = tree.split("\"aria\": {").skip(1);
+        let description = format!("\"description\": \"{text}\"");
+        let is_dialog = |node: &str| node.contains("\"role\": \"AlertDialog\"");
+        let is_said = nodes.any(|node| node.contains(&description) && is_dialog(node));
+        assert!(is_said, "{text}\n\n{tree}");
+        let value = format!("\"value\": \"{text}\"");
+        assert_eq!(tree.matches(&value).count(), 1, "{text}\n\n{tree}");
+        // It is where the text is. The title has one line, and the text another one at least.
+        let place = self.window(cx, |window, _| window.find("description").bounds());
+        assert!(
+            place.size.height > px(35.) && place.size.width > px(300.),
+            "{place:?}"
+        );
+    }
+
     fn reads(&self, expected: &[&str], cx: &mut TestAppContext) {
         let read = self.read_aloud(cx);
         for text in expected {
@@ -37,13 +57,8 @@ impl Fixture {
 async fn an_unknown_key_can_be_read(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let _answer = fixture.ask("SHA256:unknown", cx);
-    let texts = [
-        strings::UNKNOWN_KEY_TEXT,
-        "web-01",
-        "ssh-ed25519",
-        "SHA256:unknown",
-    ];
-    fixture.reads(&texts, cx);
+    fixture.reads(&["web-01", "ssh-ed25519", "SHA256:unknown"], cx);
+    fixture.explains(strings::UNKNOWN_KEY_TEXT, cx);
 }
 
 #[gpui_kit::test]
@@ -60,17 +75,15 @@ async fn a_changed_key_can_be_read(cx: &mut TestAppContext) {
     let address = format!("127.0.0.1:{port}");
     let keys = [address.as_str(), "SHA256:old", "SHA256:new"];
     fixture.reads(&keys, cx);
-    fixture.reads(
-        &[strings::CHANGED_KEY_TEXT, strings::CHANGED_KEY_ADVICE],
-        cx,
-    );
+    fixture.reads(&[strings::CHANGED_KEY_ADVICE], cx);
+    fixture.explains(strings::CHANGED_KEY_TEXT, cx);
     fixture.press("escape", cx);
     assert!(!fixture.has_dialog(cx));
 
     fixture.choose_in_menu("web-01", strings::REPLACE_KEY_COMMAND, cx);
     assert!(fixture.has("key-replace", cx));
     fixture.reads(&keys, cx);
-    fixture.reads(&[strings::REPLACE_KEY_TEXT], cx);
+    fixture.explains(strings::REPLACE_KEY_TEXT, cx);
 }
 
 #[gpui_kit::test]
@@ -83,7 +96,7 @@ async fn the_question_before_closing_can_be_read(cx: &mut TestAppContext) {
     cx.executor()
         .advance_clock(super::super::closing::CLOSE_LIMIT);
     cx.run_until_parked();
-    fixture.reads(&[strings::NOT_SAVED_YET], cx);
+    fixture.explains(strings::NOT_SAVED_YET, cx);
 }
 
 /// The warning, but not what is pasted: it can be a password.
@@ -95,15 +108,14 @@ async fn the_questions_before_a_paste_can_be_read(cx: &mut TestAppContext) {
         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text));
         fixture.press("ctrl-shift-v", cx);
         assert!(fixture.has_dialog(cx));
-        fixture.read_aloud(cx)
     };
-    let read = paste("s3cret\n".into(), cx);
-    assert!(read.contains(strings::PASTE_WARNING), "{read}");
+    paste("s3cret\n".into(), cx);
+    fixture.explains(strings::PASTE_WARNING, cx);
     let tree = fixture.accessibility_tree(cx);
     assert!(!tree.contains("s3cret"), "{tree}");
     fixture.press("escape", cx);
-    let read = paste("a".repeat(17 * 1024 * 1024), cx);
-    assert!(read.contains(strings::PASTE_TOO_LARGE_ADVICE), "{read}");
+    paste("a".repeat(17 * 1024 * 1024), cx);
+    fixture.explains(strings::PASTE_TOO_LARGE_ADVICE, cx);
 }
 
 /// Also two of them at once.

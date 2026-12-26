@@ -117,10 +117,9 @@ impl Question {
 }
 
 fn refuse(window: &mut Window, cx: &mut App) {
-    window.open_alert_dialog(cx, |alert, _, cx| {
-        alert
+    window.open_alert_dialog(cx, |alert, _, _| {
+        readable::explain(alert, strings::PASTE_TOO_LARGE_ADVICE)
             .title(strings::PASTE_TOO_LARGE)
-            .description(readable::description(strings::PASTE_TOO_LARGE_ADVICE, cx))
             .footer(
                 DialogFooter::new().child(
                     Button::new("paste-close")
@@ -149,12 +148,11 @@ fn confirm(
     let paste = Rc::new(paste);
     // The dialog gives the focus to its first control: "Cancel". Its own OK action,
     // which Enter runs when no button has the focus, closes it without a paste.
-    window.open_alert_dialog(cx, move |alert, _, cx| {
+    window.open_alert_dialog(cx, move |alert, _, _| {
         let paste = paste.clone();
         let lines = preview.iter().map(|line| div().child(line.clone()));
-        alert
+        readable::explain(alert, warning)
             .title(title.clone())
-            .description(readable::description(warning, cx))
             .child(
                 div()
                     .font_family(family)

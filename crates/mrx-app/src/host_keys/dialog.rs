@@ -45,10 +45,9 @@ pub fn open(
             Some(_) => strings::CANCEL,
             None => strings::CLOSE,
         };
-        alert
+        readable::explain(alert, text)
             .width(px(560.))
             .title(title)
-            .description(readable::description(text, cx))
             .child(v_flex().gap_2().text_sm().children(rows))
             .children(advice.map(|advice| Label::new(advice).id("key-advice").text_sm()))
             .on_close(move |_, window, cx| closed(false, window, cx))

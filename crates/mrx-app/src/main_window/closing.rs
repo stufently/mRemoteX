@@ -164,12 +164,11 @@ fn open_dialog(
 ) -> DialogId {
     let main = cx.weak_entity();
     let shown = Shown::now();
-    window.open_alert_dialog(cx, move |alert, _, cx| {
+    window.open_alert_dialog(cx, move |alert, _, _| {
         let (closed, stay, close) = (main.clone(), main.clone(), main.clone());
-        alert
+        readable::explain(alert, reason.clone())
             .width(px(480.))
             .title(strings::CLOSE_QUESTION)
-            .description(readable::description(reason.clone(), cx))
             .on_close(move |_, window, cx| {
                 let _ = closed.update(cx, |main, cx| main.stay_open(window, cx));
             })
