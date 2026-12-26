@@ -2,6 +2,7 @@
 
 #[path = "../common/mod.rs"]
 mod common;
+mod groups;
 mod host_key;
 mod key_files;
 mod questions;

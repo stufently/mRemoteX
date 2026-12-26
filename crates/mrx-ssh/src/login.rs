@@ -1,5 +1,6 @@
 //! What only the user can answer during a login: a password, a passphrase, a code.
 
+use std::fmt;
 use std::future::Future;
 use std::path::PathBuf;
 
@@ -11,7 +12,6 @@ use crate::hostkey::HostId;
 
 /// No question contains a secret. The texts of the server are short and have no
 /// character that could hide or reorder what is around them.
-#[derive(Debug)]
 pub enum LoginQuestion {
     /// The password of the account. `retry`: the server has refused one already.
     Password {
@@ -31,11 +31,24 @@ pub enum LoginQuestion {
     },
 }
 
-#[derive(Debug)]
 pub struct ServerPrompt {
     pub text: String,
     /// May the answer be shown while it is typed?
     pub echo: bool,
+}
+
+/// Without the texts: a server can repeat a secret in them.
+impl fmt::Debug for LoginQuestion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Password { retry, .. } => write!(f, "Password (retry: {retry})"),
+            Self::Passphrase { retry, .. } => write!(f, "Passphrase (retry: {retry})"),
+            Self::Server { prompts, .. } => {
+                let echo: Vec<_> = prompts.iter().map(|prompt| prompt.echo).collect();
+                write!(f, "Server ({} prompts, echo: {echo:?})", prompts.len())
+            }
+        }
+    }
 }
 
 /// Asks the user for what the login needs.
@@ -89,4 +102,29 @@ pub(crate) async fn ask_one(
 /// The answer to a question that has one.
 pub(crate) fn one(answers: Vec<SecretString>) -> Result<SecretString, SshError> {
     answers.into_iter().next().ok_or(SshError::LoginCancelled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_shows_no_text_of_the_server() {
+        let prompt = |text: &str, echo| ServerPrompt {
+            text: text.to_owned(),
+            echo,
+        };
+        let question = LoginQuestion::Server {
+            host: HostId::new("web-01", 22),
+            name: "secret-1".to_owned(),
+            instructions: "secret-2".to_owned(),
+            prompts: vec![prompt("secret-3", true), prompt("secret-4", false)],
+        };
+        let text = format!("{question:?}");
+        assert!(!text.contains("secret"), "{text}");
+        assert!(
+            text.contains("Server") && text.contains("[true, false]"),
+            "{text}"
+        );
+    }
 }

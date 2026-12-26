@@ -60,7 +60,16 @@ impl<H: Handler> Login<'_, H> {
                         vec![self.next_password(Russh::WaitsForAnswers).await?]
                     }
                 }
-                _ => self.ask_for_server(&name, &instructions, &prompts).await?,
+                prompts => {
+                    if prompts.iter().any(asks_for_password) {
+                        // The user types the password here. The saved one must not
+                        // follow in this login.
+                        self.count_password()?;
+                        self.password = None;
+                        password_sent = true;
+                    }
+                    self.ask_for_server(&name, &instructions, prompts).await?
+                }
             };
             // russh takes plain strings and does not wipe them.
             let answers = answers

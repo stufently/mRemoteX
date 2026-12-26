@@ -118,9 +118,9 @@
 - 2026-12-26: Logins that need the user, in `mrx-ssh`; the window has no dialog for them yet.
   A missing or wrong password is asked for, with three tries in all, and so are the
   passphrase of a key (before the connection) and one-time codes. A saved password goes out
-  once and only to the question for the password, a passphrase only to its own key file.
-  Several key files are tried in order, and a server can want more than one method. Texts
-  of the server are cut and cannot hide or reorder anything, and more than 10 questions at
+  once and only to the question for the password, and never after a typed one. A passphrase
+  goes only to its own key file. Several key files are tried in order, and a server can want
+  more than one method. Texts of the server are cut and cannot hide or reorder anything, and more than 10 questions at
   once end the login. The time limit stops while a person thinks. A server that leaves
   meanwhile ends the question. The keepalive interval is a setting of each connection.
 

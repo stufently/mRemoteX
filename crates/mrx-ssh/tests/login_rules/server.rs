@@ -16,7 +16,7 @@ use russh::{Channel, ChannelId, MethodKind, MethodSet};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
-pub use behavior::Behavior;
+pub use behavior::{Behavior, Round};
 pub use prompts::HOSTILE;
 
 /// How long a session waits for more output after the exit of the shell.
@@ -36,9 +36,10 @@ impl Handler for Server {
     async fn auth_none(&mut self, _: &str) -> Result<Auth, Self::Error> {
         let method = match self.behavior {
             Behavior::Stalls => std::future::pending().await,
-            Behavior::Asks(_) | Behavior::AsksAtOnce(_) | Behavior::StallsAfterCode => {
-                MethodKind::KeyboardInteractive
-            }
+            Behavior::Asks(_)
+            | Behavior::AsksAtOnce(_)
+            | Behavior::AsksInGroups(_)
+            | Behavior::StallsAfterCode => MethodKind::KeyboardInteractive,
             _ => MethodKind::Password,
         };
         Ok(Auth::Reject {

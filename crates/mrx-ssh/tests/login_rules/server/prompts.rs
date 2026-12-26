@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use russh::server::Auth;
 
-use super::{Behavior, Server};
+use super::{Behavior, Round, Server};
 
 /// Clears the screen and turns the writing direction around.
 pub const HOSTILE: &str = "bank\x1b[2J\r\n\u{202e}txet\u{200b}";
@@ -17,17 +17,18 @@ impl Server {
             | Behavior::PasswordNeverAlone(prompts) => prompts,
             Behavior::AsksAtOnce(prompts) if self.prompts_sent == 0 => {
                 self.prompts_sent = 1;
-                let prompts: Vec<_> = prompts
-                    .iter()
-                    .map(|prompt| (Cow::Borrowed(prompt.0), prompt.1))
-                    .collect();
-                return Auth::Partial {
-                    name: HOSTILE.into(),
-                    instructions: HOSTILE.repeat(100).into(),
-                    prompts: prompts.into(),
-                };
+                return ask(HOSTILE, HOSTILE.repeat(100), prompts);
             }
             Behavior::AsksAtOnce(_) => return Auth::Accept,
+            Behavior::AsksInGroups(rounds) => {
+                let round = rounds.get(self.prompts_sent);
+                self.prompts_sent += 1;
+                return match round {
+                    Some(Round::Ask(prompts)) => ask("", String::new(), prompts),
+                    Some(Round::Refuse) => Auth::reject(),
+                    None => Auth::Accept,
+                };
+            }
             Behavior::StallsAfterCode => &[("Code: ", false)],
             _ => return Auth::reject(),
         };
@@ -35,15 +36,21 @@ impl Server {
             return Auth::Accept;
         };
         self.prompts_sent += 1;
-        let prompts = if prompt.0.is_empty() {
-            Vec::new()
-        } else {
-            vec![(Cow::Borrowed(prompt.0), prompt.1)]
-        };
-        Auth::Partial {
-            name: "".into(),
-            instructions: "".into(),
-            prompts: prompts.into(),
+        match prompt.0.is_empty() {
+            true => ask("", String::new(), &[]),
+            false => ask("", String::new(), &[*prompt]),
         }
+    }
+}
+
+fn ask(name: &'static str, instructions: String, prompts: &[(&'static str, bool)]) -> Auth {
+    let prompts: Vec<_> = prompts
+        .iter()
+        .map(|prompt| (Cow::Borrowed(prompt.0), prompt.1))
+        .collect();
+    Auth::Partial {
+        name: name.into(),
+        instructions: instructions.into(),
+        prompts: prompts.into(),
     }
 }

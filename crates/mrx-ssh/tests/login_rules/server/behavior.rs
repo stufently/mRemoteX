@@ -7,6 +7,8 @@ pub enum Behavior {
     /// Keyboard-interactive only, with all these prompts at once and texts that try to
     /// deceive the user.
     AsksAtOnce(&'static [(&'static str, bool)]),
+    /// Keyboard-interactive only, with these rounds in turn. Then the login works.
+    AsksInGroups(&'static [Round]),
     /// The password is right, but the server also wants the answers to these prompts.
     PasswordIsHalf(&'static [(&'static str, bool)]),
     /// Any password is refused alone. Keyboard-interactive has these prompts.
@@ -38,4 +40,12 @@ pub enum Behavior {
     Stalls,
     /// Asks for a code and says nothing after the answer.
     StallsAfterCode,
+}
+
+#[derive(Clone, Copy)]
+pub enum Round {
+    /// These prompts (text, echo) at once.
+    Ask(&'static [(&'static str, bool)]),
+    /// The answers were wrong. The client may begin again.
+    Refuse,
 }
