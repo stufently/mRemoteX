@@ -2,6 +2,7 @@
 
 mod data_dir;
 mod dll_search;
+mod local_time;
 
 use std::ffi::OsString;
 #[cfg(not(windows))]
@@ -14,6 +15,7 @@ pub use data_dir::{DataDir, NoDataDir};
 pub use dll_search::only_system_dlls;
 #[cfg(all(test, windows))]
 pub use dll_search::tests as dll_tests;
+pub use local_time::local_time;
 
 /// The data folder of this program.
 pub fn own_data_dir() -> Result<DataDir, NoDataDir> {
@@ -32,6 +34,12 @@ fn app_data() -> Option<OsString> {
         let home = std::env::var_os("HOME")?;
         Some(PathBuf::from(home).join(".config").into_os_string())
     })
+}
+
+/// Starts this program once more. The data folder must be free by now.
+pub fn start_again() -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    std::process::Command::new(exe).spawn().map(drop)
 }
 
 /// Name and version of the system for the report.

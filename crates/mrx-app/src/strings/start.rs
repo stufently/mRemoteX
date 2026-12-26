@@ -30,7 +30,3 @@ pub fn no_data_dir(error: &NoDataDir) -> String {
 pub fn internal_error(location: impl Display) -> String {
     format!("mRemoteX ran into an internal error.\n\nLocation: {location}")
 }
-
-#[expect(dead_code, reason = "the start of task 12 shows it")]
-pub const SECRETS_UNREADABLE: &str = "Windows cannot open the saved passwords. \
-    This happens after a move to another computer or account.";

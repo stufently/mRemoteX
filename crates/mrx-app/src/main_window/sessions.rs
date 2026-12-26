@@ -6,7 +6,6 @@ use std::time::Instant;
 use gpui_kit::{Context, Focusable as _, Window};
 use mrx_ssh::{ConnectRequest, HostKeyStore, PtySize, SessionEvent};
 
-use super::known_keys::KnownKeys;
 use super::{MainWindow, NextTab, PreviousTab};
 use crate::connect_form::{Connect, parse_form};
 use crate::session_tab::SessionTab;
@@ -22,7 +21,7 @@ impl MainWindow {
     ) {
         cx.notify();
         // The window shows the reason all the time. The form stays as it is.
-        let KnownKeys::Ready(keys) = &self.keys else {
+        let Some(keys) = self.stage.keys() else {
             return;
         };
         let keys = keys.clone();

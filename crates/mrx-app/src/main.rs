@@ -3,6 +3,7 @@
 
 mod clipboard;
 mod connect_form;
+mod double_click;
 mod fatal;
 mod host_keys;
 mod input_order;
@@ -21,12 +22,15 @@ mod tabs;
 mod terminal_view;
 #[cfg(test)]
 mod test_program;
+mod unlock;
 mod visible;
+mod workspace;
 
 use std::time::Duration;
 
 use gpui_kit::*;
 use main_window::MainWindow;
+use saver::{End, SaverEnd};
 use system::NoDataDir;
 
 /// How long the end of the program waits for the disk.
@@ -62,7 +66,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let (data, saver) = match start::open(&runtime, folder, fatal::show_error) {
+    let (start, saver) = match start::open(&runtime, folder, fatal::show_error) {
         Ok(opened) => opened,
         Err(exit_code) => std::process::exit(exit_code),
     };
@@ -77,16 +81,6 @@ fn main() {
             gpui_kit::init(cx);
             terminal_view::init(cx);
             main_window::init(cx);
-            if let Some(saver) = saver {
-                // Here and not after `run`: when Windows shuts down, that never returns.
-                cx.on_app_quit(move |_| {
-                    if !saver.finish(SAVE_LIMIT) {
-                        fatal::show_error(strings::NOT_SAVED_IN_TIME);
-                    }
-                    async {}
-                })
-                .detach();
-            }
             let options = WindowOptions {
                 // The memory limit is defined for 120 columns: about this width.
                 window_bounds: Some(WindowBounds::centered(None, size(px(990.), px(800.)), cx)),
@@ -98,7 +92,17 @@ fn main() {
                 ..Default::default()
             };
             let window = gpui_kit::open_window(options, cx, move |window, cx| {
-                cx.new(|cx| MainWindow::new(handle, keys_in_order, data, window, cx))
+                let main = cx.new(|cx| MainWindow::new(handle, keys_in_order, start, window, cx));
+                if let Some(saver) = saver {
+                    // Here and not after `run`: when Windows shuts down, that never returns.
+                    // After the window: it can have something to save a last time.
+                    cx.on_app_quit(move |_| {
+                        finish(&saver);
+                        async {}
+                    })
+                    .detach();
+                }
+                main
             });
             cx.spawn(async move |_| {
                 if let Err(error) = window.await {
@@ -112,4 +116,17 @@ fn main() {
         });
     // A key file on a dead network drive must not keep the program running.
     runtime.shutdown_background();
+}
+
+/// Waits for the last save, and starts the program again if the user wants that.
+fn finish(saver: &SaverEnd) {
+    match saver.finish(SAVE_LIMIT) {
+        End::Done => {}
+        End::Restart => {
+            if let Err(error) = system::start_again() {
+                fatal::show_error(&strings::no_restart(&error));
+            }
+        }
+        End::TooSlow => fatal::show_error(strings::NOT_SAVED_IN_TIME),
+    }
 }

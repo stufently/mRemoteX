@@ -1,7 +1,6 @@
 //! The dialog about the key of a server.
 
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogFooter, DialogId};
@@ -11,11 +10,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, SharedString, Window, div, px};
 
 use super::Notice;
+use crate::double_click::Shown;
 use crate::strings;
-
-/// The second click of a double click must not agree to a question that has just
-/// appeared under the pointer.
-const TOO_FAST: Duration = Duration::from_millis(500);
 
 /// Shows the notice. `answer` gets `true` only from the button that says so; Enter, Escape
 /// and the other button mean "no".
@@ -33,7 +29,7 @@ pub fn open(
         agree,
     } = content(notice);
     let answer = Rc::new(answer);
-    let opened = Instant::now();
+    let shown = Shown::now();
 
     // The dialog gives the focus to its first control: the refusal.
     window.open_alert_dialog(cx, move |alert, _, cx| {
@@ -65,7 +61,7 @@ pub fn open(
                     )
                     .children(agree.map(|(id, label)| {
                         Button::new(id).label(label).on_click(move |_, window, cx| {
-                            if opened.elapsed() >= TOO_FAST {
+                            if !shown.is_too_fresh() {
                                 trusted(true, window, cx);
                             }
                         })

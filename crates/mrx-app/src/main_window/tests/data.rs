@@ -2,76 +2,100 @@
 
 use std::sync::mpsc::channel;
 
-use mrx_store::{NoProtector, OpenError};
+use mrx_store::NoProtector;
 
+use super::fixture::{open_folder, open_with};
 use super::*;
-use crate::start::Opening;
-
-#[gpui_kit::test]
-async fn a_damaged_key_file_is_shown_and_kept(cx: &mut TestAppContext) {
-    let fixture = Fixture::with_store(Some("{ damaged"), cx).await;
-    let path = fixture.dir.path().join("known_hosts.json");
-    let shown = fixture.unusable(cx).unwrap();
-    assert!(
-        shown.contains(fixture.dir.path().to_str().unwrap()),
-        "{shown}"
-    );
-    assert!(shown.contains("known_hosts.json is damaged"), "{shown}");
-
-    fixture.fill_form(22, cx);
-    fixture.click("connect", cx);
-    assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 0);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ damaged");
-}
 
 #[gpui_kit::test]
 async fn nothing_connects_before_the_data_is_read(cx: &mut TestAppContext) {
     let (go_on, wait) = channel();
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().to_owned();
-    let opening = Opening::new(folder.clone(), move || {
+    let start = open_with(folder.clone(), move || {
         let _ = wait.recv();
         mrx_store::open(&folder, Arc::new(NoProtector))
     });
-    let fixture = Fixture::open(dir, opening.unwrap(), cx).await;
-    let (_server, port) = silent_server();
-    let look = |cx: &mut TestAppContext| {
-        fixture.main.read_with(cx, |main, cx| {
-            let secret = main.form.read(cx).secret_len(cx);
-            (main.tabs.len(), secret, main.hint().to_string())
-        })
-    };
-    fixture.fill_form(port, cx);
-    fixture.click("connect", cx);
-    fixture.click("connect-many", cx);
-    let (tabs, secret, hint) = look(cx);
-    assert_eq!((tabs, secret), (0, 7), "the form stays as it is");
-    assert!(hint.starts_with("Reading your data"), "{hint}");
-    assert!(
-        hint.contains(fixture.dir.path().to_str().unwrap()),
-        "{hint}"
-    );
-    assert_eq!(fixture.unusable(cx), None);
+    let fixture = Fixture::open(dir, start, cx).await;
+    let texts = fixture.texts(cx);
+    assert!(texts.contains("Reading your data"), "{texts}");
+    let folder = fixture.dir.path().to_str().unwrap();
+    assert!(texts.contains(folder), "{texts}");
+    assert!(!fixture.has("connect", cx) && !fixture.has("host", cx));
 
     go_on.send(()).unwrap();
-    fixture.wait_until(cx, |main| matches!(main.keys, KnownKeys::Ready(_)));
-    assert_eq!(look(cx), (0, 7, strings::START_HINT.to_owned()));
+    fixture.wait_for_an_answer(cx);
+    assert_eq!(fixture.unusable(cx), None);
+    let (_server, port) = silent_server();
+    // The first field has the keyboard.
+    fixture.window(cx, |window, cx| window.input("127.0.0.1", cx));
+    fixture.type_into("port", &port.to_string(), cx);
+    fixture.type_into("user", "admin", cx);
+    fixture.type_into("secret", "hunter2", cx);
     fixture.click("connect", cx);
-    let (tabs, secret, _) = look(cx);
-    assert_eq!((tabs, secret), (1, 0));
+    assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 1);
+}
+
+#[gpui_kit::test]
+async fn a_bad_key_in_the_list_stops_connections(cx: &mut TestAppContext) {
+    let known = r#"{"version":1,"hosts":[{"host":"HOST","port":22,"key":"ssh-ed25519 AAAA"}]}"#
+        .replace("HOST", "web\u{202e}10-\u{200b}");
+    let fixture = Fixture::with_store(Some(&known), cx).await;
+    let path = fixture.dir.path().join("known_hosts.json");
+    let shown = fixture.unusable(cx).unwrap();
+    assert!(shown.contains("no valid key for"), "{shown}");
+    // The name comes from a file that somebody else can have written.
+    assert!(
+        shown.contains("web\u{fffd}10-\u{fffd}, port 22"),
+        "{shown:?}"
+    );
+    assert!(shown.contains(path.to_str().unwrap()), "{shown}");
+    assert!(fixture.texts(cx).contains(&shown));
+    fixture.fill_form(22, cx);
+    fixture.click("connect", cx);
+    assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 0);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), known);
 }
 
 /// The disk was so slow that the window came first.
 #[gpui_kit::test]
-async fn a_folder_that_turns_out_to_be_in_use_is_not_used(cx: &mut TestAppContext) {
+async fn a_folder_that_turns_out_to_be_in_use_shows_the_other_copy(cx: &mut TestAppContext) {
+    for (pid, found) in [(None, false), (Some(1), false), (Some(1), true)] {
+        let dir = tempfile::tempdir().unwrap();
+        let in_use = move || Err(mrx_store::OpenError::InUse { pid });
+        let (mut start, end) = open_with(dir.path().to_owned(), in_use);
+        start.show_copy = match found {
+            true => |pid| pid == 1,
+            false => |_| false,
+        };
+        let fixture = Fixture::open(dir, (start, end), cx).await;
+        if found {
+            let start = Instant::now();
+            while !fixture.is_gone(cx) {
+                assert!(start.elapsed() < Duration::from_secs(20), "it stays");
+            }
+            continue;
+        }
+        fixture.wait_for_an_answer(cx);
+        let texts = fixture.texts(cx);
+        assert!(texts.contains(strings::DATA_FOLDER_IN_USE), "{texts}");
+        assert!(!fixture.has("connect", cx));
+        fixture.press("enter", cx);
+        assert!(fixture.is_gone(cx));
+    }
+}
+
+/// The other copy has ended meanwhile.
+#[gpui_kit::test]
+async fn a_folder_can_be_opened_again(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
-    let in_use = || Err(OpenError::InUse { pid: None });
-    let opening = Opening::new(dir.path().to_owned(), in_use).unwrap();
-    let fixture = Fixture::open(dir, opening, cx).await;
-    fixture.wait_until(cx, |main| matches!(main.keys, KnownKeys::Unusable(_)));
-    let shown = fixture.unusable(cx).unwrap();
-    assert_eq!(shown, strings::DATA_FOLDER_IN_USE);
-    fixture.fill_form(22, cx);
-    fixture.click("connect", cx);
-    assert_eq!(fixture.main.read_with(cx, |main, _| main.tabs.len()), 0);
+    let other = mrx_store::open(dir.path(), Arc::new(NoProtector)).unwrap();
+    let start = open_folder(dir.path().into());
+    let fixture = Fixture::open(dir, start, cx).await;
+    fixture.wait_for_an_answer(cx);
+    assert!(!fixture.is_open(cx));
+    drop(other);
+    fixture.choose("open-again", cx);
+    fixture.wait_for_an_answer(cx);
+    assert!(fixture.is_open(cx));
 }

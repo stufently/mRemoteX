@@ -1,6 +1,7 @@
 //! How the window looks.
 
 mod load_test;
+mod saving;
 mod start;
 mod tab_bar;
 
@@ -9,13 +10,24 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, Window, div, px};
 
 use super::MainWindow;
-use super::known_keys::KnownKeys;
+use super::stage::Stage;
 use crate::session_tab::{SessionTab, TabState};
 use crate::strings;
+use saving::Line;
 
 impl Render for MainWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.hold_active_tab();
+        if let Stage::Starting(unlock) = &self.stage {
+            let theme = cx.theme();
+            // Nothing of the data, and no title that names a server.
+            return div()
+                .size_full()
+                .bg(theme.background)
+                .text_color(theme.foreground)
+                .child(unlock.clone())
+                .into_any_element();
+        }
         let has_tabs = self.tabs.active().is_some();
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
@@ -39,6 +51,7 @@ impl Render for MainWindow {
                 None => self.start(cx).into_any_element(),
             })
             .child(self.status_bar(cx))
+            .into_any_element()
     }
 }
 
@@ -46,15 +59,25 @@ impl MainWindow {
     /// Everything that keeps the program from doing what the user wants.
     fn problems(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let danger = cx.theme().danger;
-        let unusable = match &self.keys {
-            KnownKeys::Unusable(reason) => Some(reason),
-            KnownKeys::Loading(_) | KnownKeys::Ready(_) => None,
+        let unusable = match &self.stage {
+            Stage::Open {
+                keys: Err(reason), ..
+            } => Some(reason),
+            Stage::Open { .. } | Stage::Starting(_) => None,
         };
         let texts = [unusable, self.problem.as_ref()];
         texts
             .into_iter()
             .flatten()
-            .map(|text| message(text.clone(), danger).into_any_element())
+            .map(|text| Line {
+                text: text.clone(),
+                color: danger,
+                frame: danger,
+                buttons: Vec::new(),
+            })
+            .chain(self.saving(cx))
+            .enumerate()
+            .map(|(index, line)| line.show(index))
             .collect()
     }
 
@@ -136,16 +159,4 @@ fn state_color(tab: &SessionTab, cx: &Context<MainWindow>) -> Hsla {
 
 fn dot(color: Hsla) -> impl IntoElement {
     div().flex_shrink_0().size_2().rounded_full().bg(color)
-}
-
-fn message(text: SharedString, color: Hsla) -> impl IntoElement {
-    div()
-        .w_full()
-        .p_2()
-        .border_1()
-        .border_color(color)
-        .rounded_md()
-        .text_sm()
-        .text_color(color)
-        .child(text)
 }

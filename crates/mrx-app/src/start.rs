@@ -4,72 +4,61 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mrx_ssh::HostKeyStore;
-use mrx_store::{DataFile, KeyProtector, OpenError, Opened};
+use mrx_store::{KeyProtector, OpenError};
 use tokio::runtime::Runtime;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 
-use crate::instance::second_copy;
-use crate::saver::{self, NotReady, Saver, SaverEnd};
+use crate::instance::{second_copy, show_running_copy};
+use crate::saver::{Folder, Found, News, Saver, SaverEnd, Started, Step};
 use crate::strings;
 
 /// The window waits so long for the data. A disk that needs more time must not look like a
 /// program that does not start.
 const OPEN_LIMIT: Duration = Duration::from_secs(5);
 
-/// What the window starts with. The text says why nothing can connect.
-pub enum Data {
-    Opened(Result<Arc<HostKeyStore>, String>),
-    Opening(Opening),
-}
-
-#[derive(Debug)]
-pub enum NoKeys {
-    InUse { pid: Option<u32> },
-    Unusable(String),
-}
-
-/// The folder while the thread of the saver reads it.
-pub struct Opening {
+/// What the window starts with.
+pub struct Start {
+    /// For the text while it is read.
     pub folder: PathBuf,
-    saver: Saver,
-    opened: saver::Opening,
+    pub first: First,
+    /// None: nothing can be opened or saved.
+    pub saver: Option<(Saver, mpsc::UnboundedReceiver<News>)>,
+    /// Shows the copy of the program that uses the folder. Can take seconds.
+    pub show_copy: fn(u32) -> bool,
 }
 
-impl Opening {
-    pub fn new(
-        folder: PathBuf,
-        open: impl FnOnce() -> Result<Opened, OpenError> + Send + 'static,
-    ) -> std::io::Result<(Self, SaverEnd)> {
-        let (saver, opened, end) = Saver::start(open)?;
-        let opening = Self {
+/// What is in the folder.
+pub enum First {
+    Known(Step),
+    /// The thread of the saver still reads it.
+    Reading(oneshot::Receiver<Step>),
+}
+
+impl Start {
+    fn broken(folder: PathBuf, reason: &str) -> Self {
+        Self {
             folder,
-            saver,
-            opened,
-        };
-        Ok((opening, end))
+            first: First::Known(Step::broken(reason)),
+            saver: None,
+            show_copy: show_running_copy,
+        }
     }
 
-    /// Only the host key store may save known hosts. Can be dropped and called again until
-    /// it has given a result. Needs no runtime.
-    pub async fn keys(&mut self) -> Result<Arc<HostKeyStore>, NoKeys> {
-        let document = match (&mut self.opened).await {
-            Ok(Ok(document)) => document,
-            Ok(Err(NotReady::Error(OpenError::InUse { pid }))) => {
-                return Err(NoKeys::InUse { pid });
-            }
-            Ok(Err(reason)) => {
-                let text = strings::data_unusable(&reason, &self.folder);
-                return Err(NoKeys::Unusable(text));
-            }
-            Err(_) => return Err(NoKeys::Unusable(strings::opening_broke(&self.folder))),
+    pub fn new(path: PathBuf, folder: Folder) -> std::io::Result<(Self, SaverEnd)> {
+        let Started {
+            saver,
+            first,
+            news,
+            end,
+        } = Saver::start(folder)?;
+        let start = Self {
+            folder: path,
+            first: First::Reading(first),
+            saver: Some((saver, news)),
+            show_copy: show_running_copy,
         };
-        let file = Arc::new(self.saver.clone());
-        let keys = HostKeyStore::new(document.known_hosts, file).map_err(|error| {
-            let path = self.folder.join(DataFile::KnownHosts.name());
-            NoKeys::Unusable(strings::known_hosts_unusable(&error, &path))
-        })?;
-        Ok(Arc::new(keys))
+        Ok((start, end))
     }
 }
 
@@ -79,33 +68,37 @@ pub fn open(
     runtime: &Runtime,
     folder: Option<PathBuf>,
     show_error: impl FnOnce(&str),
-) -> Result<(Data, Option<SaverEnd>), i32> {
-    let Some(folder) = folder else {
-        return Ok((Data::Opened(Err(strings::NO_DATA_DIR.into())), None));
+) -> Result<(Start, Option<SaverEnd>), i32> {
+    let Some(path) = folder else {
+        return Ok((Start::broken(PathBuf::new(), strings::NO_APPDATA), None));
     };
-    let path = folder.clone();
-    match Opening::new(folder, move || mrx_store::open(&path, protector())) {
-        Ok((opening, end)) => {
-            let data = wait(runtime, opening, OPEN_LIMIT, show_error)?;
-            Ok((data, Some(end)))
+    let dir = path.clone();
+    let folder = Folder::new(path.clone(), move || mrx_store::open(&dir, protector()));
+    match Start::new(path.clone(), folder) {
+        Ok((start, end)) => {
+            let start = wait(runtime, start, OPEN_LIMIT, show_error)?;
+            Ok((start, Some(end)))
         }
-        Err(error) => Ok((Data::Opened(Err(strings::no_saver(error))), None)),
+        Err(error) => Ok((Start::broken(path, &strings::no_saver(error)), None)),
     }
 }
 
 fn wait(
     runtime: &Runtime,
-    mut opening: Opening,
+    mut start: Start,
     limit: Duration,
     show_error: impl FnOnce(&str),
-) -> Result<Data, i32> {
-    let keys = runtime.block_on(async { timeout(limit, opening.keys()).await });
-    match keys {
-        Ok(Ok(keys)) => Ok(Data::Opened(Ok(keys))),
-        Ok(Err(NoKeys::Unusable(reason))) => Ok(Data::Opened(Err(reason))),
-        Ok(Err(NoKeys::InUse { pid })) => Err(second_copy(pid, show_error)),
-        Err(_) => Ok(Data::Opening(opening)),
+) -> Result<Start, i32> {
+    if let First::Reading(first) = &mut start.first
+        && let Ok(step) = runtime.block_on(async { timeout(limit, first).await })
+    {
+        let step = step.unwrap_or_else(|_| Step::broken(strings::OPENING_BROKE));
+        if let Found::Stopped(OpenError::InUse { pid }) = step.found {
+            return Err(second_copy(pid, show_error));
+        }
+        start.first = First::Known(step);
     }
+    Ok(start)
 }
 
 #[cfg(windows)]

@@ -1,127 +1,199 @@
-//! Saves the data of the user on one thread, which owns the store. Nobody else waits for
-//! the disk, and the jobs are done in the order in which they came.
+//! Reads and saves the data of the user on one thread, which owns the folder: the store, and
+//! before that a locked or damaged one. Nobody else waits for the disk or the master password,
+//! and the jobs are done in the order in which they came.
 
-use std::convert::Infallible;
+mod end;
+mod folder;
+mod found;
+mod keys;
+mod saving;
+mod start_over;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::time::Duration;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::{io, thread};
 
-use mrx_core::{Document, HostRecord};
-use mrx_ssh::{KnownHostsFile, SaveKeysError};
-use mrx_store::{OpenError, Opened, Part, Problem, Store, StoreError, Warning};
-use tokio::sync::oneshot;
+use mrx_store::{DataFile, Part, Warning};
+use tokio::sync::{mpsc, oneshot};
 
-use crate::strings;
+pub use end::{End, SaverEnd};
+pub use folder::Folder;
+pub use found::{Answer, FileInfo, Found, Open, Step};
 
-type Saved = Result<Vec<Warning>, StoreError>;
+/// Why a save was refused. The changes are only in memory.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum NotSaved {
+    /// Another program has changed the file. `only_copy`: there is no such file, but this copy
+    /// of it, which this program has not written.
+    Outside {
+        file: DataFile,
+        only_copy: Option<String>,
+    },
+    /// Nothing can be saved until the program is started again.
+    RestartNeeded,
+    /// The passwords of another account are in the way.
+    SecretsUnreadable,
+    /// Trying again can help.
+    Failed(String),
+}
+
+pub type Saved = Result<(), NotSaved>;
+
+/// What the window has to know without having asked.
+pub enum News {
+    /// Of any save.
+    Warnings(Vec<Warning>),
+    /// The host key store has tried to save the keys of servers.
+    Keys(Saved),
+}
 
 enum Job {
     Save(Part, oneshot::Sender<Saved>),
+    KeepMine(DataFile, oneshot::Sender<Saved>),
+    NewSecrets(oneshot::Sender<Saved>),
+    Answer(Answer, oneshot::Sender<Step>),
     End,
+}
+
+#[derive(Default)]
+struct Flags {
+    /// Something was to be saved, so the end of the program has to wait.
+    used: AtomicBool,
+    /// The user has agreed to lose what is not saved yet.
+    abandoned: AtomicBool,
+    /// The program starts again after its end.
+    restart: AtomicBool,
 }
 
 #[derive(Clone)]
 pub struct Saver {
     jobs: Sender<Job>,
-    /// Something was to be saved, so the end of the program has to wait.
-    used: Arc<AtomicBool>,
+    news: mpsc::UnboundedSender<News>,
+    flags: Arc<Flags>,
 }
 
-/// Why nothing can be read or saved. The folder is free again and as it was.
-pub enum NotReady {
-    Error(OpenError),
-    MasterPassword,
-    Problem(Problem),
+/// What the start of the thread gives.
+pub struct Started {
+    pub saver: Saver,
+    /// What is in the folder. An error: the thread has died.
+    pub first: oneshot::Receiver<Step>,
+    pub news: mpsc::UnboundedReceiver<News>,
+    pub end: SaverEnd,
 }
-
-/// Gets an error if the thread has died.
-pub type Opening = oneshot::Receiver<Result<Document, NotReady>>;
 
 impl Saver {
-    /// Starts the thread, which opens the store first. Jobs can come before that. They
-    /// fail if there is no store in the end.
-    pub fn start(
-        open: impl FnOnce() -> Result<Opened, OpenError> + Send + 'static,
-    ) -> io::Result<(Self, Opening, SaverEnd)> {
+    /// Starts the thread, which opens the folder first, and again when a person wants it.
+    pub fn start(folder: Folder) -> io::Result<Started> {
         let (jobs, waiting) = channel();
-        let (opened, opening) = oneshot::channel();
+        let (opened, first) = oneshot::channel();
         let (running, ended) = channel();
+        let (news, new) = mpsc::unbounded_channel();
+        let reporter = news.clone();
         let run = move || {
-            // Dropped last, also after a panic.
-            let _running: Sender<Infallible> = running;
-            let not_ready = match open() {
-                Ok(Opened::Ready(store, document, _)) => {
-                    let _ = opened.send(Ok(document));
-                    return work(store, &waiting);
-                }
-                Ok(Opened::Locked(_)) => NotReady::MasterPassword,
-                Ok(Opened::Problem(recovery)) => NotReady::Problem(*recovery.problem()),
-                Err(error) => NotReady::Error(error),
-            };
-            let _ = opened.send(Err(not_ready));
+            // Dropped last, also after a panic: the folder is free by then.
+            let _running: Sender<std::convert::Infallible> = running;
+            let mut folder = folder;
+            let _ = opened.send(folder.open());
+            work(&mut folder, &waiting, &reporter);
         };
         thread::Builder::new().name("saver".into()).spawn(run)?;
         let saver = Self {
             jobs,
-            used: Arc::default(),
+            news,
+            flags: Arc::default(),
         };
-        let end = SaverEnd {
-            saver: saver.clone(),
-            ended,
-        };
-        Ok((saver, opening, end))
+        Ok(Started {
+            end: SaverEnd::new(saver.clone(), ended),
+            saver,
+            first,
+            news: new,
+        })
     }
 
     /// The receiver gets an error if the thread has ended: then nothing was saved, or
     /// nobody knows.
     pub fn save(&self, part: Part) -> oneshot::Receiver<Saved> {
-        let (answer, saved) = oneshot::channel();
-        self.used.store(true, Ordering::SeqCst);
+        self.flags.used.store(true, Ordering::SeqCst);
+        self.send(|answer| Job::Save(part, answer))
+    }
+
+    /// Puts the version of this program back in the place of a changed file.
+    pub fn keep_mine(&self, file: DataFile) -> oneshot::Receiver<Saved> {
+        self.flags.used.store(true, Ordering::SeqCst);
+        self.send(|answer| Job::KeepMine(file, answer))
+    }
+
+    /// Puts passwords that nobody can read here away, so that new ones can be saved.
+    pub fn new_secrets(&self) -> oneshot::Receiver<Saved> {
+        self.flags.used.store(true, Ordering::SeqCst);
+        self.send(Job::NewSecrets)
+    }
+
+    /// The answer to what was found. The receiver gets what is there now, whether the answer
+    /// was carried out or not.
+    pub fn answer(&self, answer: Answer) -> oneshot::Receiver<Step> {
+        if answer.writes() {
+            self.flags.used.store(true, Ordering::SeqCst);
+        }
+        self.send(|step| Job::Answer(answer, step))
+    }
+
+    /// The user does not want to wait for the disk any more.
+    pub fn abandon(&self) {
+        self.flags.abandoned.store(true, Ordering::SeqCst);
+    }
+
+    /// The program is to start again when it has ended.
+    pub fn restart(&self) {
+        self.flags.restart.store(true, Ordering::SeqCst);
+    }
+
+    fn send<T>(&self, job: impl FnOnce(oneshot::Sender<T>) -> Job) -> oneshot::Receiver<T> {
+        let (answer, receiver) = oneshot::channel();
         // Without the thread the job is dropped here, and the answer with it.
-        let _ = self.jobs.send(Job::Save(part, answer));
-        saved
+        let _ = self.jobs.send(job(answer));
+        receiver
+    }
+
+    /// A saver without a thread: the test gets the jobs and does what it wants with them.
+    #[cfg(test)]
+    pub fn idle() -> (Self, tests::Jobs) {
+        let (jobs, waiting) = channel();
+        let (news, _) = mpsc::unbounded_channel();
+        let flags = Arc::<Flags>::default();
+        let test = tests::Jobs::new(waiting, flags.clone());
+        (Self { jobs, news, flags }, test)
     }
 }
 
-fn work(mut store: Box<Store>, jobs: &Receiver<Job>) {
-    while let Ok(Job::Save(part, answer)) = jobs.recv() {
-        let _ = answer.send(store.save(part));
-    }
-}
-
-/// Waits for the disk, so not for the thread of the window or of a runtime.
-impl KnownHostsFile for Saver {
-    fn save(&self, records: &[HostRecord]) -> Result<(), SaveKeysError> {
-        let part = Part::KnownHosts(records.to_vec());
-        match Saver::save(self, part).blocking_recv() {
-            Ok(Ok(_)) => Ok(()),
-            Ok(Err(StoreError::ChangedOutside(_))) => Err(SaveKeysError::ChangedOutside),
-            Ok(Err(error)) => Err(SaveKeysError::Failed(error.to_string())),
-            Err(_) => Err(SaveKeysError::Failed(strings::SAVING_BROKE.into())),
+/// An answer is dropped if there is no store: nothing was saved.
+fn work(folder: &mut Folder, jobs: &Receiver<Job>, news: &mpsc::UnboundedSender<News>) {
+    while let Ok(job) = jobs.recv() {
+        match job {
+            Job::Save(part, answer) => {
+                let Some(saved) = folder.save(part) else {
+                    continue;
+                };
+                let _ = answer.send(saved.map(|warnings| {
+                    if !warnings.is_empty() {
+                        let _ = news.send(News::Warnings(warnings));
+                    }
+                }));
+            }
+            Job::KeepMine(file, answer) => {
+                folder.keep_mine(file).map(|kept| answer.send(kept));
+            }
+            Job::NewSecrets(answer) => {
+                folder.new_secrets().map(|done| answer.send(done));
+            }
+            Job::Answer(given, answer) => {
+                folder.answer(given).map(|step| answer.send(step).is_ok());
+            }
+            Job::End => return,
         }
-    }
-}
-
-/// The end of the thread, for the end of the program.
-pub struct SaverEnd {
-    saver: Saver,
-    ended: Receiver<Infallible>,
-}
-
-impl SaverEnd {
-    /// Lets the thread do what it was given so far and end. `false` if it still works after
-    /// the time limit. A program that has saved nothing does not wait for a dead disk.
-    pub fn finish(&self, limit: Duration) -> bool {
-        let _ = self.saver.jobs.send(Job::End);
-        if !self.saver.used.load(Ordering::SeqCst) {
-            return true;
-        }
-        let ended = self.ended.recv_timeout(limit);
-        matches!(ended, Err(RecvTimeoutError::Disconnected))
     }
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

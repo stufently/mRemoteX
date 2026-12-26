@@ -99,10 +99,17 @@
   the screen. Nobody has to edit `known_hosts.json` by hand any more.
 - 2026-12-26: The program opens its data folder through `mrx-store`, and one thread saves
   everything in order. A second copy shows the window of the first one and ends. Keys that
-  the prototype has trusted stay trusted. A damaged, missing or newer file, or a master
-  password, stops connections with a reason and changes nothing: the window cannot ask
-  about it yet. The window waits up to 5 seconds for the folder and then opens without it.
+  the prototype has trusted stay trusted. The start waits up to 5 seconds for the folder;
+  then the window opens and says that it still reads.
   The end of the program waits up to 30 seconds for what is being saved.
+- 2026-12-26: The window opens encrypted data with the master password and asks about a
+  damaged or missing file, about open files next to encrypted data and before a new start
+  without the password. It chooses nothing itself: Enter closes the program or goes back.
+  Before that it shows neither the form nor a name of a server.
+- 2026-12-26: Changes that are not saved are shown in red until a save works, with a way
+  on: "Try again", "Restart" or "Keep mine". Closing the window waits up to 5 seconds for
+  the last save and then asks. Messages of the store about its files are shown too, also
+  those after a new server key was saved. Nothing changes the tree yet.
 - 2026-12-26: Local shells in the new crate `mrx-local`, not in the window yet: Windows
   PowerShell, PowerShell 7, the Command Prompt and the distributions of WSL. A shell starts
   in the home folder. Its output comes to the end before the exit code, a slow window stops
@@ -211,3 +218,5 @@
   do, also stay before the next key or click.
 - 2026-12-26: A debug build no longer prints the text of an internal error, only its place.
   An error that ends the program is shown even if another one was shown before.
+- 2026-12-26: A second copy that finds out late that the data folder is in use, because the
+  disk was slow, also shows the first one and ends.

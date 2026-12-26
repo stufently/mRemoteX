@@ -6,7 +6,6 @@ use gpui_kit::{Context, Window};
 use mrx_ssh::{HostId, HostKeyError, HostKeyStore, Timeouts};
 
 use super::MainWindow;
-use super::known_keys::KnownKeys;
 use crate::host_keys::Notice;
 use crate::strings;
 
@@ -46,7 +45,7 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let KnownKeys::Ready(keys) = &self.keys else {
+        let Some(keys) = self.stage.keys() else {
             return;
         };
         let (id, old_key) = (host.clone(), old.clone());

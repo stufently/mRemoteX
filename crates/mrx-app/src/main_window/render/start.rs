@@ -2,10 +2,9 @@
 
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Rems, SharedString, canvas, div, rems};
+use gpui_kit::{Context, Rems, canvas, div, rems};
 
 use super::super::MainWindow;
-use super::super::known_keys::KnownKeys;
 use super::state_line;
 use crate::{strings, terminal_view};
 
@@ -35,7 +34,7 @@ impl MainWindow {
             .items_center()
             .justify_center()
             .text_color(cx.theme().muted_foreground)
-            .child(div().max_w_full().text_center().child(self.hint()));
+            .child(div().max_w_full().text_center().child(strings::START_HINT));
         div()
             .relative()
             .flex_1()
@@ -55,13 +54,5 @@ impl MainWindow {
                     .child(v_flex().px_2().gap_2().children(self.problems(cx)))
                     .child(hint),
             )
-    }
-
-    /// What to do first, or why it is not possible yet.
-    pub(in crate::main_window) fn hint(&self) -> SharedString {
-        match &self.keys {
-            KnownKeys::Loading(folder) => strings::opening_data(folder).into(),
-            _ => strings::START_HINT.into(),
-        }
     }
 }

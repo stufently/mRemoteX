@@ -3,27 +3,35 @@
 use std::path::PathBuf;
 
 use gpui_kit::test::TestWindowExt as _;
+use mrx_store::{NoProtector, OpenError, Opened};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 
 use super::*;
-use crate::saver::SaverEnd;
-use crate::start::Opening;
+use crate::saver::{Folder, SaverEnd};
 
 pub struct Fixture {
     pub window: AnyWindowHandle,
     pub main: Entity<MainWindow>,
-    _saver: SaverEnd,
+    pub end: SaverEnd,
     // Dropped after the window.
     _runtime: Runtime,
     pub dir: TempDir,
 }
 
 /// Opens the folder as the program does.
-pub fn open_folder(folder: PathBuf) -> (Opening, SaverEnd) {
+pub fn open_folder(folder: PathBuf) -> (Start, SaverEnd) {
     let path = folder.clone();
-    let open = move || mrx_store::open(&path, Arc::new(mrx_store::NoProtector));
-    Opening::new(folder, open).unwrap()
+    open_with(folder, move || {
+        mrx_store::open(&path, Arc::new(NoProtector))
+    })
+}
+
+pub fn open_with(
+    folder: PathBuf,
+    open: impl FnMut() -> Result<Opened, OpenError> + Send + 'static,
+) -> (Start, SaverEnd) {
+    Start::new(folder.clone(), Folder::new(folder, open)).unwrap()
 }
 
 impl Fixture {
@@ -39,14 +47,14 @@ impl Fixture {
         }
         let opening = open_folder(dir.path().into());
         let fixture = Self::open(dir, opening, cx).await;
-        fixture.wait_until(cx, |main| !matches!(main.keys, KnownKeys::Loading(_)));
+        fixture.wait_for_an_answer(cx);
         fixture
     }
 
     /// Does not wait until the data is read.
     pub async fn open(
         dir: TempDir,
-        (opening, saver): (Opening, SaverEnd),
+        (start, end): (Start, SaverEnd),
         cx: &mut TestAppContext,
     ) -> Self {
         // The sessions run on threads of their own and wake the window from there.
@@ -59,15 +67,14 @@ impl Fixture {
             init(cx);
             gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
                 window.activate_window();
-                let data = Data::Opening(opening);
-                cx.new(|cx| MainWindow::new(handle, true, data, window, cx))
+                cx.new(|cx| MainWindow::new(handle, true, start, window, cx))
             })
         });
         let (window, main) = opened.await.unwrap();
         let fixture = Self {
             window,
             main,
-            _saver: saver,
+            end,
             _runtime: runtime,
             dir,
         };
@@ -160,21 +167,6 @@ impl Fixture {
                 tab.on_event(SessionEvent::Connected);
             }
         });
-    }
-
-    /// Why nothing can connect.
-    pub fn unusable(&self, cx: &TestAppContext) -> Option<String> {
-        self.main.read_with(cx, |main, _| match &main.keys {
-            KnownKeys::Unusable(reason) => Some(reason.to_string()),
-            KnownKeys::Loading(_) | KnownKeys::Ready(_) => None,
-        })
-    }
-
-    pub fn keys(&self, cx: &TestAppContext) -> Arc<HostKeyStore> {
-        self.main.read_with(cx, |main, _| match &main.keys {
-            KnownKeys::Ready(keys) => keys.clone(),
-            KnownKeys::Loading(_) | KnownKeys::Unusable(_) => panic!("no keys"),
-        })
     }
 
     pub fn reasons(&self, cx: &TestAppContext) -> Vec<String> {

@@ -30,8 +30,8 @@ fn with_password(dir: &Path) -> Result<Opened, OpenError> {
     }];
     let known = Part::KnownHosts(document.known_hosts.clone());
     store.save(known).unwrap();
-    let extra = store.set_master_password_with(&MASTER.into(), &[], Kdf::MIN);
-    assert!(extra.is_ok());
+    let set = store.set_master_password_with(&MASTER.into(), &[], Kdf::MIN);
+    assert!(set.is_ok());
     Ok(Opened::Ready(store, document, Vec::new()))
 }
 
@@ -40,8 +40,12 @@ fn tree_save_keeps_a_key_trusted_meanwhile() {
     for tree_first in [false, true] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().to_owned();
-        let (saver, opening, end) = Saver::start(move || with_password(&path)).unwrap();
-        let document = opening.blocking_recv().unwrap().ok().unwrap();
+        let started = start(dir.path(), move || with_password(&path));
+        let (saver, end) = (started.saver, started.end);
+        let Found::Open(data) = started.first.blocking_recv().unwrap().found else {
+            panic!("it is not open");
+        };
+        let document = data.document;
         let (a, b) = (HostId::new("a", 22), HostId::new("b", 22));
         let known = document.known_hosts.clone();
         let keys = HostKeyStore::new(known, Arc::new(saver.clone())).unwrap();
@@ -71,7 +75,7 @@ fn tree_save_keeps_a_key_trusted_meanwhile() {
             change_keys();
             assert!(saver.save(tree).blocking_recv().unwrap().is_ok());
         }
-        assert!(end.finish(LONG));
+        assert_eq!(end.finish(LONG), End::Done);
 
         let Ok(Opened::Locked(locked)) = open(dir.path()) else {
             panic!("there is a master password");

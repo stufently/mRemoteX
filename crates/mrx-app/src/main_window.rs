@@ -1,13 +1,14 @@
 //! The window: connects the form, the tabs, the host key questions and the load
 //! test.
 
-mod known_keys;
+mod closing;
 mod measure;
 mod questions;
 mod render;
 mod replace_key;
 mod sessions;
 mod sizes;
+mod stage;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -25,9 +26,10 @@ use crate::host_keys::{Notices, WindowPrompt};
 use crate::load_test::Flood;
 use crate::memory::{MemoryUsage, memory_usage};
 use crate::session_tab::SessionTab;
-use crate::start::Data;
+use crate::start::Start;
 use crate::tabs::TabList;
-use known_keys::KnownKeys;
+use closing::Closing;
+use stage::Stage;
 
 /// The size of a terminal before the window is laid out for the first time.
 const FIRST_GRID: GridSize = GridSize {
@@ -50,7 +52,8 @@ pub struct MainWindow {
     runtime: Handle,
     /// `input_order` protects this window.
     keys_in_order: bool,
-    keys: KnownKeys,
+    stage: Stage,
+    closing: Closing,
     prompt: Arc<WindowPrompt>,
     notices: Notices,
     /// The notice on the screen and its dialog.
@@ -68,7 +71,6 @@ pub struct MainWindow {
     flood: Option<Flood>,
     resizing: Option<Task<()>>,
     question_watch: Option<Task<()>>,
-    _loading: Option<Task<()>>,
     _questions: Task<()>,
     _ticks: Task<()>,
 }
@@ -78,37 +80,29 @@ impl MainWindow {
     pub fn new(
         runtime: Handle,
         keys_in_order: bool,
-        data: Data,
+        start: Start,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let (keys, loading) = match data {
-            Data::Opened(keys) => (keys.into(), None),
-            Data::Opening(mut opening) => {
-                let loading = KnownKeys::Loading(opening.folder.clone());
-                let task = cx.spawn(async move |main, cx| {
-                    let keys = opening.keys().await;
-                    let _ = main.update(cx, |main, cx| {
-                        main.keys = keys.into();
-                        cx.notify();
-                    });
-                });
-                (loading, Some(task))
-            }
-        };
         let form = cx.new(|cx| ConnectForm::new(window, cx));
-        form.update(cx, |form, cx| form.focus(window, cx));
         cx.subscribe_in(&form, window, |main, _, connect: &Connect, window, cx| {
             main.connect(connect, window, cx);
         })
         .detach();
+        let main = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            let may_close = main.update(cx, |main, cx| main.may_close(window, cx));
+            may_close.unwrap_or(true)
+        });
         // Closing the window drops the tabs, which ends their sessions. This is
-        // for a program that quits with the window open.
-        cx.on_app_quit(|main, _| {
+        // for a program that quits with the window open, such as at the end of Windows.
+        cx.on_app_quit(|main, cx| {
             main.tabs.clear();
+            main.save_a_last_time(cx);
             async {}
         })
         .detach();
+        let stage = Stage::start(start, window, cx);
 
         let (prompt, mut asked) = WindowPrompt::new();
         let questions = cx.spawn_in(window, async move |main, cx| {
@@ -130,7 +124,8 @@ impl MainWindow {
         Self {
             runtime,
             keys_in_order,
-            keys,
+            stage,
+            closing: Closing::default(),
             prompt: Arc::new(prompt),
             notices: Notices::default(),
             dialog: None,
@@ -144,7 +139,6 @@ impl MainWindow {
             flood: None,
             resizing: None,
             question_watch: None,
-            _loading: loading,
             _questions: questions,
             _ticks: ticks,
         }

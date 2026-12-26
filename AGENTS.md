@@ -66,8 +66,13 @@ Where to look:
   keeps typed letters before the next key (a message hook on Windows); `memory.rs`,
   `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets only DLLs
   from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
-  the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread:
-  save only through `Saver`. `instance.rs` shows the window of a copy that already runs.
+  the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also
+  while it is locked or waits for an answer (`saver/folder.rs`): save only through `Saver`.
+  `unlock.rs` is the window before the data is open: the master password and questions about
+  files, as plain data (`unlock/question.rs`); it shows no name of a server.
+  `workspace.rs` has the open document: change it only with `Workspace::run`, which also
+  saves. `main_window/stage.rs` switches from one to the other, `main_window/closing.rs`
+  waits for the last save. `instance.rs` shows the window of a copy that already runs.
   `visible.rs` makes text from outside safe to show.
   `test_program.rs` starts the test program again for a test that needs its own process.
 

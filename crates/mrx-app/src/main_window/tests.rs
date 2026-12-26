@@ -1,11 +1,18 @@
+mod closing;
+mod conflict;
 mod copying;
 mod data;
+mod files;
 mod fixture;
+mod locked;
+mod problems;
 mod questions;
 mod replacing;
 mod report;
+mod saving;
 mod sessions;
 mod sizes;
+mod state;
 mod tab_bar;
 
 use std::io::Read;
@@ -17,7 +24,6 @@ use gpui_kit::{AnyWindowHandle, TestAppContext, WindowOptions, px, size};
 use mrx_ssh::{HostId, HostKeyPrompt as _, HostKeyQuestion, HostKeyStore, SessionEvent, SshError};
 use tokio::sync::oneshot;
 
-use super::known_keys::KnownKeys;
 use super::questions::QUESTION_TICK;
 use super::sizes::{RESIZE_DELAY, RESIZE_PAUSE};
 use super::*;

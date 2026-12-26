@@ -1,3 +1,6 @@
+mod answers;
+mod ending;
+mod jobs;
 mod together;
 
 use std::fs;
@@ -5,12 +8,16 @@ use std::path::Path;
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, PoisonError};
 use std::thread::sleep;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use mrx_store::{DataFile, FailingDisk, NoProtector, known_hosts_from_json};
+use mrx_core::HostRecord;
+use mrx_ssh::{KnownHostsFile, SaveKeysError};
+use mrx_store::{FailingDisk, NoProtector, OpenError, Opened, known_hosts_from_json};
 use tempfile::TempDir;
 
 use super::*;
+use crate::strings;
+pub use jobs::Jobs;
 
 const LONG: Duration = Duration::from_secs(20);
 const SHORT: Duration = Duration::from_millis(100);
@@ -42,12 +49,15 @@ fn in_folder(dir: &Path) -> Vec<HostRecord> {
 fn waiting(dir: &TempDir) -> (Sender<()>, Saver, SaverEnd) {
     let (go_on, wait) = channel();
     let path = dir.path().to_owned();
-    let (saver, _, end) = Saver::start(move || {
+    let started = start(dir.path(), move || {
         let _ = wait.recv();
         open(&path)
-    })
-    .unwrap();
-    (go_on, saver, end)
+    });
+    (go_on, started.saver, started.end)
+}
+
+fn start(dir: &Path, open: impl FnMut() -> Result<Opened, OpenError> + Send + 'static) -> Started {
+    Saver::start(Folder::new(dir.to_owned(), open)).unwrap()
 }
 
 #[test]
@@ -66,58 +76,24 @@ fn jobs_keep_their_order() {
         assert!(matches!(earlier.try_recv(), Ok(Ok(_))), "it was skipped");
     }
     assert_eq!(in_folder(dir.path()), hosts(&names));
-    assert!(end.finish(LONG));
-}
-
-#[test]
-fn the_end_waits_for_what_was_sent() {
-    let dir = tempfile::tempdir().unwrap();
-    let (go_on, saver, end) = waiting(&dir);
-    let first = saver.save(Part::KnownHosts(hosts(&["a"])));
-    let second = saver.save(Part::KnownHosts(hosts(&["a", "b"])));
-    let disk = thread::spawn(move || {
-        sleep(SHORT);
-        drop(go_on);
-    });
-    assert!(end.finish(LONG));
-    assert_eq!(in_folder(dir.path()), hosts(&["a", "b"]));
-    for answer in [first, second] {
-        assert!(matches!(answer.blocking_recv(), Ok(Ok(_))));
-    }
-    // Nobody hangs who comes too late, and another program can use the folder.
-    let late = saver.save(Part::KnownHosts(Vec::new()));
-    assert!(late.blocking_recv().is_err());
-    assert!(matches!(open(dir.path()), Ok(Opened::Ready(..))));
-    disk.join().unwrap();
-}
-
-#[test]
-fn a_dead_disk_does_not_hold_the_end_forever() {
-    let dir = tempfile::tempdir().unwrap();
-    let (_go_on, saver, end) = waiting(&dir);
-    let start = Instant::now();
-    assert!(end.finish(LONG), "there is nothing to wait for");
-    assert!(start.elapsed() < LONG / 2);
-
-    let (_go_on_too, saver_too, end) = waiting(&dir);
-    let _answer = saver_too.save(Part::KnownHosts(hosts(&["a"])));
-    assert!(!end.finish(SHORT));
-    drop(saver);
+    assert_eq!(end.finish(LONG), End::Done);
 }
 
 #[test]
 fn a_dead_thread_is_an_error_for_everybody() {
     let (go_on, wait) = channel::<()>();
-    let (saver, opening, end) = Saver::start(move || {
+    let dir = tempfile::tempdir().unwrap();
+    let Started {
+        saver, first, end, ..
+    } = start(dir.path(), move || {
         let _ = wait.recv();
         panic!("a bug in a test");
-    })
-    .unwrap();
+    });
     let before = saver.save(Part::KnownHosts(hosts(&["a"])));
     drop(go_on);
-    assert!(opening.blocking_recv().is_err());
+    assert!(first.blocking_recv().is_err());
     assert!(before.blocking_recv().is_err());
-    assert!(end.finish(LONG));
+    assert_eq!(end.finish(LONG), End::Done);
     let after = saver.save(Part::KnownHosts(hosts(&["a"])));
     assert!(after.blocking_recv().is_err());
     let error = KnownHostsFile::save(&saver, &hosts(&["a"])).unwrap_err();
@@ -129,15 +105,14 @@ fn a_folder_that_is_not_ready_saves_nothing_and_is_free_again() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().to_owned();
     fs::write(path.join("connections.json"), "{ damaged").unwrap();
-    let (saver, opening, end) = Saver::start(move || open(&path)).unwrap();
+    let Started {
+        saver, first, end, ..
+    } = start(dir.path(), move || open(&path));
     let job = saver.save(Part::KnownHosts(hosts(&["a"])));
-    let reason = opening.blocking_recv().unwrap().err().unwrap();
-    let NotReady::Problem(Problem::Damaged { file, .. }) = reason else {
-        panic!("another reason");
-    };
-    assert_eq!(file, DataFile::Connections);
+    let found = first.blocking_recv().unwrap().found;
+    assert!(matches!(found, Found::Problem(..)));
     assert!(job.blocking_recv().is_err());
-    assert!(end.finish(LONG));
+    assert_eq!(end.finish(LONG), End::Done);
     assert!(!dir.path().join("known_hosts.json").exists());
     assert!(matches!(open(dir.path()), Ok(Opened::Problem(_))));
 }
@@ -146,11 +121,17 @@ fn a_folder_that_is_not_ready_saves_nothing_and_is_free_again() {
 fn an_error_of_the_store_reaches_the_keys() {
     let new_disk = || FailingDisk::new::<String>([]);
     let disk = Disk::new(Mutex::new(new_disk()));
-    let (saver, opening, end) = {
+    let Started {
+        saver, first, end, ..
+    } = {
         let disk = disk.clone();
-        Saver::start(move || mrx_store::open_on(Box::new(disk), Arc::new(NoProtector))).unwrap()
+        let dir = Path::new("not used");
+        start(dir, move || {
+            mrx_store::open_on(Box::new(disk.clone()), Arc::new(NoProtector))
+        })
     };
-    assert!(opening.blocking_recv().unwrap().is_ok());
+    let found = first.blocking_recv().unwrap().found;
+    assert!(matches!(found, Found::Open(_)));
     *disk.lock().unwrap() = new_disk().stop_after(0);
     match KnownHostsFile::save(&saver, &hosts(&["a"])) {
         Err(SaveKeysError::Failed(text)) => {
@@ -182,5 +163,5 @@ fn an_error_of_the_store_reaches_the_keys() {
         "{result:?}"
     );
     assert_eq!(read(&disk).unwrap(), theirs);
-    assert!(end.finish(LONG));
+    assert_eq!(end.finish(LONG), End::Done);
 }

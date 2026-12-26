@@ -1,16 +1,15 @@
-mod unusable;
-
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::mpsc::channel;
 
-use mrx_ssh::{HostId, HostKeyStatus};
+use mrx_ssh::{HostId, HostKeyStatus, HostKeyStore};
 use mrx_store::NoProtector;
 use russh::keys::PublicKey;
 
 use super::*;
+use crate::saver::End;
 
 const LONG: Duration = Duration::from_secs(20);
 // A throwaway key made by ssh-keygen for the tests.
@@ -39,6 +38,19 @@ fn prototype(key: &str) -> String {
     format!(r#"{{"version":1,"hosts":[{{"host":"web-01","port":22,"key":"{key}"}}]}}"#)
 }
 
+/// The host keys as the window gets them.
+fn keys(start: Start) -> HostKeyStore {
+    let First::Known(Step {
+        found: Found::Open(data),
+        ..
+    }) = start.first
+    else {
+        panic!("it is not open");
+    };
+    let (saver, _) = start.saver.unwrap();
+    HostKeyStore::new(data.document.known_hosts, Arc::new(saver)).unwrap()
+}
+
 #[test]
 fn keys_of_the_prototype_stay_trusted() {
     let dir = tempfile::tempdir().unwrap();
@@ -46,10 +58,8 @@ fn keys_of_the_prototype_stay_trusted() {
     // The prototype left this next to it.
     fs::write(dir.path().join("known_hosts.json.lock"), "").unwrap();
     let before = files(dir.path());
-    let (data, _end) = open(&runtime(), Some(dir.path().into()), no_error).unwrap();
-    let Data::Opened(Ok(keys)) = data else {
-        panic!("it does not connect");
-    };
+    let (start, _end) = open(&runtime(), Some(dir.path().into()), no_error).unwrap();
+    let keys = keys(start);
     let key = PublicKey::from_openssh(KEY).unwrap();
     let status = keys.check(&HostId::new("web-01", 22), &key);
     assert_eq!(status, HostKeyStatus::Trusted);
@@ -60,13 +70,11 @@ fn keys_of_the_prototype_stay_trusted() {
 fn a_new_folder_is_created_and_saves_keys() {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("mRemoteX");
-    let (data, end) = open(&runtime(), Some(folder.clone()), no_error).unwrap();
-    let Data::Opened(Ok(keys)) = data else {
-        panic!("it does not connect");
-    };
+    let (start, end) = open(&runtime(), Some(folder.clone()), no_error).unwrap();
+    let keys = keys(start);
     let key = PublicKey::from_openssh(KEY).unwrap();
     keys.trust(&HostId::new("web-01", 22), &key).unwrap();
-    assert!(end.unwrap().finish(LONG));
+    assert_eq!(end.unwrap().finish(LONG), End::Done);
     let saved = fs::read_to_string(folder.join("known_hosts.json")).unwrap();
     assert!(saved.contains(KEY), "{saved}");
 }
@@ -88,44 +96,59 @@ fn a_folder_in_use_ends_the_program() {
 fn a_slow_disk_does_not_hold_up_the_window() {
     let dir = tempfile::tempdir().unwrap();
     let (go_on, wait) = channel();
-    let folder = dir.path().to_owned();
-    let (opening, _end) = Opening::new(folder.clone(), move || {
+    let path = dir.path().to_owned();
+    let start = start(dir.path(), move || {
         let _ = wait.recv();
-        mrx_store::open(&folder, Arc::new(NoProtector))
-    })
-    .unwrap();
+        mrx_store::open(&path, Arc::new(NoProtector))
+    });
     let runtime = runtime();
-    let waited = wait_for(&runtime, opening);
-    let Ok(Data::Opening(mut opening)) = waited else {
+    let start = wait_for(&runtime, start);
+    assert_eq!(start.folder, dir.path());
+    let First::Reading(first) = start.first else {
         panic!("it cannot be open yet");
     };
-    assert_eq!(opening.folder, dir.path());
     go_on.send(()).unwrap();
-    assert!(runtime.block_on(opening.keys()).is_ok());
+    let step = runtime.block_on(first).unwrap();
+    assert!(matches!(step.found, Found::Open(_)));
 }
 
-fn wait_for(runtime: &Runtime, opening: Opening) -> Result<Data, i32> {
-    wait(runtime, opening, Duration::from_millis(50), no_error)
+fn start(
+    dir: &Path,
+    open: impl FnMut() -> Result<mrx_store::Opened, OpenError> + Send + 'static,
+) -> Start {
+    Start::new(dir.into(), Folder::new(dir.into(), open))
+        .unwrap()
+        .0
+}
+
+fn wait_for(runtime: &Runtime, start: Start) -> Start {
+    wait(runtime, start, Duration::from_millis(50), no_error).unwrap()
+}
+
+/// Why the program cannot open the folder.
+fn reason(start: Start) -> String {
+    match start.first {
+        First::Known(Step {
+            found: Found::Stopped(error),
+            ..
+        }) => strings::stopped(&error),
+        _ => panic!("it is open"),
+    }
 }
 
 #[test]
 fn a_reading_that_broke_is_an_error() {
     let dir = tempfile::tempdir().unwrap();
-    let broken = || panic!("a bug in a test");
-    let (mut opening, _end) = Opening::new(dir.path().into(), broken).unwrap();
-    let Err(NoKeys::Unusable(text)) = runtime().block_on(opening.keys()) else {
-        panic!("it connects");
-    };
+    let broken = start(dir.path(), || panic!("a bug in a test"));
+    let text = reason(wait(&runtime(), broken, LONG, no_error).unwrap());
     assert!(text.contains("internal error"), "{text}");
     assert!(!text.contains("a bug in a test"), "{text}");
 }
 
 #[test]
-fn without_a_folder_nothing_connects() {
-    let (data, end) = open(&runtime(), None, no_error).unwrap();
-    let Data::Opened(Err(text)) = data else {
-        panic!("it connects");
-    };
-    assert_eq!(text, strings::NO_DATA_DIR);
-    assert!(end.is_none());
+fn without_a_folder_nothing_opens() {
+    let (start, end) = open(&runtime(), None, no_error).unwrap();
+    assert!(start.saver.is_none() && end.is_none());
+    let text = reason(start);
+    assert!(text.contains(strings::NO_APPDATA), "{text}");
 }
