@@ -2,7 +2,7 @@
 
 use super::losses::{two_documents, vault_of};
 use super::*;
-use mrx_store::{DataFile, Erased, Keep, OpenError, connections_to_json};
+use mrx_store::{DataFile, Erased, Keep, OpenError, UnlockFailure, connections_to_json, finish};
 use std::io;
 
 type Read = io::Result<Option<Vec<u8>>>;
@@ -40,6 +40,16 @@ impl<F: Fn(&str, Read) -> Read + Send> Disk for Reads<F> {
     }
 }
 
+/// Another program has this file open for a moment.
+fn without(disk: &Shared, hidden: &'static str) -> Box<dyn Disk> {
+    Box::new(Reads(disk.clone(), move |name: &str, content| {
+        match name == hidden {
+            true => Err(io::ErrorKind::PermissionDenied.into()),
+            false => content,
+        }
+    }))
+}
+
 /// "Damaged" would offer the previous copy in the place of a good file.
 #[test]
 fn a_file_that_cannot_be_read_is_not_damaged() {
@@ -52,14 +62,7 @@ fn a_file_that_cannot_be_read_is_not_damaged() {
         DataFile::Session,
     ] {
         let disk = share(before.clone());
-        // Another program has the file open for a moment.
-        let own = Reads(disk.clone(), move |name: &str, content| {
-            match name == file.name() {
-                true => Err(io::ErrorKind::PermissionDenied.into()),
-                false => content,
-            }
-        });
-        let error = open_on(Box::new(own), home()).err().unwrap();
+        let error = open_on(without(&disk, file.name()), home()).err().unwrap();
         assert!(
             matches!(&error, OpenError::Io(named, _) if *named == file),
             "{error:?}"
@@ -125,4 +128,44 @@ fn an_answer_erases_nothing_whose_copy_is_different() {
     for (name, content) in &open_files {
         assert!(after[name] == *content, "{name}");
     }
+}
+
+/// It can be the only place of the last save.
+#[test]
+fn an_unfinished_file_that_cannot_be_read_is_not_erased() {
+    let (old, document) = two_documents();
+    let tree = connections_to_json(&document.tree).unwrap().to_vec();
+    let new = "connections.json.new";
+    let files = [(new.to_owned(), tree.clone())];
+    let disk = share(FailingDisk::new(files.clone()));
+    assert!(finish(without(&disk, new).as_mut(), DataFile::Connections).is_err());
+    assert!(look(&disk).files()[new] == tree);
+
+    // Next to a vault.
+    let vault = vault_of(&[&old]).files();
+    for name in [new, "connections.json"] {
+        let mut files = vault.clone();
+        files.insert(name.to_owned(), tree.clone());
+        let disk = share(FailingDisk::new(files.clone()));
+        let failure = unlock(open_on(without(&disk, name), home()).unwrap())
+            .err()
+            .unwrap();
+        assert!(
+            matches!(failure, UnlockFailure::Io(DataFile::Connections, _)),
+            "{name}: {failure:?}"
+        );
+        assert!(look(&disk).files() == files, "{name}");
+    }
+
+    // A vault that a new start would put aside.
+    let mut files = vault.clone();
+    let new = "vault.mrx.new";
+    files.insert(
+        new.to_owned(),
+        vault_of(&[&document]).files()["vault.mrx"].clone(),
+    );
+    let disk = share(FailingDisk::new(files.clone()));
+    let waiting = locked(open_on(without(&disk, new), home()).unwrap());
+    assert!(waiting.start_over(&[]).is_err());
+    assert!(look(&disk).files()[new] == files[new]);
 }
