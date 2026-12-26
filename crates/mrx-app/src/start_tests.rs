@@ -12,7 +12,7 @@ use std::time::Duration;
 use gpui_kit::PathPromptOptions;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowTextW, IDCANCEL, PostMessageW, WM_CLOSE, WM_COMMAND,
+    GetWindowTextW, IDCANCEL, IDOK, PostMessageW, WM_CLOSE, WM_COMMAND,
 };
 
 use crate::instance::find_window;
@@ -38,6 +38,17 @@ fn with_window<T>(is_it: impl Fn(HWND) -> bool, act: impl FnOnce(HWND) -> T) -> 
         }
         sleep(Duration::from_millis(50));
     }
+}
+
+/// Agrees to every message of this process, until it ends.
+pub fn close_all_messages() {
+    end_after_a_minute();
+    thread::spawn(|| {
+        loop {
+            with_window(|_| true, |window| post(window, WM_COMMAND, IDOK as usize));
+            sleep(Duration::from_millis(50));
+        }
+    });
 }
 
 fn title(window: HWND) -> String {

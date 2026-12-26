@@ -19,7 +19,7 @@ mod strings;
 mod system;
 mod tabs;
 mod terminal_view;
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod test_program;
 mod visible;
 

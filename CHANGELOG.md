@@ -209,3 +209,5 @@
   a long selection is prepared. After that second nothing is copied any more.
 - 2026-12-25: Letters that a program types without scan codes, as some password managers
   do, also stay before the next key or click.
+- 2026-12-26: A debug build no longer prints the text of an internal error, only its place.
+  An error that ends the program is shown even if another one was shown before.

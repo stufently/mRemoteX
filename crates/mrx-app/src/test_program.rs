@@ -1,7 +1,9 @@
 //! Other programs for the tests: copies of this test program that run a single test.
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+#[cfg(windows)]
+use std::process::Child;
+use std::process::{Command, Stdio};
 use std::{env, fs};
 
 use tempfile::TempDir;
@@ -44,6 +46,7 @@ impl TestProgram {
     }
 }
 
+#[cfg(windows)]
 /// Waits for the end of the program. Its test must have run and passed.
 pub fn run(mut command: Command) {
     let output = command.output().unwrap();
@@ -53,9 +56,11 @@ pub fn run(mut command: Command) {
     assert!(passed, "{}\n{text}\n{errors}", output.status);
 }
 
+#[cfg(windows)]
 /// A program that goes on beside the test.
 pub struct Running(pub Child);
 
+#[cfg(windows)]
 impl Drop for Running {
     fn drop(&mut self) {
         let _ = self.0.kill();
