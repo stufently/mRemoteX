@@ -77,6 +77,24 @@ async fn a_password_never_becomes_a_passphrase(cx: &mut TestAppContext) {
     assert_eq!(test.connect(cx), (None, Some("phrase".into())));
 }
 
+/// As an input method leaves a text that is not finished.
+#[gpui_kit::test]
+async fn a_key_that_nobody_has_reported_clears_it_too(cx: &mut TestAppContext) {
+    let test = Asking::new(None, cx).await;
+    test.fixture.type_into("quick-secret", "hunter2", cx);
+    test.fixture.click("quick-key", cx);
+    test.fixture.window(cx, |window, cx| {
+        let focused = window.focused_input(cx).expect("no field");
+        let field = focused.as_input().expect("another field").clone();
+        field.update(cx, |field, cx| field.set_value("keys/a", window, cx));
+    });
+    assert!(!test.shows(strings::PASSWORD_CLEARED, cx));
+    test.fixture.choose("quick-connect", cx);
+    assert!(test.chosen.borrow().is_none());
+    assert!(test.shows(strings::PASSWORD_CLEARED, cx));
+    assert_eq!(test.connect(cx), (None, None));
+}
+
 #[gpui_kit::test]
 async fn a_secret_stays_while_its_meaning_does(cx: &mut TestAppContext) {
     let test = Asking::new(Some("keys/a"), cx).await;

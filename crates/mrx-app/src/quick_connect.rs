@@ -103,7 +103,9 @@ impl QuickLogin {
                 window,
                 |form, field, event, window, cx| match event {
                     InputEvent::PressEnter { .. } => form.connect(window, cx),
-                    InputEvent::Change if *field == form.key_file => form.key_changed(window, cx),
+                    InputEvent::Change if *field == form.key_file => {
+                        form.key_changed(window, cx);
+                    }
                     InputEvent::Change if *field == form.secret => form.problem = None,
                     _ => {}
                 },
@@ -131,10 +133,12 @@ impl QuickLogin {
     }
 
     /// A passphrase must not go to the server as a password, and a password opens no key.
-    fn key_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// `true`: the user has to read that it was cleared.
+    fn key_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let for_key = key_path(&self.key_file.read(cx).text().to_string()).is_some();
         let was_for_key = std::mem::replace(&mut self.for_key, for_key);
-        if was_for_key != for_key && self.secret.read(cx).text().len() > 0 {
+        let is_other = was_for_key != for_key && self.secret.read(cx).text().len() > 0;
+        if is_other {
             self.forget(window, cx);
             let text = match was_for_key {
                 true => strings::PASSPHRASE_CLEARED,
@@ -143,6 +147,7 @@ impl QuickLogin {
             self.problem = Some(text.into());
         }
         cx.notify();
+        is_other
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -158,7 +163,9 @@ impl QuickLogin {
             return;
         }
         // An input method can change a text without an event.
-        self.key_changed(window, cx);
+        if self.key_changed(window, cx) {
+            return;
+        }
         let text = |field: &Entity<InputState>| field.read(cx).text().to_string();
         let (user, key_file, secret) = (text(&self.user), text(&self.key_file), text(&self.secret));
         let Some(chosen) = Chosen::new(&user, &key_file, secret.into(), self.to_tree) else {
