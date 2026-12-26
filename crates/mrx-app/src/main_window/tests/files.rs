@@ -5,7 +5,9 @@ use std::fs;
 use std::path::Path;
 
 use mrx_core::{Command, Document, HostRecord, LoginChange};
-use mrx_store::{Kdf, NoProtector, Opened, Part, Store};
+use mrx_store::{
+    Content, DataKey, Kdf, NoProtector, Opened, Part, Store, seal, wrap_with_password,
+};
 use tempfile::TempDir;
 use tokio::sync::mpsc;
 
@@ -82,6 +84,13 @@ pub fn vault() -> TempDir {
     let set = fill(dir.path()).set_master_password_with(&MASTER.into(), &[], Kdf::MIN);
     assert!(set.is_ok());
     dir
+}
+
+/// A valid file with the password `MASTER`, whatever is in it.
+pub fn vault_with(json: &[u8]) -> Vec<u8> {
+    let key = DataKey::random().unwrap();
+    let slot = wrap_with_password(&key, &MASTER.into(), Kdf::MIN).unwrap();
+    seal(Content::Vault, &slot, &key, json).unwrap()
 }
 
 /// A master password and next to it open files that the vault does not know.

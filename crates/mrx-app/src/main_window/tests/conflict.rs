@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::files::{MASTER, conflict, files, vault};
+use super::files::{MASTER, conflict, files, vault, vault_with};
 use super::problems::{assert_choices, assert_default_is_close};
 use super::*;
 
@@ -121,4 +121,22 @@ async fn damaged_vault_offers_no_start_without_it(cx: &mut TestAppContext) {
             assert_default_is_close(&fixture, cx);
         }
     }
+}
+
+/// Only the right password shows that nobody can read what is in the vault.
+#[gpui_kit::test]
+async fn a_vault_with_unreadable_data_is_a_question(cx: &mut TestAppContext) {
+    let dir = vault();
+    let bad = vault_with(b"{ damaged");
+    fs::write(dir.path().join("vault.mrx"), bad).unwrap();
+    let fixture = Fixture::with_folder(dir, cx).await;
+    fixture.enter(MASTER, cx);
+    fixture.wait_for_an_answer(cx);
+    assert!(fixture.has("start-over", cx) && !fixture.has("start-without", cx));
+    let texts = fixture.texts(cx);
+    assert!(
+        texts.contains("vault.mrx, your encrypted data, is damaged"),
+        "{texts}"
+    );
+    assert_default_is_close(&fixture, cx);
 }

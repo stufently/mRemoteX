@@ -10,7 +10,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::saver::{News, NotSaved, Saved, Saver};
 use crate::strings;
-use trouble::Trouble;
+pub use trouble::Trouble;
 
 pub struct Workspace {
     /// To read. Its host keys are not here: the host key store has them.

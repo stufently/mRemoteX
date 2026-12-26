@@ -47,14 +47,21 @@ async fn wrong_password_keeps_the_window_and_clears_the_field(cx: &mut TestAppCo
     let dir = vault();
     let before = files(dir.path());
     let fixture = Fixture::with_folder(dir, cx).await;
+    // Undo works in this field, so the password must not stay in its history.
+    fixture.window(cx, |window, cx| window.input("typed", cx));
+    fixture.press("ctrl-z", cx);
+    assert_eq!(password_len(&fixture, cx), 0);
     // The field has the keyboard from the start and again after a mistake.
     for _ in 0..2 {
         fixture.window(cx, |window, cx| window.input("wrong password", cx));
         assert_eq!(password_len(&fixture, cx), 14);
         fixture.press("enter", cx);
         assert_eq!(password_len(&fixture, cx), 0, "at once");
+        fixture.press("ctrl-z", cx);
+        assert_eq!(password_len(&fixture, cx), 0, "undo brings it back");
         fixture.wait_for_an_answer(cx);
-        assert_eq!(password_len(&fixture, cx), 0);
+        fixture.press("ctrl-z", cx);
+        assert_eq!(password_len(&fixture, cx), 0, "undo brings it back later");
         let texts = fixture.texts(cx);
         assert!(texts.contains(strings::WRONG_PASSWORD), "{texts}");
     }

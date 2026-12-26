@@ -2,9 +2,7 @@
 
 use std::fs;
 
-use mrx_store::{Content, DataKey, Kdf, seal, wrap_with_password};
-
-use super::files::{MASTER, NAMES, files, folder, vault};
+use super::files::{MASTER, NAMES, files, folder, vault, vault_with};
 use super::*;
 
 const DAMAGED: &str = "{ damaged";
@@ -159,9 +157,7 @@ async fn newer_file_offers_only_close(cx: &mut TestAppContext) {
 
     // Only the right password shows what is in a vault.
     let dir = vault();
-    let key = DataKey::random().unwrap();
-    let slot = wrap_with_password(&key, &MASTER.into(), Kdf::MIN).unwrap();
-    let newer = seal(Content::Vault, &slot, &key, br#"{"version":7}"#).unwrap();
+    let newer = vault_with(br#"{"version":7}"#);
     fs::write(dir.path().join("vault.mrx"), newer).unwrap();
     let fixture = Fixture::with_folder(dir, cx).await;
     fixture.enter(MASTER, cx);

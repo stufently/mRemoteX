@@ -11,7 +11,7 @@ use super::super::MainWindow;
 use super::super::closing::Closing;
 use crate::saver::NotSaved;
 use crate::strings;
-use crate::workspace::Workspace;
+use crate::workspace::{Trouble, Workspace};
 
 impl MainWindow {
     pub(super) fn saving(&self, cx: &Context<Self>) -> Vec<Line> {
@@ -31,7 +31,7 @@ impl MainWindow {
             ));
         }
         for trouble in workspace.troubles() {
-            let buttons = ways_on(&trouble.reason, workspace, cx);
+            let buttons = ways_on(trouble, workspace, cx);
             lines.push(line(trouble.text.clone(), danger, danger, buttons));
         }
         let warnings = strings::warnings(&workspace.warnings, &workspace.document.tree);
@@ -73,12 +73,17 @@ impl MainWindow {
 
 /// What can be done about it. A removed key of a server must not come back, so there is no
 /// "Keep mine" for the list of keys.
-fn ways_on(reason: &NotSaved, workspace: &Workspace, cx: &Context<MainWindow>) -> Vec<Button> {
+fn ways_on(trouble: &Trouble, workspace: &Workspace, cx: &Context<MainWindow>) -> Vec<Button> {
+    // The line comes by itself, perhaps under a pointer that was about to click.
+    let shown = trouble.shown;
     let restart = || {
-        button("restart", strings::RESTART)
-            .on_click(cx.listener(|main, _, window, cx| main.restart(window, cx)))
+        button("restart", strings::RESTART).on_click(cx.listener(move |main, _, window, cx| {
+            if !shown.is_too_fresh() {
+                main.restart(window, cx);
+            }
+        }))
     };
-    match reason {
+    match &trouble.reason {
         NotSaved::Outside {
             file: DataFile::KnownHosts,
             ..
@@ -88,7 +93,9 @@ fn ways_on(reason: &NotSaved, workspace: &Workspace, cx: &Context<MainWindow>) -
             let file = *file;
             let keep = button("keep-mine", strings::KEEP_MINE).on_click(cx.listener(
                 move |main, _, _, cx| {
-                    main.workspace(cx, |workspace, cx| workspace.keep_mine(file, cx));
+                    if !shown.is_too_fresh() {
+                        main.workspace(cx, |workspace, cx| workspace.keep_mine(file, cx));
+                    }
                 },
             ));
             vec![restart(), keep]

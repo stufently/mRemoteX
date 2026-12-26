@@ -63,3 +63,55 @@ fn an_answer_without_a_question_opens_the_folder() {
     let step = ask(&started.saver, Answer::Unlock(MASTER.into()));
     assert!(matches!(step.found, Found::Open(_)));
 }
+
+/// The disk fails while the vault makes room for the open files. Some of it can be done
+/// already, so nothing that was known before may count.
+#[test]
+fn a_failed_choice_of_the_open_files_starts_afresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    for (folder, password) in [(&dir, true), (&other, false)] {
+        let Opened::Ready(mut store, ..) = open(folder.path()).unwrap() else {
+            panic!("a new folder");
+        };
+        let name = if password { "a" } else { "b" };
+        store.save(Part::KnownHosts(hosts(&[name]))).unwrap();
+        if password {
+            let set = store.set_master_password_with(&MASTER.into(), &[], Kdf::MIN);
+            assert!(set.is_ok());
+        }
+    }
+    let name = "known_hosts.json";
+    fs::copy(other.path().join(name), dir.path().join(name)).unwrap();
+    let files = FailingDisk::load(dir.path()).unwrap();
+
+    for operations in 0.. {
+        let disk = Disk::new(Mutex::new(files.clone()));
+        let of_store = disk.clone();
+        let started = start(dir.path(), move || {
+            mrx_store::open_on(Box::new(of_store.clone()), Arc::new(NoProtector))
+        });
+        let step = started.first.blocking_recv().unwrap();
+        assert!(matches!(step.found, Found::Locked { .. }));
+        let step = ask(&started.saver, Answer::Unlock(MASTER.into()));
+        assert!(matches!(step.found, Found::Conflict(_)));
+
+        let now = disk.lock().unwrap().files();
+        *disk.lock().unwrap() = FailingDisk::new(now).stop_after(operations);
+        let step = ask(&started.saver, Answer::Keep(mrx_store::Keep::OpenFiles));
+        if let Found::Open(_) = step.found {
+            assert!(operations > 1, "nothing has failed");
+            return;
+        }
+        assert!(step.note.is_some(), "{operations}: no reason");
+        // The disk works again.
+        let now = disk.lock().unwrap().files();
+        *disk.lock().unwrap() = FailingDisk::new(now);
+        let step = ask(&started.saver, Answer::Unlock(MASTER.into()));
+        let damaged = matches!(step.found, Found::DamagedVault { .. });
+        assert!(
+            !damaged,
+            "{operations}: the vault was put away, not damaged"
+        );
+    }
+}

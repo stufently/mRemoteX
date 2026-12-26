@@ -93,7 +93,12 @@ async fn outside_change_offers_restart(cx: &mut TestAppContext) {
     assert!(texts.contains("has changed connections.json"), "{texts}");
     assert!(fixture.has("restart", cx) && !fixture.has("save-again", cx));
     assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
-    fixture.click("keep-mine", cx);
+    // A click that was meant for what was there before.
+    for id in ["keep-mine", "restart"] {
+        fixture.click(id, cx);
+    }
+    assert!(fixture.is_unsaved(cx) && !fixture.is_gone(cx));
+    fixture.choose("keep-mine", cx);
     fixture.wait_for_the_saver(cx);
     assert!(!fixture.is_unsaved(cx));
     let dir = fixture.dir.path();
@@ -119,7 +124,7 @@ async fn host_keys_from_outside_leave_only_a_restart(cx: &mut TestAppContext) {
         let texts = fixture.texts(cx);
         assert!(texts.contains(expected), "{texts}");
         assert!(!fixture.has("keep-mine", cx) && !fixture.has("save-again", cx));
-        fixture.click("restart", cx);
+        fixture.choose("restart", cx);
         assert!(fixture.is_gone(cx));
         assert_eq!(fixture.end.finish(LONG), End::Restart);
         // The next program can have the folder.
@@ -128,14 +133,14 @@ async fn host_keys_from_outside_leave_only_a_restart(cx: &mut TestAppContext) {
     }
 }
 
-#[cfg(unix)]
 #[gpui_kit::test]
 async fn a_saved_key_can_bring_a_warning(cx: &mut TestAppContext) {
     let (dir, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let target = elsewhere.path().join("keys");
     fs::write(&target, r#"{"version":1,"hosts":[]}"#).unwrap();
     let link = dir.path().join("known_hosts.json");
-    std::os::unix::fs::symlink(&target, link).unwrap();
+    // A second name of the file. Windows lets everybody make one.
+    fs::hard_link(&target, link).unwrap();
     let fixture = Fixture::with_folder(dir, cx).await;
     fixture.trust("web-01", cx).unwrap();
     let texts = fixture.texts(cx);
