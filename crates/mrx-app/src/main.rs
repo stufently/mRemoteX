@@ -6,15 +6,13 @@ mod connect_form;
 mod fatal;
 mod host_keys;
 mod input_order;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the start of task 12 calls it on `InUse`")
-)]
 mod instance;
 mod load_test;
 mod main_window;
 mod memory;
+mod saver;
 mod session_tab;
+mod start;
 #[cfg(all(test, windows))]
 mod start_tests;
 mod strings;
@@ -23,10 +21,16 @@ mod tabs;
 mod terminal_view;
 #[cfg(all(test, windows))]
 mod test_program;
+mod visible;
+
+use std::time::Duration;
 
 use gpui_kit::*;
 use main_window::MainWindow;
 use system::NoDataDir;
+
+/// How long the end of the program waits for the disk.
+const SAVE_LIMIT: Duration = Duration::from_secs(30);
 
 fn main() {
     // Nothing may come before this: it could load a DLL.
@@ -36,8 +40,8 @@ fn main() {
         fatal::show_error(&strings::no_dll_rule(error));
         std::process::exit(1);
     }
-    let known_hosts = match system::known_hosts_path() {
-        Ok(path) => Some(path),
+    let folder = match system::own_data_dir() {
+        Ok(dir) => Some(dir.path),
         // The window opens and says so.
         Err(NoDataDir::AppData) => None,
         // The data can be somewhere else than it seems.
@@ -58,6 +62,10 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let (data, saver) = match start::open(&runtime, folder, fatal::show_error) {
+        Ok(opened) => opened,
+        Err(exit_code) => std::process::exit(exit_code),
+    };
     let handle = runtime.handle().clone();
     // It has to be there before the first window. Without it the program still works.
     let input_order = input_order::install();
@@ -69,6 +77,16 @@ fn main() {
             gpui_kit::init(cx);
             terminal_view::init(cx);
             main_window::init(cx);
+            if let Some(saver) = saver {
+                // Here and not after `run`: when Windows shuts down, that never returns.
+                cx.on_app_quit(move |_| {
+                    if !saver.finish(SAVE_LIMIT) {
+                        fatal::show_error(strings::NOT_SAVED_IN_TIME);
+                    }
+                    async {}
+                })
+                .detach();
+            }
             let options = WindowOptions {
                 // The memory limit is defined for 120 columns: about this width.
                 window_bounds: Some(WindowBounds::centered(None, size(px(990.), px(800.)), cx)),
@@ -80,7 +98,7 @@ fn main() {
                 ..Default::default()
             };
             let window = gpui_kit::open_window(options, cx, move |window, cx| {
-                cx.new(|cx| MainWindow::new(handle, keys_in_order, known_hosts, window, cx))
+                cx.new(|cx| MainWindow::new(handle, keys_in_order, data, window, cx))
             });
             cx.spawn(async move |_| {
                 if let Err(error) = window.await {

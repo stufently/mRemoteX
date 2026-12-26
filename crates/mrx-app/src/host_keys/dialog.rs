@@ -1,6 +1,5 @@
 //! The dialog about the key of a server.
 
-use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -18,47 +17,21 @@ use crate::strings;
 /// appeared under the pointer.
 const TOO_FAST: Duration = Duration::from_millis(500);
 
-/// Shows the notice. `answer` gets `true` only from the button "Trust and
-/// connect"; Enter, Escape and the other button mean "no".
+/// Shows the notice. `answer` gets `true` only from the button that says so; Enter, Escape
+/// and the other button mean "no".
 pub fn open(
     notice: &Notice,
-    known_hosts: &Path,
     window: &mut Window,
     cx: &mut App,
     answer: impl Fn(bool, &mut Window, &mut App) + 'static,
 ) -> DialogId {
-    let (title, text, rows, advice) = match notice {
-        Notice::Unknown {
-            host,
-            algorithm,
-            fingerprint,
-        } => (
-            strings::UNKNOWN_KEY,
-            strings::UNKNOWN_KEY_TEXT,
-            vec![
-                (strings::SERVER, strings::address(host)),
-                (strings::ALGORITHM, algorithm.clone()),
-                (strings::FINGERPRINT, fingerprint.clone()),
-            ],
-            None,
-        ),
-        Notice::Changed { host, old, new } => (
-            strings::CHANGED_KEY,
-            strings::CHANGED_KEY_TEXT,
-            vec![
-                (strings::SERVER, strings::address(host)),
-                (strings::OLD_FINGERPRINT, old.clone()),
-                (strings::NEW_FINGERPRINT, new.clone()),
-            ],
-            Some(strings::changed_key_advice(known_hosts)),
-        ),
-    };
-    let rows: Vec<_> = rows
-        .into_iter()
-        .map(|(name, value)| (name, SharedString::from(value)))
-        .collect();
-    let advice = advice.map(SharedString::from);
-    let can_trust = matches!(notice, Notice::Unknown { .. });
+    let Content {
+        title,
+        text,
+        rows,
+        advice,
+        agree,
+    } = content(notice);
     let answer = Rc::new(answer);
     let opened = Instant::now();
 
@@ -71,16 +44,16 @@ pub fn open(
                 .child(div().w_full().child(value.clone()))
         });
         let (closed, refused, trusted) = (answer.clone(), answer.clone(), answer.clone());
-        let refusal = match can_trust {
-            true => strings::CANCEL,
-            false => strings::CLOSE,
+        let refusal = match agree {
+            Some(_) => strings::CANCEL,
+            None => strings::CLOSE,
         };
         alert
             .width(px(560.))
             .title(title)
             .description(text)
             .child(v_flex().gap_2().text_sm().children(rows))
-            .children(advice.clone().map(|advice| div().text_sm().child(advice)))
+            .children(advice.map(|advice| div().text_sm().child(advice)))
             .on_close(move |_, window, cx| closed(false, window, cx))
             .footer(
                 DialogFooter::new()
@@ -90,15 +63,63 @@ pub fn open(
                             .label(refusal)
                             .on_click(move |_, window, cx| refused(false, window, cx)),
                     )
-                    .when(can_trust, |footer| {
-                        footer.child(Button::new("key-trust").label(strings::TRUST).on_click(
-                            move |_, window, cx| {
-                                if opened.elapsed() >= TOO_FAST {
-                                    trusted(true, window, cx);
-                                }
-                            },
-                        ))
-                    }),
+                    .children(agree.map(|(id, label)| {
+                        Button::new(id).label(label).on_click(move |_, window, cx| {
+                            if opened.elapsed() >= TOO_FAST {
+                                trusted(true, window, cx);
+                            }
+                        })
+                    })),
             )
     })
+}
+
+struct Content {
+    title: &'static str,
+    text: &'static str,
+    rows: Vec<(&'static str, SharedString)>,
+    advice: Option<&'static str>,
+    /// The id and the label of the button that says "yes".
+    agree: Option<(&'static str, &'static str)>,
+}
+
+fn content(notice: &Notice) -> Content {
+    let changed = |host, old: &String, new: &String| {
+        vec![
+            (strings::SERVER, strings::address(host).into()),
+            (strings::OLD_FINGERPRINT, old.into()),
+            (strings::NEW_FINGERPRINT, new.into()),
+        ]
+    };
+    match notice {
+        Notice::Unknown {
+            host,
+            algorithm,
+            fingerprint,
+        } => Content {
+            title: strings::UNKNOWN_KEY,
+            text: strings::UNKNOWN_KEY_TEXT,
+            rows: vec![
+                (strings::SERVER, strings::address(host).into()),
+                (strings::ALGORITHM, algorithm.into()),
+                (strings::FINGERPRINT, fingerprint.into()),
+            ],
+            advice: None,
+            agree: Some(("key-trust", strings::TRUST)),
+        },
+        Notice::Changed { host, old, new } => Content {
+            title: strings::CHANGED_KEY,
+            text: strings::CHANGED_KEY_TEXT,
+            rows: changed(host, old, new),
+            advice: Some(strings::CHANGED_KEY_ADVICE),
+            agree: None,
+        },
+        Notice::Replace { host, old, new } => Content {
+            title: strings::REPLACE_KEY,
+            text: strings::REPLACE_KEY_TEXT,
+            rows: changed(host, old, new),
+            advice: None,
+            agree: Some(("key-replace", strings::REPLACE)),
+        },
+    }
 }

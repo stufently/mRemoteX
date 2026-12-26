@@ -4,20 +4,21 @@ mod data_dir;
 mod dll_search;
 
 use std::ffi::OsString;
+#[cfg(not(windows))]
 use std::path::PathBuf;
 
 #[cfg(windows)]
 use crate::strings;
-pub use data_dir::{NoDataDir, data_dir};
+use data_dir::data_dir;
+pub use data_dir::{DataDir, NoDataDir};
 pub use dll_search::only_system_dlls;
 #[cfg(all(test, windows))]
 pub use dll_search::tests as dll_tests;
 
-/// `known_hosts.json` in the data folder.
-pub fn known_hosts_path() -> Result<PathBuf, NoDataDir> {
+/// The data folder of this program.
+pub fn own_data_dir() -> Result<DataDir, NoDataDir> {
     let exe = std::env::current_exe().map_err(NoDataDir::Exe)?;
-    let dir = data_dir(&exe, app_data().as_deref())?;
-    Ok(dir.path.join("known_hosts.json"))
+    data_dir(&exe, app_data().as_deref())
 }
 
 #[cfg(windows)]
@@ -141,9 +142,9 @@ mod tests {
 
     #[test]
     fn system_facts_are_known() {
-        let path = known_hosts_path().unwrap();
+        let path = own_data_dir().unwrap().path;
         assert!(path.is_absolute(), "{path:?}");
-        assert!(path.ends_with("mRemoteX/known_hosts.json"), "{path:?}");
+        assert!(path.ends_with("mRemoteX"), "{path:?}");
         let system = os_version();
         // To see with --nocapture what CI runs on.
         println!("{system}");

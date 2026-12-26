@@ -4842,10 +4842,13 @@ name = "mrx-app"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "mrx-core",
  "mrx-ssh",
+ "mrx-store",
  "mrx-term",
  "parking_lot",
  "raw-window-handle",
+ "russh",
  "secrecy",
  "tempfile",
  "tokio",
@@ -4867,10 +4870,9 @@ dependencies = [
 name = "mrx-ssh"
 version = "0.1.0"
 dependencies = [
+ "mrx-core",
  "russh",
  "secrecy",
- "serde",
- "serde_json",
  "tempfile",
  "thiserror 2.0.24",
  "tokio",

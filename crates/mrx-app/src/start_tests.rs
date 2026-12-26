@@ -2,6 +2,8 @@
 //! and a Direct3D device; the CI runner has one without a graphics card.
 
 use std::cell::Cell;
+use std::env;
+use std::path::PathBuf;
 use std::process;
 use std::rc::Rc;
 use std::thread::{self, sleep};
@@ -76,6 +78,8 @@ fn the_whole_program() {
         )
     });
     main();
+    let data = PathBuf::from(env::var_os("APPDATA").unwrap()).join("mRemoteX");
+    assert!(data.is_dir(), "main opens the data folder");
     assert!(!user.join().unwrap(), "main lets foreign DLLs in");
 }
 

@@ -1,10 +1,9 @@
 //! The connect form and the state of a session.
 
-use std::path::Path;
-
 use mrx_ssh::{HostId, SshError};
 
 use crate::connect_form::FormError;
+use crate::visible::visible;
 
 pub const HOST: &str = "Host";
 pub const HOST_EXAMPLE: &str = "server.example.com";
@@ -35,10 +34,12 @@ pub const CONNECTION_CLOSED: &str = "Connection closed";
 pub const SESSION_BROKE: &str =
     "Connection closed: the session stopped because of an internal error.";
 
+/// Safe to show: the name can come from an imported file.
 pub fn address(host: &HostId) -> String {
-    match host.host() {
-        ipv6 if ipv6.contains(':') => format!("[{ipv6}]:{}", host.port()),
-        name => format!("{name}:{}", host.port()),
+    let name: String = host.host().chars().map(visible).collect();
+    match name.contains(':') {
+        true => format!("[{name}]:{}", host.port()),
+        false => format!("{name}:{}", host.port()),
     }
 }
 
@@ -46,12 +47,11 @@ pub fn shell_exited(status: u32) -> String {
     format!("{CONNECTION_CLOSED} (exit status {status})")
 }
 
-pub fn session_failed(error: &SshError, known_hosts: &Path) -> String {
+pub fn session_failed(error: &SshError) -> String {
     match error {
-        SshError::HostKeyNotSaved(reason) => format!(
-            "Not connected: you accepted the host key, but it could not be saved in {}: {reason}",
-            known_hosts.display()
-        ),
+        SshError::HostKeyNotSaved(reason) => {
+            format!("Not connected: you accepted the host key, but it was not saved: {reason}")
+        }
         SshError::ConnectionLost => format!("Disconnected: {error}"),
         SshError::Network(detail) => format!("Not connected: {detail}"),
         _ => format!("Not connected: {error}"),
@@ -64,15 +64,17 @@ mod tests {
 
     #[test]
     fn a_key_that_was_not_saved_is_not_a_refusal() {
-        let path = Path::new("known_hosts.json");
-        let refused = session_failed(&SshError::HostKeyRejected, path);
+        let refused = session_failed(&SshError::HostKeyRejected);
         assert_eq!(refused, "Not connected: the host key was not accepted");
-        let not_saved = SshError::HostKeyNotSaved("disk full".into());
-        let not_saved = session_failed(&not_saved, path);
+        let not_saved = session_failed(&SshError::HostKeyNotSaved("disk full".into()));
         assert!(not_saved.contains("you accepted"), "{not_saved}");
-        assert!(
-            not_saved.ends_with("known_hosts.json: disk full"),
-            "{not_saved}"
-        );
+        assert!(not_saved.ends_with(": disk full"), "{not_saved}");
+    }
+
+    #[test]
+    fn an_address_hides_and_reorders_nothing() {
+        let host = HostId::new("web\u{202e}10-\u{200b}\x1b[2J", 22);
+        assert_eq!(address(&host), "web\u{fffd}10-\u{fffd}\u{fffd}[2j:22");
+        assert_eq!(address(&HostId::new("::1", 22)), "[::1]:22");
     }
 }

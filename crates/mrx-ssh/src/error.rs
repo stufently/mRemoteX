@@ -1,7 +1,5 @@
 //! Why a session failed, in words that are safe to show.
 
-use std::error::Error as _;
-
 use crate::hostkey::HostKeyError;
 
 const MAX_DETAIL: usize = 300;
@@ -38,11 +36,7 @@ pub enum SshError {
 
 impl SshError {
     pub(crate) fn not_saved(error: &HostKeyError) -> Self {
-        let reason = match error.source() {
-            Some(source) => format!("{error}: {source}"),
-            None => error.to_string(),
-        };
-        Self::HostKeyNotSaved(printable(&reason))
+        Self::HostKeyNotSaved(printable(&error.to_string()))
     }
 
     pub(crate) fn network(error: &std::io::Error) -> Self {

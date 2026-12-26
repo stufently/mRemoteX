@@ -1,5 +1,7 @@
 //! What the question about a paste shows of it.
 
+use crate::visible::visible;
+
 pub(super) const PREVIEW_LINES: usize = 5;
 pub(super) const PREVIEW_CHARS: usize = 60;
 
@@ -20,17 +22,4 @@ fn shorten(line: &str) -> String {
         short.push('…');
     }
     short
-}
-
-/// Nothing in the preview may hide or reorder the text around it.
-fn visible(c: char) -> char {
-    match c {
-        '\t' => ' ',
-        '\u{ad}' | '\u{61c}' | '\u{feff}' => '\u{fffd}',
-        '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' => '\u{fffd}',
-        // Tags: copies of ASCII that nobody sees.
-        '\u{e0000}'..='\u{e007f}' => '\u{fffd}',
-        c if c.is_control() => '\u{fffd}',
-        c => c,
-    }
 }

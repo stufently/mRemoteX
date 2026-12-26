@@ -1,6 +1,5 @@
 //! One tab: a session, its terminal and what has become of them.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
@@ -33,6 +32,8 @@ pub struct SessionTab {
     pub host: HostId,
     pub title: SharedString,
     pub state: TabState,
+    /// The trusted fingerprint and the one of the server, if the key was refused.
+    pub changed_key: Option<(String, String)>,
     pub view: Entity<TerminalView>,
     pub traffic: Arc<Traffic>,
     /// Passes the events of the session to the window.
@@ -66,6 +67,7 @@ impl SessionTab {
             title: tab_title(host.host()).unwrap_or_default().into(),
             host,
             state: TabState::Connecting,
+            changed_key: None,
             view: cx.new(|cx| TerminalView::new(shared.clone(), session.clone(), cx)),
             traffic,
             events: None,
@@ -112,11 +114,7 @@ impl SessionTab {
 
     /// Notes what has happened. Gives the old and the new fingerprint if the
     /// server has another key than before.
-    pub fn on_event(
-        &mut self,
-        event: SessionEvent,
-        known_hosts: &Path,
-    ) -> Option<(String, String)> {
+    pub fn on_event(&mut self, event: SessionEvent) -> Option<(String, String)> {
         let (reason, changed) = match event {
             SessionEvent::Connected => {
                 self.state = TabState::Connected;
@@ -129,7 +127,7 @@ impl SessionTab {
                 exit_status: Some(status),
             } => (strings::shell_exited(status), None),
             SessionEvent::Failed(error) => {
-                let reason = strings::session_failed(&error, known_hosts);
+                let reason = strings::session_failed(&error);
                 let changed = match error {
                     SshError::HostKeyChanged { old, new } => Some((old, new)),
                     _ => None,
@@ -138,6 +136,7 @@ impl SessionTab {
             }
         };
         self.state = TabState::Ended(reason.into());
+        self.changed_key.clone_from(&changed);
         changed
     }
 }

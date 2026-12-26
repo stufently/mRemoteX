@@ -1,5 +1,6 @@
 //! Every user-visible string of the application lives here and in `strings/`, by topic.
 
+mod data;
 mod host_keys;
 mod load_test;
 mod paste;
@@ -11,6 +12,7 @@ use std::fmt::Display;
 
 use mrx_term::GridSize;
 
+pub use data::*;
 pub use host_keys::*;
 pub use load_test::*;
 pub use paste::*;

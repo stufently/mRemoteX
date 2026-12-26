@@ -19,6 +19,7 @@ base64 = "=0.23.1"
 getrandom = "=0.4.4"
 mrx-core = { path = "crates/mrx-core" }
 mrx-ssh = { path = "crates/mrx-ssh" }
+mrx-store = { path = "crates/mrx-store" }
 mrx-term = { path = "crates/mrx-term" }
 # The version that GPUI already uses, so that the binary has one copy.
 parking_lot = "=0.12.5"

@@ -4,8 +4,8 @@
 mod known_keys;
 mod measure;
 mod render;
+mod replace_key;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,7 @@ use crate::host_keys::{self, Asked, Notices, WindowPrompt};
 use crate::load_test::Flood;
 use crate::memory::{MemoryUsage, memory_usage};
 use crate::session_tab::SessionTab;
+use crate::start::Data;
 use crate::strings;
 use crate::tabs::TabList;
 use crate::terminal_view::GridChanged;
@@ -58,7 +59,6 @@ pub struct MainWindow {
     runtime: Handle,
     /// `input_order` protects this window.
     keys_in_order: bool,
-    known_hosts: PathBuf,
     keys: KnownKeys,
     prompt: Arc<WindowPrompt>,
     notices: Notices,
@@ -83,27 +83,27 @@ pub struct MainWindow {
 }
 
 impl MainWindow {
-    /// Starts to read the file with the known keys and does not wait for it.
+    /// Does not wait for data that is still being read.
     pub fn new(
         runtime: Handle,
         keys_in_order: bool,
-        known_hosts: Option<PathBuf>,
+        data: Data,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let loading = known_hosts.clone().map(|path| {
-            let keys = KnownKeys::load(runtime.clone(), path);
-            cx.spawn(async move |main, cx| {
-                let keys = keys.await;
-                let _ = main.update(cx, |main, cx| {
-                    main.keys = keys;
-                    cx.notify();
+        let (keys, loading) = match data {
+            Data::Opened(keys) => (keys.into(), None),
+            Data::Opening(mut opening) => {
+                let loading = KnownKeys::Loading(opening.folder.clone());
+                let task = cx.spawn(async move |main, cx| {
+                    let keys = opening.keys().await;
+                    let _ = main.update(cx, |main, cx| {
+                        main.keys = keys.into();
+                        cx.notify();
+                    });
                 });
-            })
-        });
-        let keys = match loading {
-            Some(_) => KnownKeys::Loading,
-            None => KnownKeys::Unusable(strings::NO_DATA_DIR.into()),
+                (loading, Some(task))
+            }
         };
         let form = cx.new(|cx| ConnectForm::new(window, cx));
         form.update(cx, |form, cx| form.focus(window, cx));
@@ -139,7 +139,6 @@ impl MainWindow {
         Self {
             runtime,
             keys_in_order,
-            known_hosts: known_hosts.unwrap_or_default(),
             keys,
             prompt: Arc::new(prompt),
             notices: Notices::default(),
@@ -230,7 +229,7 @@ impl MainWindow {
             return;
         };
         let changed = match event {
-            Some(event) => tab.on_event(event, &self.known_hosts),
+            Some(event) => tab.on_event(event),
             None => {
                 tab.on_silence();
                 None
@@ -390,11 +389,10 @@ impl MainWindow {
             let main = cx.weak_entity();
             let answer = move |trusted, window: &mut Window, cx: &mut App| {
                 let _ = main.update(cx, |main, cx| {
-                    main.notices.resolve(id, trusted);
-                    main.show_notice(window, cx);
+                    main.answered(id, trusted, window, cx);
                 });
             };
-            let dialog = host_keys::open_dialog(notice, &self.known_hosts, window, cx, answer);
+            let dialog = host_keys::open_dialog(notice, window, cx, answer);
             self.dialog = Some((id, dialog));
         }
     }

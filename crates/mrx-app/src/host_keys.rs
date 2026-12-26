@@ -48,12 +48,18 @@ pub enum Notice {
         old: String,
         new: String,
     },
+    /// The user wants to trust the new key.
+    Replace {
+        host: HostId,
+        old: String,
+        new: String,
+    },
 }
 
 struct Entry {
     id: u64,
     notice: Notice,
-    /// The sessions that wait for the answer. None for a changed key.
+    /// The sessions that wait for the answer. Only a question of a session has them.
     answers: Vec<oneshot::Sender<bool>>,
 }
 
@@ -84,6 +90,10 @@ impl Notices {
         self.entry(Notice::Changed { host, old, new });
     }
 
+    pub fn replace(&mut self, host: HostId, old: String, new: String) {
+        self.entry(Notice::Replace { host, old, new });
+    }
+
     fn entry(&mut self, notice: Notice) -> &mut Entry {
         let same = self.entries.iter().position(|entry| entry.notice == notice);
         let index = same.unwrap_or_else(|| {
@@ -99,26 +109,21 @@ impl Notices {
     }
 
     /// Answers the sessions of this notice, and only them, and removes it.
-    pub fn resolve(&mut self, id: u64, trusted: bool) {
-        let Some(index) = self.entries.iter().position(|entry| entry.id == id) else {
-            return;
-        };
-        for answer in self
-            .entries
-            .remove(index)
-            .into_iter()
-            .flat_map(|e| e.answers)
-        {
+    pub fn resolve(&mut self, id: u64, agreed: bool) -> Option<Notice> {
+        let index = self.entries.iter().position(|entry| entry.id == id)?;
+        let entry = self.entries.remove(index)?;
+        for answer in entry.answers {
             // The session may be gone by now.
-            let _ = answer.send(trusted);
+            let _ = answer.send(agreed);
         }
+        Some(entry.notice)
     }
 
     /// Removes the questions that no session waits for any more.
     pub fn drop_abandoned(&mut self) {
         self.entries.retain_mut(|entry| {
             entry.answers.retain(|answer| !answer.is_closed());
-            !entry.answers.is_empty() || matches!(entry.notice, Notice::Changed { .. })
+            !entry.answers.is_empty() || !matches!(entry.notice, Notice::Unknown { .. })
         });
     }
 
@@ -132,102 +137,4 @@ impl Notices {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    type Answer = oneshot::Receiver<bool>;
-
-    struct Fixture {
-        prompt: WindowPrompt,
-        asked: mpsc::UnboundedReceiver<Asked>,
-        notices: Notices,
-    }
-
-    impl Fixture {
-        fn new() -> Self {
-            let (prompt, asked) = WindowPrompt::new();
-            Self {
-                prompt,
-                asked,
-                notices: Notices::default(),
-            }
-        }
-
-        fn ask(&mut self, port: u16, algorithm: &str, fingerprint: &str) -> Answer {
-            let answer = self.prompt.ask(HostKeyQuestion {
-                host: HostId::new("web-01", port),
-                algorithm: algorithm.into(),
-                fingerprint: fingerprint.into(),
-            });
-            self.notices.ask(self.asked.try_recv().unwrap());
-            answer
-        }
-
-        fn first(&self) -> u64 {
-            self.notices.first().unwrap().0
-        }
-    }
-
-    #[test]
-    fn an_answer_counts_for_one_key_of_one_server() {
-        let mut fixture = Fixture::new();
-        let mut same: Vec<_> = (0..10).map(|_| fixture.ask(22, "ed25519", "A")).collect();
-        let mut others = [
-            fixture.ask(22, "ed25519", "B"),
-            fixture.ask(2222, "ed25519", "A"),
-            fixture.ask(22, "rsa", "A"),
-        ];
-        assert_eq!(fixture.notices.entries.len(), 4);
-
-        let first = fixture.first();
-        fixture.notices.resolve(first, true);
-        assert!(same.iter_mut().all(|answer| answer.try_recv() == Ok(true)));
-        for other in &mut others {
-            assert_eq!(other.try_recv(), Err(oneshot::error::TryRecvError::Empty));
-        }
-        // A second answer to the same question reaches nobody.
-        fixture.notices.resolve(first, true);
-        assert_eq!(fixture.notices.entries.len(), 3);
-        for other in &mut others {
-            let id = fixture.first();
-            fixture.notices.resolve(id, false);
-            assert_eq!(other.try_recv(), Ok(false));
-        }
-        assert!(fixture.notices.first().is_none());
-    }
-
-    #[test]
-    fn a_question_without_sessions_disappears() {
-        let mut fixture = Fixture::new();
-        let first = fixture.ask(22, "ed25519", "A");
-        let second = fixture.ask(22, "ed25519", "A");
-        drop(first);
-        fixture.notices.drop_abandoned();
-        assert!(fixture.notices.has_questions());
-        drop(second);
-        let host = HostId::new("web-01", 22);
-        fixture
-            .notices
-            .changed(host.clone(), "A".into(), "B".into());
-        fixture.notices.changed(host, "A".into(), "B".into());
-        fixture.notices.drop_abandoned();
-        assert!(!fixture.notices.has_questions());
-        // The changed key stays until the user has seen it, once.
-        assert_eq!(fixture.notices.entries.len(), 1);
-        let id = fixture.first();
-        fixture.notices.resolve(id, false);
-        assert!(fixture.notices.first().is_none());
-    }
-
-    #[test]
-    fn no_window_means_no() {
-        let Fixture { prompt, asked, .. } = Fixture::new();
-        drop(asked);
-        let mut answer = prompt.ask(HostKeyQuestion {
-            host: HostId::new("web-01", 22),
-            algorithm: "ed25519".into(),
-            fingerprint: "A".into(),
-        });
-        assert_eq!(answer.try_recv(), Err(oneshot::error::TryRecvError::Closed));
-    }
-}
+mod tests;

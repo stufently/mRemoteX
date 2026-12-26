@@ -1,25 +1,15 @@
 //! Known host keys: which key each server had when the user agreed to it.
 
+mod records;
+mod turn;
+
 use std::collections::BTreeMap;
-use std::fs::{self, File, TryLockError};
-use std::io::{self, Write};
 use std::net::Ipv6Addr;
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread;
-use std::time::{Duration, Instant};
 
+use mrx_core::HostRecord;
 use russh::keys::{HashAlg, PublicKey};
-use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 use tokio::sync::Semaphore;
-
-const FORMAT_VERSION: u32 = 1;
-
-/// How long to wait for others who save a key. Each of them only reads and writes
-/// one small file.
-const LOCK_WAIT: Duration = Duration::from_secs(5);
-const LOCK_RETRY: Duration = Duration::from_millis(20);
 
 /// Server address in one spelling: lower case, IPv6 without brackets and in its
 /// short form.
@@ -57,87 +47,137 @@ pub enum HostKeyStatus {
 
 #[derive(Debug, thiserror::Error)]
 pub enum HostKeyError {
-    #[error("cannot read the host key file")]
-    Read(#[source] io::Error),
-    #[error("the host key file is damaged: {0}")]
+    #[error("the list of trusted keys is damaged: {0}")]
     Damaged(String),
-    #[error("cannot save the host key file")]
-    Write(#[source] io::Error),
+    /// The text says why.
+    #[error("{0}")]
+    NotSaved(String),
     #[error("the host has another trusted key: {old_fingerprint}")]
     Changed { old_fingerprint: String },
-    /// Some host, not always the one being trusted, has one key in memory and
-    /// another in the file.
-    #[error("the host key file was changed and contradicts the keys in use")]
+    /// The key was not refused since the program has started, or the server has shown
+    /// another one after it.
+    #[error("this is not the last key that the server has shown")]
+    NotShown,
+    #[error("another program has changed the trusted keys, start this program again")]
     Conflict,
-    #[error("another running copy of the program keeps the host key file locked")]
-    Busy,
     #[error("this host key cannot be stored")]
     UnsupportedKey,
+    #[error("the disk did not answer in time, it may still save the key later")]
+    NoAnswer,
+    #[error("internal error")]
+    Internal,
+}
+
+/// Where the trusted keys are kept.
+pub trait KnownHostsFile: Send + Sync + 'static {
+    /// Saves the whole list. Can wait for the disk, so not for the thread of the window.
+    /// After an error the new keys are not used, whatever is on the disk.
+    fn save(&self, records: &[HostRecord]) -> Result<(), SaveKeysError>;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SaveKeysError {
+    /// Nothing was written: a key that somebody has removed must not come back.
+    #[error("another program has changed the file")]
+    ChangedOutside,
+    #[error("{0}")]
+    Failed(String),
 }
 
 /// One key for each host. The keys have no comments, so equal keys compare equal.
 type KnownHosts = BTreeMap<HostId, PublicKey>;
 
-/// Trusted host keys in a JSON file. One store serves all tabs.
-#[derive(Debug)]
+struct Keys {
+    /// What was saved.
+    trusted: KnownHosts,
+    /// The last key of each host that did not match the trusted one, for `replace`.
+    refused: KnownHosts,
+}
+
+/// Trusted host keys. One store serves all tabs, and nobody else writes the list.
 pub struct HostKeyStore {
-    path: PathBuf,
-    /// The saved keys. Nobody holds this while the disk works: it may hang.
-    known: Mutex<KnownHosts>,
-    /// One permit. Sessions take it before they give a save to a thread, so a dead
-    /// disk holds one thread and not one for each tab.
-    pub(crate) saving: Arc<Semaphore>,
+    /// Nobody holds this while the disk works: it may hang.
+    keys: Mutex<Keys>,
+    file: Arc<dyn KnownHostsFile>,
+    /// Held from the look at the list until the changed list is saved and in use. Two
+    /// changes at once would write each other's old list.
+    changing: Mutex<()>,
+    /// One permit. See `in_turn`.
+    saving: Arc<Semaphore>,
 }
 
 impl HostKeyStore {
-    /// A missing file is an empty store. A file that cannot be read or understood
-    /// is an error: otherwise a changed key would look like a new host.
-    pub fn open(path: PathBuf) -> Result<Self, HostKeyError> {
-        let known = Mutex::new(load(&path)?);
-        let saving = Arc::new(Semaphore::new(1));
+    /// One bad record refuses the whole list: without it a changed key would look like
+    /// a new host.
+    pub fn new(
+        records: Vec<HostRecord>,
+        file: Arc<dyn KnownHostsFile>,
+    ) -> Result<Self, HostKeyError> {
+        let keys = Keys {
+            trusted: records::read(&records)?,
+            refused: KnownHosts::new(),
+        };
         Ok(Self {
-            path,
-            known,
-            saving,
+            keys: Mutex::new(keys),
+            file,
+            changing: Mutex::new(()),
+            saving: Arc::new(Semaphore::new(1)),
         })
     }
 
-    /// Never waits for the disk.
+    /// Never waits for the disk. A key that does not match is kept in memory for `replace`.
     pub fn check(&self, host: &HostId, key: &PublicKey) -> HostKeyStatus {
-        status(&self.lock(), host, key)
+        let mut keys = lock(&self.keys);
+        match keys.trusted.get(host) {
+            None => HostKeyStatus::Unknown,
+            Some(old) if old.key_data() == key.key_data() => HostKeyStatus::Trusted,
+            Some(old) => {
+                let old_fingerprint = fingerprint(old);
+                keys.refused.insert(host.clone(), without_comment(key));
+                HostKeyStatus::Changed { old_fingerprint }
+            }
+        }
     }
 
-    /// Remembers the key and saves the file. Refuses if the host already has
-    /// another key. The key is trusted only after it is saved.
+    /// Remembers the key and saves the list. Refuses if the host already has another key.
+    /// The key is trusted only after it is saved. Can wait for the disk.
     pub fn trust(&self, host: &HostId, key: &PublicKey) -> Result<(), HostKeyError> {
-        // Held until the end, so that neither two running copies of the program nor
-        // two tabs can both add a key. Only its holder changes the known keys.
-        let _file_lock = lock_file(&self.path)?;
-        refuse_changed(&self.lock(), host, key)?;
-        // Another running copy of the program may have saved keys since.
-        let saved = load(&self.path)?;
-        let mut updated = {
-            let mut known = self.lock();
-            if saved
-                .iter()
-                .any(|(host, key)| known.get(host).is_some_and(|old| old != key))
-            {
-                return Err(HostKeyError::Conflict);
+        let _changing = lock(&self.changing);
+        match self.check(host, key) {
+            HostKeyStatus::Trusted => Ok(()),
+            HostKeyStatus::Changed { old_fingerprint } => {
+                Err(HostKeyError::Changed { old_fingerprint })
             }
-            known.extend(saved);
-            refuse_changed(&known, host, key)?;
-            known.clone()
-        };
-        updated.insert(host.clone(), without_comment(key));
-        save(&self.path, &updated)?;
-        *self.lock() = updated;
+            HostKeyStatus::Unknown => self.save(host, without_comment(key)),
+        }
+    }
+
+    /// Replaces the key only if both fingerprints are what the user has seen: `old` is the
+    /// trusted key, and `new` the last one that the server has shown instead. Can wait for
+    /// the disk.
+    pub fn replace(&self, host: &HostId, old: &str, new: &str) -> Result<(), HostKeyError> {
+        // Not written yet.
+        let _ = (host, old, new);
+        Err(HostKeyError::Internal)
+    }
+
+    /// Only for a caller that holds `changing`.
+    fn save(&self, host: &HostId, key: PublicKey) -> Result<(), HostKeyError> {
+        let mut updated = lock(&self.keys).trusted.clone();
+        updated.insert(host.clone(), key);
+        let saved = self.file.save(&records::write(&updated)?);
+        saved.map_err(|error| match error {
+            SaveKeysError::ChangedOutside => HostKeyError::Conflict,
+            SaveKeysError::Failed(reason) => HostKeyError::NotSaved(reason),
+        })?;
+        lock(&self.keys).trusted = updated;
         Ok(())
     }
+}
 
-    fn lock(&self) -> MutexGuard<'_, KnownHosts> {
-        // The map only ever holds saved entries, so it is valid after a panic too.
-        self.known.lock().unwrap_or_else(PoisonError::into_inner)
-    }
+/// What the locks protect is replaced in one step, so it is valid after a panic too.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Fingerprint as "ssh-keygen -l" prints it: "SHA256:...".
@@ -145,146 +185,6 @@ pub fn fingerprint(key: &PublicKey) -> String {
     key.fingerprint(HashAlg::Sha256).to_string()
 }
 
-fn status(known: &KnownHosts, host: &HostId, key: &PublicKey) -> HostKeyStatus {
-    match known.get(host) {
-        None => HostKeyStatus::Unknown,
-        Some(old) if old.key_data() == key.key_data() => HostKeyStatus::Trusted,
-        Some(old) => HostKeyStatus::Changed {
-            old_fingerprint: fingerprint(old),
-        },
-    }
-}
-
-fn refuse_changed(known: &KnownHosts, host: &HostId, key: &PublicKey) -> Result<(), HostKeyError> {
-    match status(known, host, key) {
-        HostKeyStatus::Changed { old_fingerprint } => {
-            Err(HostKeyError::Changed { old_fingerprint })
-        }
-        HostKeyStatus::Trusted | HostKeyStatus::Unknown => Ok(()),
-    }
-}
-
 fn without_comment(key: &PublicKey) -> PublicKey {
     PublicKey::from(key.key_data().clone())
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StoreFile {
-    version: u32,
-    hosts: Vec<StoredHost>,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StoredHost {
-    host: String,
-    port: u16,
-    /// OpenSSH text form: "ssh-ed25519 AAAA...".
-    key: String,
-}
-
-fn load(path: &Path) -> Result<KnownHosts, HostKeyError> {
-    match fs::read(path) {
-        Ok(json) => parse(&json),
-        // A link that leads nowhere is also "not found", but the store exists.
-        Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
-            Ok(KnownHosts::new())
-        }
-        Err(error) => Err(HostKeyError::Read(error)),
-    }
-}
-
-fn parse(json: &[u8]) -> Result<KnownHosts, HostKeyError> {
-    let file: StoreFile =
-        serde_json::from_slice(json).map_err(|error| HostKeyError::Damaged(error.to_string()))?;
-    if file.version != FORMAT_VERSION {
-        return Err(HostKeyError::Damaged(format!(
-            "unknown version {}",
-            file.version
-        )));
-    }
-    let mut known = KnownHosts::new();
-    for entry in file.hosts {
-        let key = PublicKey::from_openssh(&entry.key)
-            .map_err(|error| HostKeyError::Damaged(format!("bad key: {error}")))?;
-        let host = HostId::new(&entry.host, entry.port);
-        if known.insert(host, without_comment(&key)).is_some() {
-            return Err(HostKeyError::Damaged("a host is listed twice".to_owned()));
-        }
-    }
-    Ok(known)
-}
-
-fn to_json(known: &KnownHosts) -> Result<Vec<u8>, HostKeyError> {
-    let mut hosts = Vec::with_capacity(known.len());
-    for (id, key) in known {
-        hosts.push(StoredHost {
-            host: id.host.clone(),
-            port: id.port,
-            key: key.to_openssh().map_err(|_| HostKeyError::UnsupportedKey)?,
-        });
-    }
-    let file = StoreFile {
-        version: FORMAT_VERSION,
-        hosts,
-    };
-    let json =
-        serde_json::to_vec_pretty(&file).map_err(|error| HostKeyError::Write(error.into()))?;
-    // A server chooses its key. One that does not read back would make the whole
-    // file damaged at the next start.
-    match parse(&json) {
-        Ok(read_back) if read_back == *known => Ok(json),
-        _ => Err(HostKeyError::UnsupportedKey),
-    }
-}
-
-/// Takes the lock between all running copies of the program. It ends with the
-/// returned file, also when the program crashes. The lock file is never removed:
-/// somebody may be waiting for it, while the next one would lock a new file.
-fn lock_file(store: &Path) -> Result<File, HostKeyError> {
-    fs::create_dir_all(directory(store)).map_err(HostKeyError::Write)?;
-    // The store itself is replaced by every save, so it cannot be the lock.
-    let mut path = store.as_os_str().to_owned();
-    path.push(".lock");
-    let file = File::options()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-        .map_err(HostKeyError::Write)?;
-    let start = Instant::now();
-    loop {
-        match file.try_lock() {
-            Ok(()) => return Ok(file),
-            Err(TryLockError::Error(error)) => return Err(HostKeyError::Write(error)),
-            Err(TryLockError::WouldBlock) if start.elapsed() >= LOCK_WAIT => {
-                return Err(HostKeyError::Busy);
-            }
-            Err(TryLockError::WouldBlock) => thread::sleep(LOCK_RETRY),
-        }
-    }
-}
-
-fn directory(store: &Path) -> &Path {
-    match store.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => Path::new("."),
-    }
-}
-
-/// Replaces the file in one step: after a failure or a crash the old file is
-/// still there, complete.
-fn save(path: &Path, known: &KnownHosts) -> Result<(), HostKeyError> {
-    let json = to_json(known)?;
-    replace_file(path, &json).map_err(HostKeyError::Write)
-}
-
-fn replace_file(path: &Path, content: &[u8]) -> io::Result<()> {
-    // In the same directory: a rename works only within one file system.
-    let mut file = NamedTempFile::new_in(directory(path))?;
-    file.write_all(content)?;
-    file.as_file().sync_all()?;
-    file.persist(path)?;
-    Ok(())
 }

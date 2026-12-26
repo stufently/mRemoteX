@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use mrx_ssh::{ConnectRequest, SessionEvent, SessionHandle, SessionSink, spawn_session};
-use tempfile::TempDir;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::{sleep, timeout};
@@ -51,13 +50,12 @@ pub struct FloodSession {
     pub handle: SessionHandle,
     progress: Arc<Mutex<Progress>>,
     events: mpsc::UnboundedReceiver<SessionEvent>,
-    _store: TempDir,
 }
 
 impl FloodSession {
     /// Returns when the shell has started.
     pub async fn start(request: ConnectRequest, on_output: OnOutput) -> Self {
-        let (store, keys) = new_store();
+        let (_file, keys) = new_store();
         let progress = Arc::new(Mutex::new(Progress::default()));
         let (sender, events) = mpsc::unbounded_channel();
         let sink = Box::new(FloodSink {
@@ -70,7 +68,6 @@ impl FloodSession {
             handle,
             progress,
             events,
-            _store: store,
         };
         let event = session.event().await;
         assert!(matches!(event, SessionEvent::Connected), "{event:?}");

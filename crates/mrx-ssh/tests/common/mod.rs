@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 
 pub mod flood;
+mod store;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,10 +13,12 @@ use mrx_ssh::{
     AuthMethod, ConnectRequest, HostKeyPrompt, HostKeyQuestion, HostKeyStore, PtySize,
     SessionEvent, SessionHandle, SessionSink, Timeouts, spawn_session,
 };
-use tempfile::TempDir;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
+
+#[allow(unused_imports)] // As above.
+pub use store::{MemoryFile, new_store};
 
 /// Long enough for a busy CI machine. Tests of speed have their own limits.
 pub const PATIENCE: Duration = Duration::from_secs(30);
@@ -69,13 +72,6 @@ impl HostKeyPrompt for TrustAll {
         let _ = answer.send(true);
         receiver
     }
-}
-
-/// A store in its own directory, which goes away with the test.
-pub fn new_store() -> (TempDir, Arc<HostKeyStore>) {
-    let dir = tempfile::tempdir().expect("temporary directory");
-    let store = HostKeyStore::open(dir.path().join("host_keys.json")).expect("the store opens");
-    (dir, Arc::new(store))
 }
 
 pub fn request(host: &str, port: u16, auth: AuthMethod) -> ConnectRequest {
