@@ -287,3 +287,17 @@
   A terminal that is scrolled up goes to the bottom when a new session starts in it.
 - 2026-12-26: A double click ends the word at a hidden character, which looks like a space. An
   empty cell that deleted characters have moved into a line is copied as a space.
+- 2026-12-26: An error next to a property stays until that field is right or has its former
+  text again. A password is not saved while the host, port, user or key file next to it is
+  not: it went to the former server. A connection saves what was typed in the properties
+  first, and does not begin if that is refused. After a click on another server the window
+  says which text was dropped.
+- 2026-12-26: The passphrase of a key never becomes the password for the server, or the other
+  way round: the login of a quick connection clears the field when the key file comes or goes,
+  and says so.
+- 2026-12-26: "Keep mine" also keeps the version of another program that has removed the file
+  and not yet renamed its new one. That version was lost.
+- 2026-12-26: After a login with the trusted key no tab offers any more to replace that key by
+  the one that was refused before.
+- 2026-12-26: Enter in the window for a new server shows why the host is refused. Before, the
+  window closed without a word.
