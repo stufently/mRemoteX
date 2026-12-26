@@ -21,6 +21,7 @@ pub struct Asked {
 /// Asks for one login of one tab.
 pub struct TabPrompt {
     pub login: u64,
+    pub user: String,
     /// The server in the tree. None: nothing is offered for saving.
     target: Option<Target>,
     /// To be saved when the server has let the user in.
@@ -110,10 +111,11 @@ impl Logins {
     }
 
     /// For a new login.
-    pub fn prompt(&mut self, target: Option<Target>) -> TabPrompt {
+    pub fn prompt(&mut self, user: String, target: Option<Target>) -> TabPrompt {
         self.last_login += 1;
         TabPrompt {
             login: self.last_login,
+            user,
             target,
             typed: Mutex::default(),
             questions: self.questions.clone(),

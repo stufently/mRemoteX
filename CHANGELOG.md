@@ -266,3 +266,11 @@
   open if "Keep mine" or the start of new passwords fails meanwhile.
 - 2026-12-26: A second copy that finds out late that the data folder is in use, because the
   disk was slow, also shows the first one and ends.
+- 2026-12-26: When a login ends while its question is open, the question stays until the user
+  closes it. Before, it vanished, and the rest of a password went to the terminal behind it.
+- 2026-12-26: What is typed or pasted into a terminal before its shell has started is dropped.
+  Before, it became a part of the login command.
+- 2026-12-26: A password that was changed or removed while a login ran stays as it is. The
+  password typed for the login is not saved then, and the window says so.
+- 2026-12-26: Every question of a login names the user and the server. A tab that connects
+  again no longer has the title of its last session.

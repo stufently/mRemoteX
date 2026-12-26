@@ -30,15 +30,16 @@ impl MainWindow {
         }
     }
 
-    /// Brings the dialog in line with the first question. It waits until nothing else is open:
-    /// what the user types there must not go into another field.
+    /// Brings the dialog in line with the first question. One that has lost its login stays until
+    /// the user closes it. The next one waits until nothing else is open: what the user types
+    /// there must not go into another field.
     pub(super) fn show_login(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let first = self.logins.first().map(|(id, _)| id);
-        if self.login_dialog.map(|(id, _)| id) == first {
+        if let Some((id, dialog)) = &self.login_dialog {
+            if Some(*id) != first {
+                dialog.end(window, cx);
+            }
             return;
-        }
-        if let Some((_, dialog)) = self.login_dialog.take() {
-            window.close_dialog_by_id(dialog, cx);
         }
         if window.has_active_dialog(cx) {
             return;
@@ -64,21 +65,22 @@ impl MainWindow {
         let (index, tab) = self.asking(asked.login)?;
         let prompt = &tab.login.as_ref()?.prompt;
         let address = strings::address(&tab.origin.host);
+        let user = visible_text(&prompt.user);
         let mut lines = vec![strings::asking_tab(index + 1, &tab.origin.name)];
         let secret = |label: &str| Field {
             label: label.to_owned(),
             echo: false,
         };
         let (title, problem, fields) = match &asked.question {
-            LoginQuestion::Password { user, retry, .. } => (
-                strings::password_title(&visible_text(user), &address),
+            LoginQuestion::Password { retry, .. } => (
+                strings::password_title(&user, &address),
                 retry.then_some(strings::WRONG_LAST_PASSWORD),
                 vec![secret(strings::PASSWORD)],
             ),
             LoginQuestion::Passphrase { path, retry } => {
                 lines.push(strings::key_file(&visible_text(&path.to_string_lossy())));
                 (
-                    strings::passphrase_title(&address),
+                    strings::passphrase_title(&user, &address),
                     retry.then_some(strings::WRONG_LAST_PASSPHRASE),
                     vec![secret(strings::PASSPHRASE)],
                 )
@@ -102,7 +104,11 @@ impl MainWindow {
                         echo: prompt.echo,
                     }
                 });
-                (strings::server_asks_title(&address), None, fields.collect())
+                (
+                    strings::server_asks_title(&user, &address),
+                    None,
+                    fields.collect(),
+                )
             }
         };
         let offer = prompt.offer(&asked.question).zip(prompt.target());
@@ -158,6 +164,9 @@ impl MainWindow {
                 login.prompt.keep(typed.map(|value| (kind, value.clone())));
             }
             let _ = asked.answer.send(answers.map(|answers| answers.values));
+        }
+        if let Some((_, dialog)) = self.login_dialog.take_if(|(shown, _)| *shown == id) {
+            dialog.close(window, cx);
         }
         self.show_questions(window, cx);
     }

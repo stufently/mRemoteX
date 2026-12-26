@@ -30,6 +30,9 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some((_, dialog)) = self.dialog.take_if(|(shown, _)| *shown == id) {
+            window.close_dialog_by_id(dialog, cx);
+        }
         let notice = self.notices.resolve(id, agreed);
         if agreed && let Some(Notice::Replace { host, old, new }) = notice {
             self.replace_key(host, old, new, window, cx);

@@ -39,7 +39,7 @@ impl MainWindow {
             return;
         };
         let saved = workspace.update(cx, |workspace, cx| {
-            let id = target.owner(kind, &workspace.document)?;
+            let id = target.owner(kind, &value, &workspace.document)?;
             let value = Some(value);
             let set = Command::SetSecret { id, kind, value };
             Some(workspace.run(set, LoginChange::Refuse, cx))

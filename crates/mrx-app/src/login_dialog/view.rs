@@ -41,17 +41,26 @@ impl LoginDialog {
     }
 }
 
+impl LoginDialog {
+    pub(super) fn lines(&self) -> impl IntoElement + use<> {
+        let lines = self.form.lines.iter().enumerate();
+        v_flex()
+            .gap_1()
+            .children(lines.map(|(index, line)| Label::new(line.clone()).id(("login-line", index))))
+    }
+}
+
 impl Render for LoginDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.ended {
+            return self.after_the_end(cx).into_any_element();
+        }
         let (muted, danger) = (cx.theme().muted_foreground, cx.theme().danger);
-        let lines = self.form.lines.iter().enumerate();
         let fields = self.form.fields.iter().zip(&self.inputs).enumerate();
         v_flex()
             .gap_3()
             .text_sm()
-            .child(v_flex().gap_1().children(
-                lines.map(|(index, line)| Label::new(line.clone()).id(("login-line", index))),
-            ))
+            .child(self.lines())
             .children(
                 self.form
                     .problem
@@ -86,5 +95,6 @@ impl Render for LoginDialog {
                             .on_click(cx.listener(|view, _, window, cx| view.submit(window, cx))),
                     ),
             )
+            .into_any_element()
     }
 }

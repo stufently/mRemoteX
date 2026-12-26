@@ -51,6 +51,7 @@ pub const PASSWORD: &str = "Password";
 pub const PASSPHRASE: &str = "Passphrase";
 pub const WRONG_LAST_PASSWORD: &str = "The server did not accept the last password.";
 pub const WRONG_LAST_PASSPHRASE: &str = "The last passphrase was wrong.";
+pub const LOGIN_ENDED: &str = "The login has ended. What you type here goes nowhere.";
 pub const SERVER_WRITES: &str = "The server writes the texts below.";
 pub const ANSWER: &str = "Answer";
 pub const SAVE_PASSWORD: &str = "Save password";
@@ -60,12 +61,12 @@ pub fn password_title(user: &str, address: &str) -> String {
     format!("Password of {user} at {address}")
 }
 
-pub fn passphrase_title(address: &str) -> String {
-    format!("Passphrase of a key for {address}")
+pub fn passphrase_title(user: &str, address: &str) -> String {
+    format!("Passphrase of a key for {user} at {address}")
 }
 
-pub fn server_asks_title(address: &str) -> String {
-    format!("Question from {address}")
+pub fn server_asks_title(user: &str, address: &str) -> String {
+    format!("Question for {user} at {address}")
 }
 
 /// `number` is the place of the tab in the bar, from 1.
@@ -85,7 +86,8 @@ pub fn passphrase_for_folder(folder: &str) -> String {
     format!("The key belongs to the folder \"{folder}\", so its passphrase is saved there.")
 }
 
-pub const PASSWORD_NOT_SAVED: &str = "Password not saved: the server was changed during login.";
+pub const PASSWORD_NOT_SAVED: &str =
+    "Password not saved: the server or its password was changed during login.";
 
 pub fn not_in_tree(reason: &str) -> String {
     format!("The server was not saved to the tree. {reason}")

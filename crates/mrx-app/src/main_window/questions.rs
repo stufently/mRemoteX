@@ -41,6 +41,9 @@ impl MainWindow {
         self.show_login(window, cx);
         // It can have made room.
         self.show_notice(window, cx);
+        if self.focus_waits && !window.has_active_dialog(cx) {
+            self.focus_active(window, cx);
+        }
         if self.question_watch.is_none() && self.has_questions() {
             self.watch_questions(window, cx);
         }
@@ -82,7 +85,11 @@ impl MainWindow {
             return;
         }
         if let Some((_, dialog)) = self.dialog.take() {
+            // Nobody has answered it, and a key can be on its way.
             window.close_dialog_by_id(dialog, cx);
+            if first.is_none() && self.logins.is_empty() && !window.has_active_dialog(cx) {
+                window.blur(cx);
+            }
         }
         if let Some((id, notice)) = first
             && self.login_dialog.is_none()

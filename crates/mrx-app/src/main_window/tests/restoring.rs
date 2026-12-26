@@ -51,7 +51,7 @@ pub fn saved(dir: &Path) -> SessionState {
 }
 
 impl Fixture {
-    fn titles(&self, cx: &TestAppContext) -> Vec<String> {
+    pub fn titles(&self, cx: &TestAppContext) -> Vec<String> {
         self.main.read_with(cx, |main, _| {
             main.tabs.iter().map(|tab| tab.title.to_string()).collect()
         })

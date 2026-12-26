@@ -119,7 +119,7 @@ impl MainWindow {
                 keepalive: Some(KEEPALIVE),
             };
             let login = Login {
-                prompt: Arc::new(self.logins.prompt(None)),
+                prompt: Arc::new(self.logins.prompt(chosen.user.clone(), None)),
                 command: None,
                 // Ten tabs are still one server.
                 to_tree: chosen.to_tree && index == 0,

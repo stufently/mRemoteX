@@ -131,7 +131,9 @@ impl MainWindow {
         let settings = document.tree.resolve(id);
         let command = settings.and_then(|settings| settings.login_command.value);
         let origin = server_origin(document, id).ok_or(ConnectProblem::Gone)?;
-        let prompt = self.logins.prompt(Target::of(document, id));
+        let prompt = self
+            .logins
+            .prompt(request.user.clone(), Target::of(document, id));
         let login = Login {
             prompt: Arc::new(prompt),
             command,

@@ -31,6 +31,7 @@ use tokio::runtime::Handle;
 use crate::connect_form::{Connect, ConnectForm};
 use crate::host_keys::{Notices, WindowPrompt};
 use crate::load_test::Flood;
+use crate::login_dialog::Opened;
 use crate::logins::Logins;
 use crate::memory::{MemoryUsage, memory_usage};
 use crate::session_tab::SessionTab;
@@ -71,7 +72,9 @@ pub struct MainWindow {
     dialog: Option<(u64, DialogId)>,
     logins: Logins,
     /// The question of a login on the screen and its dialog.
-    login_dialog: Option<(u64, DialogId)>,
+    login_dialog: Option<(u64, Opened)>,
+    /// The active tab gets the keyboard when that dialog has gone.
+    focus_waits: bool,
     form: Entity<ConnectForm>,
     /// Why the last command was not carried out.
     problem: Option<SharedString>,
@@ -150,6 +153,7 @@ impl MainWindow {
             dialog: None,
             logins,
             login_dialog: None,
+            focus_waits: false,
             form,
             problem: None,
             tabs: TabList::default(),

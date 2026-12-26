@@ -175,11 +175,20 @@ impl MainWindow {
             tab.view
                 .update(cx, |view, cx| view.set_visible(visible, cx));
         }
+        self.focus_active(window, cx);
+        self.remember_tabs(cx);
+        cx.notify();
+    }
+
+    /// Not while somebody may be typing a password into the question of a login.
+    pub(super) fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_waits = self.login_dialog.is_some();
+        if self.focus_waits {
+            return;
+        }
         match self.tabs.active_tab() {
             Some(tab) => tab.view.focus_handle(cx).focus(window, cx),
             None => self.form.update(cx, |form, cx| form.focus(window, cx)),
         }
-        self.remember_tabs(cx);
-        cx.notify();
     }
 }

@@ -97,7 +97,7 @@ async fn password_is_not_saved_for_a_changed_server(cx: &mut TestAppContext) {
         fixture.event(index, SessionEvent::Connected, cx);
         assert_eq!(
             fixture.problem(cx).as_deref(),
-            Some("Password not saved: the server was changed during login."),
+            Some(strings::PASSWORD_NOT_SAVED),
             "{name}"
         );
         let secrets = fixture.document(cx, |document| document.secrets.iter().count());

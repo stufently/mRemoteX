@@ -2,10 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
-use mrx_core::{AuthKind, Document, NodeId, NodeKind, SecretKind, Source};
+use mrx_core::{AuthKind, Document, NodeId, NodeKind, SecretKind, SecretSource, Source};
+use secrecy::{ExposeSecret as _, SecretString};
 
 /// A server of the tree as it was when the login began.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct Target {
     pub server: NodeId,
     pub host: String,
@@ -14,6 +15,43 @@ pub struct Target {
     pub auth: AuthKind,
     /// The first key file. A saved passphrase belongs to no other.
     key: Option<Key>,
+    password: Own,
+    /// Of the owner of the key.
+    passphrase: Own,
+}
+
+/// What a node itself says about a secret. No `Debug`.
+#[derive(Clone, Default)]
+struct Own {
+    source: Option<SecretSource>,
+    value: Option<SecretString>,
+}
+
+impl Own {
+    fn of(document: &Document, node: NodeId, kind: SecretKind) -> Self {
+        let source = document.tree.get(node).and_then(|node| match kind {
+            SecretKind::Password => node.own.password,
+            SecretKind::Passphrase => node.own.passphrase,
+        });
+        let value = match source {
+            Some(SecretSource::Saved(id)) => document.secrets.get(id).cloned(),
+            Some(SecretSource::Ask) | None => None,
+        };
+        Self { source, value }
+    }
+
+    fn has(&self, value: &SecretString) -> bool {
+        let own = self.value.as_ref();
+        own.is_some_and(|own| own.expose_secret() == value.expose_secret())
+    }
+
+    fn is(&self, other: &Self) -> bool {
+        let same_value = match &other.value {
+            Some(value) => self.has(value),
+            None => self.value.is_none(),
+        };
+        self.source == other.source && same_value
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -42,6 +80,10 @@ impl Target {
             port: settings.port.value,
             user: settings.user.value.unwrap_or_default(),
             auth: settings.auth.value,
+            password: Own::of(document, server, SecretKind::Password),
+            passphrase: owner
+                .map(|owner| Own::of(document, owner, SecretKind::Passphrase))
+                .unwrap_or_default(),
             key: path.zip(owner).map(|(path, owner)| Key { path, owner }),
         })
     }
@@ -51,17 +93,26 @@ impl Target {
     }
 
     /// The node that gets the secret: the server its password, the owner of a key the
-    /// passphrase. None: something else has become of the server since this login began.
-    pub fn owner(&self, kind: SecretKind, document: &Document) -> Option<NodeId> {
+    /// passphrase. None: something else has become of the server or of its secret since this
+    /// login began. It is no change if another login has saved the same `value`.
+    pub fn owner(
+        &self,
+        kind: SecretKind,
+        value: &SecretString,
+        document: &Document,
+    ) -> Option<NodeId> {
         let now = Self::of(document, self.server)?;
         let login = |target: &Self| (target.host.clone(), target.port, target.user.clone());
         if login(self) != login(&now) {
             return None;
         }
-        match kind {
-            SecretKind::Password => Some(self.server),
-            SecretKind::Passphrase if self.key == now.key => self.key.as_ref().map(|key| key.owner),
-            SecretKind::Passphrase => None,
-        }
+        let (owner, began, now) = match kind {
+            SecretKind::Password => (self.server, &self.password, &now.password),
+            SecretKind::Passphrase if self.key == now.key => {
+                (self.key.as_ref()?.owner, &self.passphrase, &now.passphrase)
+            }
+            SecretKind::Passphrase => return None,
+        };
+        (now.is(began) || now.has(value)).then_some(owner)
     }
 }

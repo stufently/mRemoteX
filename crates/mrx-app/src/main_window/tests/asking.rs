@@ -131,28 +131,9 @@ async fn an_answer_goes_to_the_login_that_has_asked(cx: &mut TestAppContext) {
     let mut again = fixture.login_asks(0, password(true), cx);
     fixture.update(cx, |main, window, cx| main.close_tab(2, window, cx));
     assert!(answers[2].try_recv().is_err());
+    fixture.choose("login-close", cx);
     assert!(fixture.texts(cx).contains("Tab 1: web-01"));
     assert!(is_waiting(&mut again));
-}
-
-#[gpui_kit::test]
-async fn a_question_goes_away_when_its_login_ends(cx: &mut TestAppContext) {
-    let (fixture, _, _server) = connecting(cx).await;
-    let _answer = fixture.login_asks(0, password(false), cx);
-    assert!(fixture.has_dialog(cx));
-    fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
-    assert!(!fixture.has_dialog(cx));
-    // The next Enter is for the terminal again.
-    fixture.press_enter_later(cx);
-    assert_eq!(fixture.state(0, cx), "connecting");
-
-    // The session does not wait any more, before anybody has told the window why.
-    let answer = fixture.login_asks(0, password(false), cx);
-    assert!(fixture.has_dialog(cx));
-    drop(answer);
-    cx.executor().advance_clock(QUESTION_TICK * 2);
-    cx.run_until_parked();
-    assert!(!fixture.has_dialog(cx));
 }
 
 #[gpui_kit::test]
