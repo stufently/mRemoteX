@@ -1,7 +1,9 @@
 //! Where a dragged row goes.
 
+use gpui_kit::Context;
 use mrx_core::{NodeId, Tree};
 
+use super::TreeView;
 use super::rows::folders_of;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -67,6 +69,29 @@ pub fn place(tree: &Tree, moved: NodeId, to: Option<Drop>) -> Option<(Option<Nod
     };
     let now = siblings.iter().position(|&id| id == moved);
     (now != Some(index)).then_some((parent, index))
+}
+
+impl TreeView {
+    /// Every row hears of every move of the pointer. Only a place that takes the moved node is
+    /// marked, and a place that does not also ends the mark of another row.
+    pub(super) fn point_at(
+        &mut self,
+        row: NodeId,
+        moved: NodeId,
+        target: Option<Drop>,
+        cx: &mut Context<Self>,
+    ) {
+        let is_here = self.drop.is_some_and(|drop| drop.row() == row);
+        if target.is_none() && !is_here {
+            return;
+        }
+        let tree = &self.workspace.read(cx).document.tree;
+        let taken = target.filter(|_| place(tree, moved, target).is_some());
+        if self.drop != taken {
+            self.drop = taken;
+            cx.notify();
+        }
+    }
 }
 
 #[cfg(test)]

@@ -10,7 +10,7 @@ use gpui_kit::{
 use mrx_core::NodeId;
 
 use super::TreeView;
-use super::drag::{Drop, RowKind, drop_target, place};
+use super::drag::{Drop, RowKind, drop_target};
 use crate::strings;
 
 /// How far each level is moved to the right.
@@ -180,27 +180,6 @@ impl TreeView {
         // Not with a third click.
         if event.click_count() == 2 {
             self.open(id, cx);
-        }
-    }
-
-    /// Every row hears of every move of the pointer. Only a place that takes the moved node is
-    /// marked, and a place that does not also ends the mark of another row.
-    fn point_at(
-        &mut self,
-        row: NodeId,
-        moved: NodeId,
-        target: Option<Drop>,
-        cx: &mut Context<Self>,
-    ) {
-        let is_here = self.drop.is_some_and(|drop| drop.row() == row);
-        if target.is_none() && !is_here {
-            return;
-        }
-        let tree = &self.workspace.read(cx).document.tree;
-        let taken = target.filter(|_| place(tree, moved, target).is_some());
-        if self.drop != taken {
-            self.drop = taken;
-            cx.notify();
         }
     }
 }
