@@ -5,6 +5,7 @@ use std::sync::Weak;
 use gpui_kit::{KeyDownEvent, Keystroke, VisualTestContext};
 use mrx_local::LocalEnd;
 
+use super::listen::listen;
 use super::shell_fixture::shell;
 use super::*;
 use crate::load_test::Traffic;
@@ -144,7 +145,16 @@ async fn a_shell_that_goes_without_a_word_ends_the_tab(cx: &mut TestAppContext) 
             main.on_shell_end(id, end, window, cx);
         });
     };
-    end(None, cx);
+    // Its sink is dropped, and with it the sender.
+    let (sender, ends) = tokio::sync::mpsc::unbounded_channel();
+    fixture.update(cx, |main, window, cx| {
+        let tab = main.tabs.iter_mut().next().unwrap();
+        let task = listen(ends, tab.id, MainWindow::on_shell_end, window, cx);
+        tab.events = Some(task);
+    });
+    assert_eq!(fixture.state(0, cx), "connected");
+    drop(sender);
+    cx.run_until_parked();
     assert!(line.closed.get());
     assert_eq!(fixture.reasons(cx), [strings::SHELL_BROKE]);
     // What comes after the end changes nothing.
