@@ -38,13 +38,14 @@ fn the_end_comes_after_the_whole_output() {
     }
 }
 
+/// All in one line: on Windows Server 2022 PowerShell sometimes does not see a second line
+/// that comes near its next prompt. The line stays in the console until a resize wakes it.
 #[test]
 fn powershell_echoes_cyrillic() {
     let mut session = powershell(&[], Duration::ZERO);
     session.wait_for(">");
-    session.send("'При' + 'вет, мир'\r");
+    session.send("'При' + 'вет, мир'; exit 5\r");
     session.wait_for("Привет, мир");
-    session.send("exit 5\r");
     assert_eq!(session.end(), LocalEnd::Exited(Some(5)));
 }
 
