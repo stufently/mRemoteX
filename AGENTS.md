@@ -88,8 +88,7 @@ Where to look:
   `settings::change`. `settings/place.rs` is the place of the window, `settings/master.rs`
   the dialogs of the master password; `workspace/master.rs` and `saver/master.rs` carry it
   out. A new saved part of the document belongs into `Workspace::saved_first`.
-  `instance.rs` shows the window of a running copy.
-  `visible.rs` makes text from outside safe to show.
+  `instance.rs` shows the window of a running copy, `visible.rs` makes foreign text safe.
   `test_program.rs` starts the test program again for a test that needs its own process.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal
