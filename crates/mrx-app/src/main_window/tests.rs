@@ -6,6 +6,7 @@ mod connecting;
 mod connections;
 mod copying;
 mod data;
+mod drop_marks;
 mod editing;
 mod files;
 mod fixture;

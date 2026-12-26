@@ -301,3 +301,5 @@
   the one that was refused before.
 - 2026-12-26: Enter in the window for a new server shows why the host is refused. Before, the
   window closed without a word.
+- 2026-12-26: While a row of the tree is dragged, only a place that takes it is marked. A folder
+  marked itself and its own content too, and dropping it there does nothing.

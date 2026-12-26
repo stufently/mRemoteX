@@ -138,6 +138,12 @@ impl TreeView {
         cx.notify();
     }
 
+    /// The row that is marked as the place for the dragged one.
+    #[cfg(test)]
+    pub fn marked_row(&self) -> Option<NodeId> {
+        self.drop.map(Drop::row)
+    }
+
     fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.list.focus_handle(cx).focus(window, cx);
     }
