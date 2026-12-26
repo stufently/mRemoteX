@@ -24,6 +24,7 @@ the connection manager.
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
+| `crates/mrx-local` | shells of this computer in a pseudo terminal | no |
 | `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
 
 Where to look:
@@ -52,6 +53,10 @@ Where to look:
   (TCP, key exchange), `hostkey.rs`, `auth.rs` and `shell.rs` (PTY); `error.rs` has
   the texts that are safe to show. `HostKeyStore` alone owns the trusted keys and saves
   them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
+- `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a
+  shell on a thread of its own (`session/serve.rs`). `session/ending/windows.rs` closes the
+  console on another thread while its output is read: before Windows 11 24H2 closing hangs
+  otherwise.
 - `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
   takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`,
@@ -76,8 +81,8 @@ Dependency versions are exact and live in `[workspace.dependencies]` of the root
 ## Checks
 
 - `scripts/test-linux.sh`: tests of the license check, formatting for the whole
-  workspace, clippy and tests for `mrx-core`, `mrx-store`, `mrx-term` and `mrx-ssh`. Needs only
-  Docker. Caches stay in `target/`.
+  workspace, clippy and tests for `mrx-core`, `mrx-local`, `mrx-store`, `mrx-term` and
+  `mrx-ssh`. Needs only Docker. Caches stay in `target/`.
 - The same script starts the sshd servers of `tests/fixture` for the tests in
   `crates/mrx-ssh/tests` marked `#[ignore = "needs tests/fixture"]`. Keys and
   passwords are made for each run, no port is published, everything is removed.
