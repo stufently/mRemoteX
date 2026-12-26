@@ -162,11 +162,6 @@ impl Fixture {
         });
     }
 
-    pub fn report(&self, cx: &mut TestAppContext) -> String {
-        self.click("copy-report", cx);
-        cx.read_from_clipboard().unwrap().text().unwrap()
-    }
-
     /// Why nothing can connect.
     pub fn unusable(&self, cx: &TestAppContext) -> Option<String> {
         self.main.read_with(cx, |main, _| match &main.keys {

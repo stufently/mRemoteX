@@ -2,6 +2,13 @@
 
 use super::*;
 
+impl Fixture {
+    pub fn report(&self, cx: &mut TestAppContext) -> String {
+        self.click("copy-report", cx);
+        cx.read_from_clipboard().unwrap().text().unwrap()
+    }
+}
+
 #[gpui_kit::test]
 async fn the_report_names_nobody(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;

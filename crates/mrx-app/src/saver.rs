@@ -85,10 +85,9 @@ impl Saver {
     }
 }
 
-fn work(_store: Box<Store>, jobs: &Receiver<Job>) {
+fn work(mut store: Box<Store>, jobs: &Receiver<Job>) {
     while let Ok(Job::Save(part, answer)) = jobs.recv() {
-        // Not written yet.
-        drop((part, answer));
+        let _ = answer.send(store.save(part));
     }
 }
 

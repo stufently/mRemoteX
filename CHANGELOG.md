@@ -93,6 +93,23 @@
   not chosen stays under another name. A new start keeps the encrypted file and begins only
   after every open file is gone; an error of the disk while they are deleted stops it. The
   same password again is refused, and an old vault that comes during a change is named.
+- 2026-12-26: "Replace server key…" in the menu of a tab, after a server has shown another
+  key. It shows both fingerprints, with "Cancel" as the default, and does not connect. It
+  replaces the key only if the trusted key and the key of the server are still the ones on
+  the screen. Nobody has to edit `known_hosts.json` by hand any more.
+- 2026-12-26: The program opens its data folder through `mrx-store`, and one thread saves
+  everything in order. A second copy shows the window of the first one and ends. Keys that
+  the prototype has trusted stay trusted. A damaged, missing or newer file, or a master
+  password, stops connections with a reason and changes nothing: the window cannot ask
+  about it yet. The end of the program waits up to 30 seconds for what is being saved.
+
+### Changed
+
+- 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone
+  owns the list and gives it to the saver. If another program changes `known_hosts.json`
+  while mRemoteX runs, a new key is refused with the advice to start mRemoteX again; the
+  files are no longer merged. `known_hosts.json.lock` is not used any more. A list with a
+  bad key or with two keys for one host is refused as a whole.
 
 ### Fixed
 

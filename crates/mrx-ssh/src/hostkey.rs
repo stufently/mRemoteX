@@ -156,9 +156,18 @@ impl HostKeyStore {
     /// trusted key, and `new` the last one that the server has shown instead. Can wait for
     /// the disk.
     pub fn replace(&self, host: &HostId, old: &str, new: &str) -> Result<(), HostKeyError> {
-        // Not written yet.
-        let _ = (host, old, new);
-        Err(HostKeyError::Internal)
+        let _changing = lock(&self.changing);
+        let key = {
+            let keys = lock(&self.keys);
+            let trusted = keys.trusted.get(host).ok_or(HostKeyError::NotShown)?;
+            let old_fingerprint = fingerprint(trusted);
+            if old_fingerprint != old {
+                return Err(HostKeyError::Changed { old_fingerprint });
+            }
+            let shown = keys.refused.get(host).filter(|key| fingerprint(key) == new);
+            shown.ok_or(HostKeyError::NotShown)?.clone()
+        };
+        self.save(host, key)
     }
 
     /// Only for a caller that holds `changing`.

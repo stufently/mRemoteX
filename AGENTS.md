@@ -50,7 +50,8 @@ Where to look:
   `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs`
   (TCP, key exchange), `hostkey.rs`, `auth.rs` and `shell.rs` (PTY); `error.rs` has
-  the texts that are safe to show.
+  the texts that are safe to show. `HostKeyStore` alone owns the trusted keys and saves
+  them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
 - `mrx-app/src`: `main_window.rs` connects `connect_form.rs`, `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
   takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`,
@@ -60,7 +61,9 @@ Where to look:
   keeps typed letters before the next key (a message hook on Windows); `memory.rs`,
   `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets only DLLs
   from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
-  the data folder. `instance.rs` shows the window of a copy that already runs.
+  the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread:
+  save only through `Saver`. `instance.rs` shows the window of a copy that already runs.
+  `visible.rs` makes text from outside safe to show.
   `test_program.rs` starts the test program again for a test that needs its own process.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal

@@ -1,3 +1,5 @@
+mod unusable;
+
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs;
@@ -5,9 +7,8 @@ use std::path::Path;
 use std::sync::mpsc::channel;
 
 use mrx_ssh::{HostId, HostKeyStatus};
-use mrx_store::{Kdf, NoProtector};
+use mrx_store::NoProtector;
 use russh::keys::PublicKey;
-use tempfile::TempDir;
 
 use super::*;
 
@@ -15,9 +16,6 @@ const LONG: Duration = Duration::from_secs(20);
 // A throwaway key made by ssh-keygen for the tests.
 const KEY: &str =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGpnSqGzP4EPyUDUUowHRP8st1P1BC/dpHI+wYwZiXo+";
-
-/// A name and what is in the file.
-type Written<'a> = (&'a str, &'a str);
 
 fn runtime() -> Runtime {
     let mut builder = tokio::runtime::Builder::new_current_thread();
@@ -39,18 +37,6 @@ fn no_error(text: &str) {
 
 fn prototype(key: &str) -> String {
     format!(r#"{{"version":1,"hosts":[{{"host":"web-01","port":22,"key":"{key}"}}]}}"#)
-}
-
-/// What the window says about this folder. The folder must stay as it is.
-fn unusable(dir: &TempDir) -> String {
-    let before = files(dir.path());
-    let (data, end) = open(&runtime(), Some(dir.path().into()), no_error).unwrap();
-    let Data::Opened(Err(text)) = data else {
-        panic!("it connects");
-    };
-    assert!(end.unwrap().finish(LONG));
-    assert_eq!(files(dir.path()), before, "{text}");
-    text
 }
 
 #[test]
@@ -83,71 +69,6 @@ fn a_new_folder_is_created_and_saves_keys() {
     assert!(end.unwrap().finish(LONG));
     let saved = fs::read_to_string(folder.join("known_hosts.json")).unwrap();
     assert!(saved.contains(KEY), "{saved}");
-}
-
-#[test]
-fn files_that_need_a_person_are_left_alone() {
-    let cases: [(&[Written], &[&str]); 5] = [
-        (
-            &[("known_hosts.json", "{ damaged")],
-            &["known_hosts.json is damaged"],
-        ),
-        (
-            &[("connections.json", "{ damaged"), ("known_hosts.json", "")],
-            &["connections.json is damaged"],
-        ),
-        (
-            &[("known_hosts.json.bak", &prototype(KEY))],
-            &["known_hosts.json is missing", "known_hosts.json.bak"],
-        ),
-        (
-            &[
-                ("known_hosts.json", "{ damaged"),
-                ("known_hosts.json.bak", &prototype(KEY)),
-            ],
-            &["known_hosts.json is damaged", "known_hosts.json.bak"],
-        ),
-        (
-            &[("session.json", r#"{"version":7}"#)],
-            &["session.json", "newer version", "format 7"],
-        ),
-    ];
-    for (written, expected) in cases {
-        let dir = tempfile::tempdir().unwrap();
-        for (name, content) in written {
-            fs::write(dir.path().join(name), content).unwrap();
-        }
-        let text = unusable(&dir);
-        for part in expected {
-            assert!(text.contains(part), "{part}: {text}");
-        }
-        assert!(text.contains("does not connect"), "{text}");
-        assert!(text.contains(dir.path().to_str().unwrap()), "{text}");
-    }
-}
-
-#[test]
-fn a_bad_key_in_the_list_stops_connections() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("known_hosts.json");
-    fs::write(&path, prototype("ssh-ed25519 AAAA")).unwrap();
-    let text = unusable(&dir);
-    assert!(text.contains("no valid key for web-01, port 22"), "{text}");
-    assert!(text.contains(path.to_str().unwrap()), "{text}");
-}
-
-#[test]
-fn a_master_password_stops_connections() {
-    let dir = tempfile::tempdir().unwrap();
-    let opened = mrx_store::open(dir.path(), Arc::new(NoProtector)).unwrap();
-    let Opened::Ready(mut store, ..) = opened else {
-        panic!("a new folder");
-    };
-    let set = store.set_master_password_with(&"correct horse".into(), &[], Kdf::MIN);
-    assert!(set.is_ok());
-    drop(store);
-    let text = unusable(&dir);
-    assert!(text.contains("master password"), "{text}");
 }
 
 #[test]
