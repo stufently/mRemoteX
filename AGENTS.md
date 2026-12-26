@@ -81,7 +81,8 @@ Where to look:
   through `changes.rs`, which asks before a saved password gets another login, and a question
   through `question.rs`: its first button changes nothing. `password_clipboard.rs` and
   `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the
-  window only with `MainWindow::leave`, which clears it. `instance.rs` shows the window of a copy that already runs.
+  window only with `MainWindow::leave`, which clears it. `instance.rs` shows the window of a
+  copy that already runs.
   `visible.rs` makes text from outside safe to show.
   `test_program.rs` starts the test program again for a test that needs its own process.
 

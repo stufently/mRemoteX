@@ -1,9 +1,12 @@
 //! The key file: choosing one, and giving it up.
 
+use std::path::PathBuf;
+
 use gpui_kit::{Context, PathPromptOptions, Window};
 use mrx_core::SecretKind;
 
 use super::Properties;
+use super::edit::make;
 use super::fields::{Field, key_file};
 use super::secrets::OwnSecret;
 use crate::strings;
@@ -11,10 +14,27 @@ use crate::strings;
 impl Properties {
     /// Another key or none. The passphrase goes with the old one.
     pub(super) fn inherit_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.own_secret(SecretKind::Passphrase, cx) != OwnSecret::Saved {
-            return self.inherit(Field::Key, window, cx);
+        if self.has_passphrase(cx) {
+            self.change_key(None, window, cx);
+        } else {
+            self.inherit(Field::Key, window, cx);
         }
-        self.ask_to_remove(SecretKind::Passphrase, || key_file(None), window, cx);
+    }
+
+    pub(super) fn has_passphrase(&self, cx: &Context<Self>) -> bool {
+        self.own_secret(SecretKind::Passphrase, cx) == OwnSecret::Saved
+    }
+
+    fn change_key(&mut self, key: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.node else {
+            return;
+        };
+        let make = make(id, key_file(key));
+        if self.has_passphrase(cx) {
+            self.ask_to_remove(SecretKind::Passphrase, make, window, cx);
+        } else {
+            self.run(make, None, None, window, cx);
+        }
     }
 
     /// The window of the system for choosing a file.
@@ -37,7 +57,7 @@ impl Properties {
                         && this.node == Some(id)
                     {
                         this.reset(Field::Key, window, cx);
-                        this.set(key_file(Some(path)), window, cx);
+                        this.change_key(Some(path), window, cx);
                     }
                 }
                 Ok(Err(_)) => {

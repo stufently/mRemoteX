@@ -103,6 +103,14 @@ async fn a_passphrase_belongs_to_the_own_key(cx: &mut TestAppContext) {
     fixture.press("enter", cx);
     assert!(fixture.has("prop-passphrase-change", cx));
     assert!(!fixture.has("prop-passphrase-copy", cx));
+    // It opens this key and no other one.
+    fixture.replace_text("prop-key", "keys/other", cx);
+    fixture.press("enter", cx);
+    assert!(fixture.has("remove-agree", cx));
+    fixture.press("enter", cx);
+    assert!(!fixture.has_dialog(cx), "asked twice");
+    assert_eq!(fixture.value_of("prop-key", cx), "keys/id_ed25519");
+    assert!(fixture.own(id, cx).passphrase.is_some());
     // Without the key it would stay in the file and never be used.
     fixture.click("prop-key-inherit", cx);
     assert!(

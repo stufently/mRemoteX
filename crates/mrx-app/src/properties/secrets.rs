@@ -8,7 +8,8 @@ use mrx_core::{Command, SecretKind, SecretSource, Tree};
 use secrecy::SecretString;
 
 use super::Properties;
-use super::fields::Change;
+use super::edit::make;
+use super::fields::{Change, Field};
 use crate::changes::Make;
 use crate::question::{self, Question};
 use crate::strings;
@@ -115,22 +116,24 @@ impl Properties {
         cx: &mut Context<Self>,
     ) {
         self.forget_typed(window, cx);
-        let change = move || {
-            Change::own(move |own| match kind {
-                SecretKind::Password => own.password = source,
-                SecretKind::Passphrase => own.passphrase = source,
-            })
+        let Some(id) = self.node else {
+            return;
         };
+        let change = Change::own(move |own| match kind {
+            SecretKind::Password => own.password = source,
+            SecretKind::Passphrase => own.passphrase = source,
+        });
         if self.own_secret(kind, cx) != OwnSecret::Saved {
-            return self.set(change(), window, cx);
+            return self.set(change, window, cx);
         }
-        self.ask_to_remove(kind, change, window, cx);
+        self.ask_to_remove(kind, make(id, change), window, cx);
     }
 
+    /// Asks before `make`, which drops the saved one.
     pub(super) fn ask_to_remove(
         &mut self,
         kind: SecretKind,
-        change: impl FnOnce() -> Change + 'static,
+        make: Make,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -149,11 +152,16 @@ impl Properties {
             names: Vec::new(),
             agree: ("remove-agree", strings::REMOVE),
         };
+        // The question takes the focus from the field, which would write its text then.
+        self.busy = true;
         let this = cx.weak_entity();
         question::ask(question, window, cx, move |yes, window, cx| {
             let _ = this.update(cx, |this, cx| {
+                this.busy = false;
                 if yes && this.node == Some(id) {
-                    this.set(change(), window, cx);
+                    this.run(make, None, None, window, cx);
+                } else if kind == SecretKind::Passphrase {
+                    this.reset(Field::Key, window, cx);
                 }
             });
         });

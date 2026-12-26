@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use gpui_kit::{App, Context, Window};
-use mrx_core::{Command, Document, NodeId};
+use mrx_core::{Command, Document, NodeId, SecretKind};
 
 use super::fields::{Change, Field};
 use super::{Properties, TextField, Then};
@@ -62,6 +62,10 @@ impl Properties {
         }
         match self.typed(field, cx) {
             None => {}
+            // The passphrase goes with the old key.
+            Some(Ok(make)) if field == Field::Key && self.has_passphrase(cx) => {
+                self.ask_to_remove(SecretKind::Passphrase, make, window, cx);
+            }
             Some(Ok(make)) => self.run(make, Some(field), None, window, cx),
             Some(Err(problem)) => {
                 self.problem = Some((field, problem.into()));
@@ -141,7 +145,7 @@ impl Properties {
     }
 }
 
-fn make(id: NodeId, change: Change) -> Make {
+pub(super) fn make(id: NodeId, change: Change) -> Make {
     Rc::new(move |document: &Document| {
         let node = document.tree.get(id)?;
         Some(match &change {

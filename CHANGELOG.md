@@ -123,7 +123,6 @@
   more than one method. Texts of the server are cut and cannot hide or reorder anything, and more than 10 questions at
   once end the login. The time limit stops while a person thinks. A server that leaves
   meanwhile ends the question. The keepalive interval is a setting of each connection.
-
 - 2026-12-26: The tree of folders and servers in the window: search, new folders and servers,
   another name (F2), copies, deleting after a question, moving with the mouse. Enter or a
   double click fills the connect form; the program does not connect from the tree yet, and
