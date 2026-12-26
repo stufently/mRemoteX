@@ -45,3 +45,15 @@ fn a_rename_waits_for_another_program() {
     });
     assert_eq!(fs::read(&path).unwrap(), NEW);
 }
+
+/// Otherwise the program would say that a password is gone, and it is still there.
+#[test]
+fn a_file_that_stays_open_is_not_called_erased() {
+    let (_dir, mut disk, path, opened) = open_before_the_rename();
+    assert!(disk.erase(TREE.name()).is_err());
+    assert_eq!(fs::read(&path).unwrap(), OLD);
+
+    drop(opened);
+    assert_eq!(disk.erase(TREE.name()).unwrap(), Erased::Data);
+    assert!(!path.exists());
+}
