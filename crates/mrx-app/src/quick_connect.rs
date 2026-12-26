@@ -137,9 +137,13 @@ impl QuickLogin {
     fn key_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let for_key = key_path(&self.key_file.read(cx).text().to_string()).is_some();
         let was_for_key = std::mem::replace(&mut self.for_key, for_key);
-        let is_other = was_for_key != for_key && self.secret.read(cx).text().len() > 0;
+        let is_other = was_for_key != for_key;
+        let is_cleared = is_other && self.secret.read(cx).text().len() > 0;
         if is_other {
+            // Also an empty one: "undo" could bring the secret back.
             self.forget(window, cx);
+        }
+        if is_cleared {
             let text = match was_for_key {
                 true => strings::PASSPHRASE_CLEARED,
                 false => strings::PASSWORD_CLEARED,
@@ -147,7 +151,7 @@ impl QuickLogin {
             self.problem = Some(text.into());
         }
         cx.notify();
-        is_other
+        is_cleared
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {

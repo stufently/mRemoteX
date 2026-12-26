@@ -77,6 +77,30 @@ async fn a_password_never_becomes_a_passphrase(cx: &mut TestAppContext) {
     assert_eq!(test.connect(cx), (None, Some("phrase".into())));
 }
 
+/// The field was empty when its meaning changed, but it still knew the text.
+#[gpui_kit::test]
+async fn undo_brings_no_erased_secret_back(cx: &mut TestAppContext) {
+    let secret = || Some("hunter2".to_owned());
+    for (known, next, expected) in [
+        (Some("keys/a"), "", (None, None)),
+        (None, "keys/a", (None, None)),
+        // The same meaning: here "undo" works.
+        (Some("keys/a"), "keys/b", (None, secret())),
+        (None, " ", (secret(), None)),
+    ] {
+        let test = Asking::new(known, cx).await;
+        test.fixture.type_into("quick-secret", "hunter2", cx);
+        test.fixture.replace_text("quick-secret", "", cx);
+        test.fixture.replace_text("quick-key", next, cx);
+        for cleared in [strings::PASSPHRASE_CLEARED, strings::PASSWORD_CLEARED] {
+            assert!(!test.shows(cleared, cx), "there was nothing to clear");
+        }
+        test.fixture.click("quick-secret", cx);
+        test.fixture.press("ctrl-z", cx);
+        assert_eq!(test.connect(cx), expected, "{known:?}, {next}");
+    }
+}
+
 /// As an input method leaves a text that is not finished.
 #[gpui_kit::test]
 async fn a_key_that_nobody_has_reported_clears_it_too(cx: &mut TestAppContext) {
