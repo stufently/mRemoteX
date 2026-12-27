@@ -28,7 +28,7 @@ pub fn later(
 }
 
 /// Puts the folder into another one with a saved password.
-fn move_away(doc: &mut Document) {
+pub fn move_away(doc: &mut Document) {
     let other = folder(doc, None, "Other");
     save_password(doc, other, "not yours");
     let moved = move_to(id(doc, "prod"), Some(other));

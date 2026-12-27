@@ -7,13 +7,14 @@ mod common;
 mod deep;
 mod file;
 mod fill;
+mod foreign;
 mod known;
 mod logins;
 mod look;
 mod size;
 
-use common::{allow, folder, move_to, names, run, server, set_host};
-use file::{PLAIN, dir, heir, import, list, prod, rdp, web, web_with};
+use common::{allow, folder, move_to, names, run, save_password, server, set_host};
+use file::{FILL, PLAIN, dir, heir, import, list, origin, prod, rdp, web, web_with};
 use look::{find, id};
 use mrx_core::{Command, Document, ImportPlan, Node};
 
@@ -47,6 +48,38 @@ fn first_import_adds_everything() {
     assert_eq!(names(&doc.tree, None), ["mine", "prod", "top"]);
     assert_eq!(node(&doc, "web").name, "web 01");
     assert_eq!(node(&doc, "web").description, "two lines");
+}
+
+/// `import` compares each plan with the trees before and after. Here all numbers are there.
+#[test]
+fn plan_is_what_apply_does() {
+    let mut doc = Document::default();
+    let first = vec![prod(None), web("web", None), dir("us", Some("prod"))];
+    import(&mut doc, PLAIN, list(first));
+    let us = id(&doc, "us");
+    save_password(&mut doc, us, "not yours");
+    let nodes = vec![
+        prod(None),
+        web_with("web", None, "late"),
+        dir("eu", Some("prod")),
+        heir("db", "eu"),
+        dir("us", Some("prod")),
+        rdp(web_with("win", Some("us"), "two")),
+        heir("astray", "us"),
+    ];
+    let plan = import(&mut doc, FILL, list(nodes));
+    assert!(
+        plan == ImportPlan {
+            folders: 1,
+            servers: 2,
+            foreign: [("RDP".to_owned(), 1)].into(),
+            known: 3,
+            passwords: 1,
+            filled: 1,
+            foreign_password: vec![origin("astray")],
+            ..ImportPlan::default()
+        }
+    );
 }
 
 #[test]
