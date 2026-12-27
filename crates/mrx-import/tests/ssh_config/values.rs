@@ -84,10 +84,10 @@ fn damage_has_a_line() {
 
 #[test]
 fn address_can_have_the_name() {
-    let text = "Host web\n HostName %h.%h.Example\nHost fe80--1\n HostName fe80::1%%eth0";
+    let text = "Host web\n HostName %h.%h.Example\nHost fe80--1\n HostName fe80::A%%EthernetA";
     let contents = read(text);
     assert_eq!(login(&contents, "web"), "web.web.example");
-    assert_eq!(login(&contents, "fe80--1"), "fe80::1%eth0");
+    assert_eq!(login(&contents, "fe80--1"), "fe80::A%EthernetA");
 }
 
 #[test]

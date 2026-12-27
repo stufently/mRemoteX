@@ -72,6 +72,25 @@ fn servers_get_what_ssh_uses() {
             "Host web\n ProxyCommand nc \"%h\" %p\n SendEnv A B\n Port 3\n",
             1,
         ),
+        ("Host web\n HostName fe80::A%%EthernetA\n", 1),
+        ("Host web\n ProxyCommand none %h %p\n", 1),
+        ("Host web\n ProxyCommand NONE \nProxyJump j\n", 1),
+        ("Host web\n ProxyCommand = none # x\n", 1),
+        ("Host web\n ProxyCommand \"none\"\n", 1),
+        ("Host web\n ProxyCommand # x\n", 1),
+        (
+            "Host web\n ProxyJump none\nProxyJump j\nHost *\n ProxyCommand x\n",
+            1,
+        ),
+        (
+            "Host web\n ProxyJump none\nProxyCommand none\nProxyCommand x\n",
+            1,
+        ),
+        (
+            "Host web\n ProxyJump none\nHost *\n ProxyJump j\n ProxyCommand x\n",
+            1,
+        ),
+        ("Host web\n ProxyJump none # x\n", 1),
         ("Host web\n HostName FE80::A\nHost ::1\n", 2),
         ("Host web\n User =x\nUser ==y\n", 1),
     ] {
@@ -97,6 +116,7 @@ fn ssh_refuses_what_is_damaged() {
         "Host web\n User \"\"\n",
         "Host web\n ForwardAgent\n",
         "Host web\n ProxyCommand sh -c \"x\n",
+        "Host web\n ProxyJump # x\n",
         "Host web\nMatch user nobody\n Port 1 2\n",
         "Host web \"\"\n",
         "Host web\nMatch # all\n",
@@ -112,7 +132,7 @@ fn ssh_refuses_what_is_damaged() {
 #[test]
 #[ignore = "needs tests/fixture"]
 fn random_files_are_read_alike() {
-    const LINES: [&str; 24] = [
+    const LINES: [&str; 28] = [
         "Host a b",
         "Host b !a",
         "Host c a*",
@@ -134,6 +154,10 @@ fn random_files_are_read_alike() {
         "IdentityFile none",
         "# Host d",
         "Compression yes",
+        "ProxyJump none",
+        "ProxyJump j",
+        "ProxyCommand none",
+        "ProxyCommand none x",
         "Include @/first",
         "Include @/second",
         "Include @/f* @/s*",
@@ -152,9 +176,9 @@ fn random_files_are_read_alike() {
             let lines = (0..3 + random(12)).map(|_| LINES[random(kinds)]);
             lines.flat_map(|line| [line, "\n"]).collect()
         };
-        folder.write("first", &lines(21));
-        folder.write("second", &lines(21));
-        let text = lines(24);
+        folder.write("first", &lines(25));
+        folder.write("second", &lines(25));
+        let text = lines(28);
         let file = folder.write("config", &text);
         for (name, answer) in ours(&file, &machine).expect(&text) {
             let theirs = theirs(&file, &name, !answer.keys.is_empty());

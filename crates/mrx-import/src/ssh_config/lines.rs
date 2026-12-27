@@ -10,6 +10,8 @@ pub(super) struct Line {
     pub(super) spelling: String,
     /// Without quotes, escapes and the comment.
     pub(super) args: Vec<String>,
+    /// All after the keyword, as it stands in the file.
+    pub(super) rest: String,
 }
 
 pub(super) struct BadLine;
@@ -40,6 +42,7 @@ pub(super) fn line(text: &str) -> Result<Option<Line>, BadLine> {
         keyword: spelling.to_ascii_lowercase(),
         spelling,
         args: arguments(rest).ok_or(BadLine)?,
+        rest: rest.to_owned(),
     }))
 }
 

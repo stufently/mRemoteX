@@ -2,9 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use mrx_import::SshConfigError;
+use mrx_import::{NoteKind, SshConfigError};
 
-use crate::sample::{Home, error, read};
+use crate::sample::{Home, error, names, read, servers};
 
 const MIB: usize = 1024 * 1024;
 
@@ -38,6 +38,21 @@ fn there_are_only_so_many_files() {
     assert!(home.try_read("Include empty\n".repeat(999)).is_ok());
     let error = home.try_read("Include empty\n".repeat(1000)).err();
     assert_eq!(error, Some(SshConfigError::TooBig));
+}
+
+#[test]
+fn missing_files_are_not_files() {
+    let home = Home::new();
+    home.write("more", "Host more");
+    let none = |count: usize| "Include none\n".repeat(count);
+    let contents = home.read(none(5000) + "Include more\nHost web");
+    assert_eq!(servers(&contents), ["more", "web"]);
+    assert!(contents.notes.is_empty());
+    // To look for them is work, too. The rest is left out, but not in silence.
+    let contents = home.read(none(10_000) + "Include more\nHost web");
+    assert_eq!(servers(&contents), ["web"]);
+    let told = names(&contents, &NoteKind::BadInclude);
+    assert_eq!(told.last(), Some(&"more"));
 }
 
 #[test]

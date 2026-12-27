@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::SshConfigError;
-use super::config::{Config, Port, Proxy};
+use super::config::{Config, Port, Proxy, first_proxy};
 use super::glob::matches;
 
 /// Every name is compared with every pattern. A real file needs a thousandth of this.
@@ -99,7 +99,9 @@ impl<'a> Resolver<'a> {
             settings.host = settings.host.or(block.host.as_deref());
             settings.user = settings.user.or(block.user.as_deref());
             settings.port = settings.port.or(block.port);
-            settings.proxy = settings.proxy.or(block.proxy);
+            for &proxy in &block.proxies {
+                settings.proxy = Some(first_proxy(settings.proxy, proxy));
+            }
             for key in &block.keys {
                 self.work(1 + settings.keys.len())?;
                 if settings.keys.contains(&&**key) {

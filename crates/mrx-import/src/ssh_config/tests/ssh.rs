@@ -16,6 +16,8 @@ pub(super) struct Answer {
     pub(super) host: String,
     pub(super) user: String,
     pub(super) port: String,
+    /// `ProxyJump`, `ProxyCommand` or nothing.
+    pub(super) proxy: String,
     /// As they stand in the file.
     pub(super) keys: Vec<String>,
 }
@@ -49,6 +51,8 @@ pub(super) fn theirs(file: &Path, name: &str, has_keys: bool) -> Option<Answer> 
             "hostname" => answer.host = value,
             "user" => answer.user = value,
             "port" => answer.port = value,
+            "proxyjump" => answer.proxy = "ProxyJump".to_owned(),
+            "proxycommand" => answer.proxy = "ProxyCommand".to_owned(),
             "identityfile" if has_keys => answer.keys.push(value),
             _ => {}
         }
@@ -75,10 +79,13 @@ pub(super) fn ours(file: &Path, machine: &Machine) -> Option<BTreeMap<String, An
             Expect::Exactly(user) => user.unwrap_or_default(),
             Expect::FromFolder => machine.user.clone(),
         };
+        let needs = node.description.strip_prefix("Needs ");
+        let proxy = needs.and_then(|text| Some(text.split_once(':')?.0));
         let answer = Answer {
             host,
             user,
             port: port.to_string(),
+            proxy: proxy.unwrap_or_default().to_owned(),
             keys: settings.keys.into_iter().map(str::to_owned).collect(),
         };
         answers.insert(node.origin.key, answer);

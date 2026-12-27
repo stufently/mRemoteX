@@ -32,8 +32,9 @@ fn tunnel_is_told_in_the_description() {
         ("ProxyJump gate", jump),
         ("ProxyCommand nc %h %p", command),
         ("ProxyJump gate\n ProxyCommand x", jump),
-        ("ProxyJump none\n ProxyCommand x", ""),
+        ("ProxyJump none\n ProxyCommand x", command),
         ("ProxyCommand none", ""),
+        ("ProxyCommand none %h %p", command),
         ("User x", ""),
     ] {
         let contents = read(&format!("Host web\n {lines}"));

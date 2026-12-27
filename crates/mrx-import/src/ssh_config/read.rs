@@ -79,7 +79,10 @@ impl Reader<'_> {
                 }
                 _ => {
                     let has_one = line.args.first().is_some_and(|arg| !arg.is_empty());
-                    let is_good = !takes_one(&line.keyword) || (has_one && line.args.len() == 1);
+                    let is_good = match &*line.keyword {
+                        "proxyjump" => !line.args.is_empty(),
+                        keyword => !takes_one(keyword) || (has_one && line.args.len() == 1),
+                    };
                     if !is_good {
                         return Err(damaged);
                     }
@@ -99,12 +102,12 @@ impl Reader<'_> {
         scope: Option<usize>,
         damaged: SshConfigError,
     ) -> Result<(), SshConfigError> {
-        let Ok(paths) = self.files.paths(text) else {
+        let Ok(found) = self.files.paths(text) else {
             self.config.refused.push(text.to_owned());
             return Ok(());
         };
-        let mut is_refused = false;
-        for path in paths {
+        let mut is_refused = !found.is_complete;
+        for path in found.paths {
             let bytes = match self.files.read(Path::new(&path)) {
                 Ok(Some(bytes)) => bytes,
                 Ok(None) => continue,

@@ -1,8 +1,8 @@
 //! Files that the first one brings in.
 
-use mrx_import::SshConfigError;
+use mrx_import::{NoteKind, SshConfigError};
 
-use crate::sample::{Home, login, servers};
+use crate::sample::{Home, login, names, servers};
 
 #[test]
 fn files_stand_where_they_are_included() {
@@ -30,6 +30,68 @@ fn files_stand_where_they_are_included() {
         let user = if has_b { "from-b@web" } else { "own@web" };
         assert_eq!(login(&contents, "web"), user, "{paths}");
     }
+}
+
+/// Every way to the home folder finds the file there, and nothing next to it.
+fn home_is_no_pattern(home: &Home) {
+    home.write("sub/a.conf", "Host a");
+    for path in [
+        "sub/*.conf",
+        "~/.ssh/s?b/a.conf",
+        "%d/.ssh/sub/*",
+        "${HOME}/.ssh/sub/a.conf",
+    ] {
+        let contents = home.read(format!("Include {path}\nHost web"));
+        assert_eq!(servers(&contents), ["a", "web"], "{path}");
+        assert!(contents.notes.is_empty(), "{path}");
+    }
+}
+
+#[test]
+fn only_what_the_file_says_is_a_pattern() {
+    let name = if cfg!(windows) { "a[b]" } else { "a*[b]?" };
+    let home = Home::named(name);
+    let other = home.path().parent().unwrap().join("axx[b]y/.ssh/sub");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("a.conf"), "Host other").unwrap();
+    home_is_no_pattern(&home);
+}
+
+#[cfg(windows)]
+#[test]
+fn verbatim_home_is_on_this_computer() {
+    home_is_no_pattern(&Home::new().verbatim());
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_folder_is_told() {
+    use std::ffi::OsStr;
+    use std::fs::{self, Permissions};
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::PermissionsExt;
+
+    let home = Home::new();
+    home.write("a/x.conf", "Host a");
+    home.write("b/x.conf", "Host b");
+    fs::set_permissions(home.ssh("a"), Permissions::from_mode(0o000)).unwrap();
+    let path = home.ssh("c").join(OsStr::from_bytes(b"\xFF.conf"));
+    home.write("c/x.conf", "Host c");
+    fs::write(path, "").unwrap();
+    for (path, expected, is_told) in [
+        ("?/*.conf", vec!["b", "c", "web"], true),
+        ("a/*.conf", vec!["web"], true),
+        ("c/*.conf", vec!["c", "web"], true),
+        // The name that is no text does not fit.
+        ("c/x*", vec!["c", "web"], false),
+        ("b/*.conf b/x.conf/* none/*", vec!["b", "web"], false),
+    ] {
+        let contents = home.read(format!("Include {path}\nHost web"));
+        assert_eq!(servers(&contents), expected, "{path}");
+        let told = names(&contents, &NoteKind::BadInclude);
+        assert_eq!(!told.is_empty(), is_told, "{path}");
+    }
+    fs::set_permissions(home.ssh("a"), Permissions::from_mode(0o700)).unwrap();
 }
 
 #[test]

@@ -1,6 +1,8 @@
 //! `*` and `?`: in the names of hosts, and in the paths of included files.
 
+use std::ffi::OsString;
 use std::fs;
+use std::io::ErrorKind;
 
 /// One sign is one byte, as for `ssh`. `steps` counts the work.
 pub(super) fn matches(text: &str, pattern: &str, steps: &mut usize) -> bool {
@@ -42,40 +44,76 @@ pub(super) fn has_wildcard(text: &str) -> bool {
 /// More was looked at than there may be.
 pub(super) struct TooMany;
 
-/// The paths that fit, in the order of `ssh`. The path has `/` between its parts. `left` is
-/// how many entries of folders may still be looked at.
-pub(super) fn paths(path: &str, left: &mut usize) -> Result<Vec<String>, TooMany> {
+/// What stands between two `/` of a path.
+pub(super) struct Part {
+    pub(super) text: String,
+    pub(super) is_pattern: bool,
+}
+
+pub(super) struct Found {
+    /// In the order of `ssh`.
+    pub(super) paths: Vec<String>,
+    /// False: a folder could not be read, so some can be missing.
+    pub(super) is_complete: bool,
+}
+
+/// The paths that fit. `left` is how many entries of folders may still be looked at.
+pub(super) fn paths(parts: &[Part], left: &mut usize) -> Result<Found, TooMany> {
     let mut found = vec![String::new()];
-    for (number, part) in path.split('/').enumerate() {
+    let mut is_complete = true;
+    for (number, part) in parts.iter().enumerate() {
         if number > 0 {
             found.iter_mut().for_each(|path| path.push('/'));
         }
-        if !has_wildcard(part) {
-            found.iter_mut().for_each(|path| path.push_str(part));
+        let text = &part.text;
+        if !part.is_pattern {
+            found.iter_mut().for_each(|path| path.push_str(text));
             continue;
         }
         let mut next = Vec::new();
         for folder in &found {
-            for name in names(folder, left)? {
-                let is_hidden = name.starts_with('.') && !part.starts_with('.');
-                if !is_hidden && matches(&name, part, &mut 0) {
-                    next.push(format!("{folder}{name}"));
+            let mut names = Vec::new();
+            is_complete &= read(folder, &mut names, left)?;
+            for name in names {
+                // One that is no text cannot be opened by its path here.
+                let shown = name.to_string_lossy();
+                let is_hidden = shown.starts_with('.') && !text.starts_with('.');
+                if is_hidden || !matches(&shown, text, &mut 0) {
+                    continue;
+                }
+                match name.to_str() {
+                    Some(name) => next.push(format!("{folder}{name}")),
+                    None => is_complete = false,
                 }
             }
         }
         found = next;
     }
     found.sort_unstable();
-    Ok(found)
+    Ok(Found {
+        paths: found,
+        is_complete,
+    })
 }
 
-/// None are in a folder that cannot be read.
-fn names(folder: &str, left: &mut usize) -> Result<Vec<String>, TooMany> {
+/// False: not all names could be read. A folder that is not there has none.
+fn read(folder: &str, names: &mut Vec<OsString>, left: &mut usize) -> Result<bool, TooMany> {
     *left = left.checked_sub(1).ok_or(TooMany)?;
-    let mut names = Vec::new();
-    for entry in fs::read_dir(folder).into_iter().flatten() {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) => return Ok(is_missing(error.kind())),
+    };
+    let mut is_complete = true;
+    for entry in entries {
         *left = left.checked_sub(1).ok_or(TooMany)?;
-        names.extend(entry.ok().and_then(|it| it.file_name().into_string().ok()));
+        match entry {
+            Ok(entry) => names.push(entry.file_name()),
+            Err(_) => is_complete = false,
+        }
     }
-    Ok(names)
+    Ok(is_complete)
+}
+
+pub(super) fn is_missing(kind: ErrorKind) -> bool {
+    matches!(kind, ErrorKind::NotFound | ErrorKind::NotADirectory)
 }

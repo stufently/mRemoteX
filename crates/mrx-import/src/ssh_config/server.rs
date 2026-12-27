@@ -1,6 +1,5 @@
 //! One server, with everything in its settings replaced.
 
-use std::net::IpAddr;
 use std::path::PathBuf;
 
 use mrx_core::{
@@ -62,7 +61,7 @@ pub(super) fn server(
     let needs = match settings.proxy {
         Some(Proxy::Jump) => Some("ProxyJump"),
         Some(Proxy::Command) => Some("ProxyCommand"),
-        Some(Proxy::None) | None => None,
+        Some(Proxy::None | Proxy::NoJump) | None => None,
     };
     if needs.is_some() {
         notes.add(NoteKind::Tunnel, &shown);
@@ -98,14 +97,15 @@ pub(super) fn server(
     })
 }
 
-/// As `ssh` looks it up: in lower case, if it is a name.
+/// As `ssh` looks it up: in lower case, if it is a name. The zone of an IPv6 address is the
+/// name of a network card.
 fn address(name: &str, settings: &Settings) -> Option<String> {
     let host = match settings.host {
         Some(host) => expand(host, &[('h', name)], None)?,
         None => name.to_owned(),
     };
     let host = clean_host(&host).filter(|host| is_good(host))?;
-    let is_name = host.parse::<IpAddr>().is_err();
+    let is_name = !host.contains(':');
     Some(if is_name {
         host.to_ascii_lowercase()
     } else {

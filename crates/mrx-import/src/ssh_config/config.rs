@@ -34,38 +34,42 @@ pub(super) struct Block {
     pub(super) user: Option<String>,
     pub(super) port: Option<Port>,
     pub(super) keys: Vec<String>,
-    pub(super) proxy: Option<Proxy>,
+    /// The first line of each of the two settings.
+    pub(super) proxies: Vec<Proxy>,
 }
 
 impl Block {
     /// False: the setting has no meaning here.
     pub(super) fn take(&mut self, line: &Line) -> bool {
-        let Some(value) = line.args.first() else {
-            // Only `takes_one` promises a value.
-            return is_proxy(&line.keyword);
-        };
-        let proxy = |proxy| {
-            if value.eq_ignore_ascii_case("none") {
-                Proxy::None
-            } else {
-                proxy
-            }
-        };
+        // The whole line counts, with quotes and comments: `none %h` is a command.
+        let is_none = line.rest.trim_start_matches([' ', '\t', '=']);
+        let is_none = is_none.eq_ignore_ascii_case("none");
+        let empty = String::new();
+        // Only `takes_one` promises a value.
+        let value = line.args.first().unwrap_or(&empty);
         match &*line.keyword {
             "hostname" => _ = self.host.get_or_insert_with(|| value.clone()),
             "user" => _ = self.user.get_or_insert_with(|| value.clone()),
             "port" => _ = self.port.get_or_insert_with(|| port(value)),
             "identityfile" | "identityfile2" => self.keys.push(value.clone()),
-            "proxyjump" => _ = self.proxy.get_or_insert(proxy(Proxy::Jump)),
-            "proxycommand" => _ = self.proxy.get_or_insert(proxy(Proxy::Command)),
+            "proxyjump" => self.add_proxy(if is_none { Proxy::NoJump } else { Proxy::Jump }),
+            "proxycommand" => self.add_proxy(if is_none { Proxy::None } else { Proxy::Command }),
             _ => return false,
         }
         true
     }
 
+    fn add_proxy(&mut self, proxy: Proxy) {
+        let is_jump = |proxy| matches!(proxy, Proxy::Jump | Proxy::NoJump);
+        let mut all = self.proxies.iter();
+        if !all.any(|&other| is_jump(other) == is_jump(proxy)) {
+            self.proxies.push(proxy);
+        }
+    }
+
     pub(super) fn says_something(&self) -> bool {
         let has_text = self.host.is_some() || self.user.is_some() || !self.keys.is_empty();
-        has_text || self.port.is_some() || self.proxy.is_some()
+        has_text || self.port.is_some() || !self.proxies.is_empty()
     }
 }
 
@@ -74,20 +78,26 @@ pub(super) type Port = Option<u16>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Proxy {
-    /// Said to be none.
+    /// `ProxyCommand none`: neither of the two.
     None,
+    /// `ProxyJump none`: a `ProxyCommand` below still counts.
+    NoJump,
     Jump,
     Command,
+}
+
+/// What counts after one more line.
+pub(super) fn first_proxy(first: Option<Proxy>, next: Proxy) -> Proxy {
+    match (first, next) {
+        (None, _) | (Some(Proxy::NoJump), Proxy::None | Proxy::Command) => next,
+        (Some(first), _) => first,
+    }
 }
 
 /// Settings that have exactly one argument.
 pub(super) fn takes_one(keyword: &str) -> bool {
     let all = ["hostname", "user", "port", "identityfile", "identityfile2"];
     all.contains(&keyword)
-}
-
-fn is_proxy(keyword: &str) -> bool {
-    matches!(keyword, "proxyjump" | "proxycommand")
 }
 
 fn port(text: &str) -> Port {

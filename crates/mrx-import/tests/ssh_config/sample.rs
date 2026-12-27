@@ -7,17 +7,37 @@ use mrx_core::{ImportNode, NodeKind};
 use mrx_import::{Contents, Machine, NoteKind, SshConfigError, read_ssh_config};
 use tempfile::TempDir;
 
-pub struct Home(TempDir);
+pub struct Home {
+    /// Goes away with it.
+    _around: TempDir,
+    path: PathBuf,
+}
 
 impl Home {
     pub fn new() -> Self {
-        let home = Self(tempfile::tempdir().unwrap());
-        fs::create_dir(home.ssh("")).unwrap();
-        home
+        Self::named("home")
+    }
+
+    /// The last part of its path.
+    pub fn named(name: &str) -> Self {
+        let around = tempfile::tempdir().unwrap();
+        let path = around.path().join(name);
+        fs::create_dir_all(path.join(".ssh")).unwrap();
+        Self {
+            _around: around,
+            path,
+        }
+    }
+
+    /// The same folder, with another path to it.
+    #[cfg(windows)]
+    pub fn verbatim(mut self) -> Self {
+        self.path = format!(r"\\?\{}", self.path.display()).into();
+        self
     }
 
     pub fn path(&self) -> &Path {
-        self.0.path()
+        &self.path
     }
 
     /// In `.ssh`.
