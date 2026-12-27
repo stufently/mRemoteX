@@ -46,7 +46,8 @@ pub struct ImportNode {
 }
 
 /// How the node logs in according to the file. The tree can have changed since the last
-/// import: what a new server would get differently is written to the server itself.
+/// import: what a new server would get differently is written to the server itself. So is the
+/// user of a new folder that comes with a password.
 pub struct ExpectedLogin {
     pub port: Expect<u16>,
     /// None: the file names no user.

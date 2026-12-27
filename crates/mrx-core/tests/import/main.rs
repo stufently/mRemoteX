@@ -10,6 +10,7 @@ mod deep;
 mod empty;
 mod file;
 mod fill;
+mod folder_user;
 mod foreign;
 mod known;
 mod limits;

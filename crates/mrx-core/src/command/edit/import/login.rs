@@ -1,5 +1,6 @@
 //! A new server logs in exactly as in the file, and a known one gets a password only for
-//! the login that it had there. Both are compared with what the tree really gives.
+//! the login that it had there. A new folder with a password keeps its user. All are compared
+//! with what the tree really gives.
 
 use super::super::Edit;
 use super::Row;
@@ -8,6 +9,20 @@ use crate::props::{AuthKind, Secret, SecretSource, Source};
 use crate::tree::{NodeId, NodeKind};
 
 impl Edit<'_> {
+    /// The password of a new folder is for the user that it has in the file. A server that
+    /// somebody makes in the folder later must not send it for another one.
+    pub(super) fn keep_user(&mut self, id: NodeId, row: &Row) {
+        if row.kind != NodeKind::Folder || row.node.password.is_none() {
+            return;
+        }
+        let now = self.tree.resolve(id).and_then(|now| now.user.value);
+        if now.as_deref() != row.user
+            && let Some(node) = self.tree.get_mut(id)
+        {
+            node.own.user = Some(row.user.unwrap_or_default().to_owned());
+        }
+    }
+
     /// Writes to the new node itself what its folders would give differently.
     /// `is_for_other`: the folder of its password has another user now than in the file.
     /// True: the password of a folder was kept away for that, or because it is another one.

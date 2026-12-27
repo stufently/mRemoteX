@@ -14,7 +14,8 @@ use crate::tree::NodeKind;
 /// folder most of it is indentation: about 140 bytes. A text counts half of what it can take.
 const KEY_LINE_BYTES: usize = 80;
 
-pub(super) fn check(import: &Import) -> Result<(), CommandError> {
+/// The size of all texts.
+pub(super) fn check(import: &Import) -> Result<usize, CommandError> {
     if import.nodes.len() > MAX_IMPORT_NODES {
         return Err(CommandError::BadImport);
     }
@@ -33,7 +34,7 @@ pub(super) fn check(import: &Import) -> Result<(), CommandError> {
             return Err(CommandError::BadImport);
         }
     }
-    Ok(())
+    Ok(total)
 }
 
 impl ImportNode {

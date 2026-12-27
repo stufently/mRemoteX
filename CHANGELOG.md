@@ -250,6 +250,9 @@
 
 ### Fixed
 
+- 2026-12-27: A new folder that comes with a password at a later import keeps the user of the file,
+  also if somebody has changed the user of the folder above. A server made in it later would have
+  sent the password under another name, without a question.
 - 2026-12-27: A connection of another protocol that has no port in mRemoteNG, or 0, comes without
   one. It got port 22.
 - 2026-12-27: The import names at most five protocols that cannot be opened, the most frequent

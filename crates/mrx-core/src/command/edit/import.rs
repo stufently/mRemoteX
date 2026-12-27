@@ -54,6 +54,7 @@ impl Edit<'_> {
                     let parent = parent.and_then(|id| place::folder_at(&self.tree, id));
                     let id = self.add_row(row, parent, options);
                     ids[number] = Some(id);
+                    self.keep_user(id, row);
                     let password_from = row.password_from.and_then(|folder| ids[folder]);
                     let is_for_other = row.password_from.is_some_and(|it| has_other_user[it]);
                     if self.match_login(id, row, password_from, is_for_other, options) {

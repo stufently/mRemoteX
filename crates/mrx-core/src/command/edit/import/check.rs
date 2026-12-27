@@ -9,13 +9,13 @@ use std::collections::BTreeMap;
 use super::Row;
 use crate::address::{clean_description, clean_host, clean_line, clean_name};
 use crate::command::CommandError;
-use crate::import::{ExpectedPassword, Import};
+use crate::import::{ExpectedPassword, Import, MAX_IMPORT_TEXT_BYTES};
 use crate::origin::Origin;
 use crate::tree::NodeKind;
 use branches::Branches;
 
 pub(super) fn rows(import: &Import) -> Result<Vec<Row<'_>>, CommandError> {
-    limits::check(import)?;
+    let mut bytes = limits::check(import)?;
     let mut rows: Vec<Row> = Vec::with_capacity(import.nodes.len());
     let mut numbers = BTreeMap::new();
     for (number, node) in import.nodes.iter().enumerate() {
@@ -44,6 +44,13 @@ pub(super) fn rows(import: &Import) -> Result<Vec<Row<'_>>, CommandError> {
             Some(user) => Some(user.as_str()).filter(|user| !user.is_empty()),
             None => parent.and_then(|parent| rows[parent].user),
         };
+        // `keep_user` can write it to each such folder.
+        if node.kind == NodeKind::Folder && node.password.is_some() && node.own.user.is_none() {
+            bytes += user.map_or(0, str::len);
+            if bytes > MAX_IMPORT_TEXT_BYTES {
+                return Err(CommandError::BadImport);
+            }
+        }
         let row = Row {
             node,
             name: clean_name(&node.name).ok_or(CommandError::EmptyName)?,
