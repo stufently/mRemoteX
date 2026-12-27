@@ -61,24 +61,28 @@ fn place(tree: &Tree, file: &BTreeSet<Origin>, node: &Node) -> Place {
     }
     let mut place = Place::Alone;
     let mut below = &node.own;
+    // As in `Tree::resolve`: the nearest one hides those above.
+    let mut auth = below.auth;
     for folder in tree.path(node.id).skip(1) {
         let origin = folder.origin.as_ref();
         if !origin.is_some_and(|origin| file.contains(origin)) {
             break;
         }
-        if is_decided(below) {
+        if is_decided(auth, below) {
             return Place::Decided;
         }
         below = &folder.own;
+        auth = auth.or(below.auth);
         place = Place::Folder(folder.id);
     }
     match place {
-        Place::Alone if is_decided(&node.own) => Place::Decided,
+        Place::Alone if is_decided(auth, below) => Place::Decided,
         place => place,
     }
 }
 
 /// The key of a folder above would not get here. A node that only wants some key takes it.
-fn is_decided(own: &Props) -> bool {
-    own.auth == Some(AuthKind::Password) || own.key_files.is_some()
+/// `auth`: how a server below this node logs in, as far as is known here.
+fn is_decided(auth: Option<AuthKind>, own: &Props) -> bool {
+    auth == Some(AuthKind::Password) || own.key_files.is_some()
 }

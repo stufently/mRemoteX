@@ -1,6 +1,6 @@
 //! Which folders need a key after an import.
 
-use mrx_core::{AuthKind, Before, Command, Document, ImportNode};
+use mrx_core::{AuthKind, Before, Command, Document, ImportNode, Props};
 
 use crate::common::{folder, move_to, run, set_props, use_key};
 use crate::file::{PLAIN, dir, heir, import, list, prod, rdp, web, web_with};
@@ -107,6 +107,54 @@ fn a_folder_that_only_wants_a_key_is_not_decided() {
     assert_eq!(left(&mut doc, nodes("two")), (named(&[("a", 1)]), 0));
     set_props(&mut doc, b, |own| own.auth = Some(AuthKind::Password));
     assert_eq!(left(&mut doc, nodes("three")), (named(&[]), 0));
+}
+
+/// As in `Tree::resolve`, only the nearest way to log in counts, and only the nearest keys.
+#[test]
+fn a_nearer_way_to_log_in_hides_the_one_above() {
+    let nodes = |new| {
+        vec![
+            dir("a", None),
+            dir("b", Some("a")),
+            dir("c", Some("b")),
+            web(new, Some("c")),
+        ]
+    };
+    let own = |auth, keys: Option<&str>| Props {
+        auth,
+        key_files: keys.map(|key| vec![key.into()]),
+        ..Props::default()
+    };
+    let (password, key) = (Some(AuthKind::Password), Some(AuthKind::KeyFile));
+    for (b, c, asks) in [
+        (own(password, None), own(key, None), true),
+        (own(key, None), own(password, None), false),
+        (own(password, Some("key")), own(key, None), false),
+        (own(password, None), own(key, Some("key")), false),
+    ] {
+        let mut doc = Document::default();
+        import(&mut doc, PLAIN, list(nodes("one")));
+        for (name, props) in [("b", b), ("c", c)] {
+            let folder = id(&doc, name);
+            set_props(&mut doc, folder, |own| *own = props);
+        }
+        let expected = if asks { named(&[("a", 1)]) } else { named(&[]) };
+        assert_eq!(left(&mut doc, nodes("two")), (expected, 0));
+    }
+
+    // The new server itself only wants a key.
+    let mut doc = Document::default();
+    import(
+        &mut doc,
+        PLAIN,
+        list(vec![dir("a", None), dir("b", Some("a"))]),
+    );
+    let b = id(&doc, "b");
+    set_props(&mut doc, b, |own| own.auth = Some(AuthKind::Password));
+    let mut wants_a_key = web("new", Some("b"));
+    wants_a_key.own.auth = Some(AuthKind::KeyFile);
+    let file = vec![dir("a", None), dir("b", Some("a")), wants_a_key];
+    assert_eq!(left(&mut doc, file), (named(&[("a", 1)]), 0));
 }
 
 /// The key of a folder above would not get there.

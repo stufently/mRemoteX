@@ -245,6 +245,9 @@
 
 ### Fixed
 
+- 2026-12-27: After an import a folder also gets the question about a key if a folder in it logs in
+  with a password, but one still nearer to the server, or the server itself, wants a key and has
+  none.
 - 2026-12-27: A click next to the window for a new server or next to the settings no longer closes
   it. What was typed there was lost. X and Esc close both as before.
 - 2026-12-27: The warning about a file that an older master password still opens no longer calls
