@@ -165,8 +165,8 @@
   type. It can be renamed, moved, deleted and duplicated, and its password copied, but nothing
   opens it. Its properties show the type and the address and change the rest. There is no import
   yet.
-- 2026-12-27: The properties list all key files of a folder or server, each with a `Remove`
-  button. A change of the first key keeps the others, an empty field removes only the first one,
+- 2026-12-27: The properties list all key files of a folder or server in the order in which they
+  are tried, each own one with a `Remove` button, and at most 50 after the first one. A change of the first key keeps the others, an empty field removes only the first one,
   and `Inherit` removes all. The saved passphrase goes only with the first key.
 
 ### Changed

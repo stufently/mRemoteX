@@ -7,7 +7,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, PathPromptOptions, Window};
-use mrx_core::{Command, Node, SecretKind};
+use mrx_core::{Command, Node, Resolved, SecretKind};
 
 use super::Properties;
 use super::edit::make;
@@ -16,6 +16,9 @@ use super::secrets::OwnSecret;
 use crate::changes::Make;
 use crate::strings;
 use crate::visible::visible_text;
+
+/// How many keys the list shows: one out of a file can be of any length.
+const SHOWN_KEYS: usize = 50;
 
 impl Properties {
     /// Whether a saved passphrase would go with this change.
@@ -26,38 +29,58 @@ impl Properties {
             && matches!(command, Some(Command::SetProps { props, .. }) if props.passphrase.is_none())
     }
 
-    /// The keys after the one in the field. None: there are no others.
-    pub(super) fn other_keys(&self, node: &Node, cx: &Context<Self>) -> Option<Div> {
-        let keys = other_keys(node.own.key_files.as_deref()?);
+    /// The keys after the first one, with buttons if they are its own. None: there are no others.
+    pub(super) fn other_keys(
+        &self,
+        node: &Node,
+        settings: &Resolved,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let is_own = node.own.key_files.is_some();
+        // The key that is typed now takes the place of all inherited ones.
+        if !is_own && self.text(Field::Key).opened {
+            return None;
+        }
+        let keys = other_keys(&settings.key_files.value);
         if keys.is_empty() {
             return None;
         }
-        let rows = keys.into_iter().enumerate().map(|(index, path)| {
-            let (path, shown) = (path.clone(), visible_text(&path.to_string_lossy()));
-            h_flex()
-                .gap_1()
-                .child(
-                    Label::new(shown.clone())
-                        .id(("other-key", index))
-                        .flex_1()
-                        .min_w_0()
-                        .text_sm(),
-                )
-                .child(
+        let rows = keys
+            .iter()
+            .take(SHOWN_KEYS)
+            .enumerate()
+            .map(|(index, path)| {
+                let (path, shown) = (path.to_path_buf(), visible_text(&path.to_string_lossy()));
+                // The first one is in the field.
+                let number = index + 2;
+                let remove = is_own.then(|| {
                     Button::new(("key-remove", index))
                         .xsmall()
                         .label(strings::REMOVE)
-                        .accessibility_label(strings::remove_key(&shown))
+                        .accessibility_label(strings::remove_key(number, &shown))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.give_up_key(path.clone(), window, cx);
-                        })),
-                )
-        });
-        let title = Label::new(strings::OTHER_KEYS)
-            .id("other-keys")
-            .text_xs()
-            .text_color(cx.theme().muted_foreground);
-        Some(v_flex().gap_1().child(title).children(rows))
+                        }))
+                });
+                h_flex()
+                    .gap_1()
+                    .child(
+                        Label::new(strings::other_key(number, &shown))
+                            .id(("other-key", index))
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm(),
+                    )
+                    .children(remove)
+            });
+        let note = |id, text: String| {
+            let muted = cx.theme().muted_foreground;
+            Label::new(text).id(id).text_xs().text_color(muted)
+        };
+        let more = keys.len().saturating_sub(SHOWN_KEYS);
+        let more = (more > 0).then(|| note("more-keys", strings::more_keys(more)));
+        let title = note("other-keys", strings::OTHER_KEYS.to_owned());
+        Some(v_flex().gap_1().child(title).children(rows).children(more))
     }
 
     fn give_up_key(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {

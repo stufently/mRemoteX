@@ -1,5 +1,6 @@
 //! What a field or a button changes, and the rules for the list of keys.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use mrx_core::Props;
@@ -55,9 +56,9 @@ pub fn inherit_keys() -> Change {
 
 /// The keys after the first one, each once: a list out of a file can repeat them.
 pub fn other_keys(keys: &[PathBuf]) -> Vec<&PathBuf> {
-    let is_new = |(index, key): &(usize, &PathBuf)| !keys[..*index].contains(key);
-    let all = keys.iter().enumerate().skip(1);
-    all.filter(is_new).map(|(_, key)| key).collect()
+    let mut seen = HashSet::new();
+    let unique = keys.iter().filter(|key| seen.insert(*key));
+    unique.skip(1).collect()
 }
 
 #[cfg(test)]

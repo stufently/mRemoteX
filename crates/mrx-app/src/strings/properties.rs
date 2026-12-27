@@ -67,7 +67,16 @@ pub fn by_default(value: &str) -> String {
 
 pub const OTHER_KEYS: &str = "Also tried, in this order";
 
-/// For a screen reader: there is a button for each key.
-pub fn remove_key(path: &str) -> String {
-    format!("{REMOVE} {path}")
+/// `number`: when the key is tried.
+pub fn other_key(number: usize, path: &str) -> String {
+    format!("{number}. {path}")
+}
+
+/// For a screen reader: there is a button for each key. Two paths can look the same.
+pub fn remove_key(number: usize, path: &str) -> String {
+    format!("{REMOVE} key {number}: {path}")
+}
+
+pub fn more_keys(count: usize) -> String {
+    format!("and {count} more")
 }

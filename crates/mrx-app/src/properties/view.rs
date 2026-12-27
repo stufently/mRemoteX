@@ -43,6 +43,11 @@ impl Properties {
         let is_server = matches!(node.kind, NodeKind::Server { .. });
         let text = |field| self.text_field(field, node, settings, cx);
         let muted = cx.theme().muted_foreground;
+        let has_key = node
+            .own
+            .key_files
+            .as_ref()
+            .is_some_and(|keys| !keys.is_empty());
         v_flex()
             .p_3()
             .gap_3()
@@ -53,14 +58,9 @@ impl Properties {
             .child(text(Field::User))
             .child(self.auth(node, settings, cx))
             .child(self.secret(SecretKind::Password, settings, cx))
-            .child(text(Field::Key).children(self.other_keys(node, cx)))
-            // It belongs to the key of the same node.
-            .children(
-                node.own
-                    .key_files
-                    .is_some()
-                    .then(|| self.secret(SecretKind::Passphrase, settings, cx)),
-            )
+            .child(text(Field::Key).children(self.other_keys(node, settings, cx)))
+            // It belongs to the first key of the same node.
+            .children(has_key.then(|| self.secret(SecretKind::Passphrase, settings, cx)))
             .child(
                 text(Field::Command).child(
                     Label::new(strings::COMMAND_IS_PLAIN_TEXT)
