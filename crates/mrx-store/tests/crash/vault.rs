@@ -88,6 +88,7 @@ fn a_vault_that_changes_during_the_start_is_the_one_that_counts() {
             reads: reads.clone(),
             before,
             content: theirs.clone(),
+            late: Arc::default(),
         };
         let result = unlock(open_on(Box::new(own), home()).unwrap());
         if reads.load(Ordering::Relaxed) <= before {

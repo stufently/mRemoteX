@@ -3,7 +3,7 @@
 use super::*;
 use mrx_store::{DataFile, Erased, Problem, Recovery};
 use std::io;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// The previous copy is the first document and the `.new` the third.
 fn damaged(steps: &Steps) -> FailingDisk {
@@ -51,11 +51,15 @@ pub struct Repaired {
     pub reads: Arc<AtomicUsize>,
     pub before: usize,
     pub content: Vec<u8>,
+    /// Whether there was nothing to replace any more.
+    pub late: Arc<AtomicBool>,
 }
 
 impl Disk for Repaired {
     fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
         if self.reads.fetch_add(1, Ordering::Relaxed) == self.before {
+            let is_gone = matches!(self.disk.read(self.name), Ok(None));
+            self.late.store(is_gone, Ordering::Relaxed);
             replace_outside(&self.disk, self.name, &self.content);
         }
         self.disk.read(name)
@@ -103,6 +107,7 @@ fn a_repair_during_the_start_is_not_undone() {
             reads: reads.clone(),
             before,
             content: content.clone(),
+            late: Arc::default(),
         };
         let opened = open_on(Box::new(own), home()).unwrap();
         if reads.load(Ordering::Relaxed) <= before {

@@ -20,6 +20,7 @@ fn brings(before: usize, disk: &Shared, content: &[u8]) -> (Box<dyn Disk>, Arc<A
         reads: reads.clone(),
         before,
         content: content.to_vec(),
+        late: Arc::default(),
     };
     (Box::new(own), reads)
 }

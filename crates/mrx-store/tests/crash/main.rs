@@ -15,6 +15,7 @@ mod meddler;
 mod meddling;
 mod odd_disk;
 mod old_copies;
+mod outside_changes;
 mod power_loss;
 mod question;
 mod resolving;

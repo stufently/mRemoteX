@@ -127,11 +127,11 @@ impl Store {
         }
     }
 
-    /// The vault with this list is there: what matches it goes.
+    /// The vault with this list is there: what matches it goes, but only while it does.
     pub(super) fn erase_open_files(&mut self, list: &Sums, warnings: &mut Vec<Warning>) {
         let disk = self.folder.disk.as_mut();
         match OpenFiles::find(disk) {
-            Ok(open) if open.match_list(list) => open.erase(disk, warnings),
+            Ok(open) if open.match_list(list) => open.erase_unchanged(disk, warnings),
             // One has just changed. The next start asks what to do.
             Ok(open) => warnings.extend(open.data().into_iter().map(Warning::OpenFileLeft)),
             Err((file, _)) => warnings.push(Warning::OpenFileLeft(file.name().to_owned())),

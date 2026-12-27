@@ -80,27 +80,28 @@ fn cases() -> [Case; 3] {
     ]
 }
 
-/// Calls `check` with the result and the files after it, for each read.
+/// Calls `check` with the result, the files after it and `Repaired::late`, for each read.
 fn before_every_read(
     case: &Case,
-    check: impl Fn(Result<Vec<Warning>, MasterError>, &FailingDisk, &str),
+    check: impl Fn(Result<Vec<Warning>, MasterError>, &FailingDisk, bool, &str),
 ) {
     for before in 0.. {
         let disk = share(case.files.clone());
-        let reads = Arc::new(AtomicUsize::new(0));
+        let (reads, late) = (Arc::new(AtomicUsize::new(0)), Arc::default());
         let own = Repaired {
             disk: disk.clone(),
             name: case.replaced,
             reads: reads.clone(),
             before,
             content: THEIRS.to_vec(),
+            late: Arc::clone(&late),
         };
         let result = (case.act)(open_on(Box::new(own), home()).unwrap(), &case.agreed);
         if reads.load(Ordering::Relaxed) <= before {
             break;
         }
         let context = format!("{}, before read {before}", case.replaced);
-        check(result, &look(&disk), &context);
+        check(result, &look(&disk), late.load(Ordering::Relaxed), &context);
     }
 }
 
@@ -117,11 +118,10 @@ fn only_what_was_shown_is_deleted() {
         assert_eq!((case.act)(start(&disk), &case.agreed).unwrap(), []);
 
         let refused = AtomicUsize::new(0);
-        before_every_read(&case, |result, after, context| {
+        before_every_read(&case, |result, after, late, context| {
             assert!(after.files()[case.replaced] == THEIRS, "{context}");
             match result {
-                // After it was deleted.
-                Ok(_) => {}
+                Ok(_) => assert!(late, "{context}: nobody knows that it is there"),
                 Err(MasterError::FilesLeft(names)) => {
                     assert_eq!(names, [case.replaced], "{context}");
                     let vault = "vault.mrx";
@@ -152,7 +152,7 @@ fn an_emptied_vault_goes_only_while_it_is_empty() {
         let disk = share(case.files.clone());
         assert_eq!((case.act)(start(&disk), &case.agreed).unwrap(), []);
         assert!(!look(&disk).files().contains_key(OLD));
-        before_every_read(&case, |result, after, context| {
+        before_every_read(&case, |result, after, _, context| {
             assert!(after.files()[OLD] == THEIRS, "{context}");
             match result {
                 Ok(warnings) => {

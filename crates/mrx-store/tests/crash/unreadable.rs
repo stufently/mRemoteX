@@ -5,10 +5,10 @@ use super::*;
 use mrx_store::{DataFile, Erased, Keep, OpenError, UnlockFailure, connections_to_json, finish};
 use std::io;
 
-type Read = io::Result<Option<Vec<u8>>>;
+pub type Read = io::Result<Option<Vec<u8>>>;
 
 /// A disk that changes what is read.
-struct Reads<F>(Shared, F);
+pub struct Reads<F>(pub Shared, pub F);
 
 impl<F: Fn(&str, Read) -> Read + Send> Disk for Reads<F> {
     fn read(&self, name: &str) -> Read {

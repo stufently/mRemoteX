@@ -41,6 +41,28 @@ fn only_the_expected_content_is_erased() {
     }
 }
 
+/// The reason matters only for the file that was seen. Otherwise a new question comes.
+#[test]
+fn a_file_that_cannot_be_written_is_compared_all_the_same() {
+    let (dir, mut disk) = real_disk();
+    let path = dir.path().join("file");
+    fs::write(&path, NEW).unwrap();
+    let new = disk.fingerprint("file").unwrap();
+    fs::write(&path, OLD).unwrap();
+    let old = disk.fingerprint("file").unwrap();
+    let before = fs::metadata(&path).unwrap().permissions();
+    let mut read_only = before.clone();
+    read_only.set_readonly(true);
+    fs::set_permissions(&path, read_only).unwrap();
+    // An administrator can write it.
+    if fs::File::options().write(true).open(&path).is_err() {
+        assert_eq!(disk.erase_if("file", new.as_ref()).unwrap(), None);
+        assert!(disk.erase_if("file", old.as_ref()).is_err());
+    }
+    assert_eq!(fs::read(&path).unwrap(), OLD);
+    fs::set_permissions(&path, before).unwrap();
+}
+
 /// Only its name can go, and only if it leads to what was seen.
 #[test]
 fn a_link_is_compared_by_what_it_leads_to() {

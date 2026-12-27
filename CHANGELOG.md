@@ -266,6 +266,8 @@
   that the user has agreed to. If another program changes it, also while the key is made, it stays,
   the password stays as it was, and mRemoteX asks again. "Start over" compares files over 64 MB,
   too.
+- 2026-12-27: Setting a master password deletes a file without encryption only as it was compared
+  with the new vault. If another program changes it right before that, it stays and is named.
 - 2026-12-27: A file that mRemoteX cannot read, such as a broken link, stops "Start over" and the
   setting and changing of the master password: the question says to move or delete it first.
   Before, it asked for a consent that was always refused. "Start over" deletes an unfinished file

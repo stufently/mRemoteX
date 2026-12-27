@@ -24,6 +24,23 @@ fn open_files_that_stay_are_known_after_a_change() {
     assert!(files(dir.path()).keys().eq(["vault.mrx", "vault.mrx.bak"]));
 }
 
+/// The new vault must not take a file that comes back later for its own.
+#[test]
+fn open_files_that_have_gone_are_forgotten_by_a_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut store, ..) = open(dir.path());
+    save_all(&mut store, &example().0);
+    let open_files = files(dir.path());
+    turn_on(&mut store, &[]).unwrap();
+    change(&mut store, &[]).unwrap();
+    drop(store);
+    for (name, content) in open_files {
+        fs::write(dir.path().join(name), content).unwrap();
+    }
+    let failure = locked(start(dir.path())).unlock(&NEW.into()).err();
+    assert!(matches!(failure, Some((_, UnlockFailure::Conflict { .. }))));
+}
+
 /// Whatever the window gives, only vaults under a former password are deleted.
 #[test]
 fn a_change_deletes_nothing_but_older_vaults() {

@@ -5,6 +5,7 @@ use super::losses::{two_documents, vault_of, with_content};
 use super::meddler::{brings, lies, meddled};
 use super::*;
 use mrx_store::{DataFile, Keep, MasterError, Sums, UnlockFailure, vault_to_json};
+use sha2::{Digest, Sha256};
 
 fn is_changed_outside(error: &MasterError, file: DataFile) -> bool {
     matches!(error, MasterError::Store(StoreError::ChangedOutside(named)) if *named == file)
@@ -29,6 +30,31 @@ fn another_vault_is_not_replaced_by_a_change() {
     store.keep_mine(DataFile::Vault).unwrap();
     drop(store);
     assert!(unlock(start(&disk)).unwrap().1 == document);
+}
+
+/// It opens with the password, but another document or another list of open files is in it.
+#[test]
+fn a_new_vault_with_something_else_is_not_used() {
+    let (old, document) = two_documents();
+    let before = saved(&[&old, &document]);
+    let sums = before.files().into_iter();
+    let list: Sums = sums
+        .map(|(name, content)| (name, Sha256::digest(content).into()))
+        .collect();
+    for (read, list) in [(&old, list), (&document, Sums::new())] {
+        let theirs = vault_with(&vault_to_json(read, &list).unwrap());
+        let bring = brings("vault.mrx.new", theirs);
+        let (disk, opened) = meddled(&before, "write vault.mrx", bring);
+        let error = turn_on(&mut ready(opened).0, &[]).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                MasterError::Store(StoreError::Io(DataFile::Vault, _))
+            ),
+            "{error:?}"
+        );
+        assert!(look(&disk).files() == before.files());
+    }
 }
 
 /// Then an error is not an error.
@@ -144,4 +170,27 @@ fn a_file_that_comes_during_the_new_start_stops_it() {
             .iter()
             .all(|name| name.starts_with("vault.mrx.locked-"))
     );
+}
+
+/// Without the vault the next start would read it.
+#[test]
+fn the_rest_of_a_write_that_comes_last_stops_the_new_start() {
+    let (old, newer) = two_documents();
+    let mut files = saved(&[&newer]).files();
+    files.extend(vault_of(&[&old]).files());
+    let vault = files["vault.mrx"].clone();
+    let bring = brings("session.json.new", b"{ cut".to_vec());
+    let (disk, opened) = meddled(&FailingDisk::new(files), "erase secrets.mrx", bring);
+    let waiting = locked(opened);
+    let shown = waiting.open_files().unwrap();
+    let (waiting, error) = waiting.start_over(&shown).err().unwrap();
+    assert!(
+        matches!(
+            error,
+            MasterError::Store(StoreError::Io(DataFile::Session, _))
+        ),
+        "{error:?}"
+    );
+    assert!(look(&disk).files()["vault.mrx"] == vault);
+    assert!(waiting.start_over(&[]).is_ok());
 }

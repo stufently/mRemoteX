@@ -2,14 +2,14 @@ use super::*;
 use mrx_store::{MAX_FILE, ShownFile};
 use std::io::Write as _;
 
-fn over(
+pub fn over(
     waiting: Box<LockedStore>,
     delete: &[ShownFile],
 ) -> Result<Opened, (Box<LockedStore>, MasterError)> {
     waiting.start_over(delete)
 }
 
-fn assert_left(error: &MasterError, expected: &[&str]) {
+pub fn assert_left(error: &MasterError, expected: &[&str]) {
     assert!(
         matches!(error, MasterError::FilesLeft(names) if names == expected),
         "{error:?}"
@@ -106,41 +106,6 @@ fn files_that_are_too_long_are_told_apart() {
     assert!(!path.exists());
 }
 
-/// Somebody puts something else into its place, or it was never begun by this program.
-#[test]
-fn an_unfinished_file_goes_only_as_it_was_shown() {
-    let (dir, _) = vault_folder();
-    let (new, copy) = ("connections.json.new", "session.json.bak.new");
-    let path = |name: &str| dir.path().join(name);
-    let put = |name: &str, content: &str, length: u64| {
-        fs::write(path(name), content).unwrap();
-        let file = fs::File::options().write(true).open(path(name));
-        file.unwrap().set_len(length).unwrap();
-    };
-    let (whole, too_long) = (r#"{"version": 1, "nodes": []}"#, MAX_FILE as u64 + 1);
-    put(new, whole, whole.len() as u64);
-    let mut waiting = locked(start(dir.path()));
-    let mut shown = waiting.open_files().unwrap();
-    assert_eq!(names_of(&shown), [new]);
-    let mut error;
-    for length in [5, too_long] {
-        put(new, whole, length);
-        (waiting, error) = over(waiting, &shown).err().unwrap();
-        assert_left(&error, &[new]);
-        assert_eq!(path(new).metadata().unwrap().len(), length);
-    }
-
-    // Next to the file itself, and one that is no data if it is short.
-    put("connections.json", whole, whole.len() as u64);
-    put(copy, "", too_long);
-    shown = waiting.open_files().unwrap();
-    assert_eq!(names_of(&shown), ["connections.json", new, copy]);
-    (waiting, error) = over(waiting, &shown[..1]).err().unwrap();
-    assert_left(&error, &[new, copy]);
-    assert!(over(waiting, &shown).is_ok());
-    assert!(!path(new).exists() && !path(copy).exists());
-}
-
 /// Only its name could be deleted: the content would stay readable somewhere else.
 #[test]
 fn a_link_stops_the_new_start() {
@@ -193,4 +158,23 @@ fn a_damaged_vault_and_its_copies_are_kept() {
     assert_left(&error, &names_of(&shown));
     assert!(ready(over(waiting, &shown).ok().unwrap()).1 == Document::default());
     assert!(files(dir.path()).is_empty());
+}
+
+/// It can come while the question is open, and it is not ours to move.
+#[test]
+fn a_vault_of_a_newer_program_stops_the_new_start() {
+    let (dir, _) = vault_folder();
+    let waiting = locked(start(dir.path()));
+    let newer = b"MRXSTORE\x02\0\0\0 only a newer version knows";
+    fs::write(dir.path().join("vault.mrx"), newer).unwrap();
+    let before = files(dir.path());
+    let (_, error) = over(waiting, &[]).err().unwrap();
+    assert!(
+        matches!(
+            error,
+            MasterError::Store(StoreError::Io(DataFile::Vault, _))
+        ),
+        "{error:?}"
+    );
+    assert!(files(dir.path()) == before);
 }

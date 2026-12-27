@@ -18,6 +18,9 @@ pub(crate) struct Content {
     pub(crate) too_long: bool,
 }
 
+/// Deletes a file, or gives None if there is something else in it.
+type Erase = fn(&mut dyn Disk, &str, Option<&Content>) -> io::Result<Option<Erased>>;
+
 /// The open files of a folder. Looking for them needs no password and changes nothing.
 pub(crate) struct OpenFiles {
     /// In the order in which they are erased.
@@ -96,6 +99,19 @@ impl OpenFiles {
 
     /// The content is emptied first, so it does not matter if the deletions are lost.
     pub(crate) fn erase(self, disk: &mut dyn Disk, warnings: &mut Vec<Warning>) {
+        self.erase_with(disk, warnings, |disk, name, _| disk.erase(name).map(Some));
+    }
+
+    /// The same, but a file that somebody has changed since `find` stays.
+    pub(crate) fn erase_unchanged(self, disk: &mut dyn Disk, warnings: &mut Vec<Warning>) {
+        self.erase_with(disk, warnings, |disk, name, content| match content {
+            // Of an interrupted write. Nobody has looked at it, and the next start deletes it.
+            None if name.ends_with(".new") => disk.erase(name).map(Some),
+            content => disk.erase_if(name, content.map(|content| &content.sum)),
+        });
+    }
+
+    fn erase_with(self, disk: &mut dyn Disk, warnings: &mut Vec<Warning>, erase: Erase) {
         let mut stuck = None;
         for (file, name) in self.names {
             let is_main = name == file.name();
@@ -103,12 +119,12 @@ impl OpenFiles {
                 // The `.new` would take its place.
                 Err(io::ErrorKind::ResourceBusy.into())
             } else {
-                disk.erase(&name)
+                erase(disk, &name, self.data.get(&name))
             };
             match erased {
-                Ok(Erased::Data) => {}
-                Ok(Erased::LinkOnly) => warnings.push(Warning::LinkRemoved(name)),
-                Err(_) => {
+                Ok(Some(Erased::Data)) => {}
+                Ok(Some(Erased::LinkOnly)) => warnings.push(Warning::LinkRemoved(name)),
+                Ok(None) | Err(_) => {
                     if name == new_name(file.name()) {
                         stuck = Some(file);
                     }
