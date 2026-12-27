@@ -11,10 +11,18 @@ struct Login<'a> {
     host: &'a str,
     port: u16,
     user: Option<String>,
-    auth: AuthKind,
-    key_files: Vec<PathBuf>,
-    password: Secret,
-    passphrase: Secret,
+    with: With,
+}
+
+/// Only what goes into the login: with a key nothing takes the saved password, and with a password
+/// nothing reads the keys. The other way counts from the moment when a server changes to it.
+#[derive(PartialEq)]
+enum With {
+    Password(Secret),
+    Keys {
+        files: Vec<PathBuf>,
+        passphrase: Secret,
+    },
 }
 
 impl<'a> Login<'a> {
@@ -28,19 +36,22 @@ impl<'a> Login<'a> {
             host,
             port: settings.port.value,
             user: settings.user.value,
-            auth: settings.auth.value,
-            key_files: settings.key_files.value,
-            password: settings.password.value,
-            passphrase: settings.passphrase.value,
+            with: match settings.auth.value {
+                AuthKind::Password => With::Password(settings.password.value),
+                AuthKind::KeyFile => With::Keys {
+                    files: settings.key_files.value,
+                    passphrase: settings.passphrase.value,
+                },
+            },
         })
     }
 
     /// Without a saved password or a key the login window shows the server and the user
     /// anyway. A key without a saved passphrase counts: it may not need one.
     fn asks_nobody(&self) -> bool {
-        match self.auth {
-            AuthKind::Password => self.password != Secret::Ask,
-            AuthKind::KeyFile => !self.key_files.is_empty(),
+        match &self.with {
+            With::Password(password) => *password != Secret::Ask,
+            With::Keys { files, .. } => !files.is_empty(),
         }
     }
 }

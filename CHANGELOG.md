@@ -217,6 +217,9 @@
 
 ### Changed
 
+- 2026-12-27: the question before a login changes names only servers for which something changes. A
+  server that logs in with a password is not named for another key, and one with a key not for
+  another password. Another address, port, user or way to log in still asks, as before.
 - 2026-12-27: `connections.json` has version 2, also inside `vault.mrx`; all other files stay at
   version 1. Files of version 1 are read. Before the first save the old file is kept as
   `connections.json.v1`, or as `vault.mrx.v1` with a master password. Setting or changing the

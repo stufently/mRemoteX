@@ -78,6 +78,9 @@ async fn a_key_is_only_for_servers_without_a_password(cx: &mut TestAppContext) {
     cx.run_until_parked();
     fixture.choose_key(0, "new-key", cx);
     assert!(fixture.has("login-agree", cx));
+    // The others go on with their passwords.
+    fixture.shows(&["asks (192.0.2.12)"], cx);
+    fixture.does_not_show(&["web-01 (", "web-02 ("], cx);
     fixture.press("escape", cx);
     assert!(fixture.own(prod, cx) == before);
 

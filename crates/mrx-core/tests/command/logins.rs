@@ -1,6 +1,7 @@
 //! A saved password or a key never goes to another login without a question.
 
 mod inherited;
+mod used;
 
 use mrx_core::{
     AuthKind, Command, CommandError, Document, LoginChange, NodeId, SecretKind, SecretSource,
