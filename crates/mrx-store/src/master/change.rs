@@ -15,8 +15,8 @@ impl Store {
     /// `Warning::OldPasswordLeft` names.
     ///
     /// `delete`: the files of `ExtraFiles::older_password` that a person agreed to delete. If
-    /// there are others, or if one has changed since: `FilesLeft`. After any error the old password counts. If it is
-    /// `RestartNeeded`, the next start can ask for the new one.
+    /// there are others, or if one has changed since: `FilesLeft`. After any error the old
+    /// password counts. If it is `RestartNeeded`, the next start can ask for the new one.
     pub fn change_master_password(
         &mut self,
         old: &SecretString,

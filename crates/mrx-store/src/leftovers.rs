@@ -7,6 +7,7 @@
 mod extra;
 mod open;
 mod shown;
+mod to_erase;
 
 use crate::disk::{Disk, new_name};
 use crate::files::{DataFile, Sums};
@@ -15,6 +16,7 @@ pub(crate) use extra::{ASIDE, Remains, extra_files, late_vaults, vault_remains};
 pub(crate) use open::{Contents, OpenFiles};
 pub use shown::ShownFile;
 pub(crate) use shown::agreed;
+pub(crate) use to_erase::{find_to_erase, to_ask};
 
 const OPEN: [DataFile; 4] = [
     DataFile::Connections,

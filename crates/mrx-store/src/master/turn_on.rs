@@ -17,8 +17,8 @@ impl Store {
     ///
     /// `delete`: the files of `ExtraFiles::readable` and `ExtraFiles::older_version` that a
     /// person agreed to delete. If there are others, or if one has changed since: `FilesLeft`.
-    /// After any error the master password is off. If it is `RestartNeeded`, the next start can find it turned on.
-    /// `Warning::OldPasswordLeft` names such old vaults that came meanwhile.
+    /// After any error the master password is off. If it is `RestartNeeded`, the next start can
+    /// find it turned on. `Warning::OldPasswordLeft` names such old vaults that came meanwhile.
     pub fn set_master_password(
         &mut self,
         new: &SecretString,

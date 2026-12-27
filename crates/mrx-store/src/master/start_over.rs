@@ -3,11 +3,10 @@
 use std::io;
 
 use super::MasterError;
+use crate::disk::Disk;
 use crate::files::DataFile;
-use crate::leftovers::{OpenFiles, ShownFile, agreed, has_content, split};
-use crate::store::{LockedStore, OpenError, Opened, StoreError, Warning, load_vault};
-
-type Found = (DataFile, io::Error);
+use crate::leftovers::{ShownFile, agreed, find_to_erase, to_ask};
+use crate::store::{LockedStore, OpenError, Opened, StoreError, load_vault};
 
 impl From<OpenError> for MasterError {
     fn from(error: OpenError) -> Self {
@@ -22,17 +21,18 @@ impl From<OpenError> for MasterError {
 
 impl LockedStore {
     /// The open files with data next to the vault. To show before `start_over`: they can be
-    /// newer than the vault. An agreement to delete them counts for what is in them now.
+    /// newer than the vault. An agreement to delete them counts for what is in them now,
+    /// so there is none for a file that cannot be read.
     pub fn open_files(&self) -> io::Result<Vec<ShownFile>> {
-        let open = OpenFiles::find(self.folder.disk.as_ref()).map_err(|(_, error)| error)?;
-        Ok(open.shown())
+        let open = find_to_erase(self.folder.disk.as_ref())?;
+        Ok(to_ask(&open, &[]))
     }
 
     /// Goes on with nothing. The vault and its copies stay as `vault.mrx.locked-<time>`: the
     /// password can come back.
     ///
     /// `delete`: the files of `open_files` that a person agreed to delete. If there are
-    /// others, or if one has changed since it was shown: `FilesLeft`.
+    /// others, or if one has changed since it was shown or cannot be read: `FilesLeft`.
     /// After any error the folder is locked as before.
     pub fn start_over(
         mut self: Box<Self>,
@@ -52,41 +52,41 @@ impl LockedStore {
     fn erase_agreed(&mut self, delete: &[ShownFile]) -> Result<(), MasterError> {
         // A vault of a newer program is not ours to move.
         load_vault(self.folder.disk.as_ref())?;
-        let failed = |(file, error): Found| StoreError::Io(file, error);
-        let open = OpenFiles::find(self.folder.disk.as_ref()).map_err(failed)?;
-        agreed(open.shown(), delete).map_err(MasterError::FilesLeft)?;
-        for (file, name) in open.names() {
-            let link = self.folder.disk.is_link(name);
-            if link.map_err(|error| failed((file, error)))? {
+        let failed = |file, error| MasterError::from(StoreError::Io(file, error));
+        let find = |disk: &dyn Disk| {
+            find_to_erase(disk).map_err(|error| failed(DataFile::Connections, error))
+        };
+        let open = find(self.folder.disk.as_ref())?;
+        agreed(to_ask(&open, delete), delete).map_err(MasterError::FilesLeft)?;
+        for found in &open {
+            let link = self.folder.disk.is_link(&found.name);
+            if link.map_err(|error| failed(found.file, error))? {
                 let text = "it is a link, and its content is also somewhere else";
-                return Err(failed((file, io::Error::other(text))).into());
+                return Err(failed(found.file, io::Error::other(text)));
             }
         }
-        // A file can be empty and the flush have failed: then a power loss brings the content
-        // back, and without the vault the next start would open it.
-        let mut warnings = Vec::new();
-        if let Some(name) = open.erase_unchanged(self.folder.disk.as_mut(), &mut warnings) {
-            return Err(MasterError::FilesLeft(vec![name]));
-        }
-        let not_erased = warnings.into_iter().find_map(|warning| match warning {
-            Warning::OpenFileLeft(name) => Some(name),
-            _ => None,
+        // The first one that stays ends this: if it is a `.new`, it would take the place of the
+        // file itself. A file can also be empty and the flush have failed: then a power loss
+        // brings the content back, and without the vault the next start would open it.
+        let disk = self.folder.disk.as_mut();
+        let erased = open.iter().try_for_each(|found| match found.erase(disk) {
+            Ok(Some(_)) => Ok(()),
+            Ok(None) => Err(MasterError::FilesLeft(vec![found.name.clone()])),
+            Err(_) => Err(failed(found.file, cannot_be_deleted())),
         });
-        if let Some(name) = not_erased {
-            let file = split(&name).map_or(DataFile::Connections, |(file, _)| file);
-            return Err(failed((file, io::Error::other("it cannot be deleted"))).into());
-        }
+        let _ = disk.sync_dir();
+        erased?;
 
         // Whatever the disk has said: look, also for files that have just come.
-        let disk = self.folder.disk.as_ref();
-        let open = OpenFiles::find(disk).map_err(failed)?;
-        agreed(open.shown(), &[]).map_err(MasterError::FilesLeft)?;
-        match open.names().find(|(_, name)| has_content(disk, name)) {
+        let open = find(self.folder.disk.as_ref())?;
+        agreed(to_ask(&open, &[]), &[]).map_err(MasterError::FilesLeft)?;
+        match open.iter().find(|found| found.has_content()) {
             None => Ok(()),
-            Some((file, _)) => {
-                let error = io::Error::other("it cannot be deleted");
-                Err(failed((file, error)).into())
-            }
+            Some(found) => Err(failed(found.file, cannot_be_deleted())),
         }
     }
+}
+
+fn cannot_be_deleted() -> io::Error {
+    io::Error::other("it cannot be deleted")
 }

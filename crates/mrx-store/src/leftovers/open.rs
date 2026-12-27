@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::io;
 
-use super::{OPEN, ShownFile, split};
+use super::{OPEN, split};
 use crate::disk::{Disk, Erased, Fingerprint, new_name};
 use crate::files::{DataFile, Sums, is_old_version, is_unfinished_version};
 use crate::store::Warning;
@@ -17,9 +17,6 @@ pub(crate) struct Content {
     /// To be read, and so to be a file of this program.
     pub(crate) too_long: bool,
 }
-
-/// Deletes a file, or gives None if there is something else in it.
-type Erase = fn(&mut dyn Disk, &str, Option<&Content>) -> io::Result<Option<Erased>>;
 
 /// The open files of a folder. Looking for them needs no password and changes nothing.
 pub(crate) struct OpenFiles {
@@ -37,11 +34,7 @@ impl OpenFiles {
         for file in OPEN {
             let failed = |error| (file, error);
             let (main, new) = (file.name(), new_name(file.name()));
-            let mut names = disk.list().map_err(failed)?;
-            names.retain(|name| is_open_file(name, main));
-            // The `.new` goes first and the file itself last: a `.new` alone would count
-            // as the file. The same for a copy of an older version.
-            names.sort_by_key(|name| (*name == main, *name != new, !name.ends_with(".new")));
+            let names = names_of(disk, file).map_err(failed)?;
             for name in names {
                 if !name.ends_with(".new") {
                     let content = content(disk, &name).map_err(failed)?;
@@ -62,13 +55,6 @@ impl OpenFiles {
     /// The names of those that have data.
     pub(crate) fn data(&self) -> Vec<String> {
         self.data.keys().cloned().collect()
-    }
-
-    /// The same, for a question.
-    pub(crate) fn shown(&self) -> Vec<ShownFile> {
-        let data = self.data.iter();
-        data.map(|(name, content)| ShownFile::new(name.clone(), content.sum))
-            .collect()
     }
 
     pub(crate) fn contents(&self) -> &Contents {
@@ -110,46 +96,18 @@ impl OpenFiles {
 
     /// The content is emptied first, so it does not matter if the deletions are lost.
     pub(crate) fn erase(self, disk: &mut dyn Disk, warnings: &mut Vec<Warning>) {
-        self.erase_with(disk, warnings, |disk, name, _| disk.erase(name).map(Some));
-    }
-
-    /// The same, but each file goes only if nothing else is in it by now. The first one with
-    /// something else ends this, and its name is the result.
-    pub(crate) fn erase_unchanged(
-        self,
-        disk: &mut dyn Disk,
-        warnings: &mut Vec<Warning>,
-    ) -> Option<String> {
-        self.erase_with(disk, warnings, |disk, name, content| match content {
-            // Of an interrupted write.
-            None if name.ends_with(".new") => disk.erase(name).map(Some),
-            content => disk.erase_if(name, content.map(|content| &content.sum)),
-        })
-    }
-
-    fn erase_with(
-        self,
-        disk: &mut dyn Disk,
-        warnings: &mut Vec<Warning>,
-        erase: Erase,
-    ) -> Option<String> {
         let mut stuck = None;
-        let mut changed = None;
         for (file, name) in self.names {
             let is_main = name == file.name();
             let erased = if is_main && stuck == Some(file) {
                 // The `.new` would take its place.
                 Err(io::ErrorKind::ResourceBusy.into())
             } else {
-                erase(disk, &name, self.data.get(&name))
+                disk.erase(&name)
             };
             match erased {
-                Ok(Some(Erased::Data)) => {}
-                Ok(Some(Erased::LinkOnly)) => warnings.push(Warning::LinkRemoved(name)),
-                Ok(None) => {
-                    changed = Some(name);
-                    break;
-                }
+                Ok(Erased::Data) => {}
+                Ok(Erased::LinkOnly) => warnings.push(Warning::LinkRemoved(name)),
                 Err(_) => {
                     if name == new_name(file.name()) {
                         stuck = Some(file);
@@ -159,8 +117,18 @@ impl OpenFiles {
             }
         }
         let _ = disk.sync_dir();
-        changed
     }
+}
+
+/// Those that belong to this file, in the order in which they are erased. The `.new` goes first
+/// and the file itself last: a `.new` alone would count as the file. The same for a copy of an
+/// older version.
+pub(super) fn names_of(disk: &dyn Disk, file: DataFile) -> io::Result<Vec<String>> {
+    let (main, new) = (file.name(), new_name(file.name()));
+    let mut names = disk.list()?;
+    names.retain(|name| is_open_file(name, main));
+    names.sort_by_key(|name| (*name == main, *name != new, !name.ends_with(".new")));
+    Ok(names)
 }
 
 fn is_open_file(name: &str, main: &str) -> bool {

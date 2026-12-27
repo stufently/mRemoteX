@@ -15,8 +15,7 @@ pub struct ShownFile {
 }
 
 impl ShownFile {
-    pub(crate) fn new(name: String, content: Fingerprint) -> Self {
-        let content = Some(content);
+    pub(crate) fn new(name: String, content: Option<Fingerprint>) -> Self {
         Self { name, content }
     }
 
@@ -32,6 +31,11 @@ impl ShownFile {
 
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// If not, nobody can agree to delete it.
+    pub fn is_readable(&self) -> bool {
+        self.content.is_some()
     }
 
     /// Only what was shown. See `Disk::erase_if`.

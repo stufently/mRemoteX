@@ -1,10 +1,13 @@
 //! A new start without the password must never show what was there.
 
 use super::losses::{everywhere, next, on_home, two_documents, unlocked, vault_of, with_content};
+use super::meddler::{brings, meddled};
+use super::unreadable::without;
 use super::*;
+use mrx_store::{MasterError, ShownFile};
 use std::collections::BTreeMap;
 
-fn over(opened: Opened) -> Result<Opened, mrx_store::MasterError> {
+fn over(opened: Opened) -> Result<Opened, MasterError> {
     let waiting = locked(opened);
     let shown = waiting.open_files().unwrap_or_default();
     waiting.start_over(&shown).map_err(|(_, error)| error)
@@ -106,5 +109,57 @@ fn errors_leave_the_vault_in_place() {
                 }
             }
         }
+    }
+}
+
+/// It was cut when the program looked at it, so nobody was asked.
+#[test]
+fn an_unfinished_file_that_grows_meanwhile_stays() {
+    let (old, document) = two_documents();
+    let mut files = vault_of(&[&old, &document]).files();
+    let (first, second) = ("connections.json.new", "session.json.new");
+    for name in [first, second] {
+        files.insert(name.to_owned(), b"{ cut".to_vec());
+    }
+    let theirs = b"{ cut, and more".to_vec();
+    let meddle = brings(second, theirs.clone());
+    let (disk, opened) = meddled(
+        &FailingDisk::new(files.clone()),
+        &format!("erase {first}"),
+        meddle,
+    );
+    let error = over(opened).err().unwrap();
+    assert!(
+        matches!(&error, MasterError::FilesLeft(names) if *names == [second]),
+        "{error:?}"
+    );
+    files.remove(first);
+    files.insert(second.to_owned(), theirs);
+    assert!(look(&disk).files() == files);
+}
+
+/// The question shows it, but nobody knows what an agreement would be about.
+#[test]
+fn a_file_that_cannot_be_read_stops_the_new_start() {
+    let (old, document) = two_documents();
+    let mut files = vault_of(&[&old]).files();
+    files.extend(saved(&[&old, &document]).files());
+    let unfinished = ["connections.json.new", "session.json.bak.new"];
+    for name in unfinished {
+        files.insert(name.to_owned(), b"{ cut".to_vec());
+    }
+    for name in ["connections.json", unfinished[0], unfinished[1]] {
+        let disk = share(FailingDisk::new(files.clone()));
+        let waiting = locked(open_on(without(&disk, name), home()).unwrap());
+        let mut shown = waiting.open_files().unwrap();
+        let error = waiting.start_over(&shown).err().unwrap().1;
+        assert!(
+            matches!(&error, MasterError::FilesLeft(names) if *names == [name]),
+            "{error:?}"
+        );
+        assert!(look(&disk).files() == files, "{name}");
+        shown.retain(|file| !ShownFile::is_readable(file));
+        assert_eq!(names_of(&shown), [name]);
+        assert!(over(start(&disk)).is_ok(), "{name}");
     }
 }

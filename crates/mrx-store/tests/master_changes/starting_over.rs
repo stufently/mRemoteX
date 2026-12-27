@@ -106,6 +106,41 @@ fn files_that_are_too_long_are_told_apart() {
     assert!(!path.exists());
 }
 
+/// Somebody puts something else into its place, or it was never begun by this program.
+#[test]
+fn an_unfinished_file_goes_only_as_it_was_shown() {
+    let (dir, _) = vault_folder();
+    let (new, copy) = ("connections.json.new", "session.json.bak.new");
+    let path = |name: &str| dir.path().join(name);
+    let put = |name: &str, content: &str, length: u64| {
+        fs::write(path(name), content).unwrap();
+        let file = fs::File::options().write(true).open(path(name));
+        file.unwrap().set_len(length).unwrap();
+    };
+    let (whole, too_long) = (r#"{"version": 1, "nodes": []}"#, MAX_FILE as u64 + 1);
+    put(new, whole, whole.len() as u64);
+    let mut waiting = locked(start(dir.path()));
+    let mut shown = waiting.open_files().unwrap();
+    assert_eq!(names_of(&shown), [new]);
+    let mut error;
+    for length in [5, too_long] {
+        put(new, whole, length);
+        (waiting, error) = over(waiting, &shown).err().unwrap();
+        assert_left(&error, &[new]);
+        assert_eq!(path(new).metadata().unwrap().len(), length);
+    }
+
+    // Next to the file itself, and one that is no data if it is short.
+    put("connections.json", whole, whole.len() as u64);
+    put(copy, "", too_long);
+    shown = waiting.open_files().unwrap();
+    assert_eq!(names_of(&shown), ["connections.json", new, copy]);
+    (waiting, error) = over(waiting, &shown[..1]).err().unwrap();
+    assert_left(&error, &[new, copy]);
+    assert!(over(waiting, &shown).is_ok());
+    assert!(!path(new).exists() && !path(copy).exists());
+}
+
 /// Only its name could be deleted: the content would stay readable somewhere else.
 #[test]
 fn a_link_stops_the_new_start() {
