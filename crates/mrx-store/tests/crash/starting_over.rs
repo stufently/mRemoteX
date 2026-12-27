@@ -138,6 +138,33 @@ fn an_unfinished_file_that_grows_meanwhile_stays() {
     assert!(look(&disk).files() == files);
 }
 
+/// It can be the only place of the last save: nobody knows what is in the file itself.
+#[test]
+fn a_whole_unfinished_file_next_to_an_unreadable_one_is_data() {
+    let (old, document) = two_documents();
+    let (main, new) = ("connections.json", "connections.json.new");
+    let mut files = vault_of(&[&old]).files();
+    let tree = saved(&[&document]).files()[main].clone();
+    files.insert(new.to_owned(), tree.clone());
+    let shown = |files: &BTreeMap<String, Vec<u8>>| {
+        let disk = share(FailingDisk::new(files.clone()));
+        let waiting = locked(open_on(without(&disk, main), home()).unwrap());
+        let shown = waiting.open_files().unwrap();
+        let shown: Vec<_> = names_of(&shown).into_iter().map(str::to_owned).collect();
+        let error = waiting.start_over(&[]).err().map(|(_, error)| error);
+        assert!(look(&disk).files().get(new) == files.get(new));
+        assert!(matches!(&error, Some(MasterError::FilesLeft(names)) if *names == shown));
+        shown
+    };
+    // It is not in the list of the folder, but reading it is refused.
+    assert_eq!(shown(&files), [new]);
+    files.insert(main.to_owned(), tree);
+    assert_eq!(shown(&files), [main, new]);
+    // Cut, so there is no data in it, whatever the other one is.
+    files.insert(new.to_owned(), b"{ cut".to_vec());
+    assert_eq!(shown(&files), [main]);
+}
+
 /// The question shows it, but nobody knows what an agreement would be about.
 #[test]
 fn a_file_that_cannot_be_read_stops_the_new_start() {

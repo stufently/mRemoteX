@@ -260,6 +260,8 @@
   setting and changing of the master password: the question says to move or delete it first.
   Before, it asked for a consent that was always refused. "Start over" deletes an unfinished file
   (`….new`) that was in its list only as it was shown, and asks about one over 64 MB.
+- 2026-12-27: "Start over" also asks about a whole unfinished file if the file itself cannot be
+  read. It could delete the only copy of the last save without a question.
 - 2026-12-27: A click next to the window for a new server or next to the settings no longer closes
   it. What was typed there was lost. X and Esc close both as before.
 - 2026-12-27: The warning about a file that an older master password still opens no longer calls

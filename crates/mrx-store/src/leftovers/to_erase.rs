@@ -4,7 +4,7 @@
 use std::io;
 
 use super::open::names_of;
-use super::{OPEN, ShownFile, has_content};
+use super::{OPEN, ShownFile};
 use crate::disk::{Disk, Erased, Fingerprint, new_name};
 use crate::files::DataFile;
 
@@ -80,9 +80,11 @@ fn look(disk: &dyn Disk, file: DataFile, name: &str) -> Found {
         }
         Err(_) => return Found::Unreadable,
     };
-    // An interrupted save whose rename is missing is the file, if it is whole.
+    // An interrupted save whose rename is missing is the file, if it is whole. Also next to a
+    // file that cannot be read: that one can be empty or older.
     let is_file = || {
-        name == new_name(file.name()) && !has_content(disk, file.name()) && file.is_whole(&content)
+        let has_file = || matches!(disk.read(file.name()), Ok(Some(_)));
+        name == new_name(file.name()) && !has_file() && file.is_whole(&content)
     };
     let sum = Fingerprint::of(&content);
     if name.ends_with(".new") && !is_file() {
