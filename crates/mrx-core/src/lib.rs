@@ -21,6 +21,7 @@ pub use command::{Command, CommandError, LoginChange, SecretKind};
 pub use document::{Document, HostRecord, SavedTab, Secrets, SessionState};
 pub use import::{
     Expect, ExpectedLogin, ExpectedPassword, Import, ImportNode, ImportOptions, ImportPlan,
+    MAX_IMPORT_NODES, MAX_IMPORT_TEXT_BYTES, MAX_IMPORT_VALUE_BYTES,
 };
 pub use origin::{Origin, OriginSource};
 pub use props::{

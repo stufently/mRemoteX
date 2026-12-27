@@ -4,6 +4,7 @@
 
 mod damage;
 mod dropped;
+mod import;
 mod program;
 mod search;
 mod server;
@@ -24,11 +25,12 @@ const OPEN: &str = "data-open";
 const VAULT: &str = "data-vault";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 11] = [
+const STEPS: [&str; 12] = [
     "login",
     "refused",
     "copy",
     "dropped",
+    "import",
     "not saved",
     "settings",
     "master",

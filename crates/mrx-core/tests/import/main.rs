@@ -4,18 +4,22 @@ mod bad;
 mod commands;
 #[path = "../common/mod.rs"]
 mod common;
+mod contradictions;
 mod deep;
 mod file;
 mod fill;
 mod foreign;
 mod known;
+mod limits;
 mod logins;
 mod look;
+mod refuse;
 mod size;
+mod users;
 
 use common::{allow, folder, move_to, names, run, save_password, server, set_host};
 use file::{FILL, PLAIN, dir, heir, import, list, origin, prod, rdp, web, web_with};
-use look::{find, id};
+use look::{find, id, own};
 use mrx_core::{Command, Document, ImportPlan, Node};
 
 fn node<'a>(doc: &'a Document, key: &str) -> &'a Node {
@@ -179,4 +183,12 @@ fn empty_folder_is_skipped_when_asked() {
     assert!(!import(&mut doc, PLAIN, asked).changes_anything());
 
     assert_eq!(import(&mut doc, PLAIN, list(nodes())).folders, 4);
+}
+
+#[test]
+fn new_top_server_ignores_the_rest_of_the_tree() {
+    let mut doc = Document::default();
+    server(&mut doc, None, "mine");
+    import(&mut doc, PLAIN, list(vec![web("new", None)]));
+    assert!(*own(&doc, "new") == web("new", None).own);
 }

@@ -1,20 +1,11 @@
 //! A list that cannot be right is refused as a whole.
 
-use std::rc::Rc;
-
-use mrx_core::{
-    Command, CommandError, Document, Expect, ExpectedPassword, ImportNode, ImportPlan, NodeKind,
-    SecretSource,
-};
+use mrx_core::{CommandError, Document, Expect, ExpectedPassword, NodeKind, SecretSource};
 use secrecy::SecretString;
 
-use crate::common::{password_id, refused, save_password, server};
+use crate::common::{password_id, save_password, server};
 use crate::file::{FILL, dir, expected, heir, import, list, origin, prod, rdp, web, web_with};
-
-fn with(mut node: ImportNode, change: impl FnOnce(&mut ImportNode)) -> ImportNode {
-    change(&mut node);
-    node
-}
+use crate::refuse::{refuse, with};
 
 #[test]
 fn bad_import_changes_nothing() {
@@ -127,10 +118,6 @@ fn bad_import_changes_nothing() {
         let mut all = vec![web("good", None)];
         all.extend(nodes);
         all.push(web("last", None));
-        let import = Rc::new(list(all));
-        assert!(doc.plan_import(&import, FILL) == ImportPlan::default());
-        let options = FILL;
-        let found = refused(&mut doc, Command::Import { import, options });
-        assert_eq!(found, error, "case {number}");
+        assert_eq!(refuse(&mut doc, all), error, "case {number}");
     }
 }

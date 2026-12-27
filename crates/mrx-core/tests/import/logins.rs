@@ -5,7 +5,7 @@ use mrx_core::{
     SecretKind, SecretSource, Source,
 };
 
-use crate::common::{allow, folder, move_to, save_password, secret, server, set_props, use_key};
+use crate::common::{allow, folder, move_to, save_password, secret, set_props, use_key};
 use crate::file::{PLAIN, dir, expected, heir, import, list, origin, prod, web, web_with};
 use crate::look::{id, login, own, password, resolved};
 
@@ -167,12 +167,4 @@ fn port_that_the_folder_did_not_get_is_written() {
     import(&mut doc, PLAIN, list(nodes));
     assert_eq!(login(&doc, "new"), (2222, user("admin"), Some("one")));
     assert_eq!(own(&doc, "prod").port, None);
-}
-
-#[test]
-fn new_top_server_ignores_the_rest_of_the_tree() {
-    let mut doc = Document::default();
-    server(&mut doc, None, "mine");
-    import(&mut doc, PLAIN, list(vec![web("new", None)]));
-    assert!(*own(&doc, "new") == web("new", None).own);
 }

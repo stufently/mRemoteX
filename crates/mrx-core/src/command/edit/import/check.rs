@@ -1,16 +1,21 @@
 //! The list comes out of somebody's file: all of it is checked before anything is added.
 
+mod branches;
+mod limits;
+mod login;
+
 use std::collections::BTreeMap;
 
-use super::super::can_be_saved;
 use super::Row;
 use crate::address::{clean_description, clean_host, clean_line, clean_name};
 use crate::command::CommandError;
-use crate::import::{Expect, ExpectedPassword, Import, ImportNode};
+use crate::import::{ExpectedPassword, Import};
 use crate::origin::Origin;
-use crate::tree::{MAX_TEXT_BYTES, NodeKind};
+use crate::tree::NodeKind;
+use branches::Branches;
 
 pub(super) fn rows(import: &Import) -> Result<Vec<Row<'_>>, CommandError> {
+    limits::check(import)?;
     let mut rows: Vec<Row> = Vec::with_capacity(import.nodes.len());
     let mut numbers = BTreeMap::new();
     for (number, node) in import.nodes.iter().enumerate() {
@@ -34,7 +39,7 @@ pub(super) fn rows(import: &Import) -> Result<Vec<Row<'_>>, CommandError> {
             },
             None => None,
         };
-        check_login(node)?;
+        login::check(node)?;
         let row = Row {
             node,
             name: clean_name(&node.name).ok_or(CommandError::EmptyName)?,
@@ -49,11 +54,19 @@ pub(super) fn rows(import: &Import) -> Result<Vec<Row<'_>>, CommandError> {
         }
         rows.push(row);
     }
+    // Only a folder above can give its password.
+    let branches = Branches::of(&rows);
+    let is_above = |(number, row): (usize, &Row)| {
+        let mut from = row.password_from.into_iter();
+        from.all(|folder| branches.contains(folder, number))
+    };
+    if !rows.iter().enumerate().all(is_above) {
+        return Err(CommandError::BadImport);
+    }
     Ok(rows)
 }
 
 fn clean_kind(kind: &NodeKind) -> Result<NodeKind, CommandError> {
-    let line = |text: &str| Some(clean_line(text)).filter(|line| line.len() <= MAX_TEXT_BYTES);
     Ok(match kind {
         NodeKind::Folder => NodeKind::Folder,
         NodeKind::Server { protocol, host } => NodeKind::Server {
@@ -61,38 +74,10 @@ fn clean_kind(kind: &NodeKind) -> Result<NodeKind, CommandError> {
             host: clean_host(host).ok_or(CommandError::BadHost)?,
         },
         NodeKind::Foreign { protocol, host } => NodeKind::Foreign {
-            protocol: line(protocol)
+            protocol: Some(clean_line(protocol))
                 .filter(|protocol| !protocol.is_empty())
                 .ok_or(CommandError::BadImport)?,
-            host: line(host).ok_or(CommandError::BadHost)?,
+            host: clean_line(host),
         },
     })
-}
-
-fn check_login(node: &ImportNode) -> Result<(), CommandError> {
-    // The id of a saved secret would be the one of another node.
-    if node.own.secrets().next().is_some() {
-        return Err(CommandError::UnknownSecret);
-    }
-    if node.password.as_ref().is_some_and(|it| !can_be_saved(it)) {
-        return Err(CommandError::BadPassword);
-    }
-    if node.own.port == Some(0) {
-        return Err(CommandError::BadPort);
-    }
-    let Some(expects) = &node.expects else {
-        return match node.kind {
-            NodeKind::Folder => Ok(()),
-            NodeKind::Server { .. } | NodeKind::Foreign { .. } => Err(CommandError::BadImport),
-        };
-    };
-    if expects.port == Expect::Exactly(0) {
-        return Err(CommandError::BadPort);
-    }
-    let has_password = node.password.is_some();
-    let is_server = matches!(node.kind, NodeKind::Server { .. });
-    let is_good = !(has_password && expects.password != ExpectedPassword::Own)
-        && !(is_server && expects.port == Expect::FromFolder)
-        && !(is_server && has_password && expects.user == Expect::FromFolder);
-    is_good.then_some(()).ok_or(CommandError::BadImport)
 }

@@ -171,9 +171,10 @@
 - 2026-12-27: `mrx-core` can compare a list of imported connections with the tree and add what is
   new with one command, not in the window yet. Known nodes stay as they are, wherever they are now.
   A new server logs in as in the file: what its folders would give it differently, such as another
-  port, user, command or the password of another folder, is not inherited. If asked for, a known
-  server that asks for a password gets the one of the file, but only if its address, port and user
-  are the same. A list that cannot be right is refused as a whole.
+  port, user or command, or a password of another folder or for another user, is not inherited. If
+  asked for, a known server that asks for a password gets the one of the file, but only if its
+  address, port and user are the same. A list that contradicts itself or is too big (20,000 nodes,
+  4096 bytes in one text, 8 MiB in all) is refused as a whole.
 
 ### Changed
 

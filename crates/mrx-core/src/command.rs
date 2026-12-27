@@ -111,7 +111,8 @@ pub enum CommandError {
     UnknownSecret,
     #[error("a saved password is one line of at most 4096 bytes")]
     BadPassword,
-    /// A wrong order, an unknown folder, the same origin twice, or a login that cannot be.
+    /// A wrong order, an unknown folder, the same origin twice, a login that contradicts
+    /// itself, or more than an import can have.
     #[error("the list of the import is not valid")]
     BadImport,
     /// These servers would log in differently and without a question.
@@ -174,9 +175,13 @@ impl Document {
         Ok(created)
     }
 
-    /// What `Command::Import` would do now: the same calculation on a copy. Nothing at all for
-    /// a list that the command refuses.
-    pub fn plan_import(&self, import: &Import, options: ImportOptions) -> ImportPlan {
-        Edit::new(self).import(import, options).unwrap_or_default()
+    /// What `Command::Import` would do now: the same calculation on a copy, with the same
+    /// errors.
+    pub fn plan_import(
+        &self,
+        import: &Import,
+        options: ImportOptions,
+    ) -> Result<ImportPlan, CommandError> {
+        Edit::new(self).import(import, options)
     }
 }

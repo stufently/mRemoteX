@@ -11,6 +11,14 @@ use crate::origin::Origin;
 use crate::props::Props;
 use crate::tree::NodeKind;
 
+/// Whoever makes an `Import` can stop reading here: a bigger one is refused.
+pub const MAX_IMPORT_NODES: usize = 20_000;
+/// Of each text of a node, as it is in the list.
+pub const MAX_IMPORT_VALUE_BYTES: usize = 4096;
+/// Of all texts of the list together, with the parents and `expects`: a long text that many
+/// servers inherit can end up in each of them.
+pub const MAX_IMPORT_TEXT_BYTES: usize = 8 * 1024 * 1024;
+
 pub struct Import {
     /// A folder comes before what is in it. No two nodes have the same origin.
     pub nodes: Vec<ImportNode>,
@@ -25,7 +33,8 @@ pub struct ImportNode {
     pub name: String,
     pub description: String,
     pub kind: NodeKind,
-    /// Without saved secrets: `password` has the value.
+    /// Without saved secrets: `password` has the value. What is set here says the same as
+    /// `expects`. A user and a command are one line without control characters.
     pub own: Props,
     pub password: Option<SecretString>,
     /// Servers and foreign connections must have it. For the second kind only the password
@@ -48,7 +57,7 @@ pub struct ExpectedLogin {
 pub enum Expect<T> {
     Exactly(T),
     /// Whatever the folder in the tree says now. Only for a user, and never next to an own
-    /// password of a server: that one would go out under a name it does not belong to.
+    /// user or an own password of a server: that one would go out under a name it does not belong to.
     FromFolder,
 }
 
@@ -57,7 +66,7 @@ pub enum ExpectedPassword {
     /// Its own. Without a value, because it could not be read, the server asks.
     Own,
     Ask,
-    /// The one of this folder, also after somebody has changed it there.
+    /// The one of this folder above the node, also after somebody has changed it there.
     Folder(Origin),
 }
 
@@ -85,8 +94,8 @@ pub struct ImportPlan {
     pub passwords: usize,
     /// Known nodes that get a password.
     pub filled: usize,
-    /// New nodes that would have got the password of another folder than in the file. They
-    /// ask for one.
+    /// New nodes that would have got the password of another folder than in the file, or the
+    /// right one while the folder names another user. They ask for one.
     pub foreign_password: Vec<Origin>,
 }
 

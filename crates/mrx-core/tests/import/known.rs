@@ -1,6 +1,6 @@
 //! What was in the tree keeps its login.
 
-use mrx_core::{Document, NodeId, NodeKind};
+use mrx_core::{Document, Expect, NodeId, NodeKind};
 
 use crate::common::{allow, folder, move_to, save_password, server, set_host, set_props, use_key};
 use crate::file::{
@@ -51,13 +51,14 @@ fn known_servers_log_in_as_before() {
         prod.own.login_command = Some("reboot".to_owned());
         let mut asks = web_with("asks", Some("prod"), "third");
         asks.own.user = Some("else".to_owned());
+        expected(&mut asks).user = Expect::Exactly(Some("else".to_owned()));
         let mut new = heir("new", "eu");
         expected(&mut new).command = Some("reboot".to_owned());
         vec![
             prod,
             web_with("heir", None, "fourth"),
             web_with("own", Some("prod"), "fifth"),
-            dir("eu", None),
+            dir("eu", Some("prod")),
             asks,
             web_with("win", Some("eu"), "sixth"),
             dir("in eu", Some("eu")),

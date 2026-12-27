@@ -4,13 +4,13 @@
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use mrx_core::{Command, Document, ImportNode, LoginChange, MAX_DEPTH, Secret};
+use mrx_core::{Command, Document, ImportNode, LoginChange, MAX_DEPTH, MAX_IMPORT_NODES, Secret};
 
 use crate::common::save_password;
 use crate::file::{FILL, dir, heir, import, list, prod, web, web_with};
 use crate::look::id;
 
-const NODES: usize = 20_000;
+const NODES: usize = MAX_IMPORT_NODES;
 const LIMIT: Duration = Duration::from_secs(10);
 
 fn timed<T>(what: &str, work: impl FnOnce() -> T) -> T {
@@ -28,7 +28,7 @@ fn twice(doc: &mut Document, name: &str, nodes: Vec<ImportNode>) {
     let import = Rc::new(list(nodes));
     let options = FILL;
     for new in [true, false] {
-        let plan = timed(name, || doc.plan_import(&import, options));
+        let plan = timed(name, || doc.plan_import(&import, options).ok().unwrap());
         assert_eq!(plan.changes_anything(), new);
         assert_eq!(plan.known == count, !new);
         let import = Rc::clone(&import);
@@ -72,4 +72,13 @@ fn big_import_is_quick() {
         [dir(&folder, None), server]
     });
     twice(&mut Document::default(), "many folders", folders.collect());
+
+    // Each folder in the one before, and the password from the first.
+    let mut chain = vec![prod(Some("one")), dir(&key(1), Some("prod"))];
+    chain.extend((2..NODES / 2).map(|number| dir(&key(number), Some(&key(number - 1)))));
+    let last = key(NODES / 2 - 1);
+    chain.extend((NODES / 2..NODES).map(|number| heir(&key(number), &last)));
+    let chain = list(chain);
+    let plan = timed("chain", || Document::default().plan_import(&chain, FILL));
+    assert_eq!(plan.ok().unwrap().too_deep.len(), NODES - MAX_DEPTH);
 }

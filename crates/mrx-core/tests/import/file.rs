@@ -126,7 +126,7 @@ pub fn list(nodes: Vec<ImportNode>) -> Import {
 /// Imports and checks the plan, the tree and the logins of all that was there.
 pub fn import(doc: &mut Document, options: ImportOptions, import: Import) -> ImportPlan {
     let before = doc.clone();
-    let plan = doc.plan_import(&import, options);
+    let plan = doc.plan_import(&import, options).ok().unwrap();
     assert!(before == *doc);
     let import = Rc::new(import);
     assert!(run(doc, Command::Import { import, options }).is_none());
