@@ -30,10 +30,9 @@ Where to look:
   decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
-- `mrx-import/src`: `mremoteng.rs` and `mremoteng/` read `confCons.xml`, `ssh_config.rs` and
-  `ssh_config/` the config of OpenSSH: only `include.rs` opens files, and nothing is ever run. A bad
-  entry becomes a `Note`: `mrx-core` refuses a list with one bad value as a whole. The files in
-  `tests/data` come from `scripts/confcons_vectors.py`.
+- `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
+  its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
+  refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`.
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
   `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
