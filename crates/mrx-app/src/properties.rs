@@ -19,6 +19,8 @@ use mrx_core::{NodeId, SecretKind};
 use crate::strings;
 use crate::workspace::Workspace;
 use fields::Field;
+pub use fields::other_keys;
+pub use key::use_key;
 
 /// Called after a change that was made.
 type Then = Box<dyn FnOnce(&mut Window, &mut App)>;

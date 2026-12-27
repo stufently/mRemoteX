@@ -144,6 +144,17 @@ async fn only_another_first_key_drops_the_passphrase(cx: &mut TestAppContext) {
     assert!(own.key_files.is_none() && own.passphrase.is_none());
 }
 
+#[gpui_kit::test]
+async fn a_key_can_come_from_the_window_of_the_system(cx: &mut TestAppContext) {
+    let (fixture, id) = Fixture::with_keys(&["a", "b"], cx).await;
+    for (chosen, expected) in [(None, ["a", "b"]), (Some("x"), ["x", "b"])] {
+        fixture.click("prop-key-browse", cx);
+        cx.simulate_path_prompt_response(|_| chosen.map(|path| vec![path.into()]));
+        cx.run_until_parked();
+        assert_eq!(fixture.own(id, cx).key_files, keys(&expected));
+    }
+}
+
 /// A key can log in without a question, so another list of them is another login.
 #[gpui_kit::test]
 async fn removing_a_key_that_is_in_use_asks(cx: &mut TestAppContext) {

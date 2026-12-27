@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use mrx_core::Props;
+use mrx_core::{AuthKind, Props};
 
 /// One change of a node. It works on the node as it is when the change is made.
 pub enum Change {
@@ -23,15 +23,24 @@ impl Change {
 
 /// This key takes the place of the first one. The others stay.
 pub fn first_key(path: PathBuf) -> Change {
+    Change::own(move |own| put_first(own, &path))
+}
+
+/// The same, and from now on the login is with the keys.
+pub fn login_with_key(path: PathBuf) -> Change {
     Change::own(move |own| {
-        let old = own.key_files.take().unwrap_or_default();
-        if old.first() != Some(&path) {
-            own.passphrase = None;
-        }
-        let others = other_keys(&old).into_iter().filter(|other| **other != path);
-        let others: Vec<_> = others.cloned().collect();
-        own.key_files = Some(std::iter::once(path.clone()).chain(others).collect());
+        put_first(own, &path);
+        own.auth = Some(AuthKind::KeyFile);
     })
+}
+
+fn put_first(own: &mut Props, path: &PathBuf) {
+    let old = own.key_files.take().unwrap_or_default();
+    if old.first() != Some(path) {
+        own.passphrase = None;
+    }
+    let others = other_keys(&old).into_iter().filter(|other| *other != path);
+    own.key_files = Some(std::iter::once(path).chain(others).cloned().collect());
 }
 
 /// The next key becomes the first one. Without any the node inherits again.

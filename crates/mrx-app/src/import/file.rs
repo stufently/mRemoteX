@@ -3,12 +3,13 @@
 use std::path::PathBuf;
 
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::{Context, Entity, Focusable as _, PathPromptOptions, Window};
+use gpui_kit::{Context, Entity, Focusable as _, Window};
 use mrx_import::Contents;
 
 use super::ImportWindow;
 use super::reading::{Loaded, ReadError, Vault, on_thread, read};
 use super::state::{Busy, Preview, Step};
+use crate::choose_file::choose_file;
 use crate::double_click::Shown;
 use crate::strings;
 
@@ -34,7 +35,9 @@ impl ImportWindow {
     }
 
     pub(super) fn can_choose(&self) -> bool {
-        self.dialog.is_some() && self.busy != Some(Busy::Saving) && !matches!(self.step, Step::Done)
+        self.dialog.is_some()
+            && self.busy != Some(Busy::Saving)
+            && !matches!(self.step, Step::Done(_))
     }
 
     fn read_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -83,31 +86,14 @@ impl ImportWindow {
         if !self.can_choose() {
             return;
         }
-        let chosen = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: None,
+        choose_file(window, cx, |this, chosen, window, cx| match chosen {
+            Ok(path) if this.can_choose() => this.choose(path, window, cx),
+            Ok(_) => {}
+            Err(problem) => {
+                this.problem = Some(problem.into());
+                cx.notify();
+            }
         });
-        cx.spawn_in(window, async move |this, cx| {
-            let chosen = chosen.await;
-            let _ = this.update_in(cx, |this, window, cx| match chosen {
-                Ok(Ok(Some(paths))) => {
-                    if let Some(path) = paths.into_iter().next()
-                        && this.can_choose()
-                    {
-                        this.choose(path, window, cx);
-                    }
-                }
-                Ok(Err(_)) => {
-                    this.problem = Some(strings::NO_FILE_DIALOG.into());
-                    cx.notify();
-                }
-                // Cancelled.
-                Ok(Ok(None)) | Err(_) => {}
-            });
-        })
-        .detach();
     }
 
     fn read(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {

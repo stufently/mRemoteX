@@ -5,7 +5,7 @@ use crate::tree::{NodeId, Tree};
 
 /// The connections before a command. No `Debug`: it has the passwords.
 pub struct Before {
-    tree: Tree,
+    pub(super) tree: Tree,
     secrets: Secrets,
 }
 

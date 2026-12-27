@@ -4,6 +4,7 @@
 mod apply;
 mod computer;
 mod file;
+mod keys;
 mod lines;
 mod password;
 mod passwords;
@@ -113,7 +114,10 @@ impl ImportWindow {
                     this.try_password(window, cx);
                 }
             }),
-            cx.observe_in(&workspace, window, |this, _, _, cx| this.follow_save(cx)),
+            cx.observe_in(&workspace, window, |this, _, _, cx| {
+                this.follow_save(cx);
+                this.follow_keys(cx);
+            }),
         ];
         Self {
             source,

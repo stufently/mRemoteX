@@ -6,19 +6,26 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, PathPromptOptions, Window};
-use mrx_core::{Command, Node, Resolved, SecretKind};
+use gpui_kit::{Context, Div, Window};
+use mrx_core::{Command, Node, NodeId, Resolved, SecretKind};
 
 use super::Properties;
 use super::edit::make;
-use super::fields::{Field, first_key, other_keys, remove_key};
+use super::fields::{Field, first_key, login_with_key, other_keys, remove_key};
 use super::secrets::OwnSecret;
 use crate::changes::Make;
+use crate::choose_file::choose_file;
 use crate::strings;
 use crate::visible::visible_text;
 
 /// How many keys the list shows: one out of a file can be of any length.
 const SHOWN_KEYS: usize = 50;
+
+/// The node logs in with this key, and so does what inherits from it. Of its own keys the first one
+/// goes, with its passphrase.
+pub fn use_key(id: NodeId, path: PathBuf) -> Make {
+    make(id, login_with_key(path))
+}
 
 impl Properties {
     /// Whether a saved passphrase would go with this change.
@@ -98,32 +105,15 @@ impl Properties {
         let Some(id) = self.node else {
             return;
         };
-        let chosen = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: None,
+        choose_file(window, cx, move |this, chosen, window, cx| match chosen {
+            // The user can have gone to another node meanwhile.
+            Ok(path) if this.node == Some(id) => {
+                this.reset(Field::Key, window, cx);
+                let change = make(id, first_key(path));
+                this.change(change, Some(Field::Key), None, window, cx);
+            }
+            Ok(_) => {}
+            Err(problem) => this.show_problem(Field::Key, problem.into(), cx),
         });
-        cx.spawn_in(window, async move |this, cx| {
-            let chosen = chosen.await;
-            let _ = this.update_in(cx, |this, window, cx| match chosen {
-                Ok(Ok(Some(paths))) => {
-                    // The user can have gone to another node meanwhile.
-                    if let Some(path) = paths.into_iter().next()
-                        && this.node == Some(id)
-                    {
-                        this.reset(Field::Key, window, cx);
-                        let change = make(id, first_key(path));
-                        this.change(change, Some(Field::Key), None, window, cx);
-                    }
-                }
-                Ok(Err(_)) => {
-                    this.show_problem(Field::Key, strings::NO_FILE_DIALOG.into(), cx);
-                }
-                // Cancelled.
-                Ok(Ok(None)) | Err(_) => {}
-            });
-        })
-        .detach();
     }
 }

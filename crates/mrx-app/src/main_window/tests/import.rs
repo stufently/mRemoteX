@@ -3,6 +3,7 @@
 mod applying;
 mod choosing;
 mod keyboard;
+mod keys;
 mod master;
 mod passwords;
 mod preview;

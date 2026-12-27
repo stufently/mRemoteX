@@ -25,6 +25,8 @@ async fn the_config_of_this_user_can_be_imported(cx: &mut TestAppContext) {
     assert!(!fixture.has("import-passwords", cx), "there are none in it");
     fixture.choose("import-submit", cx);
     fixture.wait_for_import(cx);
+    // It names its keys itself.
+    fixture.does_not_show(&["PuTTY", "Choose key"], cx);
     let tree = fixture.tree(cx);
     let web = tree.get(tree.find("web-01")[0]).unwrap();
     assert_eq!(web.own.user.as_deref(), Some("admin"));

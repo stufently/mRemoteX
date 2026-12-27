@@ -4,6 +4,7 @@ use gpui_kit::Context;
 use mrx_core::{Before, Tree};
 
 use super::ImportWindow;
+use super::keys::Keys;
 use super::report::report;
 use super::state::Step;
 use crate::saver::Saved;
@@ -14,14 +15,19 @@ pub(super) struct Saving {
     number: u64,
     /// Before and right after the import. None: it stays in any case.
     way_back: Option<(Before, Tree)>,
+    /// For the page after it.
+    keys: Option<Keys>,
 }
 
 impl ImportWindow {
     pub(super) fn wait_for_save(&mut self, before: Before, cx: &mut Context<Self>) {
         let workspace = self.workspace.read(cx);
+        let tree = &workspace.document.tree;
+        let keys = Keys::after_import(self.source, &before, tree);
         self.saving = Some(Saving {
             number: workspace.last_save(),
-            way_back: Some((before, workspace.document.tree.clone())),
+            way_back: Some((before, tree.clone())),
+            keys,
         });
         // From here on closing the program waits for the save, as after any other change.
         self.guard = None;
@@ -76,6 +82,7 @@ impl ImportWindow {
             self.report.set(report(contents, plan, true));
         }
         // The passwords go with the list.
-        self.step = Step::Done;
+        let keys = self.saving.as_mut().and_then(|saving| saving.keys.take());
+        self.step = Step::Done(keys);
     }
 }

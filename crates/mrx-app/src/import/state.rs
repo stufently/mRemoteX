@@ -6,6 +6,7 @@ use gpui_kit::SharedString;
 use mrx_core::ImportPlan;
 use mrx_import::{ConfCons, Contents};
 
+use super::keys::Keys;
 use super::reading::Vault;
 
 /// What the window knows about the file.
@@ -17,8 +18,8 @@ pub(super) enum Step {
     /// Without its password nothing of it can be shown.
     Locked(Arc<ConfCons>),
     Preview(Box<Preview>),
-    /// Everything is in the tree. The report stays.
-    Done,
+    /// Everything is in the tree. The report stays. The keys are only for mRemoteNG.
+    Done(Option<Keys>),
 }
 
 pub(super) struct Preview {

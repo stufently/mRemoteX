@@ -8,7 +8,7 @@ use mrx_core::{Node, NodeKind, Resolved, Source, Tree, clean_description, clean_
 
 use crate::strings;
 use crate::visible::visible_text;
-pub use change::{Change, first_key, inherit_keys, other_keys, remove_key};
+pub use change::{Change, first_key, inherit_keys, login_with_key, other_keys, remove_key};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Field {

@@ -2,6 +2,7 @@
 
 mod edit;
 mod take_back;
+mod undecided;
 
 use std::rc::Rc;
 
@@ -15,6 +16,7 @@ use crate::tree::NodeId;
 use edit::Edit;
 pub use edit::can_be_saved;
 pub use take_back::Before;
+pub use undecided::Undecided;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SecretKind {

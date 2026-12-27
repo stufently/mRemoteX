@@ -26,7 +26,10 @@ impl Render for ImportWindow {
                 .child(Label::new(strings::FILE_IS_ENCRYPTED).id("import-locked"))
                 .child(self.password_field(cx)),
             Step::Preview(preview) => self.preview_content(preview, cx),
-            Step::Done => v_flex().child(self.report.render(cx)),
+            Step::Done(keys) => v_flex()
+                .gap_3()
+                .child(self.report.render(cx))
+                .children(keys.as_ref().map(|keys| self.keys(keys, cx))),
         };
         let problem = self.problem.clone();
         v_flex()
@@ -104,7 +107,7 @@ impl ImportWindow {
     }
 
     fn buttons(&self, cx: &Context<Self>) -> Div {
-        let is_done = matches!(self.step, Step::Done);
+        let is_done = matches!(self.step, Step::Done(_));
         let close = Button::new("import-close")
             .label(if is_done {
                 strings::CLOSE

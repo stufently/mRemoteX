@@ -19,7 +19,7 @@ impl ImportWindow {
                     && !preview.has_passwords
                     && vault.is_some_and(|vault| vault.is_protected && vault.key.is_none())
             }
-            Step::NoFile | Step::Broken(_) | Step::Done => false,
+            Step::NoFile | Step::Broken(_) | Step::Done(_) => false,
         }
     }
 
