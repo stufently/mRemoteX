@@ -1,15 +1,22 @@
 //! `confCons.xml`, the connection file of mRemoteNG. Written by 1.76 (format 2.6) and
 //! 1.78 (2.9); the formats between them are known only from its sources.
 
+mod crypto;
 mod entries;
 mod guard;
+mod header;
 mod keys;
 mod nodes;
+mod records;
 mod text;
 mod values;
 mod xml;
 
+use secrecy::SecretString;
+
 use crate::contents::Contents;
+pub use crypto::{FileKey, WrongPassword};
+use xml::Content;
 
 /// The texts quote nothing out of the file.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, thiserror::Error)]
@@ -30,7 +37,21 @@ pub enum OpenError {
     NeedsPassword,
 }
 
+/// What opens the passwords of a file.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Protection {
+    /// `ConfCons::key` without a password: nobody has set one.
+    Standard,
+    /// The password that somebody has set.
+    Master,
+    /// Nothing: they are encrypted in a way that is not supported.
+    Unreadable,
+}
+
 /// A file that was read and checked.
+///
+/// `protection`, `key` and `contents` with a key try a password. With many iterations that
+/// takes a second, so do not call them in the thread of the window.
 pub struct ConfCons {
     file: xml::File,
 }
@@ -41,11 +62,41 @@ impl ConfCons {
         Ok(Self { file })
     }
 
-    /// All that is in the file, without reading a password.
-    pub fn contents(&self) -> Result<Contents, OpenError> {
-        if self.file.is_encrypted {
-            return Err(OpenError::NeedsPassword);
+    pub fn protection(&self) -> Protection {
+        if self.file.header.encryption.is_none() {
+            Protection::Unreadable
+        } else if self.key(None).is_ok() {
+            Protection::Standard
+        } else {
+            Protection::Master
         }
-        nodes::contents(&self.file)
+    }
+
+    /// Then even the names can only be read with a key.
+    pub fn is_fully_encrypted(&self) -> bool {
+        matches!(self.file.content, Content::Encrypted { .. })
+    }
+
+    /// Checks the password, so that no other place has to. None: the standard password.
+    pub fn key(&self, master: Option<&SecretString>) -> Result<FileKey, WrongPassword> {
+        let encryption = self.file.header.encryption.as_ref();
+        FileKey::new(encryption.ok_or(WrongPassword)?, master)
+    }
+
+    /// All that is in the file, with the passwords still encrypted. The key is needed only
+    /// if the file is encrypted as a whole, and must be the one of this file.
+    pub fn contents(&self, key: Option<&FileKey>) -> Result<Contents, OpenError> {
+        let header = &self.file.header;
+        let (text, damaged) = match &self.file.content {
+            Content::Open(records) => return nodes::contents(header, records),
+            Content::Encrypted { text, damaged } => (text, *damaged),
+        };
+        let key = key.ok_or(OpenError::NeedsPassword)?;
+        let text = key.decrypt(text).ok_or(damaged)?;
+        let records = xml::read_inside(&text).map_err(|error| match error {
+            OpenError::Damaged { .. } => damaged,
+            other => other,
+        })?;
+        nodes::contents(header, &records)
     }
 }

@@ -10,7 +10,7 @@ use crate::sample::{PLAIN, folder, prod, ssh, xml, xml_with};
 fn error(xml: &str) -> OpenError {
     let begin = Instant::now();
     let file = ConfCons::open(xml.as_bytes());
-    let error = file.and_then(|file| file.contents()).err().unwrap();
+    let error = file.and_then(|file| file.contents(None)).err().unwrap();
     assert!(begin.elapsed() < Duration::from_secs(10));
     error
 }
@@ -18,9 +18,9 @@ fn error(xml: &str) -> OpenError {
 #[test]
 fn number_of_entries_has_a_limit() {
     let node = "<Node Type=\"Connection\" Protocol=\"SSH2\" Hostname=\"192.0.2.1\"/>";
-    let file = xml_with("2.9", PLAIN, &node.repeat(20_000));
-    assert_eq!(read(&file).import.nodes.len(), 20_000);
-    let file = xml_with("2.9", PLAIN, &node.repeat(20_001));
+    let file = xml_with("2.9", PLAIN, &node.repeat(15_000));
+    assert_eq!(read(&file).import.nodes.len(), 15_000);
+    let file = xml_with("2.9", PLAIN, &node.repeat(15_001));
     assert_eq!(error(&file), OpenError::TooMany);
     // Other elements count, too.
     let file = xml_with("2.9", PLAIN, &"<a/>".repeat(200_000));

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mrng:Connections xmlns:mrng="http://mremoteng.org" Name="Connections" Export="false" EncryptionEngine="AES" BlockCipherMode="GCM" KdfIterations="1000" FullFileEncryption="false" Protected="wgdW5JqPh21VODoYPo9Xxvf9VHxeUI93zT1Rrx41/13PE0aU6WvnV7LHiKMUbrAnCa6Ln4+jsjbNsMIgUB8K" ConfVersion="2.9">
+<Node Name="Prod" Type="Container" Descr="" Id="id-Prod" Protocol="RDP" Hostname="" Port="2222" Username="admin" Password="SUafU5Fd0CF4DH823QxM//3u6aj3AlpQaOi3lUaXeUZD5RME1X+CEcjkAPjusnJIwkqvPs+mNmLbSos=">
+<Node Name="web-01" Type="Connection" Descr="" Id="id-web-01" Protocol="SSH2" Hostname="192.0.2.10" Port="2222" Username="admin" Password="" InheritPort="true" InheritUsername="true" InheritPassword="true"></Node>
+<Node Name="web-02" Type="Connection" Descr="" Id="id-web-02" Protocol="SSH2" Hostname="192.0.2.11" Port="22" Username="root" Password="e/pQe3HGTl7msmOCI5R/199ZPmCCuNQZ5xmzw0XVTR2wPJf5hTuGXlEZmhrGMnQlRxNbOxz6ucvOzxj4BybMfA=="></Node>
+</Node>
+<Node Name="win-01" Type="Connection" Descr="" Id="id-win-01" Protocol="RDP" Hostname="192.0.2.30" Port="3389" Username="tester" Password="lnceY/9rJ5eEqqdNAxzH+zFSngqaOLO/Pe7ckJT0aB03YtWzKRCExxJBPbcnTGhoIttmFhYPnQQ4Cw=="></Node>
+</mrng:Connections>

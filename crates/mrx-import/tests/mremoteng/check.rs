@@ -7,14 +7,22 @@ use mrx_core::{
     AuthKind, Command, Document, ExpectedPassword, Import, ImportNode, ImportOptions, ImportPlan,
     LoginChange, Node, NodeKind, Origin, Props, Secret,
 };
-use mrx_import::{ConfCons, Contents, NoteKind};
+use mrx_import::{ConfCons, Contents, FileKey, NoteKind};
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::sample::{Item, xml};
 
+pub fn read_bytes(file: &[u8]) -> Contents {
+    let file = ConfCons::open(file).ok().unwrap();
+    file.contents(None).ok().unwrap()
+}
+
 pub fn read(xml: &str) -> Contents {
-    let file = ConfCons::open(xml.as_bytes()).ok().unwrap();
-    let list = || file.contents().ok().unwrap();
+    read_with(&ConfCons::open(xml.as_bytes()).ok().unwrap(), None)
+}
+
+pub fn read_with(file: &ConfCons, key: Option<&FileKey>) -> Contents {
+    let list = || file.contents(key).ok().unwrap();
     for commands in [false, true] {
         is_taken_as_it_is(list(), commands);
         let mut with_passwords = list();

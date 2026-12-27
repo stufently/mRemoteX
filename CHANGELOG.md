@@ -174,16 +174,20 @@
   port, user or command, or a password of another folder or for another user, is not inherited. If
   its password does not come, it uses the key of its folder. If asked for, a known server that
   asks for a password gets the one of the file, but only if its address, port and user are the
-  same. A list that contradicts itself or is too big (20,000 nodes, 4096 bytes in one text,
+  same. A list that contradicts itself or is too big (15,000 nodes, 4096 bytes in one text,
   8 MiB in all) is refused as a whole.
 - 2026-12-27: The new crate `mrx-import` reads `confCons.xml` of mRemoteNG, not in the window
   yet: folders, SSH servers and the connections that mRemoteX cannot open, with what they
   inherit. A bad entry becomes a note and does not spoil the others. A server without a
   password in the file asks, also in a folder that has one. A folder is known by its name and
   place: the same name in the same place is the same folder at the next import, and one that was
-  renamed in mRemoteNG comes as a new one, but only with new connections in it. Passwords are
-  found, but not yet decrypted, and a file that is encrypted as a whole is not read yet. Damaged
+  renamed in mRemoteNG comes as a new one, but only with new connections in it. Damaged
   files, files over 32 MiB or with a DTD and files made to keep the program busy are refused.
+- 2026-12-27: `mrx-import` decrypts the passwords of mRemoteNG and files that are encrypted as
+  a whole (AES-GCM), not in the window yet. The password of the file is checked once and can be
+  tried again. A saved password that cannot be read becomes a note, and its server asks. The
+  work uses all processors and can be cancelled. Files with another encryption, or with less
+  than 1000 or more than 1,000,000 iterations, come without passwords.
 
 ### Changed
 

@@ -5,6 +5,7 @@ mod appeared;
 #[path = "../common/mod.rs"]
 mod common;
 mod damaged;
+mod import;
 mod limits;
 mod lock;
 mod outside;

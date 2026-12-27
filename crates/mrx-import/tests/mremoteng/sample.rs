@@ -90,20 +90,26 @@ pub fn xml_with(version: &str, root: &str, content: &str) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
         <mrng:Connections xmlns:mrng=\"http://mremoteng.org\" Name=\"Connections\" \
-        Export=\"false\" Protected=\"AAAA\" ConfVersion=\"{version}\" {root}>\n\
+        Export=\"false\" ConfVersion=\"{version}\" {root}>\n\
         {content}</mrng:Connections>"
     )
 }
 
+/// Looks encrypted, and no password opens it.
 pub const PLAIN: &str = "EncryptionEngine=\"AES\" BlockCipherMode=\"GCM\" \
-    KdfIterations=\"1000\" FullFileEncryption=\"false\"";
+    KdfIterations=\"1000\" FullFileEncryption=\"false\" \
+    Protected=\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"";
 
-pub fn xml_of(version: &str, items: &[Item]) -> String {
+pub fn content(items: &[Item]) -> String {
     let mut content = String::new();
     for item in items {
         item.write(&mut content);
     }
-    xml_with(version, PLAIN, &content)
+    content
+}
+
+pub fn xml_of(version: &str, items: &[Item]) -> String {
+    xml_with(version, PLAIN, &content(items))
 }
 
 pub fn xml(items: &[Item]) -> String {

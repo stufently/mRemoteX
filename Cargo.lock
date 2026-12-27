@@ -4872,11 +4872,16 @@ dependencies = [
 name = "mrx-import"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
+ "base64 0.23.1",
  "mrx-core",
+ "pbkdf2",
  "roxmltree",
  "secrecy",
+ "sha1",
  "sha2",
  "thiserror 2.0.24",
+ "zeroize",
 ]
 
 [[package]]

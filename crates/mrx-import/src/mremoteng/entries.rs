@@ -7,7 +7,7 @@ use mrx_core::{
 };
 
 use super::keys::Keys;
-use super::xml::{File, Inherits, Record};
+use super::records::{Inherits, Record};
 use crate::note::{NoteKind, Notes};
 
 /// Commands came with this format.
@@ -43,23 +43,27 @@ impl Entry<'_> {
     }
 }
 
-pub(super) fn entries<'a>(file: &'a File, notes: &mut Notes) -> Vec<Entry<'a>> {
-    let mut entries: Vec<Entry> = Vec::with_capacity(file.records.len());
+pub(super) fn entries<'a>(
+    version: (u32, u32),
+    records: &'a [Record],
+    notes: &mut Notes,
+) -> Vec<Entry<'a>> {
+    let mut entries: Vec<Entry> = Vec::with_capacity(records.len());
     let mut keys = Keys::default();
     // Of each record: its number among the entries, if it has one.
-    let mut numbers = Vec::with_capacity(file.records.len());
-    for record in &file.records {
+    let mut numbers = Vec::with_capacity(records.len());
+    for record in records {
         let parent = record.parent.and_then(|folder| numbers[folder]);
         let folder = parent.map(|folder: usize| &entries[folder]);
         let name = name(record, notes);
-        let origin = keys.take(record, folder.map(|folder| &folder.origin), &name);
+        let origin = keys.take(record, folder.map(|folder| &folder.origin));
         let has_outside_credentials = if record.inherits.credentials {
             folder.is_some_and(|folder| folder.has_outside_credentials)
         } else {
             names_a_provider(record)
         };
         let entry = kind(record, &name, notes).map(|kind| {
-            let (user, command) = user_and_command(file, record, &name, &kind, notes);
+            let (user, command) = user_and_command(version, record, &name, &kind, notes);
             if has_outside_credentials {
                 notes.add(NoteKind::OutsideCredentials, &name);
             }
@@ -85,7 +89,7 @@ pub(super) fn entries<'a>(file: &'a File, notes: &mut Notes) -> Vec<Entry<'a>> {
 
 /// Empty where they are inherited or cannot be taken.
 fn user_and_command<'a>(
-    file: &File,
+    version: (u32, u32),
     record: &'a Record,
     name: &str,
     kind: &NodeKind,
@@ -104,7 +108,7 @@ fn user_and_command<'a>(
     let inherits = &record.inherits;
     let user = own_line(&record.user, inherits.user, NoteKind::BadUser);
     let is_foreign = matches!(kind, NodeKind::Foreign { .. });
-    let command = if file.version >= VERSION_WITH_COMMANDS && !is_foreign {
+    let command = if version >= VERSION_WITH_COMMANDS && !is_foreign {
         own_line(&record.command, inherits.command, NoteKind::BadCommand)
     } else {
         ""

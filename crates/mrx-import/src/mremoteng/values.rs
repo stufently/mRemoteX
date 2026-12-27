@@ -7,7 +7,7 @@ mod texts;
 use mrx_core::{Expect, ExpectedLogin, ExpectedPassword, Props, SecretSource};
 
 use super::entries::Entry;
-use super::xml::Inherits;
+use super::records::Inherits;
 use texts::Texts;
 
 const SSH_PORT: u16 = 22;

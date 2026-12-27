@@ -24,6 +24,8 @@ mrx-store = { path = "crates/mrx-store" }
 mrx-term = { path = "crates/mrx-term" }
 # The version that GPUI already uses, so that the binary has one copy.
 parking_lot = "=0.12.5"
+# Only for files of mRemoteNG, with SHA-1 as they have it. russh uses both, too.
+pbkdf2 = "=0.13.0"
 # The version that alacritty_terminal uses: its type is a part of the interface there.
 polling = "=3.12.0"
 # The version that GPUI already uses. It only names the handle of a window.
@@ -35,6 +37,7 @@ rustix = { version = "=1.1.7", features = ["process"] }
 secrecy = "=0.10.3"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
+sha1 = { version = "=0.11.0", default-features = false, features = ["zeroize"] }
 sha2 = "=0.11.3"
 tempfile = "=3.27.0"
 thiserror = "=2.0.24"
@@ -65,6 +68,13 @@ zeroize = "=1.9.2"
 opt-level = 3
 
 [profile.dev.package.blake2]
+opt-level = 3
+
+# The same for the passwords in a file of mRemoteNG.
+[profile.dev.package.pbkdf2]
+opt-level = 3
+
+[profile.dev.package.sha1]
 opt-level = 3
 
 # A color like "#000...0" in an OSC sequence overflows a shift in vte 0.15.

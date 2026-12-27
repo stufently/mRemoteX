@@ -8,8 +8,13 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+aes-gcm.workspace = true
+base64.workspace = true
 mrx-core.workspace = true
+pbkdf2.workspace = true
 roxmltree.workspace = true
 secrecy.workspace = true
+sha1.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+zeroize.workspace = true

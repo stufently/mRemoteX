@@ -31,7 +31,8 @@ Where to look:
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
 - `mrx-import/src`: `mremoteng.rs` and `mremoteng/` read `confCons.xml`. A bad entry becomes a
-  `Note` and never a node: `mrx-core` refuses a list with one bad value as a whole.
+  `Note` and never a node: `mrx-core` refuses a list with one bad value as a whole. The encrypted
+  files in `tests/data` come from `scripts/confcons_vectors.py`, not from our code or mRemoteNG.
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
   `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
@@ -48,8 +49,7 @@ Where to look:
   or erased. `settings.rs` is `settings.json`: it stays open with a master password, so no field may
   tell about a server, a user or a folder, and it is the one file without `replace` and a copy.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps the terminal,
-  `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes,
-  `mouse.rs` the mouse.
+  `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
   the server) and `shell.rs` (PTY); `login.rs` asks the user, `error.rs` has the texts that are safe

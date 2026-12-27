@@ -1,13 +1,13 @@
 //! Files that are damaged, foreign, encrypted or too big.
 
-use mrx_import::{ConfCons, NoteKind, OpenError};
+use mrx_import::{ConfCons, NoteKind, OpenError, Protection};
 
-use crate::check::{noted, read};
+use crate::check::{noted, read, read_bytes};
 use crate::sample::{PLAIN, folder, ssh, xml, xml_of, xml_with};
 
 fn error(bytes: &[u8]) -> OpenError {
     let file = ConfCons::open(bytes);
-    let error = file.and_then(|file| file.contents()).err().unwrap();
+    let error = file.and_then(|file| file.contents(None)).err().unwrap();
     // Neither text quotes the file.
     for text in [format!("{error}"), format!("{error:?}")] {
         assert!(!text.contains("hunter2"), "{text}");
@@ -32,7 +32,7 @@ fn every_byte_order_mark_is_read() {
         utf16(&text, u16::to_be_bytes),
     ];
     for file in files {
-        let contents = ConfCons::open(&file).ok().unwrap().contents().ok().unwrap();
+        let contents = read_bytes(&file);
         assert!(contents.import.nodes[0].name == "Сервер-😀");
     }
 }
@@ -119,7 +119,9 @@ fn other_files_are_not_taken() {
 fn encryption(engine: &str, mode: &str, iterations: &str, full: bool) -> String {
     format!(
         "EncryptionEngine=\"{engine}\" BlockCipherMode=\"{mode}\" \
-        KdfIterations=\"{iterations}\" FullFileEncryption=\"{full}\""
+        KdfIterations=\"{iterations}\" FullFileEncryption=\"{full}\" \
+        Protected=\"{}\"",
+        "A".repeat(64)
     )
 }
 
@@ -141,7 +143,10 @@ fn unknown_encryption_leaves_the_passwords() {
     ];
     for (version, engine, mode, iterations, is_readable) in cases {
         let root = encryption(engine, mode, iterations, false);
-        let contents = read(&xml_with(version, &root, node));
+        let xml = xml_with(version, &root, node);
+        let protection = ConfCons::open(xml.as_bytes()).ok().unwrap().protection();
+        assert_eq!(protection == Protection::Unreadable, !is_readable);
+        let contents = read(&xml);
         assert_eq!(contents.passwords.len(), usize::from(is_readable));
         let names = noted(&contents, NoteKind::PasswordsUnreadable);
         assert_eq!(names, (!is_readable).then(|| vec!["web"]));

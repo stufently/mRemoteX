@@ -7,7 +7,9 @@
 mod contents;
 mod mremoteng;
 mod note;
+mod parallel;
 
 pub use contents::Contents;
-pub use mremoteng::{ConfCons, OpenError};
+pub use mremoteng::{ConfCons, FileKey, OpenError, Protection, WrongPassword};
 pub use note::{Note, NoteKind};
+pub use parallel::Cancelled;

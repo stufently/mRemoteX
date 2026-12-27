@@ -11,8 +11,9 @@ use crate::origin::Origin;
 use crate::props::Props;
 use crate::tree::NodeKind;
 
-/// Whoever makes an `Import` can stop reading here: a bigger one is refused.
-pub const MAX_IMPORT_NODES: usize = 20_000;
+/// Whoever makes an `Import` can stop reading here: a bigger one is refused. With the most
+/// text and in the deepest folder this many still fit into the files of `mrx-store`.
+pub const MAX_IMPORT_NODES: usize = 15_000;
 /// Of each text of a node, as it is in the list.
 pub const MAX_IMPORT_VALUE_BYTES: usize = 4096;
 /// Of all texts of the list together, with the parents and `expects`: a long text that many

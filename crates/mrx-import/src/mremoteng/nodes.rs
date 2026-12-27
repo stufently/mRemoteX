@@ -6,20 +6,21 @@ use mrx_core::{
 
 use super::OpenError;
 use super::entries::{Entry, entries, fits, has_tunnel};
+use super::header::Header;
+use super::records::Record;
 use super::values::Values;
-use super::xml::File;
 use crate::contents::Contents;
 use crate::note::{NoteKind, Notes};
 
 const NEWEST_VERSION: (u32, u32) = (2, 9);
 const NEEDS_TUNNEL: &str = "Needs an SSH tunnel: a direct connection may not work";
 
-pub(super) fn contents(file: &File) -> Result<Contents, OpenError> {
+pub(super) fn contents(header: &Header, records: &[Record]) -> Result<Contents, OpenError> {
     let mut notes = Notes::default();
-    if file.version > NEWEST_VERSION {
+    if header.version > NEWEST_VERSION {
         notes.add_for_file(NoteKind::NewerVersion);
     }
-    let entries = entries(file, &mut notes);
+    let entries = entries(header.version, records, &mut notes);
     let values = Values::of(&entries);
     let (mut nodes, mut passwords) = (Vec::with_capacity(entries.len()), Vec::new());
     let mut bytes = 0;
@@ -29,7 +30,7 @@ pub(super) fn contents(file: &File) -> Result<Contents, OpenError> {
         }
         if entry.has_password {
             let password = entry.record.password.trim();
-            if !file.can_be_decrypted {
+            if header.encryption.is_none() {
                 notes.add(NoteKind::PasswordsUnreadable, &entry.name);
             } else if !fits(password) {
                 notes.add(NoteKind::BadPassword, &entry.name);
@@ -62,14 +63,11 @@ pub(super) fn contents(file: &File) -> Result<Contents, OpenError> {
         }
         nodes.push(node);
     }
-    Ok(Contents {
-        import: Import {
-            nodes,
-            skip_empty_folders: false,
-        },
-        notes: notes.into_list(),
-        passwords,
-    })
+    let import = Import {
+        nodes,
+        skip_empty_folders: false,
+    };
+    Ok(Contents::new(import, notes.into_list(), passwords))
 }
 
 /// mRemoteNG itself writes 0 for a program that needs no port.

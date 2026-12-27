@@ -90,6 +90,22 @@ fn skipped_entry_keeps_its_number() {
     }
 }
 
+/// Its name in the tree can be its address, but that is not what it is known by.
+#[test]
+fn corrected_address_of_a_nameless_entry_moves_nobody() {
+    let nameless = |host: &str| ssh("").without("Id").with("Hostname", host);
+    let second = nameless("192.0.2.2");
+    // Without a good address both would be called alike.
+    let third = nameless("Unnamed");
+    let before = keys(&[nameless(" "), second.clone(), third.clone()]);
+    let after = keys(&[nameless("192.0.2.2"), second, third]);
+    assert_eq!((before.len(), after.len()), (2, 3));
+    assert!(before[..] == after[1..]);
+
+    let named = |name| keys(&[ssh(name).without("Id").with("Hostname", "192.0.2.2")]);
+    assert!(named("") != named("192.0.2.2"));
+}
+
 #[test]
 fn renamed_folder_comes_only_with_something_new() {
     let named = |name: &str, servers: &[&str]| {
