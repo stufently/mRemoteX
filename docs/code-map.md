@@ -1,0 +1,74 @@
+# Where the code is
+
+Read the part about a crate before you change it: it also says which code alone may do something.
+A new module or rule adds its line here.
+
+- `mrx-core/src`: `command.rs` alone changes connections (`Document::apply`, `take_back`), `login.rs`
+  decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
+  (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
+  `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
+- `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
+  its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
+  refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`.
+- `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
+  and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
+  `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
+  way to write must call `Store::keep_old_file` first; `disk.rs` has the rules of writing
+  (`replace`, `finish`), `disk/real.rs` the folder and `disk/failing.rs` a disk for tests that
+  stops, fails and loses renames. Never write a data file in another way. `store.rs` is the way in
+  for the window: `open` and `Store::save`, with
+  `store/{open,read,load,save,seal,outside,recovery}.rs`; `lock.rs` keeps a second copy of the
+  program out, `protect.rs` is the protection of the key by the system and `dpapi.rs` the one of
+  Windows. `master.rs` is the master password: `master/{turn_on,change,turn_off}.rs` (the order of
+  their steps keeps the data), `master/unlock.rs`, `master/resolve.rs` (open files that the vault
+  does not know), `master/start_over.rs`, `master/vault.rs` (saving); `leftovers.rs` finds what can be
+  read next to a vault: before the right password never read as data, moved or erased. With consent
+  a file goes only as a `ShownFile`: name and sum. `settings.rs` is `settings.json`: always open, so
+  nothing in it about a server, user or folder; the one file without `replace` and a copy.
+- `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps the terminal,
+  `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
+- `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
+  exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
+  the server) and `shell.rs` (PTY); `login.rs` asks the user, `error.rs` has the texts that are safe
+  to show, and `visible.rs` cleans what the server writes. While the server waits for an answer
+  russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
+  trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
+- `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a shell on
+  a thread of its own. `session/unix.rs` uses `alacritty_terminal` and is only for tests.
+  `session/windows.rs` starts the console itself, because the library never closes its handles. Only
+  the thread of `console.rs` closes the console, while another one reads: before Windows 11 24H2
+  closing hangs otherwise.
+- `mrx-app/src`: `main_window.rs` joins `connect_form.rs` (quick connections), `tabs.rs`,
+  `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and takes input. In
+  `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`, `blocks.rs` (block
+  elements), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`, `paste.rs`. Copy text only
+  with `clipboard.rs`. `input_order.rs` keeps typed letters before the next key (a message hook on
+  Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
+  only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
+  the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also while it
+  is locked or waits for an answer (`saver/folder.rs`): save only through `Saver`. `unlock.rs` is
+  the window before the data is open: the master password and questions about files, as plain data
+  (`unlock/question.rs`); it shows no name of a server. `workspace.rs` has the open document: change
+  it only with `Workspace::run`, which also saves. `main_window/stage.rs` switches from one to the
+  other, `main_window/closing.rs` waits for the last save. `tree_view.rs` is the tree and
+  `properties.rs` what is under it; `main_window/connections.rs` does what they ask for.
+  `main_window/connect.rs` makes a request from the document of now, for every connection anew; only
+  `start_session` begins one. `logins.rs` brings the questions of a login to `login_dialog.rs`,
+  `login_target.rs` decides whether a typed password may still be saved, `main_window/logged_in.rs`
+  does it. `local_shells.rs` finds the shells of this computer, and only `main_window/shells.rs`
+  starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again;
+  `workspace/session.rs` saves them in silence. A change by a person goes through `changes.rs`,
+  which asks before a saved password gets another login. `import.rs` imports: it reads on a thread
+  of its own, `import/keys.rs` gives folders a key, `workspace/take_back.rs` undoes an unsaved one.
+  A question goes through `question.rs`: its first button changes nothing. `password_clipboard.rs`
+  and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
+  only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings
+  with `settings::current`, change them with `settings::change`. `settings/place.rs` is the place of
+  the window, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
+  `saver/master.rs` carry it out. A new saved part of the document belongs into
+  `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
+  text from outside safe to show, `readable.rs` is for what a screen reader must find,
+  `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+
+After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
+to twice the memory. `MainWindow` does this for all tabs.
