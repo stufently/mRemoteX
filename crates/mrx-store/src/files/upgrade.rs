@@ -6,7 +6,7 @@ use std::io;
 
 use super::DataFile;
 use crate::disk::{Disk, new_name};
-use crate::store::set_aside;
+use crate::store::{free_name, set_aside};
 
 /// The name of the copy that the first save makes.
 fn copy_of_version(file: DataFile, version: u32) -> String {
@@ -44,7 +44,8 @@ fn names_with(
 }
 
 /// Keeps `bytes`, the file as it was read. Another copy with this name stays, too, as
-/// `<name>.outside-<time>`. After an error it is safe to call this again.
+/// `<name>.outside-<time>`. So does a link: what it leads to is somebody else's, or the file that
+/// is written next. After an error it is safe to call this again.
 pub(crate) fn keep_old_version(
     disk: &mut dyn Disk,
     file: DataFile,
@@ -52,11 +53,20 @@ pub(crate) fn keep_old_version(
     bytes: &[u8],
 ) -> io::Result<()> {
     let copy = copy_of_version(file, version);
-    let is_kept = |disk: &dyn Disk| matches!(disk.read(&copy), Ok(Some(kept)) if kept == bytes);
+    let is_kept = |disk: &dyn Disk| {
+        matches!(disk.is_link(&copy), Ok(false))
+            && matches!(disk.read(&copy), Ok(Some(kept)) if kept == bytes)
+    };
     if is_kept(disk) {
         return Ok(());
     }
-    set_aside(disk, &copy, file, "outside")?;
+    if disk.is_link(&copy)? {
+        // Also one that leads to nothing.
+        let free = free_name(disk, file.name(), "outside")?;
+        disk.rename(&copy, &free)?;
+    } else {
+        set_aside(disk, &copy, file, "outside")?;
+    }
     disk.write_new(&copy, bytes)?;
     disk.rename(&new_name(&copy), &copy)?;
     // If this rename is lost all the same, `finish` does it again.

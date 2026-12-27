@@ -7,7 +7,7 @@ use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed, no_master_password};
 use crate::container::Kdf;
 use crate::files::{DataFile, unfinished_versions};
-use crate::leftovers::{any_left, extra_files};
+use crate::leftovers::{any_left, extra_files, has_content, vault_remains};
 use crate::store::{Store, Warning};
 
 impl Store {
@@ -60,7 +60,7 @@ impl Store {
         let mut warnings = Vec::new();
         // Nobody is asked about what a failed save has left, as with `vault.mrx.bak.new`.
         let disk = self.folder.disk.as_ref();
-        let mut former = unfinished_versions(disk, DataFile::Vault).map_err(failed)?;
+        let mut former = vault_remains(disk).map_err(failed)?;
         former.extend(agreed);
         self.erase_extra(former, &mut warnings)?;
         self.write_vault(&bytes, new, |read, sums| {
@@ -70,10 +70,14 @@ impl Store {
         renew_copy(self.folder.disk.as_mut(), &bytes, &mut warnings);
         // Reading the vault back took a while, too. Nobody was asked about what came
         // meanwhile, so it is only named. No list is no error: the new password counts.
-        if let Ok(late) = extra_files(self.folder.disk.as_ref()) {
-            let late = late.older_password.into_iter();
-            warnings.extend(late.map(Warning::OldPasswordLeft));
-        }
+        let disk = self.folder.disk.as_ref();
+        let late = extra_files(disk).map(|late| late.older_password);
+        // The next start would give these the name of a copy.
+        let unfinished = unfinished_versions(disk, DataFile::Vault);
+        let unfinished = unfinished.unwrap_or_default().into_iter();
+        let late = late.unwrap_or_default().into_iter();
+        let late = late.chain(unfinished.filter(|name| has_content(disk, name)));
+        warnings.extend(late.map(Warning::OldPasswordLeft));
         self.files.insert(DataFile::Vault, bytes);
         self.vault = Some(vault);
         Ok(warnings)

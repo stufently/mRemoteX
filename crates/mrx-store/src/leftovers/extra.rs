@@ -4,7 +4,7 @@ use std::io;
 
 use super::{has_content, split};
 use crate::disk::Disk;
-use crate::files::{DataFile, is_old_version};
+use crate::files::{DataFile, is_old_version, old_versions, unfinished_versions};
 
 /// Files that were kept under another name, with the reason and the time.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -15,6 +15,8 @@ pub struct ExtraFiles {
     pub encrypted: Vec<String>,
     /// Vaults that a former master password can open.
     pub older_password: Vec<String>,
+    /// Those of them from before an upgrade. Turning on asks about these, too.
+    pub older_version: Vec<String>,
 }
 
 /// Files that a transition does not take along.
@@ -45,5 +47,22 @@ pub(crate) fn extra_files(disk: &dyn Disk) -> io::Result<ExtraFiles> {
             list.push(name);
         }
     }
+    let of_vault = old_versions(disk, DataFile::Vault)?;
+    let is_older = |name: &&String| of_vault.contains(name);
+    extra.older_version = extra
+        .older_password
+        .iter()
+        .filter(is_older)
+        .cloned()
+        .collect();
     Ok(extra)
+}
+
+/// Copies of a vault from before an upgrade that nobody has to be asked about: they have no name
+/// yet, or were emptied and perhaps only for this start.
+pub(crate) fn vault_remains(disk: &dyn Disk) -> io::Result<Vec<String>> {
+    let mut names = unfinished_versions(disk, DataFile::Vault)?;
+    let old = old_versions(disk, DataFile::Vault)?;
+    names.extend(old.into_iter().filter(|name| !has_content(disk, name)));
+    Ok(names)
 }

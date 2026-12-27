@@ -14,13 +14,18 @@ use crate::saver::{ExtraInfo, FileInfo};
 use crate::strings;
 
 impl MasterDialog {
-    /// The files that go if the user agrees.
-    fn to_delete<'a>(&self, extra: &'a ExtraInfo) -> &'a [FileInfo] {
-        match self.kind {
-            Kind::TurnOn => &extra.readable,
-            Kind::Change => &extra.older_password,
-            Kind::TurnOff => &[],
-        }
+    /// The files that go if the user agrees, and what to say about them.
+    fn to_delete<'a>(&self, extra: &'a ExtraInfo) -> Vec<(&'static str, &'a [FileInfo])> {
+        let mut lists = match self.kind {
+            Kind::TurnOn => vec![
+                (strings::READABLE_FILES, &extra.readable[..]),
+                (strings::OLD_VAULTS, &extra.older_version[..]),
+            ],
+            Kind::Change => vec![(strings::OLDER_PASSWORD_FILES, &extra.older_password[..])],
+            Kind::TurnOff => Vec::new(),
+        };
+        lists.retain(|(_, files)| !files.is_empty());
+        lists
     }
 
     /// Without the check box nothing is turned on.
@@ -34,13 +39,14 @@ impl MasterDialog {
         let loss = turning_on.then_some([strings::LOSS_WARNING, strings::OLD_COPIES_STAY]);
         let encrypted = (turning_on && !extra.encrypted.is_empty())
             .then(|| (strings::ENCRYPTED_BY_WINDOWS, &extra.encrypted[..], None));
-        let delete_text = match self.kind {
-            Kind::TurnOn => strings::READABLE_FILES,
-            Kind::Change | Kind::TurnOff => strings::OLDER_PASSWORD_FILES,
-        };
-        let deleted =
-            (!delete.is_empty()).then_some((delete_text, delete, Some(strings::MOVE_THEM_FIRST)));
-        let lists = deleted.into_iter().chain(encrypted).enumerate();
+        let nothing_to_delete = delete.is_empty();
+        let last = delete.len().saturating_sub(1);
+        let deleted = delete.into_iter().enumerate().map(|(list, (text, files))| {
+            // Once, after all of them.
+            let advice = (list == last).then_some(strings::MOVE_THEM_FIRST);
+            (text, files, advice)
+        });
+        let lists = deleted.chain(encrypted).enumerate();
         v_flex()
             .gap_3()
             .children(loss.map(|loss| texts("loss", loss)))
@@ -69,7 +75,7 @@ impl MasterDialog {
             .child(
                 footer().child(cancel(&self.refusal, false, cx)).child(
                     Button::new("master-go-on")
-                        .label(match delete.is_empty() {
+                        .label(match nothing_to_delete {
                             true => strings::GO_ON,
                             false => strings::DELETE_AND_GO_ON,
                         })
@@ -88,7 +94,8 @@ impl MasterDialog {
             return;
         }
         // Exactly the names on the screen.
-        let agreed = self.to_delete(extra).iter();
+        let lists = self.to_delete(extra).into_iter();
+        let agreed = lists.flat_map(|(_, files)| files);
         self.agreed = agreed.map(|file| file.name.clone()).collect();
         self.error = None;
         self.ask_for_passwords(window, cx);

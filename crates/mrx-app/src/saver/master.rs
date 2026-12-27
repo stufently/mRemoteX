@@ -56,6 +56,8 @@ pub struct ExtraInfo {
     /// By the Windows account.
     pub encrypted: Vec<FileInfo>,
     pub older_password: Vec<FileInfo>,
+    /// Those of them from before an upgrade.
+    pub older_version: Vec<FileInfo>,
 }
 
 impl Saver {
@@ -146,6 +148,7 @@ impl Folder {
             readable: self.infos(extra.readable),
             encrypted: self.infos(extra.encrypted),
             older_password: self.infos(extra.older_password),
+            older_version: self.infos(extra.older_version),
         }
     }
 }

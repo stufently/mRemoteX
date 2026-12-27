@@ -24,6 +24,8 @@ pub const READABLE_FILES: &str = "These files can be read without the master pas
     deleted when it is turned on:";
 pub const OLDER_PASSWORD_FILES: &str = "These files open with an older master password. They are \
     deleted when it is changed:";
+pub const OLD_VAULTS: &str = "These files are from before an update and open with an older \
+    master password. They are deleted when the new one is set:";
 pub const MOVE_THEM_FIRST: &str = "If you want to keep one of them, cancel and move it to \
     another folder first.";
 pub const ENCRYPTED_BY_WINDOWS: &str = "These files stay. They are encrypted by your Windows \

@@ -4,7 +4,11 @@
 mod common;
 mod copies;
 mod errors;
+#[path = "../common/link.rs"]
+mod link;
+mod links;
 mod master;
+mod turning_on;
 mod unfinished;
 
 use std::sync::{Arc, Mutex};

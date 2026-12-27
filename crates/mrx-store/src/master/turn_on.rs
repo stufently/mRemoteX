@@ -9,14 +9,14 @@ use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed};
 use crate::container::Kdf;
 use crate::files::{DataFile, Sums};
-use crate::leftovers::{OpenFiles, extra_files, split};
+use crate::leftovers::{OpenFiles, extra_files, split, vault_remains};
 use crate::store::{SecretsKey, Store, StoreError, Warning, used};
 
 impl Store {
     /// Encrypts what was saved last. Save the tree and the tabs before.
     ///
-    /// `delete`: the files of `ExtraFiles::readable` that a person agreed to delete. If
-    /// there are others: `FilesLeft`. After any error the master password is off. If it
+    /// `delete`: the files of `ExtraFiles::readable` and `ExtraFiles::older_version` that a
+    /// person agreed to delete. If there are others: `FilesLeft`. After any error the master password is off. If it
     /// is `RestartNeeded`, the next start can find it turned on.
     pub fn set_master_password(
         &mut self,
@@ -56,6 +56,7 @@ impl Store {
         let (agreed, others): (Vec<_>, Vec<_>) = extra
             .readable
             .into_iter()
+            .chain(extra.older_version)
             .partition(|name| delete.contains(name));
         if !others.is_empty() {
             return Err(MasterError::FilesLeft(others));
@@ -68,7 +69,9 @@ impl Store {
 
         // Nothing was written until here.
         let mut warnings = Vec::new();
-        self.erase_extra(agreed, &mut warnings)?;
+        let mut former = vault_remains(self.folder.disk.as_ref()).map_err(failed)?;
+        former.extend(agreed);
+        self.erase_extra(former, &mut warnings)?;
         self.write_vault(&bytes, new, |read, sums| {
             *read == document && *sums == vault.open_files
         })?;

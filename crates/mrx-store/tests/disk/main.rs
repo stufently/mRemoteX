@@ -1,5 +1,7 @@
 //! Writing files: what a crash, a power loss and links leave.
 
+#[path = "../common/link.rs"]
+mod link;
 mod links;
 mod model;
 mod power_loss;
@@ -44,16 +46,6 @@ fn sealed() -> Vec<u8> {
     let slot = KeySlot::Dpapi { blob: vec![1; 40] };
     let key = DataKey::random().unwrap();
     seal(Content::Vault, &slot, &key, OLD).unwrap()
-}
-
-#[cfg(unix)]
-fn link(target: &Path, name: &Path) {
-    std::os::unix::fs::symlink(target, name).unwrap();
-}
-
-#[cfg(windows)]
-fn link(target: &Path, name: &Path) {
-    std::os::windows::fs::symlink_file(target, name).unwrap();
 }
 
 #[test]

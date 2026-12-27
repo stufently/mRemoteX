@@ -152,11 +152,11 @@ impl Store {
         others.extend(unfinished_versions(disk, vault).map_err(failed)?);
         others.extend(old_versions(disk, vault).map_err(failed)?);
         for name in others {
-            match disk.erase(&name) {
+            // Empty for this program can be full after a power loss, so only a success counts.
+            match disk.erase(&name).or_else(|_| disk.erase(&name)) {
                 Ok(Erased::Data) => {}
                 Ok(Erased::LinkOnly) => warnings.push(Warning::LinkRemoved(name)),
-                Err(error) if has_content(disk, &name) => return Err(failed(error)),
-                Err(_) => {}
+                Err(error) => return Err(failed(error)),
             }
         }
         let erased = disk.erase(name);

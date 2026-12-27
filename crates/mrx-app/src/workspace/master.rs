@@ -128,11 +128,15 @@ fn is_still_true(warning: &Warning, was_on: bool, is_on: bool) -> bool {
                 "vault.mrx.bak",
                 "vault.mrx.bak.new",
                 "vault.mrx.v1",
+                "vault.mrx.v1.new",
             ];
             !is_other_password && !own.contains(&name.as_str())
         }
         // Written again, or deleted together with what it belongs to.
-        Warning::NotDeleted(name) if of_vault(name) => !was_on && is_on && name != "vault.mrx.new",
+        Warning::NotDeleted(name) if of_vault(name) => {
+            let is_replaced = ["vault.mrx.new", "vault.mrx.v1.new"].contains(&name.as_str());
+            !was_on && is_on && !is_replaced
+        }
         Warning::NotDeleted(_) => is_other_password,
         Warning::SecretMissing(..)
         | Warning::LinkRemoved(_)

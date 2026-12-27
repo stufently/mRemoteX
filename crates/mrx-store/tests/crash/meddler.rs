@@ -10,7 +10,8 @@ pub type Meddle = Box<dyn FnMut(&Shared, &str) -> io::Result<()> + Send>;
 /// the end stands for the rest of the name.
 ///
 /// "unreadable <name>" and "too long <name>" are errors of every read, and with
-/// "link <name>" an erase finds that the name has become a link.
+/// "link <name>" an erase finds that the name has become a link. With "linked <name>" it is one
+/// as soon as it is there, and "never flushed <name>" is `not_flushed` at every erase.
 struct Meddler {
     disk: Shared,
     after: String,
@@ -41,6 +42,9 @@ impl Disk for Meddler {
     }
 
     fn is_link(&self, name: &str) -> io::Result<bool> {
+        if self.after == format!("linked {name}") {
+            return Ok(self.disk.read(name)?.is_some());
+        }
         self.disk.is_link(name)
     }
 
@@ -55,6 +59,9 @@ impl Disk for Meddler {
     }
 
     fn erase(&mut self, name: &str) -> io::Result<Erased> {
+        if self.after == format!("never flushed {name}") {
+            not_flushed()(&self.disk, name)?;
+        }
         let mut erased = self.disk.erase(name)?;
         if self.after == format!("link {name}") {
             erased = Erased::LinkOnly;

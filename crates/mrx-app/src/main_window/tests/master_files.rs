@@ -70,6 +70,27 @@ async fn turning_on_names_extra_files(cx: &mut TestAppContext) {
     assert!(fixture.there(encrypted) && fixture.there("notes.txt"));
 }
 
+/// Without a list of readable files, too.
+#[gpui_kit::test]
+async fn turning_on_names_a_vault_from_before_an_update(cx: &mut TestAppContext) {
+    let fixture = Fixture::with_folder(folder(), cx).await;
+    let (old, encrypted) = ("vault.mrx.v1", "vault.mrx.outside-1");
+    fixture.put(old);
+    fixture.put(encrypted);
+    fixture.master(Kind::TurnOn, cx);
+    let texts = fixture.texts(cx);
+    for expected in [old, strings::OLD_VAULTS, strings::DELETE_AND_GO_ON] {
+        assert!(texts.contains(expected), "{expected}: {texts}");
+    }
+    assert!(!texts.contains(encrypted) && !texts.contains(strings::READABLE_FILES));
+    fixture.agree(cx);
+    fixture.type_into("master-new", NEW, cx);
+    fixture.type_into("master-again", NEW, cx);
+    fixture.press("enter", cx);
+    fixture.wait_for_the_change(cx);
+    assert!(fixture.is_on(cx) && !fixture.there(old) && fixture.there(encrypted));
+}
+
 #[gpui_kit::test]
 async fn changing_names_files_with_older_passwords(cx: &mut TestAppContext) {
     let fixture = Fixture::with_folder(vault(), cx).await;
