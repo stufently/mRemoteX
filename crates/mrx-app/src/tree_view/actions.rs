@@ -3,16 +3,13 @@
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, Context, Focusable as _, Window};
+use gpui_kit::{Context, Focusable as _, Window};
 use mrx_core::{Command, NodeId, NodeKind};
 
 use super::drag::{self, Drop};
-use super::rows::{below, count_below};
 use super::{DeleteNode, FindNode, OpenNode, RenameNode, TreeRequest, TreeView};
 use crate::changes::{self, Outcome};
-use crate::question::Question;
 use crate::strings;
-use crate::visible::visible_text;
 
 impl TreeView {
     /// The node that a key means. None while a question is open or a name is being typed.
@@ -66,12 +63,13 @@ impl TreeView {
         Some(node.kind == NodeKind::Folder)
     }
 
-    /// Enter or a double click.
+    /// Enter or a double click. Nothing here opens a connection of another program.
     pub(super) fn open(&mut self, id: NodeId, cx: &mut Context<Self>) {
-        match self.is_folder(id, cx) {
-            Some(true) => self.toggle(id, cx),
-            Some(false) => cx.emit(TreeRequest::Open(id)),
-            None => {}
+        let node = self.workspace.read(cx).document.tree.get(id);
+        match node.map(|node| &node.kind) {
+            Some(NodeKind::Folder) => self.toggle(id, cx),
+            Some(NodeKind::Server { .. }) => cx.emit(TreeRequest::Open(id)),
+            Some(NodeKind::Foreign { .. }) | None => {}
         }
     }
 
@@ -125,50 +123,6 @@ impl TreeView {
                 }
             },
         );
-    }
-
-    pub(super) fn ask_to_delete(
-        &mut self,
-        id: NodeId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let tree = &self.workspace.read(cx).document.tree;
-        let Some(node) = tree.get(id) else {
-            return;
-        };
-        let (folders, servers) = count_below(tree, id);
-        let is_folder = node.kind == NodeKind::Folder;
-        let question = Question {
-            title: strings::delete_question(&visible_text(&node.name)).into(),
-            text: vec![strings::delete_text(is_folder, folders, servers).into()],
-            names: Vec::new(),
-            agree: ("delete-agree", strings::DELETE),
-        };
-        let asked = below(tree, id);
-        let this = cx.weak_entity();
-        let answer = move |yes, window: &mut Window, cx: &mut App| {
-            if yes {
-                let _ = this.update(cx, |this, cx| this.delete(id, &asked, window, cx));
-            }
-        };
-        changes::ask(&self.workspace, question, window, cx, answer);
-    }
-
-    /// `asked`: what was in the folder when the user saw the question.
-    fn delete(
-        &mut self,
-        id: NodeId,
-        asked: &[NodeId],
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if below(&self.workspace.read(cx).document.tree, id) != asked {
-            return self.ask_to_delete(id, window, cx);
-        }
-        let make = Rc::new(move |_: &_| Some(Command::Remove { id }));
-        changes::run(&self.workspace, make, window, cx, changes::tell_failure);
-        self.focus(window, cx);
     }
 
     /// No target: under all rows.

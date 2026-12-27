@@ -2,11 +2,13 @@
 
 mod changes;
 
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _};
 use gpui_kit::{MouseButton, Role};
 use mrx_core::{Command, NodeId, NodeKind, SavedTab, SessionState, Tree};
 use mrx_store::Part;
 
+use super::super::stage::Stage;
 use super::files::{ready, save_tree};
 use super::line::has_connection;
 use super::*;
@@ -90,6 +92,33 @@ async fn foreign_row_says_its_type(cx: &mut TestAppContext) {
     fixture.replace_tree(cx, |tree| with_foreign(tree, id, "R\u{202e}DP", ""));
     let row = "win\u{fffd}, R\u{fffd}DP, cannot be opened";
     assert_eq!(fixture.rows(cx), ["web-01", row]);
+}
+
+#[gpui_kit::test]
+async fn foreign_row_is_grey_and_shows_its_type(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let web = fixture.server(None, "web-01", cx);
+    let win = fixture.foreign(None, "win-01", cx);
+    let row = fixture.row_at(ROW, 0.5, cx);
+    let captions = fixture.window(cx, |window, _| window.find_all("caption"));
+    assert_eq!(captions.len(), 1, "a server has none");
+    let bounds = captions[0].bounds();
+    let is_in_row = bounds.top() < row.y && row.y < bounds.bottom();
+    assert!(captions[0].visible() && is_in_row);
+    let look = |id, cx: &mut TestAppContext| {
+        fixture.main.read_with(cx, |main, cx| match &main.stage {
+            Stage::Open { side, .. } => side.tree.read(cx).look(id, false, cx).unwrap(),
+            Stage::Starting(_) => panic!("the data is not open"),
+        })
+    };
+    let grey = fixture.window(cx, |_, cx| cx.theme().muted_foreground);
+    let (web, win) = (look(web, cx), look(win, cx));
+    assert_eq!((web.color, web.caption), (None, None));
+    assert_eq!(win.color, Some(grey));
+    assert_eq!(
+        (&*win.name, win.caption.as_deref()),
+        ("win-01", Some("RDP"))
+    );
 }
 
 #[gpui_kit::test]

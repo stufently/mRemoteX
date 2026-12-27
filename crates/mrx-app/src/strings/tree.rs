@@ -28,6 +28,7 @@ pub const NOT_CLEARED_AT_THE_END: &str = "The clipboard could not be cleared, be
 pub const NO_NAME: &str = "Enter a name.";
 pub const BAD_HOST: &str = "Enter the name or the address of a host, without a user and a port.";
 pub const BAD_PORT: &str = "The port must be a number from 1 to 65535.";
+pub const BAD_DESCRIPTION: &str = "The description is too long: at most 4096 bytes.";
 
 pub const LOGIN_CHANGES: &str = "Use saved passwords or keys for another login?";
 pub const LOGIN_CHANGES_TEXT: &str = "After this change these servers get a saved password or a \
@@ -38,16 +39,25 @@ pub const CHANGE: &str = "Change";
 /// How many servers a question names.
 const NAMED: usize = 10;
 
+/// A row that this program cannot open, for a screen reader. `protocol`: as the other program
+/// names it.
+pub fn foreign_row(name: &str, protocol: &str) -> String {
+    format!("{name}, {protocol}, cannot be opened")
+}
+
 pub fn delete_question(name: &str) -> String {
     format!("Delete \"{name}\"?")
 }
 
-/// What goes with a folder. The folder itself is not counted.
-pub fn delete_text(is_folder: bool, folders: usize, servers: usize) -> String {
+/// What goes with a folder: folders, servers and connections of other programs. The folder
+/// itself is not counted.
+pub fn delete_text(is_folder: bool, [folders, servers, others]: [usize; 3]) -> String {
     let inside = [
         (folders, "folder", "folders"),
         (servers, "server", "servers"),
+        (others, "other connection", "other connections"),
     ];
+    let joint = if others > 0 { ", " } else { " and " };
     let inside: Vec<_> = inside
         .into_iter()
         .filter(|(count, ..)| *count > 0)
@@ -56,7 +66,7 @@ pub fn delete_text(is_folder: bool, folders: usize, servers: usize) -> String {
     match (is_folder, inside.is_empty()) {
         (true, false) => format!(
             "{} in it will be deleted too, with their saved passwords. This cannot be undone.",
-            inside.join(" and ")
+            inside.join(joint)
         ),
         (true, true) => "The folder is empty. This cannot be undone.".to_owned(),
         (false, _) => "Its saved password goes with it. This cannot be undone.".to_owned(),
@@ -96,6 +106,7 @@ pub fn command_failed(error: &CommandError) -> String {
         CommandError::BadHost => BAD_HOST.to_owned(),
         CommandError::BadPort => BAD_PORT.to_owned(),
         CommandError::EmptyName => NO_NAME.to_owned(),
+        CommandError::BadDescription => BAD_DESCRIPTION.to_owned(),
         CommandError::NoSuchNode => "It is not there any more.".to_owned(),
         CommandError::TooDeep => "Not done: the folders would be nested too deeply.".to_owned(),
         CommandError::BadPassword => {
@@ -111,11 +122,19 @@ mod tests {
 
     #[test]
     fn a_question_counts_what_goes() {
-        assert!(delete_text(true, 2, 14).starts_with("2 folders and 14 servers in it"));
-        assert!(delete_text(true, 1, 1).starts_with("1 folder and 1 server in it"));
-        assert!(delete_text(true, 0, 3).starts_with("3 servers in it"));
-        assert!(delete_text(true, 0, 0).starts_with("The folder is empty"));
-        assert!(!delete_text(false, 0, 0).contains("in it"));
+        for (inside, text) in [
+            ([2, 14, 0], "2 folders and 14 servers in it"),
+            ([1, 1, 0], "1 folder and 1 server in it"),
+            ([0, 3, 0], "3 servers in it"),
+            ([0, 2, 1], "2 servers, 1 other connection in it"),
+            ([1, 1, 2], "1 folder, 1 server, 2 other connections in it"),
+            ([0, 0, 1], "1 other connection in it"),
+            ([0, 0, 0], "The folder is empty"),
+        ] {
+            let shown = delete_text(true, inside);
+            assert!(shown.starts_with(text), "{shown}");
+        }
+        assert!(!delete_text(false, [0; 3]).contains("in it"));
     }
 
     #[test]

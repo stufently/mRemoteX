@@ -4,6 +4,8 @@ pub const OWN: &str = "Own";
 pub const INHERIT: &str = "Inherit";
 pub const PROPERTY_NAME: &str = "Name";
 pub const PROPERTY_HOST: &str = "Host";
+pub const PROPERTY_TYPE: &str = "Type";
+pub const PROPERTY_DESCRIPTION: &str = "Description";
 pub const PROPERTY_PORT: &str = "Port";
 pub const PROPERTY_USER: &str = "User";
 pub const PROPERTY_AUTH: &str = "Login with";
@@ -63,6 +65,9 @@ pub fn by_default(value: &str) -> String {
     format!("{value} — default")
 }
 
-pub fn more_keys(count: usize) -> String {
-    format!("{count} more key files. An edit replaces them all.")
+pub const OTHER_KEYS: &str = "Also tried, in this order";
+
+/// For a screen reader: there is a button for each key.
+pub fn remove_key(path: &str) -> String {
+    format!("{REMOVE} {path}")
 }

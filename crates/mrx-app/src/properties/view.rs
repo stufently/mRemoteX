@@ -37,6 +37,9 @@ impl Render for Properties {
 
 impl Properties {
     fn fields(&self, node: &Node, settings: &Resolved, cx: &Context<Self>) -> Div {
+        if let NodeKind::Foreign { protocol, host } = &node.kind {
+            return self.foreign_fields(node, protocol, host, settings, cx);
+        }
         let is_server = matches!(node.kind, NodeKind::Server { .. });
         let text = |field| self.text_field(field, node, settings, cx);
         let muted = cx.theme().muted_foreground;
@@ -45,11 +48,12 @@ impl Properties {
             .gap_3()
             .child(text(Field::Name))
             .children(is_server.then(|| text(Field::Host)))
+            .child(text(Field::Description))
             .child(text(Field::Port))
             .child(text(Field::User))
             .child(self.auth(node, settings, cx))
             .child(self.secret(SecretKind::Password, settings, cx))
-            .child(text(Field::Key))
+            .child(text(Field::Key).children(self.other_keys(node, cx)))
             // It belongs to the key of the same node.
             .children(
                 node.own
@@ -68,7 +72,7 @@ impl Properties {
             .child(text(Field::Keepalive))
     }
 
-    fn text_field(
+    pub(super) fn text_field(
         &self,
         field: Field,
         node: &Node,
@@ -101,15 +105,11 @@ impl Properties {
                     Button::new(ids.inherit)
                         .label(strings::INHERIT)
                         .selected(!is_own)
-                        .on_click(cx.listener(move |this, _, window, cx| match field {
-                            Field::Key => this.inherit_key(window, cx),
-                            _ => this.inherit(field, window, cx),
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.inherit(field, window, cx);
                         })),
                 )
         });
-        let more_keys = node.own.key_files.as_ref().map_or(0, Vec::len);
-        let more_keys =
-            (field == Field::Key && more_keys > 1).then(|| strings::more_keys(more_keys - 1));
         let content = match is_own {
             true => h_flex()
                 .gap_1()
@@ -123,7 +123,7 @@ impl Properties {
                         .aria_label(field.label()),
                 ),
             false => {
-                let (value, from) = field.value(settings);
+                let (value, from) = field.value(node, settings);
                 let tree = &self.workspace.read(cx).document.tree;
                 h_flex()
                     .gap_1()
@@ -138,7 +138,6 @@ impl Properties {
         });
         self.row(field.label(), switch, cx)
             .child(content.children(browse))
-            .children(more_keys.map(|text| Label::new(text).id("more-keys").text_xs()))
             .children(problem.as_ref().map(|problem| {
                 Label::new(problem.clone())
                     .id(("prop-problem", field as usize))

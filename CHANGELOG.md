@@ -159,9 +159,15 @@
 - 2026-12-26: Checklist for stage 1 on a real Windows: `docs/stage1-check.md`. The README says what
   the program does, what it does not do yet and what the protection does not give.
 
-- 2026-12-27: Folders and servers can have a description, which the search finds, too. The tree
-  can keep connections of other programs that mRemoteX cannot open, such as RDP, and where an
-  imported node came from. There is no import and no field for the description yet.
+- 2026-12-27: Folders and servers can have a description, a field in the properties that the
+  search finds, too. The tree can keep connections of other programs that mRemoteX cannot open,
+  such as RDP, and where an imported node came from. Such a connection is a grey row with its
+  type. It can be renamed, moved, deleted and duplicated, and its password copied, but nothing
+  opens it. Its properties show the type and the address and change the rest. There is no import
+  yet.
+- 2026-12-27: The properties list all key files of a folder or server, each with a `Remove`
+  button. A change of the first key keeps the others, an empty field removes only the first one,
+  and `Inherit` removes all. The saved passphrase goes only with the first key.
 
 ### Changed
 

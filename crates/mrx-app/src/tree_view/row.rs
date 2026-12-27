@@ -1,51 +1,36 @@
 //! One row of the tree.
 
+mod dragged;
+
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::tree::TreeEntry;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, DragMoveEvent, MouseButton, SharedString, Window, div, px,
+    AnyElement, ClickEvent, Context, DragMoveEvent, MouseButton, TestSupportExt as _, Window, div,
+    px,
 };
 use mrx_core::NodeId;
 
 use super::TreeView;
 use super::drag::{Drop, RowKind, drop_target};
 use crate::strings;
+use dragged::DragLabel;
+pub use dragged::Dragged;
 
 /// How far each level is moved to the right.
 const STEP: f32 = 14.;
 
-/// The row that the user drags, and what is at the pointer meanwhile.
-pub struct Dragged {
-    pub id: NodeId,
-    name: SharedString,
-}
-
-struct DragLabel(SharedString);
-
-impl Render for DragLabel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .px_2()
-            .py_1()
-            .rounded(cx.theme().radius)
-            .bg(cx.theme().accent)
-            .text_color(cx.theme().accent_foreground)
-            .text_sm()
-            .child(self.0.clone())
-    }
-}
-
 impl TreeView {
     pub(super) fn row(&self, index: usize, entry: &TreeEntry, cx: &Context<Self>) -> AnyElement {
-        let Some(&id) = self.nodes.get(&entry.item().id) else {
+        let found = self.nodes.get(&entry.item().id);
+        let found = found.and_then(|&id| Some((id, self.look(id, entry.is_expanded(), cx)?)));
+        let Some((id, look)) = found else {
             return div().into_any_element();
         };
         let theme = cx.theme();
-        let is_folder = entry.is_folder();
-        let name = entry.item().label.clone();
-        let kind = if is_folder {
+        let name = look.name;
+        let kind = if entry.is_folder() {
             RowKind::Folder
         } else {
             RowKind::Server
@@ -75,14 +60,11 @@ impl TreeView {
             .text_sm()
             .child(self.chevron(index, id, entry, cx))
             .child(
-                Icon::new(match (is_folder, entry.is_expanded()) {
-                    (true, true) => IconName::FolderOpen,
-                    (true, false) => IconName::Folder,
-                    (false, _) => IconName::SquareTerminal,
-                })
-                .small()
-                .text_color(theme.muted_foreground),
-            );
+                Icon::new(look.icon)
+                    .small()
+                    .text_color(theme.muted_foreground),
+            )
+            .when_some(look.color, |row, color| row.text_color(color));
         let content = match self.renaming.as_ref().filter(|renaming| renaming.id == id) {
             Some(renaming) => content.child(
                 div()
@@ -104,6 +86,17 @@ impl TreeView {
                 }),
         };
         content
+            // The name of the row for a screen reader has it already.
+            .children(look.caption.map(|caption| {
+                div()
+                    .id("caption")
+                    .test_support()
+                    .flex_shrink_0()
+                    .max_w(px(96.))
+                    .truncate()
+                    .text_xs()
+                    .child(caption)
+            }))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 // The list would open a folder at the first click.
                 cx.stop_propagation();

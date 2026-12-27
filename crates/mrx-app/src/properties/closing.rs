@@ -36,7 +36,7 @@ impl Properties {
             match self.typed(field, cx) {
                 None => {}
                 Some(Ok(make)) => {
-                    self.change(field, make, Some(field), Some(then), window, cx);
+                    self.change(make, Some(field), Some(then), window, cx);
                     return true;
                 }
                 Some(Err(problem)) => {
@@ -66,7 +66,7 @@ impl Properties {
             match self.typed(field, cx) {
                 None => {}
                 Some(Ok(_)) if is_busy => {}
-                Some(Ok(make)) => self.change(field, make, None, None, window, cx),
+                Some(Ok(make)) => self.change(make, None, None, window, cx),
                 Some(Err(problem)) => self.tell_dropped(field, problem, window, cx),
             }
         }

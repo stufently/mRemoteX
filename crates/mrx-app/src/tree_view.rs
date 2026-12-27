@@ -1,7 +1,9 @@
 //! The tree of folders and servers. It exists only while the data is open.
 
 mod actions;
+mod delete;
 mod drag;
+mod look;
 mod menu;
 mod new_server;
 mod rename;

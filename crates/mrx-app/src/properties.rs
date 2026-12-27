@@ -3,6 +3,7 @@
 mod closing;
 mod edit;
 mod fields;
+mod foreign_view;
 mod key;
 mod login_view;
 mod secrets;
@@ -36,7 +37,7 @@ struct TextField {
 pub struct Properties {
     workspace: Entity<Workspace>,
     node: Option<NodeId>,
-    texts: [TextField; 7],
+    texts: [TextField; 8],
     /// For new values. They are empty at first and after use.
     password: Entity<InputState>,
     passphrase: Entity<InputState>,

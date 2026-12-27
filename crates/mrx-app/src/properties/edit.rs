@@ -25,7 +25,10 @@ impl Properties {
         if text == *filled && !opened {
             return None;
         }
-        Some(field.parse(&text).map(|change| make(id, change)))
+        let node = self.workspace.read(cx).document.tree.get(id);
+        let keys = node.and_then(|node| node.own.key_files.as_deref());
+        let change = field.parse(&text, keys.unwrap_or_default());
+        Some(change.map(|change| make(id, change)))
     }
 
     /// The user has left the field or pressed Enter.
@@ -40,7 +43,7 @@ impl Properties {
                 self.texts[field as usize].problem = None;
                 cx.notify();
             }
-            Some(Ok(make)) => self.change(field, make, Some(field), None, window, cx),
+            Some(Ok(make)) => self.change(make, Some(field), None, window, cx),
             Some(Err(problem)) => self.show_problem(field, problem.into(), cx),
         }
     }
@@ -55,17 +58,17 @@ impl Properties {
         cx.notify();
     }
 
-    /// Carries out what was typed. The passphrase goes with the old key, so the user is asked.
+    /// Carries out what was typed. `place` and `then` are those of `run`. The passphrase goes
+    /// with the first key, so the user is asked.
     pub(super) fn change(
         &mut self,
-        field: Field,
         make: Make,
         place: Option<Field>,
         then: Option<Then>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if field == Field::Key && self.has_passphrase(cx) {
+        if self.drops_passphrase(&make, cx) {
             self.ask_to_remove(SecretKind::Passphrase, make, place, then, window, cx);
         } else {
             self.run(make, place, then, window, cx);
@@ -116,10 +119,11 @@ impl Properties {
     /// "Own": begins with the value that counts now.
     pub(super) fn open(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
         let tree = &self.workspace.read(cx).document.tree;
-        let Some(settings) = self.node.and_then(|id| tree.resolve(id)) else {
+        let found = self.node.and_then(|id| tree.get(id).zip(tree.resolve(id)));
+        let Some((node, settings)) = found else {
             return;
         };
-        let (value, _) = field.value(&settings);
+        let (value, _) = field.value(node, &settings);
         self.fill(field, value, true, window, cx);
         self.text(field).input.update(cx, |input, cx| {
             input.focus(window, cx);
@@ -127,15 +131,15 @@ impl Properties {
         });
     }
 
-    /// "Inherit".
+    /// "Inherit". Of the keys all go, not only the first one.
     pub(super) fn inherit(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
         self.reset(field, window, cx);
         let tree = &self.workspace.read(cx).document.tree;
         let node = self.node.and_then(|id| tree.get(id));
         if node.is_some_and(|node| field.own_text(node).is_some())
-            && let (Some(id), Ok(change)) = (self.node, field.parse(""))
+            && let (Some(id), Ok(change)) = (self.node, field.parse("", &[]))
         {
-            self.run(make(id, change), Some(field), None, window, cx);
+            self.change(make(id, change), Some(field), None, window, cx);
         }
     }
 
@@ -158,6 +162,10 @@ pub(super) fn make(id: NodeId, change: Change) -> Make {
             Change::Host(host) => Command::SetHost {
                 id,
                 host: host.clone(),
+            },
+            Change::Description(text) => Command::SetDescription {
+                id,
+                text: text.clone(),
             },
             Change::Own(change) => {
                 let mut props = node.own.clone();

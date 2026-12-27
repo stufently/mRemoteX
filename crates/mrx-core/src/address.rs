@@ -3,6 +3,7 @@
 use std::net::Ipv6Addr;
 
 use crate::props::DEFAULT_PORT;
+use crate::tree::MAX_TEXT_BYTES;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Address {
@@ -114,6 +115,12 @@ pub fn clean_line(text: &str) -> String {
     let parts = text.split(is_control_or_break);
     let parts: Vec<_> = parts.filter(|part| !part.is_empty()).collect();
     parts.join(" ").trim().to_owned()
+}
+
+/// The description as it is kept: one line. None: it is too long.
+pub fn clean_description(text: &str) -> Option<String> {
+    let line = clean_line(text);
+    (line.len() <= MAX_TEXT_BYTES).then_some(line)
 }
 
 /// Unicode has two line breaks that are not control characters.

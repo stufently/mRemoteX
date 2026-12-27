@@ -16,7 +16,7 @@ manager, is written. What a person still has to see on a real Windows:
 
 | Crate | Responsibility | Knows about the GUI |
 |---|---|---|
-| `crates/mrx-core` | tree of folders and servers, inherited settings, commands | no |
+| `crates/mrx-core` | tree of folders, servers and `NodeKind::Foreign` (kept, but never connected to), inherited settings, commands | no |
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |

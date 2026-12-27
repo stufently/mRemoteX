@@ -5,10 +5,10 @@ mod duplicate;
 use secrecy::{ExposeSecret, SecretString};
 
 use super::{CommandError, SecretKind};
-use crate::address::{clean_host, clean_line, clean_name, is_control_or_break};
+use crate::address::{clean_description, clean_host, clean_name, is_control_or_break};
 use crate::document::{Document, Secrets};
 use crate::props::{Props, SecretId, SecretSource};
-use crate::tree::{MAX_DEPTH, MAX_TEXT_BYTES, Node, NodeId, NodeKind, Protocol, Tree};
+use crate::tree::{MAX_DEPTH, Node, NodeId, NodeKind, Protocol, Tree};
 
 const MAX_SECRET_BYTES: usize = 4096;
 
@@ -94,11 +94,7 @@ impl<'a> Edit<'a> {
 
     pub(super) fn set_description(&mut self, id: NodeId, text: &str) -> Result<(), CommandError> {
         let node = self.node(id)?;
-        let line = clean_line(text);
-        if line.len() > MAX_TEXT_BYTES {
-            return Err(CommandError::BadDescription);
-        }
-        node.description = line;
+        node.description = clean_description(text).ok_or(CommandError::BadDescription)?;
         Ok(())
     }
 

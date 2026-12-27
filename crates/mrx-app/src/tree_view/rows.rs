@@ -6,6 +6,7 @@ use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 use mrx_core::{NodeId, NodeKind, Tree};
 
+use crate::strings;
 use crate::visible::visible_text;
 
 /// What a search has found.
@@ -46,17 +47,18 @@ pub fn folders_of(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> {
     std::iter::successors(parent(id), move |&id| parent(id))
 }
 
-/// How many folders and servers are below the node.
-pub fn count_below(tree: &Tree, id: NodeId) -> (usize, usize) {
-    let (mut folders, mut servers) = (0, 0);
+/// How many folders, servers and connections of other programs are below the node.
+pub fn count_below(tree: &Tree, id: NodeId) -> [usize; 3] {
+    let [mut folders, mut servers, mut others] = [0; 3];
     for id in below(tree, id) {
         match tree.get(id).map(|node| &node.kind) {
             Some(NodeKind::Folder) => folders += 1,
-            Some(NodeKind::Server { .. } | NodeKind::Foreign { .. }) => servers += 1,
+            Some(NodeKind::Server { .. }) => servers += 1,
+            Some(NodeKind::Foreign { .. }) => others += 1,
             None => {}
         }
     }
-    (folders, servers)
+    [folders, servers, others]
 }
 
 /// Everything below the node.
@@ -113,10 +115,18 @@ impl Builder<'_> {
             if !(all || matches || is_above) {
                 continue;
             }
+            let name = visible_text(&node.name);
+            // The library gives this to a screen reader. The row itself draws the name.
+            let label = match &node.kind {
+                NodeKind::Foreign { protocol, .. } => {
+                    strings::foreign_row(&name, &visible_text(protocol))
+                }
+                NodeKind::Folder | NodeKind::Server { .. } => name,
+            };
             let key = SharedString::from(id.to_string());
             nodes.insert(key.clone(), id);
             items.push(
-                TreeItem::new(key, visible_text(&node.name))
+                TreeItem::new(key, label)
                     .folder(node.kind == NodeKind::Folder)
                     .expanded(self.open.contains(&id))
                     .children(self.items(Some(id), all || matches, nodes)),
@@ -133,7 +143,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_foreign_connection_counts_as_a_server() {
+    fn a_foreign_connection_is_counted_apart() {
         let mut document = Document::default();
         let mut run = |command| document.apply(command, LoginChange::Refuse).unwrap();
         let folder = Command::AddFolder {
@@ -153,6 +163,6 @@ mod tests {
             host: String::new(),
         };
         let tree = Tree::from_nodes(nodes).unwrap();
-        assert_eq!(count_below(&tree, ids[0]), (0, 2));
+        assert_eq!(count_below(&tree, ids[0]), [0, 1, 1]);
     }
 }
