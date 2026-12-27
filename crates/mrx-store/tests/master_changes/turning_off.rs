@@ -87,20 +87,34 @@ fn an_open_file_of_somebody_else_stops_it() {
         assert!(files(dir.path()) == before);
         assert!(store.has_master_password());
     }
+
+    // The error names theirs, and not the leftover of ours that comes before it.
+    let (dir, mut store, _) = with_leftovers(&["connections.json"]);
+    fs::write(dir.path().join("session.json"), "{").unwrap();
+    let before = files(dir.path());
+    let error = store.remove_master_password(&MASTER.into()).unwrap_err();
+    assert!(is_changed_outside(&error, DataFile::Session), "{error:?}");
+    assert!(files(dir.path()) == before);
 }
 
-/// One that could not be erased when the password was turned on is ours.
-#[test]
-fn an_old_leftover_does_not_stop_it() {
+/// A new vault, and files that could not be erased when it was made.
+fn with_leftovers(names: &[&str]) -> (tempfile::TempDir, Box<Store>, Document) {
     let dir = tempfile::tempdir().unwrap();
     let (document, _) = example();
     let (mut store, ..) = open(dir.path());
     save_all(&mut store, &document);
     let old = files(dir.path());
     turn_on(&mut store, &[]).unwrap();
-    for name in ["connections.json", "secrets.mrx"] {
-        fs::write(dir.path().join(name), &old[name]).unwrap();
+    for name in names {
+        fs::write(dir.path().join(name), &old[*name]).unwrap();
     }
+    (dir, store, document)
+}
+
+/// One that could not be erased when the password was turned on is ours.
+#[test]
+fn an_old_leftover_does_not_stop_it() {
+    let (dir, mut store, document) = with_leftovers(&["connections.json", "secrets.mrx"]);
     assert_eq!(store.remove_master_password(&MASTER.into()).unwrap(), []);
     assert!(files(dir.path()).keys().eq(OPEN));
     drop(store);

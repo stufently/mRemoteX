@@ -98,13 +98,12 @@ impl Store {
     /// anything else is somebody else's: the next start asks about it.
     fn erase_own_open_files(&mut self) -> Result<(), MasterError> {
         let io = |(file, error)| StoreError::Io(file, error);
-        let list = self.vault.as_ref().map(|vault| &vault.open_files);
+        let vault = self.vault.as_ref().ok_or_else(no_master_password)?;
         let disk = self.folder.disk.as_mut();
         let open = OpenFiles::find(disk).map_err(io)?;
-        if !list.is_some_and(|list| open.match_list(list)) {
-            let name = open.data().into_iter().next();
-            let file = name.and_then(|name| Some(split(&name)?.0));
-            return Err(StoreError::ChangedOutside(file.unwrap_or(DataFile::Connections)).into());
+        if let Some(name) = open.first_other(&vault.open_files) {
+            let file = split(name).map_or(DataFile::Connections, |(file, _)| file);
+            return Err(StoreError::ChangedOutside(file).into());
         }
         let names: Vec<_> = open
             .names()

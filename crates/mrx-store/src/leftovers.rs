@@ -87,14 +87,20 @@ impl OpenFiles {
         self.data.iter().map(sum).collect()
     }
 
-    /// Whether the vault with this list has all that is in them. A `.new` that stands for
-    /// its file can also be the file of the list, before the rename.
+    /// Whether the vault with this list has all that is in them.
     pub(crate) fn match_list(&self, list: &Sums) -> bool {
-        self.data.iter().all(|(name, sum)| {
+        self.first_other(list).is_none()
+    }
+
+    /// One with something that the vault with this list does not have. A `.new` that stands
+    /// for its file can also be the file of the list, before the rename.
+    pub(crate) fn first_other(&self, list: &Sums) -> Option<&str> {
+        let mut others = self.data.iter().filter(|(name, sum)| {
             let main = name.strip_suffix(".new").unwrap_or(name);
             let listed = [name, main].map(|name| list.get(name));
-            sum.is_some() && listed.contains(&sum.as_ref())
-        })
+            sum.is_none() || !listed.contains(&sum.as_ref())
+        });
+        others.next().map(|(name, _)| name.as_str())
     }
 
     /// The content is emptied first, so it does not matter if the deletions are lost.
