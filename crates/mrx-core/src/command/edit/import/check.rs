@@ -40,6 +40,10 @@ pub(super) fn rows(import: &Import) -> Result<Vec<Row<'_>>, CommandError> {
             None => None,
         };
         login::check(node)?;
+        let user = match &node.own.user {
+            Some(user) => Some(user.as_str()).filter(|user| !user.is_empty()),
+            None => parent.and_then(|parent| rows[parent].user),
+        };
         let row = Row {
             node,
             name: clean_name(&node.name).ok_or(CommandError::EmptyName)?,
@@ -48,6 +52,7 @@ pub(super) fn rows(import: &Import) -> Result<Vec<Row<'_>>, CommandError> {
             kind: clean_kind(&node.kind)?,
             parent,
             password_from,
+            user,
         };
         if numbers.insert(&node.origin, number).is_some() {
             return Err(CommandError::BadImport);

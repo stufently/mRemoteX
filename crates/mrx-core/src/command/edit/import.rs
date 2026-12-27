@@ -25,6 +25,8 @@ struct Row<'a> {
     parent: Option<usize>,
     /// The folder whose password it has in the file.
     password_from: Option<usize>,
+    /// Its own user or the one of the nearest folder above it in the list that names one.
+    user: Option<&'a str>,
 }
 
 impl Edit<'_> {
@@ -37,6 +39,8 @@ impl Edit<'_> {
         let mut ids = self.known(&rows);
         let places = place::places(&rows, &ids, &self.tree, import.skip_empty_folders);
         let mut plan = ImportPlan::default();
+        // Folders whose user is not the one of the list, so their password may not be either.
+        let mut has_other_user = vec![false; rows.len()];
         for (number, (row, place)) in rows.iter().zip(places).enumerate() {
             match place {
                 Place::Known(id) => {
@@ -51,13 +55,20 @@ impl Edit<'_> {
                     let id = self.add_row(row, parent, options);
                     ids[number] = Some(id);
                     let password_from = row.password_from.and_then(|folder| ids[folder]);
-                    if self.match_login(id, row, password_from, options) {
+                    let is_for_other = row.password_from.is_some_and(|it| has_other_user[it]);
+                    if self.match_login(id, row, password_from, is_for_other, options) {
                         plan.foreign_password.push(row.node.origin.clone());
                     }
                     count(row, &mut plan);
                 }
                 Place::TooDeep => plan.too_deep.push(row.node.origin.clone()),
                 Place::Empty => {}
+            }
+            // Before anything that can be in the folder.
+            if row.kind == NodeKind::Folder
+                && let Some(now) = ids[number].and_then(|id| self.tree.resolve(id))
+            {
+                has_other_user[number] = now.user.value.as_deref() != row.user;
             }
         }
         Ok(plan)

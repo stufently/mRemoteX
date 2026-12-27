@@ -66,7 +66,8 @@ pub enum ExpectedPassword {
     /// Its own. Without a value, because it could not be read, the server asks.
     Own,
     Ask,
-    /// The one of this folder above the node, also after somebody has changed it there.
+    /// The one of this folder above the node, also after somebody has changed it there, but
+    /// only while the folder has the same user as in the list.
     Folder(Origin),
 }
 
@@ -95,7 +96,7 @@ pub struct ImportPlan {
     /// Known nodes that get a password.
     pub filled: usize,
     /// New nodes that would have got the password of another folder than in the file, or the
-    /// right one while the folder names another user. They ask for one.
+    /// one of a folder that has another user now. They ask for one.
     pub foreign_password: Vec<Origin>,
 }
 

@@ -9,13 +9,14 @@ use crate::tree::{NodeId, NodeKind};
 
 impl Edit<'_> {
     /// Writes to the new node itself what its folders would give differently.
-    /// True: the password of a folder was kept away, because it is another one than in the
-    /// file or for another user.
+    /// `is_for_other`: the folder of its password has another user now than in the file.
+    /// True: the password of a folder was kept away for that, or because it is another one.
     pub(super) fn match_login(
         &mut self,
         id: NodeId,
         row: &Row,
         password_from: Option<NodeId>,
+        is_for_other: bool,
         options: ImportOptions,
     ) -> bool {
         let (Some(expects), Some(now)) = (&row.node.expects, self.tree.resolve(id)) else {
@@ -25,7 +26,6 @@ impl Edit<'_> {
             return false;
         };
         let own = &mut node.own;
-        let mut is_other_user = false;
         if matches!(node.kind, NodeKind::Server { .. }) {
             if let Expect::Exactly(port) = expects.port
                 && now.port.value != port
@@ -36,7 +36,6 @@ impl Edit<'_> {
                 && now.user.value.as_deref() != not_empty(user)
             {
                 own.user = Some(user.clone().unwrap_or_default());
-                is_other_user = true;
             }
             let command = expects.command.clone().filter(|_| options.commands);
             if now.login_command.value.as_deref() != not_empty(&command) {
@@ -44,20 +43,17 @@ impl Edit<'_> {
             }
         }
         let from_folder = matches!(expects.password, ExpectedPassword::Folder(_));
-        // The password of the folder is for the user of the folder, also one that somebody
+        // The password of a folder is for the user of that folder, also one that somebody
         // saves there later. Otherwise a password that is asked for is never the wrong one.
-        let is_right = if is_other_user && from_folder {
-            false
-        } else {
-            now.password.value == Secret::Ask
+        let is_right = !is_for_other
+            && (now.password.value == Secret::Ask
                 || match expects.password {
                     ExpectedPassword::Own => now.password.from == Source::Own,
                     ExpectedPassword::Ask => false,
                     ExpectedPassword::Folder(_) => {
                         password_from.is_some_and(|id| now.password.from == Source::Folder(id))
                     }
-                }
-        };
+                });
         if !is_right {
             own.password = Some(SecretSource::Ask);
         }
