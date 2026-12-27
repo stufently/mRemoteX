@@ -1,5 +1,7 @@
 //! Several key files of one server.
 
+mod shown;
+
 use std::path::PathBuf;
 
 use gpui_kit::Role;
@@ -41,7 +43,7 @@ impl Fixture {
         self.window(cx, |window, _| {
             let buttons = window.find_all_by_role(Role::Button);
             let labels = buttons.iter().filter_map(|button| button.label());
-            let labels = labels.filter(|label| label.starts_with("Remove "));
+            let labels = labels.filter(|label| label.starts_with("Remove key "));
             labels.map(str::to_owned).collect()
         })
     }
@@ -59,14 +61,14 @@ async fn other_keys_stay_when_the_first_changes(cx: &mut TestAppContext) {
     let own = |cx: &mut TestAppContext| fixture.own(id, cx).key_files;
     let texts = fixture.texts(cx);
     assert!(texts.contains(LIST), "{texts}");
-    assert_eq!(fixture.removes(cx), ["Remove b", "Remove c"]);
+    assert_eq!(fixture.removes(cx), ["Remove key 2: b", "Remove key 3: c"]);
     fixture.type_and_leave("prop-key", "x", cx);
     assert_eq!(own(cx), keys(&["x", "b", "c"]));
     assert_eq!(fixture.value_of("prop-key", cx), "x");
 
     fixture.remove(0, cx);
     assert_eq!(own(cx), keys(&["x", "c"]));
-    assert_eq!(fixture.removes(cx), ["Remove c"]);
+    assert_eq!(fixture.removes(cx), ["Remove key 2: c"]);
     // An empty field gives up only the first one.
     fixture.type_and_leave("prop-key", "", cx);
     assert_eq!(own(cx), keys(&["c"]));
@@ -99,7 +101,7 @@ async fn a_key_is_in_the_list_once(cx: &mut TestAppContext) {
     fixture.type_and_leave("prop-key", "c", cx);
     assert_eq!(fixture.own(id, cx).key_files, keys(&["c", "b"]));
     fixture.set(id, cx, |own| own.key_files = keys(&["a", "a", "b", "b"]));
-    assert_eq!(fixture.removes(cx), ["Remove b"]);
+    assert_eq!(fixture.removes(cx), ["Remove key 2: b"]);
     fixture.remove(0, cx);
     assert_eq!(fixture.own(id, cx).key_files, keys(&["a", "a"]));
 }
@@ -135,7 +137,7 @@ async fn only_another_first_key_drops_the_passphrase(cx: &mut TestAppContext) {
     assert!(has_passphrase(cx), "nobody has agreed");
     assert_eq!(fixture.own(id, cx).key_files, keys(&["a", "b"]));
     assert_eq!(fixture.value_of("prop-key", cx), "a");
-    assert_eq!(fixture.removes(cx), ["Remove b"]);
+    assert_eq!(fixture.removes(cx), ["Remove key 2: b"]);
     fixture.click("prop-key-inherit", cx);
     fixture.choose("remove-agree", cx);
     let own = fixture.own(id, cx);

@@ -117,6 +117,18 @@ mod tests {
         }
     }
 
+    /// The window reads the list for every frame.
+    #[test]
+    fn a_long_list_is_read_at_once() {
+        let names = (0..20_000).map(|number| PathBuf::from(number.to_string()));
+        let list: Vec<_> = names.clone().chain(names).collect();
+        let start = std::time::Instant::now();
+        let others = other_keys(&list);
+        assert!(others.into_iter().eq(&list[1..20_000]));
+        let time = start.elapsed();
+        assert!(time < std::time::Duration::from_secs(5), "{time:?}");
+    }
+
     #[test]
     fn inheriting_gives_up_every_key() {
         for old in [Some("a b"), Some(""), None] {
