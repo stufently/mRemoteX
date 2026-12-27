@@ -124,6 +124,6 @@ pub fn clean_description(text: &str) -> Option<String> {
 }
 
 /// Unicode has two line breaks that are not control characters.
-pub(crate) fn is_control_or_break(c: char) -> bool {
+pub fn is_control_or_break(c: char) -> bool {
     c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
 }

@@ -15,9 +15,10 @@ mod props;
 mod tree;
 
 pub use address::{
-    Address, AddressError, clean_description, clean_host, clean_line, clean_name, parse_address,
+    Address, AddressError, clean_description, clean_host, clean_line, clean_name,
+    is_control_or_break, parse_address,
 };
-pub use command::{Command, CommandError, LoginChange, SecretKind};
+pub use command::{Command, CommandError, LoginChange, SecretKind, can_be_saved};
 pub use document::{Document, HostRecord, SavedTab, Secrets, SessionState};
 pub use import::{
     Expect, ExpectedLogin, ExpectedPassword, Import, ImportNode, ImportOptions, ImportPlan,

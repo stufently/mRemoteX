@@ -17,6 +17,7 @@ manager, is written. What a person still has to see on a real Windows:
 | Crate | Responsibility | Knows about the GUI |
 |---|---|---|
 | `crates/mrx-core` | tree of folders, servers and `NodeKind::Foreign` (kept, but never connected to), inherited settings, commands | no |
+| `crates/mrx-import` | reads the files of other programs into a list for `mrx-core`; never writes | no |
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
@@ -29,6 +30,8 @@ Where to look:
   decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
+- `mrx-import/src`: `mremoteng.rs` and `mremoteng/` read `confCons.xml`. A bad entry becomes a
+  `Note` and never a node: `mrx-core` refuses a list with one bad value as a whole.
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
   `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
@@ -44,21 +47,20 @@ Where to look:
   can be read next to a vault. Before the right password nothing there may be read as data, moved
   or erased. `settings.rs` is `settings.json`: it stays open with a master password, so no field may
   tell about a server, a user or a folder, and it is the one file without `replace` and a copy.
-- `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
-  the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
-  `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
-- `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs`
-  (TCP, key exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs`
-  has the questions of the server) and `shell.rs` (PTY); `login.rs` asks the user,
-  `error.rs` has the texts that are safe to show, and `visible.rs` cleans what the server
-  writes. While the server waits for an answer russh reads nothing:
-  `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the trusted keys and saves
-  them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
-- `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a
-  shell on a thread of its own. `session/unix.rs` uses `alacritty_terminal` and is only
-  for tests. `session/windows.rs` starts the console itself, because the library never
-  closes its handles. Only the thread of `console.rs` closes the console, while another one
-  reads: before Windows 11 24H2 closing hangs otherwise.
+- `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps the terminal,
+  `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes,
+  `mouse.rs` the mouse.
+- `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
+  exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
+  the server) and `shell.rs` (PTY); `login.rs` asks the user, `error.rs` has the texts that are safe
+  to show, and `visible.rs` cleans what the server writes. While the server waits for an answer
+  russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
+  trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
+- `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a shell on
+  a thread of its own. `session/unix.rs` uses `alacritty_terminal` and is only for tests.
+  `session/windows.rs` starts the console itself, because the library never closes its handles. Only
+  the thread of `console.rs` closes the console, while another one reads: before Windows 11 24H2
+  closing hangs otherwise.
 - `mrx-app/src`: `main_window.rs` connects `connect_form.rs` (the line for a quick connection),
   `tabs.rs`, `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
   takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`,
@@ -91,60 +93,58 @@ Where to look:
   of a running copy. `visible.rs` makes text from outside safe to show. `readable.rs` is for texts
   that a screen reader must find, `check_box.rs` for check boxes, `test_program.rs` for new processes.
 
-After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal
-library keeps up to twice the memory. `MainWindow` does this for all tabs.
+After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
+to twice the memory. `MainWindow` does this for all tabs.
 
-Dependency versions are exact and live in `[workspace.dependencies]` of the root
-`Cargo.toml`. The toolchain is pinned in `rust-toolchain.toml`; the image tag in
-`scripts/test-linux.sh` must match it.
+Dependency versions are exact and live in `[workspace.dependencies]` of the root `Cargo.toml`. The
+toolchain is pinned in `rust-toolchain.toml`; the image tag in `scripts/test-linux.sh` must match
+it.
 
 ## Checks
 
-- `scripts/test-linux.sh`: tests of the license check, formatting for the whole
-  workspace, clippy and tests for `mrx-core`, `mrx-local`, `mrx-store`, `mrx-term` and
-  `mrx-ssh`. Needs only Docker. Caches stay in `target/`.
-- The same script starts the sshd servers of `tests/fixture` for the tests in
-  `crates/mrx-ssh/tests` marked `#[ignore = "needs tests/fixture"]`. Keys and
-  passwords are made for each run, no port is published, everything is removed.
+- `scripts/test-linux.sh`: tests of the license check, formatting for the whole workspace, clippy
+  and tests for all crates except `mrx-app`. Needs only Docker. Caches stay in `target/`.
+- The same script starts the sshd servers of `tests/fixture` for the tests in `crates/mrx-ssh/tests`
+  marked `#[ignore = "needs tests/fixture"]`. Keys and passwords are made for each run, no port is
+  published, everything is removed.
 - `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs
   clippy and all tests and builds the ZIP; `local-shells-windows-2022` tests only `mrx-local`.
-- The exe has the C runtime inside (`.cargo/config.toml`). `scripts/check-imports.ps1`
-  fails in CI if the exe needs a DLL that Windows 10 does not have. The same file tells the
-  linker that DLLs come only from System32; `scripts/check-dll-search.ps1` checks this by
-  starting the exe with foreign DLLs next to it.
-- The `licenses` CI job runs cargo-deny with `deny.toml`: licenses, sources (only
-  crates.io) and advisories. A new advisory can turn it red without a change here:
-  update the crate, or add the advisory to `deny.toml` with a reason.
-- The same job runs `scripts/third-party-licenses.py` (cargo-about, `about.toml`) for
-  the license file in the ZIP. It fails if a license has no text: add the text to
-  `licenses/` or a checksum to `about.toml`. Both license lists must be the same.
-  Every file in `licenses/` has its SHA-256 in `scripts/license_files.py`. Copyright
-  comments in the sources of a crate are printed. A comment that points to a license file missing in
-  the package, a license that is not permissive or an SPDX identifier that `deny.toml`
-  does not allow stops the build. Read the file, then record the decision and its
-  reason in `scripts/reviewed_sources.py`, which also repeats the list of `deny.toml`.
-- CI runs on every push. The artifact is `mRemoteX-windows-x64.zip` with
-  `mRemoteX.exe`, `LICENSE` and `THIRD-PARTY-LICENSES.html`.
-- Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it
-  publishes its ZIP as a pre-release. A published tag is never reused: take the next N.
+- The exe has the C runtime inside (`.cargo/config.toml`). `scripts/check-imports.ps1` fails in CI
+  if the exe needs a DLL that Windows 10 does not have. The same file tells the linker that DLLs
+  come only from System32; `scripts/check-dll-search.ps1` checks this by starting the exe with
+  foreign DLLs next to it.
+- The `licenses` CI job runs cargo-deny with `deny.toml`: licenses, sources (only crates.io) and
+  advisories. A new advisory can turn it red without a change here: update the crate, or add the
+  advisory to `deny.toml` with a reason.
+- The same job runs `scripts/third-party-licenses.py` (cargo-about, `about.toml`) for the license
+  file in the ZIP. It fails if a license has no text: add the text to `licenses/` or a checksum to
+  `about.toml`. Both license lists must be the same. Every file in `licenses/` has its SHA-256 in
+  `scripts/license_files.py`. Copyright comments in the sources of a crate are printed. A comment
+  that points to a license file missing in the package, a license that is not permissive or an SPDX
+  identifier that `deny.toml` does not allow stops the build. Read the file, then record the
+  decision and its reason in `scripts/reviewed_sources.py`, which also repeats the list of
+  `deny.toml`.
+- CI runs on every push. The artifact is `mRemoteX-windows-x64.zip` with `mRemoteX.exe`, `LICENSE`
+  and `THIRD-PARTY-LICENSES.html`.
+- Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it publishes its
+  ZIP as a pre-release. A published tag is never reused: take the next N.
 
 ## Rules
 
 - Install nothing on the development host. Build and test in Docker as the current non-root user.
-- No Electron and no WebView.
-- Do not write an SSH protocol or a terminal parser of our own.
-- Do not copy code, test files or icons from mRemoteNG, muxel or Oryxis. Code from
-  MyXterm (Apache-2.0) and agterm (MIT) is allowed with attribution.
-- Dependency licenses: MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0. Review any other
-  permissive license and add it to `deny.toml` with an explanation. GPL, LGPL,
-  AGPL or an unknown license: stop and ask the owner.
-- The interface is in English. All its strings are in
-  `crates/mrx-app/src/strings.rs` and `strings/`, by topic.
+- No Electron, no WebView, and no SSH protocol or terminal parser of our own.
+- Do not copy code, test files or icons from mRemoteNG, muxel or Oryxis. Code from MyXterm
+  (Apache-2.0) and agterm (MIT) is allowed with attribution.
+- Dependency licenses: MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0. Review any other permissive license
+  and add it to `deny.toml` with an explanation. GPL, LGPL, AGPL or an unknown license: stop and ask
+  the owner.
+- The interface is in English. All its strings are in `crates/mrx-app/src/strings.rs` and
+  `strings/`, by topic.
 - Secrets never appear in logs, `Debug` output, error texts or panics. A new event, error or data
   file belongs into the test `no_secret_leaves_the_program` (`main_window/tests/leaks.rs`).
-- Memory budget: 10 tabs of 120 columns with 10,000 lines of scrollback take at
-  most 500 MB of Private Bytes.
+- Memory budget: 10 tabs of 120 columns with 10,000 lines of scrollback take at most 500 MB of
+  Private Bytes.
 - GitHub Actions are pinned by commit SHA with the version in a comment.
-- The repository is public: no private host names, addresses, emails or local
-  paths in committed files.
+- The repository is public: no private host names, addresses, emails or local paths in committed
+  files.
 - Commits: at most 50 characters, imperative mood, no signatures or attribution.

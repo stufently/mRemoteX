@@ -32,6 +32,13 @@ pub(super) fn check(import: &Import) -> Result<(), CommandError> {
     Ok(())
 }
 
+impl ImportNode {
+    /// What the node counts towards `MAX_IMPORT_TEXT_BYTES`.
+    pub fn text_bytes(&self) -> usize {
+        sizes(self).map(|(bytes, _)| bytes).sum()
+    }
+}
+
 /// Users and commands. Nobody would see the second line of a command.
 fn lines(node: &ImportNode) -> impl Iterator<Item = &str> {
     let (user, command) = match &node.expects {

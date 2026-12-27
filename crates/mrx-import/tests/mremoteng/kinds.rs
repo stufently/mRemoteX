@@ -1,0 +1,118 @@
+//! Which entry becomes a server, and what is told about it.
+
+use mrx_core::{Expect, ExpectedPassword, NodeKind, SecretSource};
+use mrx_import::NoteKind;
+
+use crate::check::{contents, node, noted};
+use crate::sample::{prod, ssh};
+
+#[test]
+fn other_protocols_are_kept_as_they_are_named() {
+    for name in [
+        "RDP",
+        "VNC",
+        "ARD",
+        "Telnet",
+        "Rlogin",
+        "RAW",
+        "HTTP",
+        "HTTPS",
+        "ICA",
+        "PowerShell",
+        "WSL",
+        "Terminal",
+        "AnyDesk",
+        "IntApp",
+        "Foo",
+    ] {
+        let item = ssh("win").with("Protocol", name);
+        for (host, kept) in [
+            ("192.0.2.30", "192.0.2.30"),
+            ("", ""),
+            ("a b/\nc", "a b/ c"),
+        ] {
+            let list = contents(&[item.clone().with("Hostname", host)]);
+            let kind = NodeKind::Foreign {
+                protocol: name.to_owned(),
+                host: kept.to_owned(),
+            };
+            assert!(node(&list, "win").kind == kind, "{name}");
+            assert!(list.notes.is_empty());
+        }
+    }
+    let list = contents(&[ssh("win").without("Protocol")]);
+    assert!(matches!(&node(&list, "win").kind,
+        NodeKind::Foreign { protocol, .. } if protocol == "RDP"));
+}
+
+#[test]
+fn both_versions_of_ssh_are_servers() {
+    let list = contents(&[ssh("new"), ssh("old").with("Protocol", "SSH1")]);
+    for name in ["new", "old"] {
+        assert!(matches!(node(&list, name).kind, NodeKind::Server { .. }));
+    }
+    assert_eq!(noted(&list, NoteKind::Ssh1), Some(vec!["old"]));
+}
+
+#[test]
+fn settings_of_a_foreign_node_follow_the_same_rules() {
+    let rdp = |name| ssh(name).with("Protocol", "RDP").with("Port", "3390");
+    let own = rdp("own")
+        .with("Username", "root")
+        .with("Password", "QUFB")
+        .with("OpeningCommand", "sudo -i");
+    let list = contents(&[prod(vec![own, rdp("heir").heir(), rdp("none")])]);
+    let own = node(&list, "own");
+    assert_eq!(own.own.port, Some(3390));
+    assert!(own.own.user.as_deref() == Some("root"));
+    assert!(own.expects.as_ref().unwrap().password == ExpectedPassword::Own);
+    assert!(own.own.login_command.is_none());
+    let heir = node(&list, "heir");
+    assert!(heir.own.port.is_none() && heir.own.user.is_none() && heir.own.password.is_none());
+    let expects = heir.expects.as_ref().unwrap();
+    assert!(expects.port == Expect::Exactly(2222));
+    assert!(expects.password == ExpectedPassword::Folder(node(&list, "Prod").origin.clone()));
+    let none = node(&list, "none");
+    assert!(none.own.user.as_deref() == Some(""));
+    assert_eq!(none.own.password, Some(SecretSource::Ask));
+}
+
+/// It has none, and mRemoteNG writes 0.
+#[test]
+fn program_without_a_port_is_no_mistake() {
+    let app = ssh("app").with("Protocol", "IntApp").with("Port", "0");
+    let bad = ssh("bad").with("Protocol", "RDP").with("Port", "abc");
+    let list = contents(&[app, bad]);
+    assert_eq!(node(&list, "app").own.port, Some(22));
+    assert_eq!(noted(&list, NoteKind::BadPort), Some(vec!["bad"]));
+}
+
+#[test]
+fn password_manager_is_told() {
+    let from = |name, value| ssh(name).with("ExternalCredentialProvider", value);
+    let list = contents(&[
+        from("no", "None"),
+        from("empty", ""),
+        from("yes", "DelineaSecretServer"),
+        from("rdp", "Foo").with("Protocol", "RDP"),
+    ]);
+    let names = noted(&list, NoteKind::OutsideCredentials);
+    assert_eq!(names, Some(vec!["yes", "rdp"]));
+}
+
+#[test]
+fn tunnel_is_told_and_stays_in_the_description() {
+    let behind = |name| ssh(name).with("SSHTunnelConnectionName", "gate");
+    let list = contents(&[
+        behind("a"),
+        behind("b").with("Descr", "Test"),
+        behind("rdp").with("Protocol", "RDP").with("Descr", "Test"),
+        behind("long").with("Descr", &"x".repeat(4096)),
+    ]);
+    assert_eq!(noted(&list, NoteKind::Tunnel), Some(vec!["a", "b", "long"]));
+    let text = "Needs an SSH tunnel: a direct connection may not work";
+    assert!(node(&list, "a").description == text);
+    assert!(node(&list, "b").description == format!("{text}. Test"));
+    assert!(node(&list, "rdp").description == "Test");
+    assert!(node(&list, "long").description.starts_with(text));
+}

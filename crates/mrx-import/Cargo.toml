@@ -1,0 +1,15 @@
+[package]
+name = "mrx-import"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+mrx-core.workspace = true
+roxmltree.workspace = true
+secrecy.workspace = true
+sha2.workspace = true
+thiserror.workspace = true

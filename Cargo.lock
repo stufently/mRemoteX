@@ -4869,6 +4869,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mrx-import"
+version = "0.1.0"
+dependencies = [
+ "mrx-core",
+ "roxmltree",
+ "secrecy",
+ "sha2",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "mrx-local"
 version = "0.1.0"
 dependencies = [

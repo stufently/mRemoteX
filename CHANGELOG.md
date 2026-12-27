@@ -172,9 +172,16 @@
   new with one command, not in the window yet. Known nodes stay as they are, wherever they are now.
   A new server logs in as in the file: what its folders would give it differently, such as another
   port, user or command, or a password of another folder or for another user, is not inherited. If
-  asked for, a known server that asks for a password gets the one of the file, but only if its
-  address, port and user are the same. A list that contradicts itself or is too big (20,000 nodes,
-  4096 bytes in one text, 8 MiB in all) is refused as a whole.
+  its password does not come, it uses the key of its folder. If asked for, a known server that
+  asks for a password gets the one of the file, but only if its address, port and user are the
+  same. A list that contradicts itself or is too big (20,000 nodes, 4096 bytes in one text,
+  8 MiB in all) is refused as a whole.
+- 2026-12-27: The new crate `mrx-import` reads `confCons.xml` of mRemoteNG, not in the window
+  yet: folders, SSH servers and the connections that mRemoteX cannot open, with what they
+  inherit. A bad entry becomes a note and does not spoil the others. A server without a
+  password in the file asks, also in a folder that has one. Passwords are found, but not yet
+  decrypted, and a file that is encrypted as a whole is not read yet. Damaged files, files
+  over 32 MiB or with a DTD and files made to keep the program busy are refused.
 
 ### Changed
 

@@ -12,6 +12,7 @@ use crate::login::changed_logins;
 use crate::props::Props;
 use crate::tree::NodeId;
 use edit::Edit;
+pub use edit::can_be_saved;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SecretKind {

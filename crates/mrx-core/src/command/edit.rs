@@ -186,7 +186,7 @@ impl<'a> Edit<'a> {
 
 /// One line without control characters. So a copied password never needs the preview of
 /// a paste, which would show it.
-fn can_be_saved(value: &SecretString) -> bool {
+pub fn can_be_saved(value: &SecretString) -> bool {
     let value = value.expose_secret();
     value.len() <= MAX_SECRET_BYTES && !value.contains(is_control_or_break)
 }
