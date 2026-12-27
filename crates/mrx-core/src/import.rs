@@ -22,7 +22,9 @@ pub const MAX_IMPORT_TEXT_BYTES: usize = 8 * 1024 * 1024;
 pub struct Import {
     /// A folder comes before what is in it. No two nodes have the same origin.
     pub nodes: Vec<ImportNode>,
-    /// A new folder is added only if something new comes into it.
+    /// A new folder is added only if something new comes into it. Without this, one that is
+    /// empty in the list is added, too, but never one with only known nodes: it has another
+    /// name now.
     pub skip_empty_folders: bool,
 }
 

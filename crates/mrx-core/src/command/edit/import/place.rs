@@ -12,7 +12,7 @@ pub(super) enum Place {
         depth: usize,
     },
     TooDeep,
-    /// A new folder into which nothing new comes.
+    /// A new folder that is left out, because nothing new comes into it.
     Empty,
 }
 
@@ -38,15 +38,21 @@ pub(super) fn places(
             (None, _) => Place::TooDeep,
         });
     }
-    if skip_empty_folders {
-        leave_out_empty(rows, &mut places);
-    }
+    leave_out_empty(rows, &mut places, skip_empty_folders);
     places
 }
 
-/// From the end: what is in a folder comes after it.
-fn leave_out_empty(rows: &[Row], places: &mut [Place]) {
-    let mut is_needed = vec![false; rows.len()];
+/// From the end: what is in a folder comes after it. Without `all`, a folder that is empty
+/// in the list stays, and one whose nodes are only too deep.
+fn leave_out_empty(rows: &[Row], places: &mut [Place], all: bool) {
+    let mut is_needed = vec![!all; rows.len()];
+    for (row, place) in rows.iter().zip(&*places) {
+        if let Some(parent) = row.parent
+            && *place != Place::TooDeep
+        {
+            is_needed[parent] = false;
+        }
+    }
     for (number, row) in rows.iter().enumerate().rev() {
         if !matches!(places[number], Place::New { .. }) {
             continue;

@@ -7,6 +7,7 @@ mod commands;
 mod common;
 mod contradictions;
 mod deep;
+mod empty;
 mod file;
 mod fill;
 mod foreign;
@@ -20,7 +21,7 @@ mod users;
 
 use common::{allow, folder, move_to, names, run, save_password, server, set_host};
 use file::{FILL, PLAIN, dir, heir, import, list, origin, prod, rdp, web, web_with};
-use look::{find, id, own};
+use look::{id, own};
 use mrx_core::{Command, Document, ImportPlan, Node};
 
 fn node<'a>(doc: &'a Document, key: &str) -> &'a Node {
@@ -155,35 +156,6 @@ fn order_is_kept() {
     import(&mut doc, PLAIN, list(nodes));
     assert_eq!(names(&doc.tree, None), ["mine", "z", "b", "a", "c"]);
     assert_eq!(names(&doc.tree, Some(id(&doc, "b"))), ["4", "3"]);
-}
-
-#[test]
-fn empty_folder_is_skipped_when_asked() {
-    let nodes = || {
-        vec![
-            dir("full", None),
-            dir("inner", Some("full")),
-            web("web", Some("inner")),
-            dir("empty", None),
-            dir("empty too", Some("empty")),
-        ]
-    };
-    let mut doc = Document::default();
-    let mut asked = list(nodes());
-    asked.skip_empty_folders = true;
-    assert_eq!(import(&mut doc, PLAIN, asked).folders, 2);
-    assert!(find(&doc, "empty").is_none());
-
-    // What was in it is somewhere else now: it stays away.
-    let web = id(&doc, "web");
-    run(&mut doc, move_to(web, None));
-    let full = id(&doc, "full");
-    run(&mut doc, Command::Remove { id: full });
-    let mut asked = list(nodes());
-    asked.skip_empty_folders = true;
-    assert!(!import(&mut doc, PLAIN, asked).changes_anything());
-
-    assert_eq!(import(&mut doc, PLAIN, list(nodes())).folders, 4);
 }
 
 #[test]

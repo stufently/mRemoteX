@@ -57,11 +57,15 @@ impl Edit<'_> {
         if !is_right {
             own.password = Some(SecretSource::Ask);
         }
-        // The list turns the login with a password on for a password that did not come. The
-        // key of a folder would not count then.
-        let is_missing = !is_right || now.password.value == Secret::Ask;
-        if is_missing && expects.password != ExpectedPassword::Ask {
-            own.auth = own.auth.filter(|&auth| auth != AuthKind::Password);
+        // Whoever has a password in the file uses it, not the key of a folder, but only if it
+        // has come. This does not need the word of the list.
+        let is_server = matches!(node.kind, NodeKind::Server { .. });
+        if is_server && expects.password != ExpectedPassword::Ask {
+            let has_come = is_right && now.password.value != Secret::Ask;
+            own.auth = match own.auth {
+                None | Some(AuthKind::Password) => has_come.then_some(AuthKind::Password),
+                Some(AuthKind::KeyFile) => Some(AuthKind::KeyFile),
+            };
         }
         !is_right && from_folder
     }
