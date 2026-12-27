@@ -74,9 +74,9 @@ pub(super) fn read_inside(bytes: &[u8], damaged: OpenError) -> Result<Vec<Record
         other => other,
     })?;
     let root = document.root_element();
-    let mut texts = root.children().filter_map(|node| node.text());
+    let mut texts = root.children().filter(Node::is_text);
     // No list of entries, even if it can be parsed.
-    if texts.any(|text| !text.trim().is_empty()) {
+    if texts.any(|node| node.text().is_some_and(|text| !text.trim().is_empty())) {
         return Err(damaged);
     }
     records(root)

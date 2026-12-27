@@ -69,6 +69,7 @@ fn file_without_connections_is_empty() {
         ("", 0),
         (" \r\n", 0),
         ("\u{feff}<Node Type=\"Container\"/>\n", 1),
+        ("<Node Type=\"Container\"/><!-- text -->", 1),
     ] {
         let file = ConfCons::open(whole(inside).as_bytes()).ok().unwrap();
         let key = file.key(None).ok().unwrap();
