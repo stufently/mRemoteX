@@ -28,9 +28,12 @@ impl MasterDialog {
         lists
     }
 
-    /// Without the check box nothing is turned on.
-    fn may_go_on(&self) -> bool {
-        self.understood || self.kind != Kind::TurnOn
+    /// Without the check box nothing is turned on. Nobody can agree to delete a file that cannot be
+    /// read.
+    fn may_go_on(&self, extra: &ExtraInfo) -> bool {
+        let lists = self.to_delete(extra).into_iter();
+        let mut files = lists.flat_map(|(_, files)| files);
+        (self.understood || self.kind != Kind::TurnOn) && files.all(|file| file.shown.is_readable())
     }
 
     pub(super) fn question(&self, extra: &ExtraInfo, cx: &Context<Self>) -> Div {
@@ -40,7 +43,7 @@ impl MasterDialog {
         let encrypted = (turning_on && !extra.encrypted.is_empty()).then(|| {
             (
                 strings::ENCRYPTED_BY_WINDOWS,
-                extra.encrypted.iter().collect(),
+                extra.encrypted.iter().map(strings::file_line).collect(),
                 None,
             )
         });
@@ -49,7 +52,7 @@ impl MasterDialog {
         let deleted = delete.into_iter().enumerate().map(|(list, (text, files))| {
             // Once, after all of them.
             let advice = (list == last).then_some(strings::MOVE_THEM_FIRST);
-            let files: Vec<_> = files.iter().map(|file| &file.info).collect();
+            let files: Vec<_> = files.iter().map(strings::asked_line).collect();
             (text, files, advice)
         });
         let lists = deleted.chain(encrypted).enumerate();
@@ -58,7 +61,7 @@ impl MasterDialog {
             .children(loss.map(|loss| texts("loss", loss)))
             .children(lists.map(|(list, (text, files, advice))| {
                 let files = files.into_iter().enumerate().map(move |(index, file)| {
-                    Label::new(strings::file_line(file)).id(("extra-file", list * 1000 + index))
+                    Label::new(file).id(("extra-file", list * 1000 + index))
                 });
                 v_flex()
                     .gap_1()
@@ -85,7 +88,7 @@ impl MasterDialog {
                             true => strings::GO_ON,
                             false => strings::DELETE_AND_GO_ON,
                         })
-                        .disabled(!self.may_go_on())
+                        .disabled(!self.may_go_on(extra))
                         .on_click(cx.listener(|this, _, window, cx| this.go_on(window, cx))),
                 ),
             )
@@ -96,7 +99,7 @@ impl MasterDialog {
         let Page::Question(extra) = &self.page else {
             return;
         };
-        if self.shown.is_too_fresh() || !self.may_go_on() {
+        if self.shown.is_too_fresh() || !self.may_go_on(extra) {
             return;
         }
         // Exactly the files on the screen.

@@ -113,6 +113,7 @@ fn about(problem: Problem, copy: &FileInfo) -> Question {
 
 fn start_over(files: Vec<AskedFile>) -> Question {
     let nothing_open = files.is_empty();
+    let can_agree = files.iter().all(|file| file.shown.is_readable());
     let mut advice = vec![strings::START_OVER_ADVICE.to_owned()];
     if !nothing_open {
         advice.insert(0, strings::OPEN_FILES_CAN_BE_NEWER.into());
@@ -120,20 +121,21 @@ fn start_over(files: Vec<AskedFile>) -> Question {
     Question {
         title: strings::START_OVER_TITLE,
         text: strings::start_over(nothing_open).into(),
-        files: files
-            .iter()
-            .map(|file| strings::file_line(&file.info))
-            .collect(),
+        files: files.iter().map(strings::asked_line).collect(),
         advice,
-        choices: vec![Choice {
-            id: "delete-and-start-over",
-            label: match nothing_open {
-                true => strings::START_OVER,
-                false => strings::DELETE_THEM,
-            },
-            // Exactly the files on the screen.
-            answer: Answer::StartOver(files.into_iter().map(|file| file.shown).collect()),
-        }],
+        // Nobody can agree to delete a file that cannot be read.
+        choices: can_agree
+            .then(|| Choice {
+                id: "delete-and-start-over",
+                label: match nothing_open {
+                    true => strings::START_OVER,
+                    false => strings::DELETE_THEM,
+                },
+                // Exactly the files on the screen.
+                answer: Answer::StartOver(files.into_iter().map(|file| file.shown).collect()),
+            })
+            .into_iter()
+            .collect(),
         back: Some(Answer::Cancel),
     }
 }

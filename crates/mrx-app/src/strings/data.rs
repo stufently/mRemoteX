@@ -6,7 +6,7 @@ use std::path::Path;
 
 use mrx_store::{DataFile, MasterError, OpenError, Problem, copy_name};
 
-use crate::saver::FileInfo;
+use crate::saver::{AskedFile, FileInfo};
 use crate::system::local_time;
 use crate::visible::visible_text;
 
@@ -83,6 +83,18 @@ pub fn file_line(file: &FileInfo) -> String {
     let changed = changed.unwrap_or_else(|| "unknown".to_owned());
     format!("{}, changed: {changed}", visible_text(&file.name))
 }
+
+/// In a question about deleting it.
+pub fn asked_line(file: &AskedFile) -> String {
+    match file.shown.is_readable() {
+        true => file_line(&file.info),
+        false => format!("{}, {CANNOT_BE_READ}", visible_text(&file.info.name)),
+    }
+}
+
+/// In the place of the time. There is no answer that would help.
+pub const CANNOT_BE_READ: &str = "cannot be read, so mRemoteX does not delete it. Move it to \
+    another folder or delete it yourself, then open this question again.";
 
 pub fn problem(problem: Problem) -> String {
     let no_choice = "mRemoteX does not choose for you, and nothing was changed.";
@@ -170,8 +182,8 @@ pub fn start_over(nothing_open: bool) -> &'static str {
 pub fn not_started_over(error: &MasterError) -> String {
     match error {
         MasterError::FilesLeft(_) => {
-            "Nothing was started over: these files have changed since the list was shown. Look \
-             at them again."
+            "Nothing was started over: these files have changed since the list was shown or \
+             cannot be read. Look at them again."
                 .to_owned()
         }
         error => format!("That did not work: {error}."),
