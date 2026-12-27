@@ -64,8 +64,10 @@
 ```
 
 - Пустые `description` и `origin` не пишутся. Версия растёт только у `connections.json`; у остальных файлов остаётся 1, поэтому общая константа `VERSION` делится по файлам.
-- Файл версии 1 читается. Перед первой записью старый сохраняется как `connections.json.v1`, с мастер-паролем — `vault.mrx.v1`: так обещал этап 1, и `leftovers.rs` эти имена уже знает.
-- Программа этапа 1 на версии 2 откажется открыться и ничего не испортит. Вернуться на неё можно через копию `.v1`; это написать в тексте выпуска.
+- Каждый файл и каждая часть `vault.mrx` сверяются со своей наибольшей версией: `session` версии 2 — это `Newer`, хотя `connections` версии 2 читается.
+- Файл версии 1 читается, и загрузка запоминает его версию. Перед первой записью, чем бы она ни была вызвана (дерево, вкладки, ключ сервера, смена мастер-пароля), старый файл сохраняется как `connections.json.v1`, с мастер-паролем — `vault.mrx.v1`: так обещал этап 1.
+- Копия пишется через `write_new`, поэтому сбой может оставить `*.v1.new`. Сейчас `leftovers.rs`, `leftovers/extra.rs` и `disk.rs::finish` таких имён не знают: открытое дерево осталось бы рядом с `vault.mrx`. Эти имена добавляются.
+- Программа этапа 1 на версии 2 откажется открыться и ничего не испортит. Вернуться на неё можно через копию `.v1`, но пароли, которые после обновления сменили или удалили, она спросит заново; это написать в тексте выпуска.
 
 ### Как значения переходят в дерево
 
@@ -74,8 +76,10 @@
 | Порт | наследуется — пусто, иначе своё число | только если кто-то внутри наследует его через неё **[решение автора]**: папка mRemoteNG хранит порт RDP 3389, и новый SSH-сервер в ней получил бы его |
 | Пользователь | наследуется — пусто; пустой — `""`, если у папки выше есть пользователь, иначе пусто | если не пуст или кто-то наследует |
 | Пароль | наследуется — пусто; есть — сохранить; нет, не читали или не расшифрован — `ask` | если не пуст или кто-то наследует |
-| Вход | со своим паролем — `password`, иначе пусто, чтобы ключ папки подействовал | пусто |
-| `OpeningCommand` (2.7+) | команда после входа, те же правила, что у пользователя **[решение автора]** | то же |
+| Вход | `password`, если сохранён свой пароль или из файла унаследован сохранённый пароль папки; иначе пусто, чтобы ключ папки подействовал | пусто |
+| `OpeningCommand` (2.7+) | команда после входа, только по отдельной галке, те же правила, что у пользователя **[решение автора]** | то же |
+
+Пароль папки, которой в файле над сервером нет, на новый сервер не распространяется. Такое бывает, если импортированную папку перенесли в mRemoteX в другую, с паролем. Если после добавления действующий пароль нового сервера пришёл бы от такой папки, сервер получает `ask` и `auth: password` и попадает в замечания.
 
 SSH1 становится обычным сервером с замечанием: mRemoteX входит только по SSH 2. SSH-запись без адреса пропускается с причиной. Перевод строки в описании становится пробелом.
 
@@ -86,11 +90,12 @@ SSH1 становится обычным сервером с замечание�
 ## `~/.ssh/config`
 
 - Сервером становится каждое имя в `Host` без `*`, `?` и `!`: `Host web db` даёт два сервера. Повтор имени сервера не добавляет. Адрес — `HostName`, без него имя.
-- Расчёт по всему файлу сверху вниз: первое найденное `HostName`, `User`, `Port`; `IdentityFile` накапливаются. Отрицание `!` отключает блок. Ключевые слова без учёта регистра, `ключ=значение`, кавычки, комментарии.
+- Расчёт по всему файлу сверху вниз: первое найденное `HostName`, `User`, `Port`; `IdentityFile` накапливаются. Если имя подходит под шаблон с `!`, блок не действует для этого имени, для остальных действует. Ключевые слова без учёта регистра, `ключ=значение`, кавычки, комментарии.
 - `Include` раскрывается на своём месте **[решение автора]**: без него у многих файлов не видно серверов. Относительный путь — от `~/.ssh`, шаблоны `*` и `?`, несуществующий файл пропускается. Include внутри `Host` действует только для него.
-- `Match all` действует как `Host *`. Остальные `Match` не применяются и показываются как неподдерживаемые; `Match exec` никогда не запускается.
-- Подстановки: `%%` и `%h` в `HostName`; `~`, `%%`, `%d`, `%h`, `%n`, `%p`, `%r`, `%u`, `${ИМЯ}` в `IdentityFile`. Ключ с другой подстановкой пропускается с замечанием. `none` — без ключей.
-- Все серверы идут в папку `SSH config`. У неё в `own`: пользователь — имя учётной записи Windows, ключи — те из `id_rsa`, `id_ecdsa`, `id_ed25519`, что лежат в `~/.ssh`. Так поступает и `ssh`, если `User` и `IdentityFile` не указаны, а исправить это можно в одном месте **[решение автора]**. Папка создаётся, только если в неё есть что добавить.
+- `Match all` действует как `Host *`. Остальные `Match` пропускаются целиком, до следующего `Host` или `Match`, вместе с их `Include`, и показываются как неподдерживаемые; `Match exec` никогда не запускается.
+- Подстановки: `%%` и `%h` в `HostName`; `~`, `%%`, `%d`, `%h`, `%n`, `%p`, `%r`, `%u`, `${ИМЯ}` в `IdentityFile`. Они раскрываются после прохода по всему файлу: `User` и `Port` могут стоять ниже. Ключ с другой подстановкой пропускается с замечанием. Значение `none` убирается из списка само, остальные ключи остаются.
+- Есть свои ключи — `key_files` и `auth: KeyFile`. Был только `none` — `key_files: Some(vec![])` и `auth: Password`, чтобы ключи папки не подействовали. `IdentityFile` нет — оба поля пусты.
+- Все серверы идут в папку `SSH config`. У неё в `own`: пользователь — имя учётной записи Windows, ключи — те из `id_rsa`, `id_ecdsa`, `id_ed25519`, что лежат в `~/.ssh`. Есть хоть один ключ — `auth: KeyFile`, иначе `Password`. Так поступает и `ssh`, если `User` и `IdentityFile` не указаны, а исправить это можно в одном месте **[решение автора]**. Папка создаётся, только если в неё есть что добавить.
 - Прочие директивы называются в предпросмотре один раз с числом. Сервер с `ProxyJump` или `ProxyCommand` импортируется, в описание пишется `Needs ProxyJump: a direct connection may not work`; то же для `SSHTunnelConnectionName` из mRemoteNG.
 
 ## Окно импорта
@@ -109,13 +114,15 @@ Skipped:         1
 Notes:
   2 servers use SSH 1 in mRemoteNG. mRemoteX uses SSH 2 only.
 [ ] Also import saved passwords
+[ ] Also import commands that run after login
+      web-01: sudo -i
                                    [Cancel] [Import]
 ```
 
-- Галка снята по умолчанию. С ней для файла под мастер-паролем появляется поле `mRemoteNG password`. Неверный пароль — ошибка у поля, попыток сколько угодно. Целиком зашифрованный файл спрашивает пароль сразу, до предпросмотра.
+- Обе галки сняты по умолчанию; галка команд видна, только если они есть, и показывает каждую целиком: чужой файл не должен незаметно выполнить что-то на сервере. С галкой паролей для файла под мастер-паролем появляется поле `mRemoteNG password`. Неверный пароль — ошибка у поля, попыток сколько угодно. Целиком зашифрованный файл спрашивает пароль сразу, до предпросмотра.
 - Расшифровка показывает `Reading passwords: 120 of 400` и отменяется. Сбой одной записи: сервер добавляется без пароля и назван в итоге.
 - Перед применением план считается заново на текущем дереве. Если числа изменились, показывается новый предпросмотр.
-- Итог mRemoteNG: `mRemoteNG keeps PuTTY keys outside of this file.` и список верхних папок из импорта, где есть серверы без пароля; у каждой `Choose key…`. Ключ ставится папке через `Command::SetProps`. Серверы со своим паролем продолжают входить по паролю.
+- Итог mRemoteNG: `mRemoteNG keeps PuTTY keys outside of this file.` и список верхних папок из импорта, где есть серверы с пустым `auth`; у каждой `Choose key…`. Ключ ставится папке через `Command::SetProps`. Серверы с сохранённым паролем, своим или папки, продолжают входить по паролю.
 
 ## Файлы
 
@@ -137,27 +144,27 @@ Notes:
 
 **Files:**
 - Create: `mrx-core/src/origin.rs`, `mrx-store/src/files/upgrade.rs`
-- Modify: `mrx-core/src/{tree,props,login,command}.rs`, `tree/load.rs`, `command/edit.rs`, `command/edit/duplicate.rs`; `mrx-store/src/{files,settings}.rs`, `files/{connections,vault,session,known_hosts,secrets}.rs`, `store/load.rs` и сохранение; места в `mrx-app`, где перебирается `NodeKind`
+- Modify: `mrx-core/src/{tree,props,login,command}.rs`, `tree/load.rs`, `command/edit.rs`, `command/edit/duplicate.rs`; `mrx-store/src/{files,settings}.rs`, `files/{connections,vault,session,known_hosts,secrets}.rs`, `disk.rs`, `leftovers.rs`, `leftovers/extra.rs`, `store/load.rs`, сохранение, `master/`; места в `mrx-app`, где перебирается `NodeKind`
 
 **Interfaces:**
-- Produces: `Node.description: String`, `Node.origin: Option<Origin>`, `NodeKind::Foreign { protocol: String, host: String }`, `Command::SetDescription { id: NodeId, text: String }`, `CommandError::BadDescription`, `pub fn clean_line(text: &str) -> String`.
+- Produces: `Node.description: String`, `Node.origin: Option<Origin>`, `NodeKind::Foreign { protocol: String, host: String }`, `Command::SetDescription { id: NodeId, text: String }`, `CommandError::BadDescription`, `pub fn clean_line(text: &str) -> String`: любая цепочка управляющих символов — один пробел (`clean_name` дала бы два на `\r\n`).
 
-- [ ] **Step 1: Тесты `mrx-core`.** `copy_forgets_where_it_came_from` (папка с сервером внутри); `foreign_node_has_no_login` (`changed_logins` его не называет, `SetHost` даёт `NoSuchNode`, внутрь ничего не добавить); `search_finds_the_description`; `description_is_one_line` (`"a\r\nb"` → `"a b"`, 4097 байт → `BadDescription`); `two_nodes_cannot_have_one_origin` (`from_nodes` → `BadNode`).
-- [ ] **Step 2: Тесты `mrx-store`.** `version_1_is_read`; `old_file_is_kept_before_the_first_save`: `connections.json.v1` побайтно равен старому, вторая запись его не трогает; то же `vault.mrx.v1`; `FailingDisk` на записи копии: старый файл цел, сохранение сообщает об ошибке; `only_connections_have_version_2`; `version_3_is_newer` и для части внутри `vault.mrx`; узел `foreign` с `children` — файл испорчен; туда-обратно со всеми новыми полями.
+- [ ] **Step 1: Тесты `mrx-core`.** `copy_forgets_where_it_came_from` (папка с сервером внутри); `foreign_node_has_no_login` (`changed_logins` его не называет, `SetHost` даёт `NoSuchNode`, внутрь ничего не добавить); `search_finds_the_description`; `description_is_one_line` (`"a\r\nb"` → `"a b"`, 4097 байт → `BadDescription`; то же проверяет `Node::is_valid` при чтении файла); `two_nodes_cannot_have_one_origin` (`from_nodes` → `BadNode`).
+- [ ] **Step 2: Тесты `mrx-store`.** `version_1_is_read`; `old_file_is_kept_before_the_first_save`: `connections.json.v1` побайтно равен старому, вторая запись его не трогает; то же `vault.mrx.v1`; `FailingDisk` на записи копии: старый файл цел, сохранение сообщает об ошибке; копия появляется и тогда, когда первой записью после обновления стали вкладки, ключ сервера или смена мастер-пароля; `unfinished_copy_is_removed`: `connections.json.v1.new` исчезает при включении мастер-пароля, `vault.mrx.v1.new` — при его смене; `only_connections_have_version_2`: версия 2 у `session`, `known_hosts`, `secrets`, `settings` и у самого `vault.mrx`, отдельно и частью внутри него, — `Newer`; версия 3 у `connections` — тоже; узел `foreign` с `children` — файл испорчен; туда-обратно со всеми новыми полями.
 - [ ] **Step 3: Expected: FAIL**, затем реализация. В окне `Foreign` пока только не ломает сборку: `login_target.rs`, `connect.rs` → «нет такого сервера», `count_below` считает его сервером.
 - [ ] **Step 4: Expected: PASS. Commit.** `git commit -m "Keep descriptions and foreign connections"`
 
 ### Task 2: Серые строки, описание и несколько ключей в окне
 
 **Files:**
-- Modify: `mrx-app/src/tree_view/{row,rows,menu,actions}.rs`, `properties/{view,fields,key}.rs`, `changes.rs`, `strings/{tree,properties}.rs`
+- Modify: `mrx-app/src/tree_view/{row,rows,menu,actions}.rs`, `properties/{view,fields,key,edit}.rs`, `changes.rs`, `strings/{tree,properties}.rs`
 
 **Interfaces:**
 - Consumes: всё из задачи 1.
-- Produces: `properties::fields::key_file(path: Option<PathBuf>) -> Change` меняет только первый ключ; `Field::Description`.
+- Produces: `properties::fields::{first_key(PathBuf), remove_key(PathBuf), inherit_keys()} -> Change` вместо `key_file`; `Field::Description`.
 
 - [ ] **Step 1: Тесты окна.** `foreign_row_is_grey_and_says_its_type`: цвет `muted_foreground`, подпись `RDP`, имя для чтения с экрана `win-01, RDP, cannot be opened`; `foreign_row_does_not_open`: Enter и двойной щелчок не создают вкладку, пунктов `Open`, `Copy password…` и замены ключа в меню нет, а `Rename`, `Delete` и перенос работают; вопрос об удалении папки называет их отдельно: `2 servers, 1 other connection`; у чужого узла в свойствах имя, тип, адрес и описание, адрес не правится.
-- [ ] **Step 2: Тесты ключей.** `other_keys_stay_when_the_first_changes`: `[a, b, c]`, новый путь `x` → `[x, b, c]`; под полем список `Also tried, in this order` с `Remove` у каждого; `Inherit` убирает все; парольная фраза уходит только вместе с первым ключом.
+- [ ] **Step 2: Тесты ключей.** `other_keys_stay_when_the_first_changes`: `[a, b, c]`, новый путь `x` → `[x, b, c]`; под полем список `Also tried, in this order` с `Remove` у каждого; `Inherit` убирает все; пустое поле убирает только первый ключ, и первым становится следующий; был один — снова наследуется. Парольная фраза и вопрос о ней — только если сменился `key_files[0]`: удаление второго ключа её не трогает.
 - [ ] **Step 3: Красный CI `windows`, реализация, зелёный CI. Commit.** `git commit -m "Show foreign connections in grey"`
 
 ### Task 3: Команда импорта
@@ -171,11 +178,12 @@ Notes:
 - Produces:
   - `Import { nodes: Vec<ImportNode>, skip_empty_folders: bool }`; папка стоит раньше содержимого.
   - `ImportNode { origin: Origin, parent: Option<Origin>, name: String, description: String, kind: NodeKind, own: Props, password: Option<SecretString> }`, без `Debug`; в `own` сохранённых секретов нет.
-  - `Document::plan_import(&self, import: &Import) -> ImportPlan`; `ImportPlan { folders: usize, servers: usize, foreign: BTreeMap<String, usize>, known: usize, too_deep: Vec<Origin>, passwords: usize }`, `PartialEq`.
-  - `Command::Import { import: Rc<Import>, fill_passwords: bool }`; `apply` возвращает `Ok(None)`.
+  - `ImportOptions { commands: bool, fill_passwords: bool }`, `Copy`; без `commands` поле `login_command` у всех узлов отбрасывается.
+  - `Document::plan_import(&self, import: &Import, options: ImportOptions) -> ImportPlan`; `ImportPlan { folders: usize, servers: usize, foreign: BTreeMap<String, usize>, known: usize, too_deep: Vec<Origin>, passwords: usize, filled: usize, foreign_password: Vec<Origin> }`, `PartialEq`; `ImportPlan::changes_anything()` учитывает и `filled`.
+  - `Command::Import { import: Rc<Import>, options: ImportOptions }`; `apply` возвращает `Ok(None)`.
 
-- [ ] **Step 1: Тесты.** `second_import_adds_nothing` (после переименования, переноса и смены адреса в дереве; документ равен себе); `new_server_goes_to_the_moved_folder`; `deleted_node_comes_back`; `order_is_kept`; `too_deep_branch_is_left_out` (папка на 32-м уровне и всё под ней, остальное добавлено); `plan_is_what_apply_does` (числа плана равны разнице деревьев); `empty_folder_is_skipped_when_asked`; `bad_import_changes_nothing` (содержимое раньше папки, негодный адрес, пароль из двух строк); `import_asks_no_login_question` с `LoginChange::Refuse`.
-- [ ] **Step 2: Тесты `fill_passwords`** (вопрос 2): пароль получает известный сервер, у которого `own.password` — `ask` или пусто и адрес, порт и пользователь те же, что в файле; при другом адресе, порте или пользователе, а также при своём сохранённом пароле — нет. Число входит в `passwords`.
+- [ ] **Step 1: Тесты.** `second_import_adds_nothing` (после переименования, переноса и смены адреса в дереве; документ равен себе); `new_server_goes_to_the_moved_folder`; `deleted_node_comes_back`; `order_is_kept`; `too_deep_branch_is_left_out` (узел на 32-м уровне добавлен, всё с 33-го пропущено, остальное добавлено); `plan_is_what_apply_does` (числа плана равны разнице деревьев); `empty_folder_is_skipped_when_asked`; `bad_import_changes_nothing` (содержимое раньше папки, негодный адрес, пароль из двух строк); `password_of_a_strange_folder_is_not_inherited`: папку перенесли под другую с сохранённым паролем, новый сервер из файла получает `ask`, а без переноса наследует; `known_servers_log_in_as_before`: действующий вход каждого старого сервера до и после импорта одинаков; `commands_need_their_option`.
+- [ ] **Step 2: Тесты `fill_passwords`** (вопрос 2): пароль получает известный сервер, у которого по `Tree::resolve` вход по паролю, пароль — `Ask`, а адрес, порт и пользователь те же, что в файле. Нет: другой адрес; порт или пользователь сменились у папки; пароль сохранён у сервера или пришёл от папки; вход по ключу. Папкам пароли не дополняются. Число — `filled`.
 - [ ] **Step 3: Expected: FAIL**, реализация через `Edit`: одна копия дерева, один вызов `Secrets::update`. **Expected: PASS. Commit.** `git commit -m "Add an import command"`
 
 ### Task 4: Разбор `confCons.xml`
@@ -191,7 +199,7 @@ Notes:
   - `ConfCons::contents(&self) -> Result<Contents, OpenError>` для файла без полного шифрования; `Contents { import: Import, notes: Vec<Note>, passwords: Vec<(usize, String)> }`: номер узла и строка Base64.
   - `Note { kind: NoteKind, names: Vec<String> }`; `NoteKind::{NoAddress, BadAddress, Ssh1, Tunnel, NewerVersion, PasswordsUnreadable, BadPassword, OutsideCredentials, Unsupported(String), …}`.
 
-- [ ] **Step 1: Тесты разбора.** BOM UTF-8; UTF-16 с BOM; DTD → `Damaged`; 32 МиБ + 1 байт → `TooBig`; 20 001 запись → `TooMany`; 100 000 вложенных `Node` — ошибка, стек цел (обход без рекурсии); обрезанный файл называет строку, а текст ошибки не содержит ничего из файла; чужой XML → `NotConfCons`.
+- [ ] **Step 1: Тесты разбора.** BOM UTF-8; UTF-16 с BOM переводится в UTF-8 до разбора, непарный суррогат → `Damaged`, предел 32 МиБ действует и на результат; DTD → `Damaged`; 32 МиБ + 1 байт → `TooBig`; 20 001 запись → `TooMany`; 100 000 вложенных `Node` — ошибка, стек цел (обход без рекурсии); обрезанный файл называет строку, а текст ошибки не содержит ничего из файла; чужой XML → `NotConfCons`.
 - [ ] **Step 2: Тесты значений**, по одному на строку таблицы «Как значения переходят в дерево», и общий пример: папка `Prod` (admin, порт 2222) > `EU` (наследует всё) > `web-02` (наследует всё) входит как admin на 2222; `web-01` в `Prod` со своими root и 22; `folder_port_of_rdp_stays_out`; `server_without_password_asks` внутри папки с паролем; `top_node_ignores_inherit`; `inherit_missing_means_false` (2.7+); порт 0, 65536 и `abc` → порт 22 с замечанием; пустое имя → адрес; два одинаковых `Id`; без `Id`.
 - [ ] **Step 3: Тесты типов.** Каждый из RDP, VNC, ARD, Telnet, Rlogin, RAW, HTTP, HTTPS, ICA, PowerShell, WSL, Terminal, AnyDesk, IntApp и незнакомый `Foo` → `Foreign` с этим именем; SSH1 и SSH2 → сервер. `ExternalCredentialProvider` не `None` → замечание `OutsideCredentials`.
 - [ ] **Step 4: Expected: FAIL**, реализация. roxmltree: `allow_dtd: false`, `nodes_limit: 200_000`. **Expected: PASS. Commit.** `git commit -m "Read connections of mRemoteNG"`
@@ -218,27 +226,28 @@ Notes:
 
 **Files:**
 - Create: `mrx-import/src/ssh_config.rs`, `src/ssh_config/{lines,include,resolve,nodes}.rs`, тесты
+- Modify: `scripts/test-linux.sh` (файл `passwd` для контейнера тестов)
 
 **Interfaces:**
 - Produces: `read_ssh_config(path: &Path, machine: &Machine) -> Result<Contents, SshConfigError>`; `Machine { home: PathBuf, user: String, env: BTreeMap<String, String> }` — тесты не зависят от компьютера. `SshConfigError::{Unreadable, TooBig, TooDeep, Damaged { line: u32 }}`.
 
-- [ ] **Step 1: Тесты расчёта.** `first_value_wins` (`Host web` с портом 2222 до `Host *` с портом 22, и наоборот); `identity_files_add_up` в порядке файла; `negated_pattern_turns_the_block_off`; `two_names_two_servers`; `stars_are_not_servers`; регистр, `Port=2222`, `"C:\\Users\\a b\\key"`, комментарий; каждая подстановка из раздела; незакрытая кавычка → номер строки.
-- [ ] **Step 2: Тесты Include и Match.** Относительный путь, шаблон в алфавитном порядке, внутри `Host`, цикл → `TooDeep`, нет файла; `Match all`; `Match exec "touch marker"` файла не создаёт и даёт замечание.
+- [ ] **Step 1: Тесты расчёта.** `first_value_wins` (`Host web` с портом 2222 до `Host *` с портом 22, и наоборот); `identity_files_add_up` в порядке файла; `negated_name_leaves_the_block` (`Host *.example.com !bad.example.com`: действует для `web.example.com`, не для `bad.example.com`); `user_below_counts_in_the_key_path`; `none_goes_alone` (ключ у сервера и `none` в `Host *` → ключ остаётся); `only_none_stops_the_folder_keys`; `own_keys_turn_on_key_login` (`auth: KeyFile`); `two_names_two_servers`; `stars_are_not_servers`; регистр, `Port=2222`, `"C:\\Users\\a b\\key"`, комментарий; каждая подстановка из раздела; незакрытая кавычка → номер строки.
+- [ ] **Step 2: Тесты Include и Match.** Относительный путь, шаблон в алфавитном порядке, внутри `Host`, цикл → `TooDeep`, нет файла; `Match all`; `Match user x` со своими `Port` и `Include` не меняет сервер из `Host` выше; `Match exec "touch marker"` файла не создаёт и даёт замечание.
 - [ ] **Step 3: Тесты узлов.** `ProxyJump` пишет описание; папка `SSH config` с пользователем и только существующими ключами; повторный импорт с новым `Host` добавляет один сервер.
-- [ ] **Step 4: Сверка с настоящим `ssh`.** В контейнере из `tests/fixture` для каждого имени из общего примера `ssh -G -F <файл> <имя>`: `hostname`, `port`, `user` и порядок `identityfile` равны нашим.
+- [ ] **Step 4: Сверка с настоящим `ssh`.** Тест с `#[ignore = "needs tests/fixture"]` вызывает `ssh -G -F <файл> <имя>` в контейнере тестов: в образе `rust:1.100.1-trixie` он есть, а `scripts/test-linux.sh` монтирует туда `passwd` из fixture, без него `ssh` не запускается. `hostname`, `port`, `user` равны нашим; порядок `identityfile` сверяется только у серверов, где он задан: без него `ssh` печатает стандартный список, не проверяя файлы.
 - [ ] **Step 5: Expected: FAIL → PASS. Commit.** `git commit -m "Read servers from the SSH config"`
 
 ### Task 7: Окно импорта
 
 **Files:**
 - Create: `mrx-app/src/import.rs`, `src/import/{view,preview,password}.rs`, `strings/import.rs`, тесты
-- Modify: `mrx-app/Cargo.toml`, `tree_view/menu.rs`, `strings.rs`
+- Modify: `mrx-app/Cargo.toml`, `tree_view/menu.rs`, `strings.rs`, `changes.rs` (`Questions::hold() -> QuestionGuard` для окна импорта)
 
 **Interfaces:**
 - Consumes: `ConfCons`, `Contents`, `read_ssh_config`, `Document::plan_import`, `Command::Import`, `changes::run`.
 - Produces: `import::open(source: OriginSource, workspace: Entity<Workspace>, window: &mut Window, cx: &mut App)`.
 
-- [ ] **Step 1: Тесты окна.** Числа и причины в предпросмотре; `Cancel` ничего не меняет; импорт — одно сохранение; нечего добавлять → `Import` выключена, `Everything is already here.`; галка снята при открытии; неверный мастер-пароль оставляет окно и чистит поле; целиком зашифрованный файл без пароля не даёт предпросмотра; дерево изменилось при открытом предпросмотре → новые числа до применения; закрытие окна отменяет работу; имена проходят через `visible_text`, каждый элемент имеет имя для чтения с экрана; вопрос о закрытии программы учитывает это окно, как остальные.
+- [ ] **Step 1: Тесты окна.** Числа и причины в предпросмотре; `Cancel` ничего не меняет; импорт — одно сохранение; `Import` выключена и видно `Everything is already here.`, только если `changes_anything()` — нет: новых узлов нет, но с галкой есть что дополнить → включена; обе галки сняты при открытии; команды видны целиком и без галки не попадают в дерево; неверный мастер-пароль оставляет окно и чистит поле; целиком зашифрованный файл без пароля не даёт предпросмотра; дерево изменилось при открытом предпросмотре → новые числа до применения; закрытие окна отменяет работу; имена проходят через `visible_text`, каждый элемент имеет имя для чтения с экрана; вопрос о закрытии программы учитывает это окно, как остальные.
 - [ ] **Step 2: Тест потока.** Чтение файла, разбор и расшифровка идут в фоновой задаче: пока файл «читается», окно обрабатывает нажатия.
 - [ ] **Step 3: Красный CI `windows`, реализация, зелёный CI. Commit.** `git commit -m "Add the import window"`
 
@@ -248,7 +257,7 @@ Notes:
 - Create: `mrx-app/src/import/done.rs`, тесты
 - Modify: `import.rs`, `properties/key.rs` (общий выбор файла)
 
-- [ ] **Step 1: Тесты.** В итоге только верхние папки импорта, где есть SSH-сервер без пароля; после `Choose key…` у папки `auth: KeyFile` и один ключ, сервер без пароля входит по ключу, сервер со своим паролем — по паролю; папку удалили при открытом итоге → сообщение, ничего не создано; для `ssh_config` списка нет; непрочитанные пароли названы поимённо.
+- [ ] **Step 1: Тесты.** В итоге только верхние папки импорта, где есть SSH-сервер с пустым `auth`; после `Choose key…` у папки `auth: KeyFile` и один ключ, сервер без пароля входит по ключу, сервер со своим или унаследованным паролем — по паролю; папку удалили при открытом итоге → сообщение, ничего не создано; для `ssh_config` списка нет; непрочитанные пароли названы поимённо.
 - [ ] **Step 2: Красный CI, реализация, зелёный CI. Commit.** `git commit -m "Offer a key for imported folders"`
 
 ### Task 9: Приёмка этапа
