@@ -26,7 +26,7 @@ manager, is written. What a person still has to see on a real Windows:
 
 Where to look:
 
-- `mrx-core/src`: `command.rs` is the only way to change connections (`Document::apply`), `login.rs`
+- `mrx-core/src`: `command.rs` alone changes connections (`Document::apply`, `take_back`), `login.rs`
   decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.

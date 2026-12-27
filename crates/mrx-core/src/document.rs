@@ -28,6 +28,10 @@ impl Secrets {
         self.0.iter().map(|(&id, value)| (id, value))
     }
 
+    pub(crate) fn into_iter(self) -> impl Iterator<Item = (SecretId, SecretString)> {
+        self.0.into_iter()
+    }
+
     /// Adds the new values and forgets those that no node uses.
     pub(crate) fn update(&mut self, added: Vec<(SecretId, SecretString)>, tree: &Tree) {
         self.0.extend(added);

@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use gpui_kit::SharedString;
-use mrx_core::{ImportPlan, Origin, OriginSource};
+use mrx_core::{ImportPlan, Origin};
 use mrx_import::{Contents, Note, NoteKind};
 
 use crate::strings;
@@ -32,12 +32,7 @@ fn item(text: String) -> Line {
 }
 
 /// `is_done`: after the import.
-pub fn report(
-    source: OriginSource,
-    contents: &Contents,
-    plan: &ImportPlan,
-    is_done: bool,
-) -> Vec<Line> {
+pub fn report(contents: &Contents, plan: &ImportPlan, is_done: bool) -> Vec<Line> {
     let mut lines = vec![title(strings::import_added(
         is_done,
         plan.folders,
@@ -57,7 +52,7 @@ pub fn report(
         lines.push(title(strings::import_known(plan.known, plan.filled)));
     }
     let names = Names::of(contents, plan);
-    skipped(source, contents, plan, &names, &mut lines);
+    skipped(contents, plan, &names, &mut lines);
     if !plan.foreign_password.is_empty() {
         let text = strings::other_folder_password(plan.foreign_password.len());
         lines.push(title(text));
@@ -65,7 +60,7 @@ pub fn report(
         lines.extend(origins.map(|origin| item(names.get(origin))));
     }
     for note in &contents.notes {
-        if why_skipped(source, note).is_none() {
+        if why_skipped(note).is_none() {
             lines.push(title(strings::import_note(note)));
             let names = note.names.iter();
             lines.extend(names.map(|name| item(visible_text(name))));
@@ -74,26 +69,19 @@ pub fn report(
     lines
 }
 
-fn why_skipped(source: OriginSource, note: &Note) -> Option<&'static str> {
+fn why_skipped(note: &Note) -> Option<&'static str> {
     match note.kind {
         NoteKind::NoAddress => Some(strings::NO_ADDRESS),
+        NoteKind::BadAddress => Some(strings::BAD_ADDRESS),
         NoteKind::BadProtocol => Some(strings::BAD_PROTOCOL),
-        // In mRemoteNG it can also be a connection that comes without the address.
-        NoteKind::BadAddress if source == OriginSource::SshConfig => Some(strings::BAD_ADDRESS),
         _ => None,
     }
 }
 
-fn skipped(
-    source: OriginSource,
-    contents: &Contents,
-    plan: &ImportPlan,
-    names: &Names,
-    lines: &mut Vec<Line>,
-) {
+fn skipped(contents: &Contents, plan: &ImportPlan, names: &Names, lines: &mut Vec<Line>) {
     let row = |name: String, why| item(strings::import_row(&name, why));
     let notes = contents.notes.iter();
-    let of_notes = notes.filter_map(|note| Some((note, why_skipped(source, note)?)));
+    let of_notes = notes.filter_map(|note| Some((note, why_skipped(note)?)));
     let of_notes = of_notes.flat_map(|(note, why)| {
         let names = note.names.iter();
         names.map(move |name| row(visible_text(name), why))

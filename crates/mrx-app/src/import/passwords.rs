@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use gpui_kit::{Context, Window};
-use mrx_import::{Contents, FileKey};
+use mrx_import::Contents;
 use tokio::sync::watch;
 
 use super::ImportWindow;
@@ -16,13 +16,12 @@ use crate::strings;
 /// What comes back from the thread.
 struct Read {
     contents: Contents,
-    key: Option<Arc<FileKey>>,
     /// All of them were tried.
     is_whole: bool,
 }
 
 impl ImportWindow {
-    /// The box was clicked. Without the tick no password stays here.
+    /// The box was clicked. Without the tick no password stays here, and nothing that opens one.
     pub(super) fn want_passwords(
         &mut self,
         wanted: bool,
@@ -42,6 +41,7 @@ impl ImportWindow {
                 false => self.read_passwords(window, cx),
             };
         }
+        self.forget_key();
         if let Some(Busy::Passwords(..)) = self.busy {
             // The list comes back from the thread.
             if let Some(work) = &self.work {
@@ -54,6 +54,14 @@ impl ImportWindow {
         self.work = None;
         self.busy = None;
         self.drop_passwords(cx);
+    }
+
+    fn forget_key(&mut self) {
+        if let Step::Preview(preview) = &mut self.step
+            && let Some(vault) = &mut preview.vault
+        {
+            vault.key = None;
+        }
     }
 
     fn drop_passwords(&mut self, cx: &mut Context<Self>) {
@@ -89,11 +97,7 @@ impl ImportWindow {
             let is_whole = key
                 .as_ref()
                 .is_some_and(|key| contents.read_passwords(key, &go_on).is_ok());
-            Read {
-                contents,
-                key,
-                is_whole,
-            }
+            Read { contents, is_whole }
         });
         let end = self.wait_for(read, Self::passwords_read, window, cx);
         let progress = cx.spawn(async move |this, cx| {
@@ -121,14 +125,12 @@ impl ImportWindow {
             return;
         };
         preview.contents = Some(read.contents);
-        if let Some(vault) = &mut preview.vault {
-            vault.key = read.key;
-        }
         // The user can have changed their mind right at the end.
         if !read.is_whole || !self.with_passwords {
             return self.drop_passwords(cx);
         }
         preview.has_passwords = true;
+        self.forget_key();
         self.shown = Shown::now();
         self.make_plan(cx);
     }

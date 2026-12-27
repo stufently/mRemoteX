@@ -18,6 +18,28 @@ fn try_password(fixture: &Fixture, password: &str, cx: &mut TestAppContext) {
     fixture.wait_for_import(cx);
 }
 
+fn knows_key(fixture: &Fixture, cx: &mut TestAppContext) -> bool {
+    let import = fixture.import_window(cx).unwrap();
+    import.read_with(cx, |import, _| import.knows_key())
+}
+
+/// Without the tick nothing is left that could open the passwords. The numbers stay.
+fn asks_after_the_box_was_off(fixture: &Fixture, cx: &mut TestAppContext) {
+    fixture.click("import-passwords", cx);
+    assert!(!knows_key(fixture, cx));
+    fixture.shows(&["Will be added: 1 folder, 2 servers"], cx);
+    fixture.does_not_show(&["With a saved password"], cx);
+    assert!(!fixture.is_off("import-submit", cx));
+    fixture.click("import-passwords", cx);
+    assert!(fixture.has("import-password", cx) && fixture.is_off("import-submit", cx));
+    fixture.shows(&["Will be added: 1 folder, 2 servers"], cx);
+    try_password(fixture, "Test-Master-2", cx);
+    fixture.shows(&[strings::WRONG_MREMOTENG_PASSWORD], cx);
+    try_password(fixture, PASSWORD, cx);
+    fixture.shows(&["With a saved password: 3"], cx);
+    assert!(fixture.has_tick("import-passwords", cx));
+}
+
 #[gpui_kit::test]
 async fn a_wrong_password_can_be_tried_again(cx: &mut TestAppContext) {
     let fixture = Fixture::importing(MASTER, cx).await;
@@ -41,16 +63,8 @@ async fn a_wrong_password_can_be_tried_again(cx: &mut TestAppContext) {
     fixture.does_not_show(&[strings::WRONG_MREMOTENG_PASSWORD], cx);
     assert!(!fixture.has("import-password", cx));
     assert!(!fixture.is_off("import-submit", cx));
-    // The password of this file is known now, until the file is another one.
-    fixture.click("import-passwords", cx);
-    fixture.does_not_show(&["With a saved password"], cx);
-    fixture.click("import-passwords", cx);
-    fixture.wait_for_import(cx);
-    fixture.shows(&["With a saved password: 3"], cx);
-    fixture.name_file(&fixture.file("other.xml", MASTER), cx);
-    assert!(!fixture.has_tick("import-passwords", cx));
-    fixture.click("import-passwords", cx);
-    assert!(fixture.has("import-password", cx));
+    assert!(!knows_key(&fixture, cx), "it is not used any more");
+    asks_after_the_box_was_off(&fixture, cx);
 }
 
 #[gpui_kit::test]
@@ -84,8 +98,9 @@ async fn an_encrypted_file_shows_nothing_without_its_password(cx: &mut TestAppCo
     fixture.wait_for_import(cx);
     fixture.shows(&["Will be added: 1 folder, 2 servers"], cx);
     assert!(!fixture.has_tick("import-passwords", cx));
-    // Nobody is asked twice.
+    // Nobody is asked twice in a row.
     fixture.click("import-passwords", cx);
     fixture.wait_for_import(cx);
     fixture.shows(&["With a saved password: 3"], cx);
+    asks_after_the_box_was_off(&fixture, cx);
 }

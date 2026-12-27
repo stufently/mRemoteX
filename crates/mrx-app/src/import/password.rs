@@ -16,6 +16,7 @@ impl ImportWindow {
             Step::Preview(preview) => {
                 let vault = preview.vault.as_ref();
                 self.with_passwords
+                    && !preview.has_passwords
                     && vault.is_some_and(|vault| vault.is_protected && vault.key.is_none())
             }
             Step::NoFile | Step::Broken(_) | Step::Done => false,
@@ -50,9 +51,11 @@ impl ImportWindow {
         if self.password.read(cx).text().len() == 0 {
             return self.focus_password(window, cx);
         }
+        // The preview of a file that is encrypted as a whole is there already the second time.
+        let wants_contents = matches!(self.step, Step::Locked(_));
         let password = SecretString::from(self.password.read(cx).text().to_string());
         self.clear_password(window, cx);
-        let unlocked = on_thread(move || (unlock(&file, &password), file));
+        let unlocked = on_thread(move || (unlock(&file, &password, wants_contents), file));
         let task = self.wait_for(
             unlocked,
             |this, unlocked, window, cx| match unlocked {

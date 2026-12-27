@@ -158,7 +158,7 @@ fn kind(record: &Record, name: &str, notes: &mut Notes) -> Option<NodeKind> {
         }
         let mut host = clean_line(&record.host);
         if !fits(&host) {
-            notes.add(NoteKind::BadAddress, name);
+            notes.add(NoteKind::ForeignAddress, name);
             host.clear();
         }
         // mRemoteNG takes an entry without a protocol for RDP.

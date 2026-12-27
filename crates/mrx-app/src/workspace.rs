@@ -24,7 +24,6 @@ use copying::Copying;
 pub use copying::{LeftBehind, NotCleared};
 pub use master::MasterChanged;
 use session::Session;
-pub use take_back::Before;
 pub use trouble::Trouble;
 
 pub struct Workspace {

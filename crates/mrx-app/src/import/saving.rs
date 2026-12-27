@@ -1,17 +1,19 @@
 //! The save after an import: without it the tree goes back to what it was.
 
 use gpui_kit::Context;
+use mrx_core::{Before, Tree};
 
 use super::ImportWindow;
 use super::report::report;
 use super::state::Step;
+use crate::saver::Saved;
 use crate::strings;
-use crate::workspace::Before;
 
-/// The import is in the tree, and the disk has not answered yet.
+/// The import is in the tree, but perhaps not on the disk.
 pub(super) struct Saving {
     number: u64,
-    before: Before,
+    /// Before and right after the import. None: it stays in any case.
+    way_back: Option<(Before, Tree)>,
 }
 
 impl ImportWindow {
@@ -19,7 +21,7 @@ impl ImportWindow {
         let workspace = self.workspace.read(cx);
         self.saving = Some(Saving {
             number: workspace.last_save(),
-            before,
+            way_back: Some((before, workspace.document.tree.clone())),
         });
         // From here on closing the program waits for the save, as after any other change.
         self.guard = None;
@@ -31,34 +33,49 @@ impl ImportWindow {
         let Some(saved) = number.and_then(|it| self.workspace.read(cx).end_of_save(it)) else {
             return;
         };
-        let Some(saving) = self.saving.take() else {
-            return;
+        let way_back = self.saving.as_mut().and_then(|it| it.way_back.take());
+        let Some((before, after)) = way_back else {
+            return self.tell_end(saved, cx);
         };
         self.busy = None;
-        let Err(reason) = saved else {
-            return self.done(cx);
-        };
-        let is_back = self.workspace.update(cx, |workspace, cx| {
-            workspace.take_back(saving.number, saving.before, cx)
-        });
-        if is_back {
-            self.guard = Some(self.workspace.read(cx).questions.hold());
-            self.not_applied(&strings::import_not_saved(&reason), cx);
-        } else {
-            self.problem = Some(strings::import_only_in_memory(&reason).into());
-            self.done(cx);
+        let is_back = saved.is_err()
+            && self
+                .workspace
+                .update(cx, |workspace, cx| workspace.take_back(before, &after, cx));
+        match saved {
+            Err(reason) if is_back => {
+                self.saving = None;
+                self.guard = Some(self.workspace.read(cx).questions.hold());
+                self.not_applied(&strings::import_not_saved(&reason), cx);
+                cx.notify();
+            }
+            saved => {
+                self.done();
+                self.tell_end(saved, cx);
+            }
         }
+    }
+
+    /// The import stays in the tree. A later save can still bring it to the disk, or fail for
+    /// another reason.
+    fn tell_end(&mut self, saved: Saved, cx: &mut Context<Self>) {
+        self.problem = match saved {
+            Ok(()) => {
+                self.saving = None;
+                None
+            }
+            Err(reason) => Some(strings::import_only_in_memory(&reason).into()),
+        };
         cx.notify();
     }
 
-    fn done(&mut self, cx: &mut Context<Self>) {
+    fn done(&mut self) {
         if let Step::Preview(preview) = &self.step
             && let (Some(contents), Some(plan)) = (&preview.contents, &preview.plan)
         {
-            self.report.set(report(self.source, contents, plan, true));
+            self.report.set(report(contents, plan, true));
         }
         // The passwords go with the list.
         self.step = Step::Done;
-        cx.notify();
     }
 }

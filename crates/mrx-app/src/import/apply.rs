@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui_kit::{App, Context, Window};
-use mrx_core::{Command, Document, Import, ImportOptions};
+use mrx_core::{Before, Command, Document, Import, ImportOptions};
 
 use super::ImportWindow;
 use super::report::report;
@@ -12,7 +12,6 @@ use super::state::{Busy, Step};
 use crate::changes::{self, Outcome};
 use crate::double_click::Shown;
 use crate::strings;
-use crate::workspace::Before;
 
 /// For the time of the command.
 struct Lent {
@@ -30,7 +29,7 @@ impl ImportWindow {
 
     /// Compares the list with the tree of now.
     pub(super) fn make_plan(&mut self, cx: &mut Context<Self>) {
-        let (source, options) = (self.source, self.options());
+        let options = self.options();
         let Step::Preview(preview) = &mut self.step else {
             return;
         };
@@ -40,7 +39,7 @@ impl ImportWindow {
         let document = &self.workspace.read(cx).document;
         match document.plan_import(&contents.import, options) {
             Ok(plan) => {
-                self.report.set(report(source, contents, &plan, false));
+                self.report.set(report(contents, &plan, false));
                 preview.plan = Some(plan);
             }
             Err(error) => {

@@ -1,6 +1,7 @@
 //! The only way to change connections. The window uses it now, an API can later.
 
 mod edit;
+mod take_back;
 
 use std::rc::Rc;
 
@@ -13,6 +14,7 @@ use crate::props::Props;
 use crate::tree::NodeId;
 use edit::Edit;
 pub use edit::can_be_saved;
+pub use take_back::Before;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SecretKind {

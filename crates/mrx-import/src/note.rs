@@ -16,9 +16,10 @@ pub struct Note {
 pub enum NoteKind {
     /// Skipped: a server without an address.
     NoAddress,
-    /// The address is not valid or too long. A server is skipped, a foreign connection
-    /// comes without it.
+    /// Skipped: a server whose address is not valid or too long.
     BadAddress,
+    /// The address of a foreign connection is too long: it comes without it.
+    ForeignAddress,
     /// Skipped: the protocol has a name that is too long.
     BadProtocol,
     /// The name is too long: the address stands for it.
@@ -64,6 +65,7 @@ impl Debug for NoteKind {
         f.write_str(match self {
             Self::NoAddress => "NoAddress",
             Self::BadAddress => "BadAddress",
+            Self::ForeignAddress => "ForeignAddress",
             Self::BadProtocol => "BadProtocol",
             Self::BadName => "BadName",
             Self::BadPort => "BadPort",

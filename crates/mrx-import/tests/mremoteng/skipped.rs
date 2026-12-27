@@ -99,6 +99,7 @@ fn long_texts_of_a_foreign_node() {
     assert_eq!(list.import.nodes.len(), 1);
     assert!(matches!(&node(&list, "host").kind,
         NodeKind::Foreign { host, .. } if host.is_empty()));
-    assert_eq!(noted(&list, NoteKind::BadAddress), Some(vec!["host"]));
+    assert_eq!(noted(&list, NoteKind::ForeignAddress), Some(vec!["host"]));
+    assert_eq!(noted(&list, NoteKind::BadAddress), None);
     assert_eq!(noted(&list, NoteKind::BadProtocol), Some(vec!["protocol"]));
 }

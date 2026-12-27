@@ -30,6 +30,7 @@ pub struct Vault {
     pub file: Arc<ConfCons>,
     /// Somebody has set a password.
     pub is_protected: bool,
+    /// Only until the passwords are read or the user does not want them.
     pub key: Option<Arc<FileKey>>,
 }
 
@@ -42,7 +43,7 @@ pub enum Loaded {
 pub enum Unlocked {
     Wrong,
     Failed(ReadError),
-    /// With what is in the file, if it was encrypted as a whole.
+    /// With what is in the file, if that was wanted.
     Open(Arc<FileKey>, Option<Contents>),
 }
 
@@ -96,11 +97,11 @@ fn read_mremoteng(bytes: &[u8]) -> Result<Loaded, ReadError> {
     Ok(Loaded::Open(contents, Some(vault)))
 }
 
-pub fn unlock(file: &ConfCons, password: &SecretString) -> Unlocked {
+pub fn unlock(file: &ConfCons, password: &SecretString, wants_contents: bool) -> Unlocked {
     let Ok(key) = file.key(Some(password)) else {
         return Unlocked::Wrong;
     };
-    let contents = match file.is_fully_encrypted() {
+    let contents = match wants_contents {
         true => file.contents(Some(&key)).map(Some),
         false => Ok(None),
     };

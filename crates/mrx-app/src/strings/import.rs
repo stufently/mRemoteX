@@ -22,9 +22,10 @@ pub const IMPORT_COMMANDS: &str = "Also import commands that run after login";
 pub const COMMANDS_IN_FILE: &str = "Commands in the file";
 pub const MREMOTENG_PASSWORD: &str = "mRemoteNG password";
 pub const MREMOTENG_PASSWORD_TEXT: &str =
-    "The file has a password. It opens the saved passwords and is not kept.";
-pub const FILE_IS_ENCRYPTED: &str =
-    "The whole file is encrypted. Enter its password to see what is in it.";
+    "The file has a password. mRemoteX forgets it as soon as the saved passwords are read.";
+pub const FILE_IS_ENCRYPTED: &str = "\
+    The whole file is encrypted. Enter its password to see what is in it. mRemoteX forgets it \
+    after reading the saved passwords, or when this window closes.";
 pub const WRONG_MREMOTENG_PASSWORD: &str = "This is not the password of the file. Try again.";
 pub const EVERYTHING_IS_HERE: &str = "Everything is already here.";
 pub const NOTHING_IN_FILE: &str = "This file has no servers that can be imported.";

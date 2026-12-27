@@ -2,7 +2,7 @@
 
 use mrx_import::{Note, NoteKind};
 
-use super::import_report::{BAD_PROTOCOL, NO_ADDRESS, count};
+use super::import_report::{BAD_ADDRESS, BAD_PROTOCOL, NO_ADDRESS, count};
 
 /// The names come under it. Not for what `import_skipped` counts.
 pub fn import_note(note: &Note) -> String {
@@ -12,10 +12,10 @@ pub fn import_note(note: &Note) -> String {
         NoteKind::BadProtocol => {
             format!("{}: {BAD_PROTOCOL}.", servers("connection", "connections"))
         }
-        NoteKind::BadAddress => format!(
-            "{} an address that is not valid. A server is skipped, any other connection comes \
-             without the address.",
-            servers("connection has", "connections have")
+        NoteKind::BadAddress => format!("{}: {BAD_ADDRESS}.", servers("server", "servers")),
+        NoteKind::ForeignAddress => format!(
+            "{} without the address: it is not valid.",
+            servers("connection comes", "connections come")
         ),
         NoteKind::BadName => format!(
             "{} a name that is too long. The address stands for it.",
@@ -92,7 +92,11 @@ mod tests {
     fn every_note_has_words() {
         let kinds = [
             (NoteKind::NoAddress, "2 servers: no address"),
-            (NoteKind::BadAddress, "2 connections have an address"),
+            (NoteKind::BadAddress, "2 servers: the address is not"),
+            (
+                NoteKind::ForeignAddress,
+                "2 connections come without the address",
+            ),
             (NoteKind::BadProtocol, "2 connections: the name of its"),
             (NoteKind::BadName, "2 connections have a name"),
             (NoteKind::BadPort, "2 connections have a port"),

@@ -2,25 +2,10 @@
 //! would fail for the same reason.
 
 use gpui_kit::Context;
-use mrx_core::{Document, Secrets, Tree};
+use mrx_core::{Before, Tree};
 
 use super::Workspace;
 use crate::saver::Saved;
-
-/// The connections before a change. No `Debug`: it has the passwords.
-pub struct Before {
-    tree: Tree,
-    secrets: Secrets,
-}
-
-impl Before {
-    pub fn of(document: &Document) -> Self {
-        Self {
-            tree: document.tree.clone(),
-            secrets: document.secrets.clone(),
-        }
-    }
-}
 
 impl Workspace {
     /// The save that was sent last, for `end_of_save`.
@@ -34,12 +19,11 @@ impl Workspace {
         (self.done >= number).then(|| failed.map_or(Ok(()), Err))
     }
 
-    /// Only the change of this save. `false`: another one came after it, and nothing happens.
-    pub fn take_back(&mut self, number: u64, before: Before, cx: &mut Context<Self>) -> bool {
-        if self.sent != number {
+    /// As `Document::take_back`, with a save. The session is not touched, as after "Delete".
+    pub fn take_back(&mut self, before: Before, after: &Tree, cx: &mut Context<Self>) -> bool {
+        if !self.document.take_back(before, after) {
             return false;
         }
-        (self.document.tree, self.document.secrets) = (before.tree, before.secrets);
         // A window that is to close stays: the user must learn that the change is gone.
         self.has_failed = true;
         // The error can have come after the new file was in place.

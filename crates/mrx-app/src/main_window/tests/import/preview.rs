@@ -6,15 +6,20 @@ use super::*;
 async fn numbers_and_reasons_come_before_any_change(cx: &mut TestAppContext) {
     let nodes = [
         node("old-box", "SSH2", "", ""),
+        node("odd-box", "SSH2", "a b", ""),
+        node("far", "RDP", &"x".repeat(4097), ""),
         node("ancient", "SSH1", "192.0.2.40", ""),
         node("screen", "VNC", "192.0.2.41", ""),
     ];
     let fixture = Fixture::importing(&with_nodes(&nodes.concat()), cx).await;
     let expected = [
         "Will be added: 1 folder, 3 servers",
-        "Greyed out: 1 RDP, 1 VNC (kept in the tree, cannot be opened)",
-        "Skipped: 1",
+        "Greyed out: 2 RDP, 1 VNC (kept in the tree, cannot be opened)",
+        "Skipped: 2",
         "old-box: no address",
+        "odd-box: the address is not valid",
+        "1 connection comes without the address: it is not valid.",
+        "far",
         "1 server uses SSH 1 in mRemoteNG. mRemoteX uses SSH 2 only.",
         "ancient",
     ];

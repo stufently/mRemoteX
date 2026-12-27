@@ -166,6 +166,16 @@ impl ImportWindow {
         self.busy.is_some()
     }
 
+    /// Something is left that opens the passwords of the file.
+    #[cfg(test)]
+    pub fn knows_key(&self) -> bool {
+        let Step::Preview(preview) = &self.step else {
+            return false;
+        };
+        let vault = preview.vault.as_ref();
+        vault.is_some_and(|vault| vault.key.is_some())
+    }
+
     /// How many letters of a password are in the field.
     #[cfg(test)]
     pub fn typed(&self, cx: &App) -> usize {

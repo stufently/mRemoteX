@@ -204,7 +204,10 @@
   commands that run after login come only with a tick, and every command is shown whole. A file
   with a password of mRemoteNG asks for it. Reading and decrypting does not stop the window, and
   closing it ends the work. If the tree has changed meanwhile, the new numbers are shown first.
-  An import is one save. If it cannot be saved, the tree goes back to what it was.
+  An import is one save. If it cannot be saved, the tree goes back to what it was, and only
+  passwords that were saved meanwhile stay. If the tree itself has changed, the import stays, and
+  the window tells when it is saved. The password of mRemoteNG is forgotten once the saved ones
+  are read or not wanted any more.
 
 ### Changed
 
