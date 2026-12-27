@@ -57,6 +57,12 @@ impl Edit<'_> {
         if !is_right {
             own.password = Some(SecretSource::Ask);
         }
+        // The list turns the login with a password on for a password that did not come. The
+        // key of a folder would not count then.
+        let is_missing = !is_right || now.password.value == Secret::Ask;
+        if is_missing && expects.password != ExpectedPassword::Ask {
+            own.auth = own.auth.filter(|&auth| auth != AuthKind::Password);
+        }
         !is_right && from_folder
     }
 

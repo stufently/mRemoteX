@@ -1,5 +1,6 @@
 //! An import adds what is new and leaves the rest alone.
 
+mod auth;
 mod bad;
 mod commands;
 #[path = "../common/mod.rs"]

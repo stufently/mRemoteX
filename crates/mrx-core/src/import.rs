@@ -57,7 +57,8 @@ pub struct ExpectedLogin {
 pub enum Expect<T> {
     Exactly(T),
     /// Whatever the folder in the tree says now. Only for a user, and never next to an own
-    /// user or an own password of a server: that one would go out under a name it does not belong to.
+    /// user, an own password of a server or the password of a folder: that one would go out
+    /// under a name it does not belong to.
     FromFolder,
 }
 

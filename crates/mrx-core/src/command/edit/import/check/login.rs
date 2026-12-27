@@ -46,10 +46,12 @@ fn user_fits(node: &ImportNode, expects: &ExpectedLogin) -> bool {
     let own = &node.own.user;
     match &expects.user {
         Expect::Exactly(user) => own.is_none() || not_empty(own) == not_empty(user),
-        // An own password of a server would go out under the name of the folder.
+        // A password of its own or of a folder would go out under a name that somebody
+        // gives to a folder in between.
         Expect::FromFolder => {
             let is_server = matches!(node.kind, NodeKind::Server { .. });
-            own.is_none() && !(is_server && node.password.is_some())
+            let from_folder = matches!(expects.password, ExpectedPassword::Folder(_));
+            own.is_none() && !from_folder && !(is_server && node.password.is_some())
         }
     }
 }

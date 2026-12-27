@@ -38,6 +38,19 @@ fn own_settings_say_the_same_as_the_login() {
     }
 }
 
+/// Somebody can change the user of a folder in between: the password would go out under
+/// that name.
+#[test]
+fn password_of_a_folder_needs_the_user_of_the_file() {
+    for kind in [|node| node, rdp] {
+        let node = with(kind(heir("a", "prod")), |node| {
+            expected(node).user = Expect::FromFolder;
+        });
+        let error = refuse(&mut Document::default(), vec![prod(Some("one")), node]);
+        assert_eq!(error, CommandError::BadImport);
+    }
+}
+
 #[test]
 fn an_empty_text_is_the_same_as_none() {
     let node = with(web("a", None), |node| {
