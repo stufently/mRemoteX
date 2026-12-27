@@ -1,8 +1,11 @@
 //! What the import tells about a file: how much is new, and what was left out or changed.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 pub const IMPORT_REPORT: &str = "What is in the file";
+/// How many protocols a line names.
+const NAMED: usize = 5;
 
 pub(super) fn count(number: usize, one: &str, many: &str) -> String {
     format!("{number} {}", if number == 1 { one } else { many })
@@ -18,14 +21,22 @@ pub fn import_added(is_done: bool, folders: usize, servers: usize) -> String {
     )
 }
 
-/// By protocol, whose names must be safe to show.
+/// By protocol, whose names must be short and safe to show. The most frequent ones are named.
 pub fn import_foreign(protocols: &BTreeMap<String, usize>) -> String {
-    let protocols = protocols.iter();
-    let protocols: Vec<_> = protocols
+    let mut protocols: Vec<_> = protocols.iter().collect();
+    // Those that are as frequent stay in the order of their names.
+    protocols.sort_by_key(|&(_, &number)| Reverse(number));
+    let more = protocols.len().saturating_sub(NAMED);
+    let named = protocols.iter().take(NAMED);
+    let named: Vec<_> = named
         .map(|(protocol, number)| format!("{number} {protocol}"))
         .collect();
-    let protocols = protocols.join(", ");
-    format!("Greyed out: {protocols} (kept in the tree, cannot be opened)")
+    let named = named.join(", ");
+    let more = match more {
+        0 => String::new(),
+        more => format!(" and {}", count(more, "more kind", "more kinds")),
+    };
+    format!("Greyed out: {named}{more} (kept in the tree, cannot be opened)")
 }
 
 pub fn import_known(known: usize, filled: usize) -> String {
@@ -72,5 +83,22 @@ mod tests {
         assert_eq!(import_known(12, 0), "Already here: 12 (not changed)");
         let filled = "Already here: 12 (3 without a password get the saved one)";
         assert_eq!(import_known(12, 3), filled);
+    }
+
+    #[test]
+    fn five_protocols_are_named_and_the_rest_counted() {
+        for (names, listed) in [
+            ("A B B", "2 B, 1 A"),
+            ("E D C B A", "1 A, 1 B, 1 C, 1 D, 1 E"),
+            ("F F E D C B A", "2 F, 1 A, 1 B, 1 C, 1 D and 1 more kind"),
+            ("G F E D C B A", "1 A, 1 B, 1 C, 1 D, 1 E and 2 more kinds"),
+        ] {
+            let mut protocols = BTreeMap::new();
+            for name in names.split(' ') {
+                *protocols.entry(name.to_owned()).or_default() += 1;
+            }
+            let text = format!("Greyed out: {listed} (kept in the tree, cannot be opened)");
+            assert_eq!(import_foreign(&protocols), text);
+        }
     }
 }

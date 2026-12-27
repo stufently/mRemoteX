@@ -96,6 +96,21 @@ async fn names_out_of_the_file_are_safe_to_show(cx: &mut TestAppContext) {
     assert!(!read.contains(['\u{202e}', '\u{85}']));
 }
 
+/// Somebody can name thousands of them, each as long as a page.
+#[gpui_kit::test]
+async fn only_the_most_frequent_protocols_are_named(cx: &mut TestAppContext) {
+    let foreign = |protocol: &str| node("other", protocol, "192.0.2.41", "");
+    let long = |number| format!("P{number:02}{}", "ж".repeat(1000));
+    let mut nodes: Vec<_> = (0..14).map(|number| foreign(&long(number))).collect();
+    nodes.extend(["RDP", "VNC", "VNC", "VNC"].map(foreign));
+    let fixture = Fixture::importing(&with_nodes(&nodes.concat()), cx).await;
+    let cut = "ж".repeat(57);
+    let expected = format!(
+        "Greyed out: 3 VNC, 2 RDP, 1 P00{cut}…, 1 P01{cut}…, 1 P02{cut}… and 11 more kinds (kept"
+    );
+    fixture.shows(&[&expected], cx);
+}
+
 #[gpui_kit::test]
 async fn a_long_list_scrolls_in_its_place(cx: &mut TestAppContext) {
     let nodes: String = (0..3000)

@@ -250,6 +250,9 @@
 
 ### Fixed
 
+- 2026-12-27: The import names at most five protocols that cannot be opened, the most frequent
+  ones, each with at most 60 letters, and counts the others. A file could fill one line of the
+  window with megabytes of text.
 - 2026-12-27: After an import a folder also gets the question about a key if a folder in it logs in
   with a password, but one still nearer to the server, or the server itself, wants a key and has
   none.

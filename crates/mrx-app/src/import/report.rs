@@ -8,7 +8,7 @@ use mrx_core::{ImportPlan, Origin};
 use mrx_import::{Contents, Note, NoteKind};
 
 use crate::strings;
-use crate::visible::visible_text;
+use crate::visible::{short_text, visible_text};
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Line {
@@ -41,7 +41,7 @@ pub fn report(contents: &Contents, plan: &ImportPlan, is_done: bool) -> Vec<Line
     if !plan.foreign.is_empty() {
         let mut protocols = BTreeMap::new();
         for (protocol, number) in &plan.foreign {
-            *protocols.entry(visible_text(protocol)).or_default() += number;
+            *protocols.entry(short_text(protocol)).or_default() += number;
         }
         lines.push(title(strings::import_foreign(&protocols)));
     }
