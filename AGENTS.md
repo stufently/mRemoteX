@@ -108,7 +108,7 @@ it.
   tests/fixture"]`; those of `mrx-import` compare with the real `ssh -G`. Keys and passwords are
   made for each run, no port is published, everything is removed.
 - `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs
-  clippy and all tests and builds the ZIP; `local-shells-windows-2022` tests only `mrx-local`.
+  clippy and all tests and builds the exe; `local-shells-windows-2022` tests only `mrx-local`.
 - The exe has the C runtime inside (`.cargo/config.toml`). `scripts/check-imports.ps1` fails in CI
   if the exe needs a DLL that Windows 10 does not have. The same file tells the linker that DLLs
   come only from System32; `scripts/check-dll-search.ps1` checks this by starting the exe with
@@ -124,8 +124,8 @@ it.
   identifier that `deny.toml` does not allow stops the build. Read the file, then record the
   decision and its reason in `scripts/reviewed_sources.py`, which also repeats the list of
   `deny.toml`.
-- CI runs on every push. The artifact is `mRemoteX-windows-x64.zip` with `mRemoteX.exe`, `LICENSE`
-  and `THIRD-PARTY-LICENSES.html`.
+- CI runs on every push. The `package` job makes the artifact `mRemoteX-windows-x64.zip` out of
+  `mRemoteX.exe`, `LICENSE` and `THIRD-PARTY-LICENSES.html`, if `windows` and `licenses` pass.
 - Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it publishes its
   ZIP as a pre-release. A published tag is never reused: take the next N.
 

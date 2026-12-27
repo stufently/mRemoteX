@@ -26,14 +26,9 @@ jobs:
       - run: scripts/test-linux.sh
 
   windows:
-    # Packs the license file of that job. If something else in it fails, such as a new
-    # advisory, the tests must still run here.
-    needs: licenses
-    if: ${{ !cancelled() }}
+    # Waits for no other job: a new advisory must not stop the tests.
     runs-on: windows-2025
     timeout-minutes: 90
-    outputs:
-      sha256: ${{ steps.zip.outputs.sha256 }}
     env:
       # The runner has no NASM; aws-lc-sys ships prebuilt objects for this case.
       AWS_LC_SYS_PREBUILT_NASM: "1"
@@ -53,22 +48,10 @@ jobs:
       - name: Check that no DLL comes from the folder of the exe
         shell: pwsh
         run: scripts/check-dll-search.ps1 target/release/mRemoteX.exe
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: THIRD-PARTY-LICENSES.html
-      - name: Pack the ZIP
-        id: zip
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $files = "target/release/mRemoteX.exe", "LICENSE", "THIRD-PARTY-LICENSES.html"
-          Compress-Archive -Path $files -DestinationPath mRemoteX-windows-x64.zip
-          $hash = (Get-FileHash -Algorithm SHA256 mRemoteX-windows-x64.zip).Hash.ToLower()
-          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: mRemoteX-windows-x64.zip
-          # The file is already a ZIP: upload it as it is, under its own name.
+          path: target/release/mRemoteX.exe
+          # As it is, under its own name.
           archive: false
           if-no-files-found: error
 
@@ -139,12 +122,49 @@ jobs:
           tar -xzf "$RUNNER_TEMP/cargo-deny.tar.gz" -C "$RUNNER_TEMP" --strip-components=1 "$name/cargo-deny"
       - run: '"$RUNNER_TEMP/cargo-deny" --locked check licenses sources advisories'
 
+  # The program and its licenses come from two jobs that run at the same time.
+  package:
+    needs: [windows, licenses]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.zip.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /LICENSE
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mRemoteX.exe
+          skip-decompress: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: THIRD-PARTY-LICENSES.html
+          skip-decompress: true
+      - name: Pack the ZIP
+        id: zip
+        run: |
+          zip -X mRemoteX-windows-x64.zip mRemoteX.exe LICENSE THIRD-PARTY-LICENSES.html
+          sha256sum mRemoteX.exe mRemoteX-windows-x64.zip
+          hash="$(sha256sum mRemoteX-windows-x64.zip | cut -d ' ' -f 1)"
+          echo "sha256=$hash" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: mRemoteX-windows-x64.zip
+          # The file is already a ZIP: upload it as it is, under its own name.
+          archive: false
+          if-no-files-found: error
+
   # Publishes the ZIP of this run as a pre-release. Only a pushed tag starts it. It has
   # the only token that can write, so it checks out nothing and runs nothing from the
   # repository or its dependencies.
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [linux, windows, local-shells-windows-2022, licenses]
+    needs: [linux, windows, local-shells-windows-2022, licenses, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -160,7 +180,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.licenses.outputs.version }}
-          SHA256: ${{ needs.windows.outputs.sha256 }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
         run: |
           fail() {
             echo "::error::$1"
