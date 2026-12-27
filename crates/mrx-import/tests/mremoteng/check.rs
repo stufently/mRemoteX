@@ -82,6 +82,7 @@ fn is_taken_as_it_is(contents: Contents, commands: bool) {
         // The program had nothing to correct.
         let mut own = node.own.clone();
         own.password = want.own.password;
+        own.auth = want.own.auth;
         let mut wanted_own = want.own.clone();
         wanted_own.login_command = wanted_own.login_command.filter(|_| commands);
         assert!(own == wanted_own);

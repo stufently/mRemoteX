@@ -4,7 +4,7 @@
 
 mod texts;
 
-use mrx_core::{Expect, ExpectedLogin, ExpectedPassword, Origin, Props, SecretSource};
+use mrx_core::{Expect, ExpectedLogin, ExpectedPassword, Props, SecretSource};
 
 use super::entries::Entry;
 use super::xml::Inherits;
@@ -85,15 +85,15 @@ impl<'a> Values<'a> {
         }
     }
 
-    /// Of a server or a foreign connection. `origins`: of everything before it.
-    pub(super) fn connection(&self, number: usize, origins: &[Origin]) -> (Props, ExpectedLogin) {
+    /// Of a server or a foreign connection.
+    pub(super) fn connection(&self, number: usize) -> (Props, ExpectedLogin) {
         let password_from = self.password.from[number];
         let password = if !self.entries[password_from].has_password {
             ExpectedPassword::Ask
         } else if password_from == number {
             ExpectedPassword::Own
         } else {
-            ExpectedPassword::Folder(origins[password_from].clone())
+            ExpectedPassword::Folder(self.entries[password_from].origin.clone())
         };
         let own = Props {
             port: self.port.is_own(number).then(|| self.port_of(number)),

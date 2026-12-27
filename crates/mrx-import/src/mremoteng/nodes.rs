@@ -1,18 +1,17 @@
 //! From the records of the file to the list for the tree.
 
 use mrx_core::{
-    Import, ImportNode, MAX_IMPORT_TEXT_BYTES, MAX_IMPORT_VALUE_BYTES, NodeKind, Origin, clean_line,
+    Import, ImportNode, MAX_IMPORT_TEXT_BYTES, MAX_IMPORT_VALUE_BYTES, NodeKind, clean_line,
 };
 
 use super::OpenError;
 use super::entries::{Entry, entries, fits, has_tunnel};
-use super::keys::Keys;
 use super::values::Values;
 use super::xml::File;
 use crate::contents::Contents;
 use crate::note::{NoteKind, Notes};
 
-const NEWEST_VERSION: f64 = 2.9;
+const NEWEST_VERSION: (u32, u32) = (2, 9);
 const NEEDS_TUNNEL: &str = "Needs an SSH tunnel: a direct connection may not work";
 
 pub(super) fn contents(file: &File) -> Result<Contents, OpenError> {
@@ -22,14 +21,9 @@ pub(super) fn contents(file: &File) -> Result<Contents, OpenError> {
     }
     let entries = entries(file, &mut notes);
     let values = Values::of(&entries);
-    let mut keys = Keys::default();
-    let mut origins: Vec<Origin> = Vec::with_capacity(entries.len());
     let (mut nodes, mut passwords) = (Vec::with_capacity(entries.len()), Vec::new());
     let mut bytes = 0;
     for (number, entry) in entries.iter().enumerate() {
-        let parent = entry.parent.map(|folder| origins[folder].clone());
-        let origin = keys.take(entry.record, parent.as_ref(), &entry.name);
-        origins.push(origin.clone());
         if values.is_port_used(number) && has_bad_port(entry) {
             notes.add(NoteKind::BadPort, &entry.name);
         }
@@ -48,12 +42,12 @@ pub(super) fn contents(file: &File) -> Result<Contents, OpenError> {
         let (own, expects) = if entry.is_folder() {
             (values.folder(number), None)
         } else {
-            let (own, expects) = values.connection(number, &origins);
+            let (own, expects) = values.connection(number);
             (own, Some(expects))
         };
         let node = ImportNode {
-            origin,
-            parent,
+            origin: entry.origin.clone(),
+            parent: entry.parent.map(|folder| entries[folder].origin.clone()),
             name: entry.name.clone(),
             description: description(entry),
             kind: entry.kind.clone(),

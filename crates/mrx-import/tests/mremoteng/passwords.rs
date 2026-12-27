@@ -1,14 +1,23 @@
 //! The passwords come after the list, and it stays right.
 
-use mrx_core::{AuthKind, SecretSource};
+use mrx_core::{AuthKind, Document, SecretSource};
 use mrx_import::{Contents, NoteKind};
 use secrecy::{ExposeSecret, SecretString};
 
-use crate::check::{contents, give_passwords, node, noted};
+use crate::check::{contents, give_passwords, import, node, nodes, noted};
 use crate::sample::{folder, prod, ssh};
 
-fn auth(list: &Contents, name: &str) -> Option<AuthKind> {
-    node(list, name).own.auth
+/// How the server is told to log in after an import. None: as its folder says.
+fn auth(doc: &Document, name: &str) -> Option<AuthKind> {
+    let nodes = nodes(doc);
+    let node = nodes.values().find(|node| node.name == name).unwrap();
+    node.own.auth
+}
+
+fn imported(list: Contents) -> Document {
+    let mut doc = Document::default();
+    import(&mut doc, list.import, false);
+    doc
 }
 
 fn sample() -> Contents {
@@ -24,41 +33,42 @@ fn sample() -> Contents {
 #[test]
 fn only_a_password_that_is_there_is_used() {
     let mut list = sample();
-    for name in ["heir", "own"] {
-        assert_eq!(auth(&list, name), None);
-    }
     give_passwords(&mut list);
-    for name in ["heir", "own"] {
-        assert_eq!(auth(&list, name), Some(AuthKind::Password), "{name}");
-    }
-    for name in ["Prod", "without", "rdp", "empty", "poor"] {
-        assert_eq!(auth(&list, name), None, "{name}");
-    }
     let password = node(&list, "own").password.as_ref().unwrap();
     assert_eq!(password.expose_secret(), "Test-3");
+    let doc = imported(list);
+    for name in ["heir", "own"] {
+        assert_eq!(auth(&doc, name), Some(AuthKind::Password), "{name}");
+    }
+    for name in ["Prod", "without", "rdp", "empty", "poor"] {
+        assert_eq!(auth(&doc, name), None, "{name}");
+    }
 
+    let mut list = sample();
+    give_passwords(&mut list);
     list.forget_passwords();
-    assert_eq!(auth(&list, "heir"), None);
     assert!(node(&list, "own").password.is_none());
+    let doc = imported(list);
+    for name in ["heir", "own"] {
+        assert_eq!(auth(&doc, name), None, "{name}");
+    }
 }
 
 #[test]
 fn unread_password_is_asked_for() {
-    let mut list = sample();
-    give_passwords(&mut list);
     // Of the folder: none, two lines, empty.
-    for value in [None, Some("a\nb"), Some("")] {
+    for (value, is_bad) in [(None, false), (Some("a\nb"), true), (Some(""), false)] {
+        let mut list = sample();
+        give_passwords(&mut list);
         let value = value.map(|value| (0, SecretString::from(value)));
-        let is_bad = value
-            .as_ref()
-            .is_some_and(|(_, it)| it.expose_secret().contains('\n'));
         let own = (3, SecretString::from("one"));
         let refused = list.set_passwords(value.into_iter().chain([own]));
         assert_eq!(refused, if is_bad { vec![0] } else { vec![] });
         assert!(node(&list, "Prod").password.is_none());
         assert_eq!(node(&list, "Prod").own.password, Some(SecretSource::Ask));
-        assert_eq!(auth(&list, "heir"), None);
-        assert_eq!(auth(&list, "own"), Some(AuthKind::Password));
+        let doc = imported(list);
+        assert_eq!(auth(&doc, "heir"), None);
+        assert_eq!(auth(&doc, "own"), Some(AuthKind::Password));
     }
 }
 

@@ -20,7 +20,8 @@ pub(super) struct Keys {
 impl Keys {
     /// A connection has its `Id`. A folder has its place, the names from the top to it:
     /// until late 2026 mRemoteNG gave every folder a new `Id` each time it read the file.
-    /// So does a connection without an `Id`. The place is kept as a hash: the names could
+    /// So a folder of the same name in the same place is the same folder, and one with a new
+    /// name is another one. A connection without an `Id` has its place, too. The place is kept as a hash: the names could
     /// be long, and the key is in every node of the folder.
     pub(super) fn take(&mut self, record: &Record, folder: Option<&Origin>, name: &str) -> Origin {
         let id = record.id.trim();
@@ -37,7 +38,8 @@ impl Keys {
         }
     }
 
-    /// The second one with the same key gets `#2`.
+    /// The second one with the same key gets `#2`. Entries that are skipped count, too:
+    /// somebody can correct them, and the others keep their keys.
     fn numbered(&mut self, key: String) -> String {
         let number = self.numbers.entry(key.clone()).or_default();
         loop {

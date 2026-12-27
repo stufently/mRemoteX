@@ -4,7 +4,7 @@ use mrx_core::{Expect, ExpectedPassword, NodeKind, SecretSource};
 use mrx_import::NoteKind;
 
 use crate::check::{contents, node, noted};
-use crate::sample::{prod, ssh};
+use crate::sample::{folder, prod, ssh};
 
 #[test]
 fn other_protocols_are_kept_as_they_are_named() {
@@ -98,6 +98,26 @@ fn password_manager_is_told() {
     ]);
     let names = noted(&list, NoteKind::OutsideCredentials);
     assert_eq!(names, Some(vec!["yes", "rdp"]));
+}
+
+/// The password of a folder is missing for all who inherit it.
+#[test]
+fn password_manager_of_a_folder_is_told() {
+    let inherits = "InheritExternalCredentialProvider";
+    let provider = "ExternalCredentialProvider";
+    let heir = |name| ssh(name).with(inherits, "true");
+    let inner = folder("inner", vec![heir("deep")]).with(inherits, "true");
+    let outer = folder("outer", vec![heir("heir"), ssh("own"), inner]);
+    let plain = folder("plain", vec![heir("free").with(provider, "Foo")]);
+    let list = contents(&[
+        outer.with(provider, "Foo"),
+        plain.with(provider, "None"),
+        folder("alone", vec![]).with(provider, "Foo"),
+        heir("top").with(provider, "None"),
+    ]);
+    let names = noted(&list, NoteKind::OutsideCredentials);
+    let expected = vec!["outer", "heir", "inner", "deep", "alone"];
+    assert_eq!(names, Some(expected));
 }
 
 #[test]

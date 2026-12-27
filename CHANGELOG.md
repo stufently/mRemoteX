@@ -179,9 +179,11 @@
 - 2026-12-27: The new crate `mrx-import` reads `confCons.xml` of mRemoteNG, not in the window
   yet: folders, SSH servers and the connections that mRemoteX cannot open, with what they
   inherit. A bad entry becomes a note and does not spoil the others. A server without a
-  password in the file asks, also in a folder that has one. Passwords are found, but not yet
-  decrypted, and a file that is encrypted as a whole is not read yet. Damaged files, files
-  over 32 MiB or with a DTD and files made to keep the program busy are refused.
+  password in the file asks, also in a folder that has one. A folder is known by its name and
+  place: the same name in the same place is the same folder at the next import, and one that was
+  renamed in mRemoteNG comes as a new one, but only with new connections in it. Passwords are
+  found, but not yet decrypted, and a file that is encrypted as a whole is not read yet. Damaged
+  files, files over 32 MiB or with a DTD and files made to keep the program busy are refused.
 
 ### Changed
 

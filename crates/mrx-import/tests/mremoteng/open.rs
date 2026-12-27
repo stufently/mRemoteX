@@ -108,6 +108,8 @@ fn other_files_are_not_taken() {
         "<Connections/>",
         "<Connections ConfVersion=\"new\"/>",
         "<Connections ConfVersion=\"NaN\"/>",
+        "<Connections ConfVersion=\"-2.9\"/>",
+        "<Connections ConfVersion=\"2.9.1\"/>",
     ];
     for file in other {
         assert_eq!(error(file.as_bytes()), OpenError::NotConfCons, "{file}");
@@ -169,6 +171,9 @@ fn newer_version_is_read_with_a_note() {
         ("2,9", false),
         ("2.9", false),
         ("3.0", true),
+        ("2.10", true),
+        ("2,10", true),
+        ("3", true),
     ] {
         let contents = read(&xml_of(version, &items));
         assert_eq!(contents.import.nodes.len(), 2);

@@ -77,6 +77,32 @@ fn node_without_an_id_is_known_by_its_place() {
     }
 }
 
+/// It comes with the next import, when somebody has corrected it.
+#[test]
+fn skipped_entry_keeps_its_number() {
+    let twin = |id: &str| ssh("web").with("Id", id);
+    for id in ["one", ""] {
+        let bad = twin(id).with("Hostname", "a b");
+        let before = keys(&[bad, twin(id)]);
+        let after = keys(&[twin(id), twin(id)]);
+        assert_eq!((before.len(), after.len()), (1, 2));
+        assert!(before[0] == after[1]);
+    }
+}
+
+#[test]
+fn renamed_folder_comes_only_with_something_new() {
+    let named = |name: &str, servers: &[&str]| {
+        let servers = servers.iter().map(|server| ssh(server));
+        contents(&[folder(name, servers.collect())]).import
+    };
+    let mut doc = Document::default();
+    import(&mut doc, named("a", &["one"]), false);
+    assert!(!import(&mut doc, named("b", &["one"]), false).changes_anything());
+    let plan = import(&mut doc, named("b", &["one", "two"]), false);
+    assert_eq!((plan.folders, plan.servers), (1, 1));
+}
+
 #[test]
 fn names_do_not_run_together() {
     let place = |outer: &str, inner: &str| {

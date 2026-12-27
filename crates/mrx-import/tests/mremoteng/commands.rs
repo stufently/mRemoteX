@@ -43,7 +43,11 @@ fn command_is_as_the_user() {
 #[test]
 fn command_came_with_format_2_7() {
     let items = [command(ssh("web"), "sudo -i")];
-    for (version, expected) in [("2.6", None), ("2.7", text("sudo -i"))] {
+    for (version, expected) in [
+        ("2.6", None),
+        ("2.7", text("sudo -i")),
+        ("2.10", text("sudo -i")),
+    ] {
         let list = read(&xml_of(version, &items));
         assert!(node(&list, "web").own.login_command == expected);
     }

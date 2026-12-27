@@ -15,7 +15,8 @@ const MAX_XML_NODES: u32 = 200_000;
 const ITERATIONS: std::ops::RangeInclusive<u32> = 1000..=1_000_000;
 
 pub(super) struct File {
-    pub(super) version: f64,
+    /// Two numbers: 2.10 is newer than 2.9.
+    pub(super) version: (u32, u32),
     /// By the method that is supported. Says nothing about the password of the file.
     pub(super) can_be_decrypted: bool,
     /// As a whole: there are no records then.
@@ -50,6 +51,7 @@ pub(super) struct Inherits {
     pub(super) user: bool,
     pub(super) password: bool,
     pub(super) command: bool,
+    pub(super) credentials: bool,
 }
 
 pub(super) fn read(text: &str) -> Result<File, OpenError> {
@@ -77,7 +79,7 @@ pub(super) fn read(text: &str) -> Result<File, OpenError> {
         return Err(OpenError::NotConfCons);
     }
     let version = version(root).ok_or(OpenError::NotConfCons)?;
-    let can_be_decrypted = version >= 2.6 && has_known_encryption(root);
+    let can_be_decrypted = version >= (2, 6) && has_known_encryption(root);
     let is_encrypted = is_true(root, "FullFileEncryption");
     if is_encrypted && !can_be_decrypted {
         return Err(OpenError::EncryptedOtherwise);
@@ -111,11 +113,10 @@ fn open_error(text: &str, error: &Error) -> OpenError {
     }
 }
 
-fn version(root: Node) -> Option<f64> {
-    let text = root.attribute("ConfVersion")?.trim().replace(',', ".");
-    text.parse()
-        .ok()
-        .filter(|version: &f64| version.is_finite())
+fn version(root: Node) -> Option<(u32, u32)> {
+    let text = root.attribute("ConfVersion")?.trim();
+    let (major, minor) = text.split_once(['.', ',']).unwrap_or((text, "0"));
+    Some((major.parse().ok()?, minor.parse().ok()?))
 }
 
 /// What is missing has the value that mRemoteNG would take.
@@ -184,6 +185,7 @@ fn record(node: Node, parent: Option<usize>) -> Record {
             user: inherits("InheritUsername"),
             password: inherits("InheritPassword"),
             command: inherits("InheritOpeningCommand"),
+            credentials: inherits("InheritExternalCredentialProvider"),
         },
     }
 }
