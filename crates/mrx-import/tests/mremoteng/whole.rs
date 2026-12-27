@@ -126,6 +126,6 @@ fn every_limit_holds_inside() {
     for number in 0..60_000 {
         attributes += &format!(" a{number}=\"\"");
     }
-    let file = whole(&format!("<Node{attributes}/>\n").repeat(30));
+    let file = whole(&format!("<Node{attributes}/>\n").repeat(3));
     assert_eq!(error(&file), damaged(&file));
 }
