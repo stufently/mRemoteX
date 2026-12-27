@@ -34,6 +34,8 @@ pub fn open(workspace: Entity<Workspace>, window: &mut Window, cx: &mut App) {
         dialog
             .title(strings::SETTINGS)
             .w(px(520.))
+            // A click next to the window must not lose a number that is not possible yet.
+            .overlay_closable(false)
             // Enter in a field takes the number and leaves the dialog open.
             .on_ok(|_, _, _| false)
             .on_close(move |_, _, cx| closed.update(cx, |this, cx| this.take_numbers(cx)))

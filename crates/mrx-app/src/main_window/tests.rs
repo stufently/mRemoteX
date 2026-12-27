@@ -2,6 +2,7 @@ mod answer_first;
 mod answers;
 mod asking;
 mod check_boxes;
+mod click_outside;
 mod closing;
 mod conflict;
 mod connecting;

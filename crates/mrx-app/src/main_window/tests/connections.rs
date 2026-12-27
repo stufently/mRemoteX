@@ -88,7 +88,7 @@ impl Fixture {
         })
     }
 
-    fn click_at(&self, at: Point<Pixels>, button: MouseButton, cx: &mut TestAppContext) {
+    pub fn click_at(&self, at: Point<Pixels>, button: MouseButton, cx: &mut TestAppContext) {
         self.window(cx, |window, cx| {
             window.pointer_move(at, None, cx);
             window.pointer_down(at, button, cx);

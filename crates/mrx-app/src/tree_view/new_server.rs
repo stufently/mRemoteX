@@ -39,6 +39,8 @@ impl TreeView {
         let id = window.open_dialog(cx, move |this, _, _| {
             this.width(px(420.))
                 .title(strings::NEW_SERVER)
+                // A click next to the window must not lose what was typed.
+                .overlay_closable(false)
                 // Enter in a field also asks the dialog to close.
                 .on_ok(|_, _, _| false)
                 .child(form.clone())

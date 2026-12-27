@@ -236,6 +236,8 @@
 
 ### Fixed
 
+- 2026-12-27: A click next to the window for a new server or next to the settings no longer closes
+  it. What was typed there was lost. X and Esc close both as before.
 - 2026-12-27: The warning about a file that an older master password still opens no longer calls
   it the former one: it can appear after a master password is set for the first time, too.
 - 2026-12-26: A key file on a disk that does not answer ends the login with a reason after
