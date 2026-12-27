@@ -169,11 +169,14 @@
   version 1. Files of version 1 are read. Before the first save the old file is kept as
   `connections.json.v1`, or as `vault.mrx.v1` with a master password. Setting or changing the
   master password makes no such copy. Setting it deletes `connections.json.v1`, which anybody
-  can read, and removing it deletes `vault.mrx.v1`. A change deletes `vault.mrx.v1` only after
-  consent, as other files that a former password opens.
+  can read, and removing it deletes `vault.mrx.v1`. Setting or changing it deletes a
+  `vault.mrx.v1` that is there only after consent, because a former password can open it.
   To go back to an older mRemoteX, close the program and give the `.v1` file its old name; an
-  older one does not open version 2 and changes nothing. It asks again for passwords that were
-  changed or removed after the upgrade.
+  older one does not open version 2 and changes nothing. All changes to the tree since the
+  upgrade are lost then. `connections.json.v1` has no passwords: the old program asks again for
+  those that were changed or removed since. `vault.mrx.v1` has everything, also the passwords of
+  that time: the old program uses them again, even those that were changed or removed since, and
+  the tabs and trusted server keys are the old ones, too.
 - 2026-12-26: mRemoteX needs Windows 10 version 1809 or newer, for the shells of this computer.
 - 2026-12-26: "Load test" and "Copy report" are there only after a start with `--load-test`.
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone
