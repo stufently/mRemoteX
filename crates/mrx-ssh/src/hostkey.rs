@@ -1,43 +1,17 @@
 //! Known host keys: which key each server had when the user agreed to it.
 
+mod host_id;
 mod records;
 mod turn;
 
 use std::collections::BTreeMap;
-use std::net::Ipv6Addr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+pub use host_id::HostId;
 use mrx_core::HostRecord;
 use records::without_comment;
 use russh::keys::{HashAlg, PublicKey};
 use tokio::sync::Semaphore;
-
-/// Server address in one spelling: lower case, IPv6 without brackets and in its
-/// short form.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub struct HostId {
-    host: String,
-    port: u16,
-}
-
-impl HostId {
-    pub fn new(host: &str, port: u16) -> Self {
-        let bare = host.trim_start_matches('[').trim_end_matches(']');
-        let host = match bare.parse::<Ipv6Addr>() {
-            Ok(address) => address.to_string(),
-            Err(_) => bare.to_lowercase(),
-        };
-        Self { host, port }
-    }
-
-    pub fn host(&self) -> &str {
-        &self.host
-    }
-
-    pub fn port(&self) -> u16 {
-        self.port
-    }
-}
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum HostKeyStatus {

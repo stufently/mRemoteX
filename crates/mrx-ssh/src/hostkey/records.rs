@@ -29,8 +29,8 @@ pub(super) fn write(known: &KnownHosts) -> Result<Vec<HostRecord>, HostKeyError>
     let record = |(id, key): (&HostId, &PublicKey)| {
         let key = key.to_openssh().map_err(|_| HostKeyError::UnsupportedKey)?;
         Ok(HostRecord {
-            host: id.host.clone(),
-            port: id.port,
+            host: id.host().to_owned(),
+            port: id.port(),
             key,
         })
     };

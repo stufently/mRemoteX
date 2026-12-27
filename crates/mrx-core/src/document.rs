@@ -52,7 +52,7 @@ impl PartialEq for Secrets {
 }
 
 /// The key that a server had when the user agreed to it.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct HostRecord {
     pub host: String,
     pub port: u16,
@@ -68,7 +68,7 @@ pub struct SessionState {
     pub expanded: Vec<NodeId>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum SavedTab {
     Server(NodeId),
     /// A quick connection that is not in the tree.

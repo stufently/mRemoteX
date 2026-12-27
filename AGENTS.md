@@ -26,9 +26,9 @@ manager, is written. What a person still has to see on a real Windows:
 Where to look:
 
 - `mrx-core/src`: `command.rs` is the only way to change connections (`Document::apply`),
-  `login.rs` decides when a saved password or key needs a question, `props.rs` resolves
-  inherited settings, `tree.rs` keeps the nodes, `origin.rs` says where an imported one came
-  from, `address.rs` reads names and addresses, `document.rs` has everything that is saved.
+  `login.rs` decides when a saved password or key needs a question, `props.rs` resolves inherited
+  settings, `tree.rs` keeps the nodes, `origin.rs` says where an imported one came from,
+  `address.rs` reads names and addresses, `document.rs` is what is saved, `debug.rs` hides names.
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
   `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new

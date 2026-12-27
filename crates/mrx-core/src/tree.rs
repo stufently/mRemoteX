@@ -39,7 +39,7 @@ pub enum Protocol {
     Ssh,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum NodeKind {
     Folder,
     Server {

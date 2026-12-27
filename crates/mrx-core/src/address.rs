@@ -4,7 +4,7 @@ use std::net::Ipv6Addr;
 
 use crate::props::DEFAULT_PORT;
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Address {
     pub user: Option<String>,
     /// IPv6 without brackets.

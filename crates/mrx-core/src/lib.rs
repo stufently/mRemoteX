@@ -2,10 +2,11 @@
 //! that change them. This crate knows nothing about the disk, the network and the GUI.
 //!
 //! `Tree`, `Props`, `Resolved` and `Command` have no `Debug`: a login command can hold
-//! what somebody should not have typed there.
+//! what somebody should not have typed there. `debug.rs` writes others without names and addresses.
 
 mod address;
 mod command;
+mod debug;
 mod document;
 mod login;
 mod origin;
