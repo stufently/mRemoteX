@@ -8,6 +8,7 @@ mod common;
 mod disk_errors;
 mod full_disk;
 mod key_time;
+mod late_copies;
 mod losses;
 mod meddler;
 mod meddling;

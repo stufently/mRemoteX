@@ -4,7 +4,13 @@ use std::io;
 
 use super::{has_content, split};
 use crate::disk::Disk;
-use crate::files::{DataFile, is_old_version, old_versions, unfinished_versions};
+use crate::files::{
+    DataFile, is_old_version, is_unfinished_version, old_versions, unfinished_versions,
+};
+use crate::store::Warning;
+
+/// What comes after `vault.mrx` in a vault that was put aside.
+pub(crate) const ASIDE: [&str; 3] = [".outside-", ".damaged-", ".locked-"];
 
 /// Files that were kept under another name, with the reason and the time.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -31,11 +37,7 @@ pub(crate) fn extra_files(disk: &dyn Disk) -> io::Result<ExtraFiles> {
             DataFile::Secrets if aside(&[".outside-", ".damaged-", ".unreadable-"]) => {
                 &mut extra.encrypted
             }
-            DataFile::Vault
-                if aside(&[".outside-", ".damaged-", ".locked-"]) || is_old_version(end) =>
-            {
-                &mut extra.older_password
-            }
+            DataFile::Vault if aside(&ASIDE) || is_old_version(end) => &mut extra.older_password,
             DataFile::Connections | DataFile::Session | DataFile::KnownHosts
                 if aside(&[".outside-", ".damaged-"]) =>
             {
@@ -47,8 +49,7 @@ pub(crate) fn extra_files(disk: &dyn Disk) -> io::Result<ExtraFiles> {
             list.push(name);
         }
     }
-    let of_vault = old_versions(disk, DataFile::Vault)?;
-    let is_older = |name: &&String| of_vault.contains(name);
+    let is_older = |name: &&String| split(name).is_some_and(|(_, end)| is_old_version(end));
     extra.older_version = extra
         .older_password
         .iter()
@@ -65,4 +66,31 @@ pub(crate) fn vault_remains(disk: &dyn Disk) -> io::Result<Vec<String>> {
     let old = old_versions(disk, DataFile::Vault)?;
     names.extend(old.into_iter().filter(|name| !has_content(disk, name)));
     Ok(names)
+}
+
+/// After a transition: vaults that a former password can open and nobody was asked about,
+/// because they came meanwhile. `aside`: which others count besides those from before an upgrade.
+/// No list is no error: the new password counts.
+pub(crate) fn late_vaults(disk: &dyn Disk, aside: &[&str]) -> Vec<Warning> {
+    let mut late: Vec<String> = Vec::new();
+    for name in disk.list().unwrap_or_default() {
+        let Some((DataFile::Vault, end)) = split(&name) else {
+            continue;
+        };
+        // The next start would give it the name of a copy, and somebody can do so right now.
+        let finished = is_unfinished_version(end).then(|| name.trim_end_matches(".new"));
+        if finished.is_none()
+            && !is_old_version(end)
+            && !aside.iter().any(|reason| end.starts_with(reason))
+        {
+            continue;
+        }
+        let mut names = [Some(name.as_str()), finished].into_iter().flatten();
+        if let Some(found) = names.find(|name| has_content(disk, name))
+            && !late.iter().any(|name| name == found)
+        {
+            late.push(found.to_owned());
+        }
+    }
+    late.into_iter().map(Warning::OldPasswordLeft).collect()
 }

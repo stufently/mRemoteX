@@ -15,7 +15,7 @@ use crate::disk::{Disk, Erased, new_name};
 use crate::files::{DataFile, Sums, is_old_version, is_unfinished_version};
 use crate::store::Warning;
 pub use extra::ExtraFiles;
-pub(crate) use extra::{extra_files, vault_remains};
+pub(crate) use extra::{ASIDE, extra_files, late_vaults, vault_remains};
 
 const OPEN: [DataFile; 4] = [
     DataFile::Connections,

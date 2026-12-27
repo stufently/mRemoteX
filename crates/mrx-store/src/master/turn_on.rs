@@ -9,15 +9,16 @@ use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed};
 use crate::container::Kdf;
 use crate::files::{DataFile, Sums};
-use crate::leftovers::{OpenFiles, extra_files, split, vault_remains};
+use crate::leftovers::{OpenFiles, extra_files, late_vaults, split, vault_remains};
 use crate::store::{SecretsKey, Store, StoreError, Warning, used};
 
 impl Store {
     /// Encrypts what was saved last. Save the tree and the tabs before.
     ///
     /// `delete`: the files of `ExtraFiles::readable` and `ExtraFiles::older_version` that a
-    /// person agreed to delete. If there are others: `FilesLeft`. After any error the master password is off. If it
-    /// is `RestartNeeded`, the next start can find it turned on.
+    /// person agreed to delete. If there are others: `FilesLeft`. After any error the master
+    /// password is off. If it is `RestartNeeded`, the next start can find it turned on.
+    /// `Warning::OldPasswordLeft` names such old vaults that came meanwhile.
     pub fn set_master_password(
         &mut self,
         new: &SecretString,
@@ -78,6 +79,9 @@ impl Store {
         self.put_vault_in_place(&bytes, &mut warnings)?;
 
         self.erase_open_files(&vault.open_files, &mut warnings);
+        // The key took a while. The question was not about vaults that were put aside, so only
+        // copies from before an upgrade are named.
+        warnings.extend(late_vaults(self.folder.disk.as_ref(), &[]));
         self.files = [(DataFile::Vault, bytes)].into();
         self.attempts.clear();
         self.secrets_key = SecretsKey::None;

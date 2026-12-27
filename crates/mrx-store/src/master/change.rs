@@ -6,8 +6,8 @@ use super::copy::renew_copy;
 use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed, no_master_password};
 use crate::container::Kdf;
-use crate::files::{DataFile, unfinished_versions};
-use crate::leftovers::{any_left, extra_files, has_content, vault_remains};
+use crate::files::DataFile;
+use crate::leftovers::{ASIDE, any_left, extra_files, late_vaults, vault_remains};
 use crate::store::{Store, Warning};
 
 impl Store {
@@ -69,15 +69,8 @@ impl Store {
         self.put_vault_in_place(&bytes, &mut warnings)?;
         renew_copy(self.folder.disk.as_mut(), &bytes, &mut warnings);
         // Reading the vault back took a while, too. Nobody was asked about what came
-        // meanwhile, so it is only named. No list is no error: the new password counts.
-        let disk = self.folder.disk.as_ref();
-        let late = extra_files(disk).map(|late| late.older_password);
-        // The next start would give these the name of a copy.
-        let unfinished = unfinished_versions(disk, DataFile::Vault);
-        let unfinished = unfinished.unwrap_or_default().into_iter();
-        let late = late.unwrap_or_default().into_iter();
-        let late = late.chain(unfinished.filter(|name| has_content(disk, name)));
-        warnings.extend(late.map(Warning::OldPasswordLeft));
+        // meanwhile, so it is only named.
+        warnings.extend(late_vaults(self.folder.disk.as_ref(), &ASIDE));
         self.files.insert(DataFile::Vault, bytes);
         self.vault = Some(vault);
         Ok(warnings)

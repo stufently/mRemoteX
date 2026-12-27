@@ -83,7 +83,7 @@ pub enum Warning {
     NotDeleted(String),
     /// There is a master password, but this file can still be read without it.
     OpenFileLeft(String),
-    /// The master password was changed, but the former one still opens this file.
+    /// The master password was set or changed, but a former one still opens this file.
     OldPasswordLeft(String),
     /// The content is still somewhere else.
     LinkRemoved(String),
