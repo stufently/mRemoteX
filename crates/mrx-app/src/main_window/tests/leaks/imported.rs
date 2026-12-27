@@ -1,7 +1,7 @@
 //! A file of mRemoteNG with the password in it, encrypted, open and damaged. The window reads it,
 //! cannot save it, and then brings it into a data folder of its own.
 
-use mrx_core::{Document, ImportOptions, LoginChange, OriginSource, SecretKind};
+use mrx_core::{Document, ImportOptions, LoginChange, NodeId, OriginSource, SecretKind, Tree};
 use mrx_import::ConfCons;
 
 use super::super::files::files;
@@ -80,7 +80,18 @@ fn fail_to_save(fixture: &Fixture, cx: &mut TestAppContext) {
     keep(IMPORTED, &files(fixture.dir.path()));
 }
 
-/// The passwords have come, and the properties of every row show none.
+/// Also those in folders.
+fn all_nodes(tree: &Tree) -> Vec<NodeId> {
+    let mut ids = tree.children(None).to_vec();
+    let mut next = 0;
+    while let Some(&id) = ids.get(next) {
+        ids.extend(tree.children(Some(id)));
+        next += 1;
+    }
+    ids
+}
+
+/// The passwords have come, and the properties of every node show none.
 fn look_at_all(fixture: &Fixture, cx: &mut TestAppContext) {
     let id = |name: &str, cx: &mut TestAppContext| fixture.tree(cx).find(name)[0];
     for (names, is_good) in [(GOOD, true), (DAMAGED, false)] {
@@ -91,8 +102,19 @@ fn look_at_all(fixture: &Fixture, cx: &mut TestAppContext) {
             assert!(saved.is_none_or(|saved| saved == SECRET), "{name}");
         }
     }
-    for row in fixture.rows(cx) {
+    // A closed folder hides its servers.
+    let ids = all_nodes(&fixture.tree(cx));
+    let workspace = fixture.workspace(cx).unwrap();
+    workspace.update(cx, |workspace, cx| workspace.set_expanded(ids.clone(), cx));
+    let rows = fixture.rows(cx);
+    assert_eq!(rows.len(), ids.len());
+    for name in ["web-01", "web-02"] {
+        assert!(rows.iter().any(|row| row == name), "{name}");
+    }
+    for row in rows {
         fixture.select(&row, cx);
+        let shown = fixture.value_of("prop-name", cx);
+        assert!(!shown.is_empty() && row.starts_with(&shown), "{row}");
         texts("imported", fixture, cx);
     }
 }
@@ -122,8 +144,9 @@ fn tell_debug() {
     let command = mrx_core::Command::Import { import, options };
     let done = document.apply(command, LoginChange::Refuse);
     assert!(done.is_ok(), "the list was refused");
-    let nodes = document.tree.children(None).iter();
-    for node in nodes.filter_map(|id| document.tree.get(*id)) {
+    let ids = all_nodes(&document.tree);
+    assert_eq!(ids.len(), 7);
+    for node in ids.iter().filter_map(|id| document.tree.get(*id)) {
         let (password, origin) = (node.own.password, node.origin.as_ref());
         let source = origin.map(|origin| origin.source);
         tell(
