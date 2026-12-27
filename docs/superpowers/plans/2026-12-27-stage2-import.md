@@ -19,7 +19,7 @@
 - mRemoteNG под GPL. Из него взяты только факты о формате; код, тестовые файлы и иконки не копировать.
 - Исходный файл только читается. В репозитории нет чужих `confCons.xml`: образцы делаются своими с адресами из 192.0.2.0/24 и выдуманными паролями.
 - Имена, адреса, пользователи и пароли из файла не попадают в журналы, `Debug`, тексты ошибок и паник. Ошибка разбора хранит только строку и столбец.
-- Пределы: файл 32 МиБ, 200 000 узлов XML, 20 000 записей `Node`, 1 000 000 итераций PBKDF2, вложенность `MAX_DEPTH` (32). `~/.ssh/config` вместе с Include: 1 МиБ, 16 уровней, 1 000 файлов. Одно значение 4096 байт, весь текст результата 8 МиБ: длинная строка в `Host *` размножается по всем серверам.
+- Пределы: файл 32 МиБ, 200 000 узлов XML, 15 000 записей `Node` (было 20 000: с ними наибольший импорт на 32 уровнях давал `vault.mrx` 77 МБ при пределе 64 МиБ), 1 000 000 итераций PBKDF2, вложенность `MAX_DEPTH` (32). `~/.ssh/config` вместе с Include: 1 МиБ, 16 уровней, 1 000 файлов. Одно значение 4096 байт, весь текст результата 8 МиБ: длинная строка в `Host *` размножается по всем серверам.
 - Новый crate добавляется в списки `-p` в `scripts/test-linux.sh`, в таблицу `AGENTS.md`; версии библиотек берутся из `Cargo.lock`, где они уже есть.
 - Ветка `feat/stage2`. `feat/stage1` не менять, пока идёт её проверка; после слияния этапа 1 влить `main` сюда.
 
@@ -54,7 +54,7 @@
 - `Node` получает `description: String` (одна строка, до 4096 байт) и `origin: Option<Origin>`. `Origin { source: OriginSource, key: String }`, `OriginSource::{MremoteNg, SshConfig}`.
 - `NodeKind::Foreign { protocol: String, host: String }` — серая строка. Адрес может быть пустым. Порт, пользователь и пароль остаются в `own` и наследуются, как у сервера; пароль можно скопировать или убрать, входа по нему нет.
 - `Duplicate` сбрасывает `origin` у копии и всего внутри: копия не считается импортированной.
-- Ключ для mRemoteNG: `Id`; у второго узла с тем же `Id` — `<Id>#2` и дальше; без `Id` — путь из имён и номер среди одноимённых. Для `ssh_config` — имя из `Host`, для папки — пустой ключ.
+- Ключ для mRemoteNG: у сервера `Id`; у второго с тем же `Id` — `<Id>#2` и дальше; без `Id` — путь из имён, как они записаны в файле, и номер среди одноимённых. У папки всегда путь, а не `Id`: до конца 2026 года mRemoteNG давал папке новый `Id` при каждой загрузке, и повторный импорт дублировал бы все папки. Для `ssh_config` — имя из `Host`, для папки — пустой ключ.
 
 ### `connections.json`, версия 2
 
@@ -203,7 +203,7 @@ Notes:
   - `ConfCons::contents(&self) -> Result<Contents, OpenError>` для файла без полного шифрования; `Contents { import: Import, notes: Vec<Note>, passwords: Vec<(usize, String)> }`: номер узла и строка Base64.
   - `Note { kind: NoteKind, names: Vec<String> }`; `NoteKind::{NoAddress, BadAddress, Ssh1, Tunnel, NewerVersion, PasswordsUnreadable, BadPassword, OutsideCredentials, Unsupported(String), …}`.
 
-- [ ] **Step 1: Тесты разбора.** BOM UTF-8; UTF-16 с BOM переводится в UTF-8 до разбора, непарный суррогат → `Damaged`, предел 32 МиБ действует и на результат; DTD → `Damaged`; 32 МиБ + 1 байт → `TooBig`; 20 001 запись → `TooMany`; 100 000 вложенных `Node` — ошибка, стек цел (обход без рекурсии); обрезанный файл называет строку, а текст ошибки не содержит ничего из файла; чужой XML → `NotConfCons`.
+- [ ] **Step 1: Тесты разбора.** BOM UTF-8; UTF-16 с BOM переводится в UTF-8 до разбора, непарный суррогат → `Damaged`, предел 32 МиБ действует и на результат; DTD → `Damaged`; 32 МиБ + 1 байт → `TooBig`; 15 001 запись → `TooMany`; 100 000 вложенных `Node` — ошибка, стек цел (обход без рекурсии); обрезанный файл называет строку, а текст ошибки не содержит ничего из файла; чужой XML → `NotConfCons`.
 - [ ] **Step 2: Тесты значений**, по одному на строку таблицы «Как значения переходят в дерево», и общий пример: папка `Prod` (admin, порт 2222) > `EU` (наследует всё) > `web-02` (наследует всё) входит как admin на 2222; `web-01` в `Prod` со своими root и 22; `folder_port_of_rdp_stays_out`; `server_without_password_asks` внутри папки с паролем; `empty_folder_password_stops_inheritance`: `A` с паролем > `B` с пустым своим > `c` наследует → `c` спрашивает; `top_node_ignores_inherit`; `inherit_missing_means_false` (2.7+); порт 0, 65536 и `abc` → порт 22 с замечанием; пустое имя → адрес; два одинаковых `Id`; без `Id`.
 - [ ] **Step 3: Тесты типов.** Каждый из RDP, VNC, ARD, Telnet, Rlogin, RAW, HTTP, HTTPS, ICA, PowerShell, WSL, Terminal, AnyDesk, IntApp и незнакомый `Foo` → `Foreign` с этим именем; SSH1 и SSH2 → сервер. Пароль, порт и пользователь чужого узла переходят по той же таблице, что у сервера. `ExternalCredentialProvider` не `None` → замечание `OutsideCredentials`.
 - [ ] **Step 4: Expected: FAIL**, реализация. roxmltree: `allow_dtd: false`, `nodes_limit: 200_000`. **Expected: PASS. Commit.** `git commit -m "Read connections of mRemoteNG"`
@@ -224,7 +224,7 @@ Notes:
 - [ ] **Step 1: Образцы.** `scripts/confcons_vectors.py` в одноразовом контейнере Python с библиотекой `cryptography` (версию проверить в день работы) делает файлы независимо от нашего кода: стандартный пароль, `Test-Master-1`, `Geheim-ß1` (Latin-1), полное шифрование, 50 000 итераций. Пароли записей: `Test-Pass-1`, `Пароль<&>2`, у RDP `Rdp-Pass-1`.
 - [ ] **Step 2: Тесты.** Все образцы читаются; кириллический мастер-пароль → `WrongPassword` без вычисления ключа; `KdfIterations` 999 и 1 000 001 → `Unreadable`; Twofish, Serpent, CCM, EAX и версия 2.5 → `Unreadable` с узлами, а целиком зашифрованные → `EncryptedOtherwise`; одна испорченная строка → узел с `ask` и замечание, остальные прочитаны; пароль из двух строк → `BadPassword`; отмена после третьего; внутренний XML с DTD и сверх пределов отклонён; `no_secret_in_debug_or_errors`.
 - [ ] **Step 3: Expected: FAIL**, реализация. Ключ на каждую строку свой, поэтому работа делится между `available_parallelism()` потоками `std::thread::scope`; открытый текст сразу в `SecretString`, ключи в `Zeroizing`. В `[profile.dev.package]` добавить `sha1` и `pbkdf2` с `opt-level = 3`.
-- [ ] **Step 4: Замер.** Наибольший импорт (20 000 узлов, 32 уровня, 8 МиБ текста) сохраняется и читается через `mrx-store` с его пределом 64 МиБ, иначе предел снизить. 500 паролей по 50 000 итераций в release: время и число ядер в отчёт. **Expected: PASS. Commit.** `git commit -m "Decrypt passwords of mRemoteNG"`
+- [ ] **Step 4: Замер.** Наибольший импорт (15 000 узлов, 32 уровня, 8 МиБ текста) сохраняется и читается через `mrx-store` с его пределом 64 МиБ, иначе предел снизить. 500 паролей по 50 000 итераций в release: время и число ядер в отчёт. **Expected: PASS. Commit.** `git commit -m "Decrypt passwords of mRemoteNG"`
 
 ### Task 6: `~/.ssh/config`
 
