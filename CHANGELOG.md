@@ -168,6 +168,12 @@
 - 2026-12-27: The properties list all key files of a folder or server in the order in which they
   are tried, each own one with a `Remove` button, and at most 50 after the first one. A change of the first key keeps the others, an empty field removes only the first one,
   and `Inherit` removes all. The saved passphrase goes only with the first key.
+- 2026-12-27: `mrx-core` can compare a list of imported connections with the tree and add what is
+  new with one command, not in the window yet. Known nodes stay as they are, wherever they are now.
+  A new server logs in as in the file: what its folders would give it differently, such as another
+  port, user, command or the password of another folder, is not inherited. If asked for, a known
+  server that asks for a password gets the one of the file, but only if its address, port and user
+  are the same. A list that cannot be right is refused as a whole.
 
 ### Changed
 

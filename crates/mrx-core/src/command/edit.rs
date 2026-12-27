@@ -1,6 +1,7 @@
 //! One command on a copy of the tree. The document gets the copy if nothing failed.
 
 mod duplicate;
+mod import;
 
 use secrecy::{ExposeSecret, SecretString};
 

@@ -2,9 +2,12 @@
 
 mod edit;
 
+use std::rc::Rc;
+
 use secrecy::SecretString;
 
 use crate::document::Document;
+use crate::import::{Import, ImportOptions, ImportPlan};
 use crate::login::changed_logins;
 use crate::props::Props;
 use crate::tree::NodeId;
@@ -67,6 +70,12 @@ pub enum Command {
         parent: Option<NodeId>,
         index: usize,
     },
+    /// Adds what is not in the tree yet. The only change to a node that is there: with
+    /// `fill_passwords` it can get a password where it asks for one.
+    Import {
+        import: Rc<Import>,
+        options: ImportOptions,
+    },
 }
 
 /// What to do if a saved password or a key would be used for another login.
@@ -102,6 +111,9 @@ pub enum CommandError {
     UnknownSecret,
     #[error("a saved password is one line of at most 4096 bytes")]
     BadPassword,
+    /// A wrong order, an unknown folder, the same origin twice, or a login that cannot be.
+    #[error("the list of the import is not valid")]
+    BadImport,
     /// These servers would log in differently and without a question.
     #[error("saved passwords or keys would be used for another login")]
     LoginChanges(Vec<NodeId>),
@@ -145,6 +157,10 @@ impl Document {
                 edit.relocate(id, parent, index)?;
                 check = Some(id);
             }
+            // Nobody else's login changes: known nodes stay, and new ones are compared.
+            Command::Import { import, options } => {
+                edit.import(&import, options)?;
+            }
         }
         let (tree, added) = edit.finish();
         if let (LoginChange::Refuse, Some(id)) = (logins, check) {
@@ -156,5 +172,11 @@ impl Document {
         self.tree = tree;
         self.secrets.update(added, &self.tree);
         Ok(created)
+    }
+
+    /// What `Command::Import` would do now: the same calculation on a copy. Nothing at all for
+    /// a list that the command refuses.
+    pub fn plan_import(&self, import: &Import, options: ImportOptions) -> ImportPlan {
+        Edit::new(self).import(import, options).unwrap_or_default()
     }
 }

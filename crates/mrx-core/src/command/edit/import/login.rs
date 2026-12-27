@@ -1,0 +1,103 @@
+//! A new server logs in exactly as in the file, and a known one gets a password only for
+//! the login that it had there. Both are compared with what the tree really gives.
+
+use super::super::Edit;
+use super::Row;
+use crate::import::{Expect, ExpectedPassword, ImportOptions};
+use crate::props::{AuthKind, Secret, SecretSource, Source};
+use crate::tree::{NodeId, NodeKind};
+
+impl Edit<'_> {
+    /// Writes to the new node itself what its folders would give differently.
+    /// True: the password of another folder was kept away.
+    pub(super) fn match_login(
+        &mut self,
+        id: NodeId,
+        row: &Row,
+        password_from: Option<NodeId>,
+        options: ImportOptions,
+    ) -> bool {
+        let (Some(expects), Some(now)) = (&row.node.expects, self.tree.resolve(id)) else {
+            return false;
+        };
+        let Some(node) = self.tree.get_mut(id) else {
+            return false;
+        };
+        let own = &mut node.own;
+        if matches!(node.kind, NodeKind::Server { .. }) {
+            if let Expect::Exactly(port) = expects.port
+                && now.port.value != port
+            {
+                own.port = Some(port);
+            }
+            if let Expect::Exactly(user) = &expects.user
+                && now.user.value.as_deref() != not_empty(user)
+            {
+                own.user = Some(user.clone().unwrap_or_default());
+            }
+            let command = expects.command.clone().filter(|_| options.commands);
+            if now.login_command.value.as_deref() != not_empty(&command) {
+                own.login_command = Some(command.unwrap_or_default());
+            }
+        }
+        // A password that is asked for is never the wrong one, wherever that is set.
+        let is_right = now.password.value == Secret::Ask
+            || match expects.password {
+                ExpectedPassword::Own => now.password.from == Source::Own,
+                ExpectedPassword::Ask => false,
+                ExpectedPassword::Folder(_) => {
+                    password_from.is_some_and(|id| now.password.from == Source::Folder(id))
+                }
+            };
+        if !is_right {
+            own.password = Some(SecretSource::Ask);
+        }
+        !is_right && matches!(expects.password, ExpectedPassword::Folder(_))
+    }
+
+    /// Gives a known node the password of the file if it asks for one now and is still the
+    /// same: address, port and user. Never a folder: others would get it, too.
+    pub(super) fn fill(&mut self, id: NodeId, row: &Row) -> bool {
+        if !self.can_be_filled(id, row).unwrap_or(false) {
+            return false;
+        }
+        let password = self.new_password(row);
+        let Some(node) = self.tree.get_mut(id) else {
+            return false;
+        };
+        node.own.password = password;
+        // As at the first import with passwords: a key that the folder gets later does not
+        // take over.
+        if matches!(node.kind, NodeKind::Server { .. }) {
+            node.own.auth = Some(AuthKind::Password);
+        }
+        true
+    }
+
+    fn can_be_filled(&self, id: NodeId, row: &Row) -> Option<bool> {
+        let expects = row.node.expects.as_ref()?;
+        row.node.password.as_ref()?;
+        let (node, now) = (self.tree.get(id)?, self.tree.resolve(id)?);
+        let uses_password = match node.kind {
+            NodeKind::Folder => false,
+            NodeKind::Server { .. } => now.auth.value == AuthKind::Password,
+            NodeKind::Foreign { .. } => true,
+        };
+        let is_same_user = match &expects.user {
+            Expect::Exactly(user) => now.user.value.as_deref() == not_empty(user),
+            Expect::FromFolder => false,
+        };
+        Some(
+            uses_password
+                && node.kind == row.kind
+                && now.password.value == Secret::Ask
+                && expects.port == Expect::Exactly(now.port.value)
+                && is_same_user,
+        )
+    }
+}
+
+/// An empty text in the file means the same as none.
+fn not_empty(text: &Option<String>) -> Option<&str> {
+    text.as_deref().filter(|text| !text.is_empty())
+}

@@ -1,13 +1,14 @@
 //! Connections: the tree of folders and servers, inherited settings and the commands
 //! that change them. This crate knows nothing about the disk, the network and the GUI.
 //!
-//! `Tree`, `Props`, `Resolved` and `Command` have no `Debug`: a login command can hold
+//! `Tree`, `Props`, `Resolved`, `Command` and `Import` have no `Debug`: a login command can hold
 //! what somebody should not have typed there. `debug.rs` writes others without names and addresses.
 
 mod address;
 mod command;
 mod debug;
 mod document;
+mod import;
 mod login;
 mod origin;
 mod props;
@@ -18,6 +19,9 @@ pub use address::{
 };
 pub use command::{Command, CommandError, LoginChange, SecretKind};
 pub use document::{Document, HostRecord, SavedTab, Secrets, SessionState};
+pub use import::{
+    Expect, ExpectedLogin, ExpectedPassword, Import, ImportNode, ImportOptions, ImportPlan,
+};
 pub use origin::{Origin, OriginSource};
 pub use props::{
     AuthKind, DEFAULT_KEEPALIVE_SECS, Props, Resolved, Secret, SecretId, SecretSource, Source,
