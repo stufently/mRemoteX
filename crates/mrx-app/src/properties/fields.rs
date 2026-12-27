@@ -77,7 +77,7 @@ impl Field {
             Self::Name => Some(visible_text(&node.name)),
             Self::Host => match &node.kind {
                 NodeKind::Server { host, .. } => Some(visible_text(host)),
-                NodeKind::Folder => None,
+                NodeKind::Folder | NodeKind::Foreign { .. } => None,
             },
             Self::Port => own.port.map(|port| port.to_string()),
             Self::User => own.user.as_deref().map(visible_text),

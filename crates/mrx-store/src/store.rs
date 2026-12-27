@@ -12,6 +12,7 @@ mod outside;
 mod read;
 mod recovery;
 mod save;
+mod seal;
 #[cfg(test)]
 mod tests;
 mod used;
@@ -37,7 +38,8 @@ pub use open::{open, open_on};
 pub(crate) use read::{Read, read_files};
 pub use recovery::Recovery;
 pub(crate) use recovery::Seen;
-pub(crate) use save::{new_key, ready, seal_failed};
+pub(crate) use save::ready;
+pub(crate) use seal::{new_key, seal_failed};
 pub(crate) use used::{missing_secrets, used};
 
 pub enum Opened {
@@ -132,6 +134,9 @@ pub struct Store {
     pub(crate) secrets_key: SecretsKey,
     /// Some: there is a master password, and `vault.mrx` is the only file.
     pub(crate) vault: Option<Vault>,
+    /// The version of the connections in `files`, if it is an older one: the first write keeps
+    /// that file.
+    pub(crate) older: Option<u32>,
     /// The next start can find a vault that this store does not go on with.
     pub(crate) restart_needed: bool,
 }

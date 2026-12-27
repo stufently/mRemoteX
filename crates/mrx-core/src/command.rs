@@ -35,6 +35,11 @@ pub enum Command {
         id: NodeId,
         host: String,
     },
+    /// Kept as one line.
+    SetDescription {
+        id: NodeId,
+        text: String,
+    },
     /// Replaces all own settings. A saved secret can stay or go, but not come from
     /// another node.
     SetProps {
@@ -76,7 +81,7 @@ pub enum LoginChange {
 /// The texts name no server and quote nothing.
 #[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
 pub enum CommandError {
-    /// Also for the host of a folder.
+    /// Also for the host of a folder or of a foreign connection.
     #[error("no such folder or server")]
     NoSuchNode,
     #[error("the name is empty")]
@@ -85,6 +90,8 @@ pub enum CommandError {
     BadHost,
     #[error("the port is not a number from 1 to 65535")]
     BadPort,
+    #[error("a description has at most 4096 bytes")]
+    BadDescription,
     #[error("a folder cannot move into itself")]
     IntoItself,
     #[error("a server cannot contain anything")]
@@ -121,6 +128,7 @@ impl Document {
                 edit.set_host(id, &host)?;
                 check = Some(id);
             }
+            Command::SetDescription { id, text } => edit.set_description(id, &text)?,
             Command::SetProps { id, props } => {
                 edit.set_props(id, props)?;
                 check = Some(id);

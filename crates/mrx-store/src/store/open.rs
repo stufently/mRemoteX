@@ -84,6 +84,7 @@ fn open_again(
         written,
         files,
         secrets_key,
+        older,
     } = match found {
         Found::Locked(problem) => {
             let locked = LockedStore::new(folder, warnings, problem);
@@ -106,6 +107,7 @@ fn open_again(
         attempts: BTreeMap::new(),
         secrets_key,
         vault: None,
+        older,
         restart_needed: false,
     };
     Ok(Opened::Ready(Box::new(store), document, warnings))

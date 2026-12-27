@@ -47,6 +47,7 @@ async fn a_change_removes_the_warnings_that_it_makes_untrue(cx: &mut TestAppCont
         Warning::SecretsUnreadable,
         open_left(),
         old_password("vault.mrx.bak"),
+        old_password("vault.mrx.v1"),
         old_password(OTHER_VAULT),
         not_deleted("secrets.mrx.new"),
         not_deleted("vault.mrx.new"),

@@ -9,7 +9,7 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize, Serializer};
 use zeroize::Zeroizing;
 
-use super::{VERSION, from_json, to_json};
+use super::{DataFile, from_json, to_json};
 use crate::error::{FileError, Place};
 
 #[derive(Serialize)]
@@ -49,14 +49,14 @@ pub fn secrets_to_json(secrets: &Secrets) -> io::Result<Zeroizing<Vec<u8>>> {
 }
 
 pub fn secrets_from_json(json: &[u8]) -> Result<Secrets, FileError> {
-    from_json::<SecretsIn<'_>>(json)?.try_into()
+    from_json::<SecretsIn<'_>>(json, DataFile::Secrets.version())?.try_into()
 }
 
 impl<'a> From<&'a Secrets> for SecretsOut<'a> {
     fn from(secrets: &'a Secrets) -> Self {
         let secrets = secrets.iter().map(|(id, value)| SecretOut { id, value });
         Self {
-            version: VERSION,
+            version: DataFile::Secrets.version(),
             secrets: secrets.collect(),
         }
     }

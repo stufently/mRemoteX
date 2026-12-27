@@ -4,6 +4,7 @@ mod connections;
 mod known_hosts;
 mod secrets;
 mod session;
+mod upgrade;
 mod vault;
 
 use std::io::{self, Write};
@@ -17,9 +18,11 @@ pub use connections::{connections_from_json, connections_to_json};
 pub use known_hosts::{known_hosts_from_json, known_hosts_to_json};
 pub use secrets::{secrets_from_json, secrets_to_json};
 pub use session::{session_from_json, session_to_json};
+pub(crate) use upgrade::{
+    is_old_version, is_unfinished_version, keep_old_version, old_versions, unfinished_versions,
+};
+pub(crate) use vault::older_connections;
 pub use vault::{Sums, vault_from_json, vault_to_json};
-
-pub(crate) const VERSION: u32 = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum DataFile {
@@ -41,11 +44,22 @@ impl DataFile {
         }
     }
 
+    /// The newest version that this program reads, and the one that it writes. For the two
+    /// encrypted files it is the version of what is inside.
+    pub(crate) fn version(self) -> u32 {
+        match self {
+            Self::Connections => 2,
+            Self::Session | Self::KnownHosts | Self::Secrets | Self::Vault => 1,
+        }
+    }
+
     /// False for a file that was cut while it was written. A file of a newer version
     /// counts as whole: this program cannot tell, and must not erase it.
     pub(crate) fn is_whole(self, bytes: &[u8]) -> bool {
         let read = match self {
-            Self::Connections | Self::Session | Self::KnownHosts => check_version(bytes),
+            Self::Connections | Self::Session | Self::KnownHosts => {
+                check_version(bytes, self.version()).map(|_| ())
+            }
             Self::Secrets | Self::Vault => read_header(bytes).map(|_| ()),
         };
         !matches!(read, Err(FileError::Damaged(_)))
@@ -58,22 +72,32 @@ struct Versioned {
     version: u32,
 }
 
-fn check_version(json: &[u8]) -> Result<(), FileError> {
+fn check_version(json: &[u8], newest: u32) -> Result<u32, FileError> {
     let Versioned { version } = serde_json::from_slice(json).map_err(place)?;
-    known(version)
+    known(version, newest)
 }
 
-fn known(version: u32) -> Result<(), FileError> {
+/// An older version has nothing that the newest one has not, so the same code reads both.
+fn known(version: u32, newest: u32) -> Result<u32, FileError> {
     match version {
-        VERSION => Ok(()),
-        // Steps from older versions will start here. There is no older version yet.
         0 => Err(FileError::Damaged(Place::Version)),
-        _ => Err(FileError::Newer { version }),
+        _ if version > newest => Err(FileError::Newer { version }),
+        _ => Ok(version),
     }
 }
 
-pub(crate) fn from_json<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, FileError> {
-    check_version(json)?;
+/// The version of a file that was read, if it is not the newest one.
+pub(crate) fn older_version(file: DataFile, json: &[u8]) -> Option<u32> {
+    let version = check_version(json, file.version()).ok()?;
+    (version < file.version()).then_some(version)
+}
+
+/// `newest`: the newest version of this file that the program knows.
+pub(crate) fn from_json<'a, T: Deserialize<'a>>(
+    json: &'a [u8],
+    newest: u32,
+) -> Result<T, FileError> {
+    check_version(json, newest)?;
     serde_json::from_slice(json).map_err(place)
 }
 

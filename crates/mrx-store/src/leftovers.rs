@@ -11,8 +11,8 @@ use std::io;
 
 use sha2::{Digest, Sha256};
 
-use crate::disk::{Disk, Erased, copy_name, new_name};
-use crate::files::{DataFile, Sums};
+use crate::disk::{Disk, Erased, new_name};
+use crate::files::{DataFile, Sums, is_old_version, is_unfinished_version};
 use crate::store::Warning;
 pub use extra::ExtraFiles;
 pub(crate) use extra::extra_files;
@@ -46,10 +46,10 @@ impl OpenFiles {
             let mut names = disk.list().map_err(failed)?;
             names.retain(|name| is_open_file(name, main));
             // The `.new` goes first and the file itself last: a `.new` alone would count
-            // as the file.
-            names.sort_by_key(|name| (*name == main, *name != new));
+            // as the file. The same for a copy of an older version.
+            names.sort_by_key(|name| (*name == main, *name != new, !name.ends_with(".new")));
             for name in names {
-                if name != new && name != new_name(&copy_name(main)) {
+                if !name.ends_with(".new") {
                     let sum = sum(disk, &name).map_err(failed)?;
                     found.data.extend(sum.map(|sum| (name.clone(), sum)));
                 }
@@ -129,13 +129,6 @@ pub(crate) fn any_left(disk: &dyn Disk, list: &Sums) -> bool {
     names.any(|name| has_content(disk, &name))
 }
 
-/// Files from before an upgrade.
-pub(crate) fn old_versions(disk: &dyn Disk, file: DataFile) -> io::Result<Vec<String>> {
-    let mut names = disk.list()?;
-    names.retain(|name| name.strip_prefix(file.name()).is_some_and(is_old_version));
-    Ok(names)
-}
-
 /// Which file a name belongs to, and what comes after the name of that file.
 pub(crate) fn split(name: &str) -> Option<(DataFile, &str)> {
     let mut files = OPEN.into_iter().chain([DataFile::Vault]);
@@ -144,13 +137,10 @@ pub(crate) fn split(name: &str) -> Option<(DataFile, &str)> {
 
 fn is_open_file(name: &str, main: &str) -> bool {
     let end = name.strip_prefix(main);
-    end.is_some_and(|end| matches!(end, "" | ".bak" | ".new" | ".bak.new") || is_old_version(end))
-}
-
-/// ".v1" and so on: the file before an upgrade.
-fn is_old_version(end: &str) -> bool {
-    let number = end.strip_prefix(".v").unwrap_or_default();
-    !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+    end.is_some_and(|end| {
+        let is_own = matches!(end, "" | ".bak" | ".new" | ".bak.new");
+        is_own || is_old_version(end) || is_unfinished_version(end)
+    })
 }
 
 /// An emptied file has nothing. One that cannot be read can have something.

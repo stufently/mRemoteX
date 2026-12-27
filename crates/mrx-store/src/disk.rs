@@ -8,7 +8,7 @@ mod real;
 
 use std::io;
 
-use crate::files::DataFile;
+use crate::files::{DataFile, unfinished_versions};
 pub use failing::FailingDisk;
 pub use real::RealDisk;
 
@@ -88,22 +88,26 @@ pub fn replace(disk: &mut dyn Disk, file: DataFile, bytes: &[u8]) -> io::Result<
 }
 
 /// Ends a `replace` that was interrupted. If there is no file but a whole `.new`, that
-/// is the file. Otherwise the `.new` is erased. A link is never the file: its content
+/// is the file. Otherwise the `.new` is erased. The same for a copy of an older version: the
+/// new file can be there without it if its rename was lost. A link is never the file: its content
 /// belongs to somebody else, so only the name is removed. The caller decides for which files: next
 /// to a `vault.mrx` the open files must not be touched before the password is right.
 pub fn finish(disk: &mut dyn Disk, file: DataFile) -> io::Result<Leftovers> {
     let name = file.name();
-    let new = new_name(name);
-    let missing = read_or_empty(disk, name)?.is_none();
     let mut unfinished = vec![new_name(&copy_name(name))];
-    if missing
-        && !disk.is_link(&new)?
-        && read_or_empty(disk, &new)?.is_some_and(|new| file.is_whole(&new))
-    {
-        disk.rename(&new, name)?;
-        disk.sync_dir()?;
-    } else {
-        unfinished.push(new);
+    let mut new_files = vec![new_name(name)];
+    new_files.extend(unfinished_versions(disk, file)?);
+    for new in new_files {
+        let name = new.strip_suffix(".new").unwrap_or(name);
+        if read_or_empty(disk, name)?.is_none()
+            && !disk.is_link(&new)?
+            && read_or_empty(disk, &new)?.is_some_and(|new| file.is_whole(&new))
+        {
+            disk.rename(&new, name)?;
+            disk.sync_dir()?;
+        } else {
+            unfinished.push(new);
+        }
     }
 
     let mut left = Leftovers::default();

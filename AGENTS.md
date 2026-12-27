@@ -27,13 +27,15 @@ Where to look:
 
 - `mrx-core/src`: `command.rs` is the only way to change connections (`Document::apply`),
   `login.rs` decides when a saved password or key needs a question, `props.rs` resolves
-  inherited settings, `tree.rs` keeps the nodes, `address.rs` reads names and addresses,
-  `document.rs` has everything that is saved.
+  inherited settings, `tree.rs` keeps the nodes, `origin.rs` says where an imported one came
+  from, `address.rs` reads names and addresses, `document.rs` has everything that is saved.
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master
   password) and `container/header.rs`; `files.rs` has the names, versions and JSON of the
-  data files; `disk.rs` has the rules of writing (`replace`, `finish`), `disk/real.rs` the
-  folder and `disk/failing.rs` a disk for tests that stops, fails and loses renames. Never
-  write a data file in another way. `store.rs` is the way in for the window: `open` and
+  data files, and `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade
+  makes: every new way to write must call `Store::keep_old_file` first; `disk.rs` has the
+  rules of writing (`replace`, `finish`), `disk/real.rs` the folder and `disk/failing.rs` a
+  disk for tests that stops, fails and loses renames. Never write a data file in another way.
+  `store.rs` is the way in for the window: `open` and
   `Store::save`, with `store/{open,read,load,save,outside,recovery}.rs`; `lock.rs` keeps a
   second copy of the program out, `protect.rs` is the protection of the key by the system
   and `dpapi.rs` the one of Windows.

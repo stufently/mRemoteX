@@ -7,8 +7,8 @@ use mrx_core::Secrets;
 use super::aside::{exists, set_aside};
 use super::{SecretsKey, Store, StoreError};
 use crate::disk::{Disk, copy_name, new_name};
-use crate::files::DataFile;
-use crate::leftovers::{OpenFiles, old_versions, split};
+use crate::files::{DataFile, old_versions};
+use crate::leftovers::{OpenFiles, split};
 
 impl Store {
     /// After `ChangedOutside`: puts back what this program wrote last. The other version

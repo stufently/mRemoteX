@@ -34,7 +34,7 @@ impl Fixture {
     fn host(&self, id: mrx_core::NodeId, cx: &mut TestAppContext) -> String {
         self.document(cx, |all| match &all.tree.get(id).unwrap().kind {
             NodeKind::Server { host, .. } => host.clone(),
-            NodeKind::Folder => panic!("a folder"),
+            NodeKind::Folder | NodeKind::Foreign { .. } => panic!("not a server"),
         })
     }
 }

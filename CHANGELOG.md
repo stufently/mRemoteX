@@ -159,8 +159,20 @@
 - 2026-12-26: Checklist for stage 1 on a real Windows: `docs/stage1-check.md`. The README says what
   the program does, what it does not do yet and what the protection does not give.
 
+- 2026-12-27: Folders and servers can have a description, which the search finds, too. The tree
+  can keep connections of other programs that mRemoteX cannot open, such as RDP, and where an
+  imported node came from. There is no import and no field for the description yet.
+
 ### Changed
 
+- 2026-12-27: `connections.json` has version 2, also inside `vault.mrx`; all other files stay at
+  version 1. Files of version 1 are read. Before the first save the old file is kept as
+  `connections.json.v1`, or as `vault.mrx.v1` with a master password. Setting or changing the
+  master password makes no such copy and deletes the one that is there, and so does removing it
+  with `vault.mrx.v1`: a former password must not open anything.
+  To go back to an older mRemoteX, close the program and give the `.v1` file its old name; an
+  older one does not open version 2 and changes nothing. It asks again for passwords that were
+  changed or removed after the upgrade.
 - 2026-12-26: mRemoteX needs Windows 10 version 1809 or newer, for the shells of this computer.
 - 2026-12-26: "Load test" and "Copy report" are there only after a start with `--load-test`.
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone

@@ -44,7 +44,7 @@ impl Store {
         let written = disk.write_new(name, bytes);
         let error = match written.and_then(|()| disk.read(&new_name(name))) {
             Ok(read) => match Vault::open(&read.unwrap_or_default(), password) {
-                Ok((vault, document)) if is_right(&document, &vault.open_files) => return Ok(()),
+                Ok((vault, document, _)) if is_right(&document, &vault.open_files) => return Ok(()),
                 Err(VaultError::NoMemory) => MasterError::NoMemory,
                 _ => failed(io::Error::other("it cannot be read back")),
             },
@@ -78,6 +78,7 @@ impl Store {
                 }
                 // A save that failed before this was sealed with the old key or list.
                 self.attempts.clear();
+                self.older = None;
                 Ok(())
             }
             Ok(now) if now.as_ref() == before => {

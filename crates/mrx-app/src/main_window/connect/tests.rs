@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mrx_core::{Command, LoginChange, Props, SecretKind};
+use mrx_core::{Command, LoginChange, Props, SecretKind, Tree};
 use secrecy::ExposeSecret as _;
 
 use super::*;
@@ -117,4 +117,20 @@ fn a_request_that_cannot_work_is_not_made() {
     assert_eq!(folder.err(), Some(ConnectProblem::Gone));
     data.apply(Command::Remove { id: data.server });
     assert_eq!(problem(&data), Some(ConnectProblem::Gone));
+}
+
+/// It is in the tree, but this program has no way to open it.
+#[test]
+fn a_foreign_connection_is_no_server() {
+    let mut data = Data::new();
+    let mut node = data.document.tree.get(data.server).unwrap().clone();
+    node.parent = None;
+    node.kind = NodeKind::Foreign {
+        protocol: "RDP".into(),
+        host: "192.0.2.30".into(),
+    };
+    data.document.tree = Tree::from_nodes([node]).unwrap();
+    assert_eq!(data.request().err(), Some(ConnectProblem::Gone));
+    assert!(Target::of(&data.document, data.server).is_none());
+    assert!(server_origin(&data.document, data.server).is_none());
 }

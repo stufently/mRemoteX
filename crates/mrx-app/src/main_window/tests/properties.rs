@@ -71,7 +71,7 @@ async fn a_click_on_another_row_keeps_the_edit(cx: &mut TestAppContext) {
     let host = |id, cx: &mut TestAppContext| {
         fixture.document(cx, |all| match &all.tree.get(id).unwrap().kind {
             NodeKind::Server { host, .. } => host.clone(),
-            NodeKind::Folder => panic!("a folder"),
+            NodeKind::Folder | NodeKind::Foreign { .. } => panic!("not a server"),
         })
     };
     assert_eq!(host(a, cx), "192.0.2.1");

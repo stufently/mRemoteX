@@ -22,7 +22,7 @@ fn whole_new_file_is_finished() {
     newer.extend(b"only a newer version can check this");
     for (file, content) in [
         (TREE, NEW),
-        (TREE, br#"{"version": 2, "future": true}"#),
+        (TREE, br#"{"version": 3, "future": true}"#),
         (DataFile::Vault, &vault),
         (DataFile::Vault, &newer),
     ] {

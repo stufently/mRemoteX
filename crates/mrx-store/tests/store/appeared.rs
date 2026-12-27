@@ -29,12 +29,13 @@ fn a_vault_that_appears_is_not_passed_by() {
 #[test]
 fn a_newer_file_that_appears_stops_the_answer() {
     let sealed = b"MRXSTORE\x02\0\0\0 only a newer version knows".as_slice();
-    let json = br#"{"version": 2, "future": []}"#.as_slice();
-    for (file, content) in [
-        (DataFile::Vault, sealed),
-        (DataFile::Secrets, sealed),
-        (DataFile::Connections, json),
-        (DataFile::Session, json),
+    let tree = br#"{"version": 3, "future": []}"#.as_slice();
+    let tabs = br#"{"version": 2, "future": []}"#.as_slice();
+    for (file, content, newer) in [
+        (DataFile::Vault, sealed, 2),
+        (DataFile::Secrets, sealed, 2),
+        (DataFile::Connections, tree, 3),
+        (DataFile::Session, tabs, 2),
     ] {
         for answer in ANSWERS {
             let (dir, _) = folder();
@@ -44,7 +45,7 @@ fn a_newer_file_that_appears_stops_the_answer() {
             let before = files(dir.path());
             let error = answer(question).err().expect("a newer file was ignored");
             assert!(
-                matches!(error, OpenError::Newer { file: named, version: 2 } if named == file),
+                matches!(error, OpenError::Newer { file: named, version } if (named, version) == (file, newer)),
                 "{error:?}"
             );
             assert!(files(dir.path()) == before, "{file:?}");

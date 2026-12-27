@@ -153,7 +153,7 @@ pub fn password(document: &Document, id: NodeId) -> Option<&str> {
 pub fn host(document: &Document, id: NodeId) -> &str {
     match &document.tree.get(id).unwrap().kind {
         NodeKind::Server { host, .. } => host,
-        NodeKind::Folder => panic!("a folder has no host"),
+        NodeKind::Folder | NodeKind::Foreign { .. } => panic!("not a server"),
     }
 }
 

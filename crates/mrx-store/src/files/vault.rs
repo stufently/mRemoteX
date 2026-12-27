@@ -14,7 +14,7 @@ use super::connections::ConnectionsJson;
 use super::known_hosts::KnownHostsJson;
 use super::secrets::{SecretsIn, SecretsOut};
 use super::session::SessionJson;
-use super::{VERSION, Versioned, from_json, known, place, to_json};
+use super::{DataFile, Versioned, check_version, from_json, known, place, to_json};
 use crate::error::{FileError, Place};
 
 /// Names of files and SHA-256 of what is in them.
@@ -57,7 +57,7 @@ struct Versions {
 pub fn vault_to_json(document: &Document, open_files: &Sums) -> io::Result<Zeroizing<Vec<u8>>> {
     let sums = open_files.iter();
     to_json(&VaultOut {
-        version: VERSION,
+        version: DataFile::Vault.version(),
         connections: (&document.tree).into(),
         known_hosts: document.known_hosts.as_slice().into(),
         session: (&document.session).into(),
@@ -70,7 +70,7 @@ pub fn vault_to_json(document: &Document, open_files: &Sums) -> io::Result<Zeroi
 
 pub fn vault_from_json(json: &[u8]) -> Result<(Document, Sums), FileError> {
     check_versions(json)?;
-    let file: VaultIn<'_> = from_json(json)?;
+    let file: VaultIn<'_> = from_json(json, DataFile::Vault.version())?;
     let sum = |text: String| STANDARD.decode(text).ok()?.try_into().ok();
     let sums = file.open_files.into_iter();
     let sums: Option<Sums> = sums.map(|(name, text)| Some((name, sum(text)?))).collect();
@@ -83,17 +83,28 @@ pub fn vault_from_json(json: &[u8]) -> Result<(Document, Sums), FileError> {
     Ok((document, sums.ok_or(FileError::Damaged(Place::OpenFiles))?))
 }
 
+/// The version of the connections in a vault that was read, if it is not the newest one.
+/// The other parts have only one version.
+pub(crate) fn older_connections(json: &[u8]) -> Option<u32> {
+    let parts: Versions = serde_json::from_slice(json).ok()?;
+    let version = parts.connections.version;
+    (version < DataFile::Connections.version()).then_some(version)
+}
+
 /// A part from a newer program must not look like a damaged one.
 fn check_versions(json: &[u8]) -> Result<(), FileError> {
-    super::check_version(json)?;
+    check_version(json, DataFile::Vault.version())?;
     let parts: Versions = serde_json::from_slice(json).map_err(place)?;
-    let versions = [
-        parts.connections.version,
-        parts.known_hosts.version,
-        parts.session.version,
-        parts.secrets.version,
-    ];
-    let newest = versions.into_iter().max().unwrap_or(VERSION);
-    known(newest)?;
-    versions.into_iter().try_for_each(known)
+    let read = [
+        (DataFile::Connections, parts.connections),
+        (DataFile::KnownHosts, parts.known_hosts),
+        (DataFile::Session, parts.session),
+        (DataFile::Secrets, parts.secrets),
+    ]
+    .map(|(file, part)| known(part.version, file.version()));
+    let newer = |read: &&Result<u32, FileError>| matches!(read, Err(FileError::Newer { .. }));
+    let first = read.iter().find(newer);
+    first
+        .or_else(|| read.iter().find(|read| read.is_err()))
+        .map_or(Ok(()), |error| error.map(|_| ()))
 }

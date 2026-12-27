@@ -123,7 +123,12 @@ fn is_still_true(warning: &Warning, was_on: bool, is_on: bool) -> bool {
         Warning::OpenFileLeft(_) => is_other_password,
         Warning::OldPasswordLeft(name) => {
             // Turning on and off leave only the vaults under other names alone.
-            let own = ["vault.mrx.new", "vault.mrx.bak", "vault.mrx.bak.new"];
+            let own = [
+                "vault.mrx.new",
+                "vault.mrx.bak",
+                "vault.mrx.bak.new",
+                "vault.mrx.v1",
+            ];
             !is_other_password && !own.contains(&name.as_str())
         }
         // Written again, or deleted together with what it belongs to.

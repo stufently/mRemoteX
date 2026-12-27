@@ -22,6 +22,8 @@ impl Edit<'_> {
         for mut node in old {
             let is_root = node.id == id;
             node.id = new_ids[&node.id];
+            // The next import must find only the original.
+            node.origin = None;
             node.own.password = self.copy_secret(node.own.password);
             node.own.passphrase = self.copy_secret(node.own.passphrase);
             if is_root {

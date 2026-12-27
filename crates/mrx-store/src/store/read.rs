@@ -6,12 +6,16 @@ use mrx_core::{Document, Secrets};
 
 use super::load::{Loaded, SecretsFile, load, read_secrets};
 use super::{Folder, OpenError, Problem, SecretsKey};
-use crate::files::{DataFile, connections_from_json, known_hosts_from_json, session_from_json};
+use crate::files::{
+    DataFile, connections_from_json, known_hosts_from_json, older_version, session_from_json,
+};
 
 pub(crate) struct Read {
     pub(crate) written: Document,
     pub(crate) files: BTreeMap<DataFile, Vec<u8>>,
     pub(crate) secrets_key: SecretsKey,
+    /// The version of the connections, if it is not the newest one.
+    pub(crate) older: Option<u32>,
 }
 
 /// A newer file comes before every problem: then nothing may be written at all.
@@ -39,7 +43,10 @@ pub(crate) fn read_files(folder: &Folder) -> Result<Result<Read, Problem>, OpenE
                 SecretsKey::Open(slot, key)
             }
         };
+        let tree = files.get(&DataFile::Connections);
+        let older = tree.and_then(|json| older_version(DataFile::Connections, json));
         Ok(Read {
+            older,
             written,
             files,
             secrets_key,

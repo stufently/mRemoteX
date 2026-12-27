@@ -2,7 +2,7 @@
 //!
 //! The vault gets the sums of the open files before the first of them is written. So a stop
 //! in the middle leaves files that the next unlock knows as ours. When all of them are there
-//! and can be read, the vault goes, its previous copy first: alone it would count as a vault.
+//! and can be read, the vault goes, its copies first: the previous one alone would count as a vault.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -15,7 +15,8 @@ use super::{MasterError, failed, no_master_password};
 use crate::container::{Content, seal};
 use crate::disk::{Erased, copy_name, new_name, replace};
 use crate::files::{
-    DataFile, Sums, connections_to_json, known_hosts_to_json, secrets_to_json, session_to_json,
+    DataFile, Sums, connections_to_json, known_hosts_to_json, old_versions, secrets_to_json,
+    session_to_json, unfinished_versions,
 };
 use crate::leftovers::{OpenFiles, has_content, split};
 use crate::store::{
@@ -45,6 +46,8 @@ impl Store {
         // The key took a while, and only our vault has what is in the leftovers.
         self.check(DataFile::Vault)?;
         self.erase_own_open_files()?;
+        // After an error the master password is on, and the vault is a new one.
+        self.keep_old_file()?;
         self.write_vault(&bytes, old, |read, sums| *read == document && *sums == list)?;
         self.put_vault_in_place(&bytes, &mut warnings)?;
         self.files.insert(DataFile::Vault, bytes);
@@ -141,9 +144,14 @@ impl Store {
         };
 
         self.check(DataFile::Vault)?;
-        let (disk, name) = (self.folder.disk.as_mut(), DataFile::Vault.name());
+        let vault = DataFile::Vault;
+        let (disk, name) = (self.folder.disk.as_mut(), vault.name());
         let copy = copy_name(name);
-        for name in [new_name(name), new_name(&copy), copy] {
+        let mut others = vec![new_name(name), new_name(&copy), copy];
+        // Under the next master password they would open with this one.
+        others.extend(unfinished_versions(disk, vault).map_err(failed)?);
+        others.extend(old_versions(disk, vault).map_err(failed)?);
+        for name in others {
             match disk.erase(&name) {
                 Ok(Erased::Data) => {}
                 Ok(Erased::LinkOnly) => warnings.push(Warning::LinkRemoved(name)),

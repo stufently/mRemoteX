@@ -2,9 +2,9 @@
 
 use std::io;
 
-use super::{has_content, is_old_version, split};
+use super::{has_content, split};
 use crate::disk::Disk;
-use crate::files::DataFile;
+use crate::files::{DataFile, is_old_version};
 
 /// Files that were kept under another name, with the reason and the time.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]

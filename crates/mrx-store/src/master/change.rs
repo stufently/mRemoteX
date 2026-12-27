@@ -6,7 +6,7 @@ use super::copy::renew_copy;
 use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed, no_master_password};
 use crate::container::Kdf;
-use crate::files::DataFile;
+use crate::files::{DataFile, unfinished_versions};
 use crate::leftovers::{any_left, extra_files};
 use crate::store::{Store, Warning};
 
@@ -58,7 +58,11 @@ impl Store {
         let agreed = self.agreed(delete)?;
 
         let mut warnings = Vec::new();
-        self.erase_extra(agreed, &mut warnings)?;
+        // Nobody is asked about what a failed save has left, as with `vault.mrx.bak.new`.
+        let disk = self.folder.disk.as_ref();
+        let mut former = unfinished_versions(disk, DataFile::Vault).map_err(failed)?;
+        former.extend(agreed);
+        self.erase_extra(former, &mut warnings)?;
         self.write_vault(&bytes, new, |read, sums| {
             *read == document && *sums == vault.open_files
         })?;

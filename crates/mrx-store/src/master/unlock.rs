@@ -27,6 +27,8 @@ pub(super) struct Verified {
     pub(super) vault: Vault,
     pub(super) document: Document,
     pub(super) bytes: Vec<u8>,
+    /// The version of the connections, if it is not the newest one.
+    pub(super) older: Option<u32>,
 }
 
 impl Verified {
@@ -38,6 +40,7 @@ impl Verified {
             attempts: BTreeMap::new(),
             secrets_key: SecretsKey::None,
             vault: Some(self.vault),
+            older: self.older,
             restart_needed: false,
         }
     }
@@ -150,10 +153,11 @@ impl LockedStore {
             Loaded::Absent => return Err(self.is_damaged(damaged(false), seen)),
         };
         match Vault::open(&bytes, password) {
-            Ok((vault, document)) => Ok(Verified {
+            Ok((vault, document, older)) => Ok(Verified {
                 vault,
                 document,
                 bytes,
+                older,
             }),
             Err(VaultError::WrongPassword) => Err(UnlockFailure::WrongPassword),
             Err(VaultError::NoMemory) => Err(UnlockFailure::NoMemory),

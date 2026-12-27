@@ -8,7 +8,7 @@ use crate::container::{
     wrap_with_password,
 };
 use crate::error::FileError;
-use crate::files::{DataFile, Sums, vault_from_json, vault_to_json};
+use crate::files::{DataFile, Sums, older_connections, vault_from_json, vault_to_json};
 use crate::leftovers::any_left;
 use crate::store::{Part, Store, StoreError, Value, Warning, read_vault, seal_failed, used};
 
@@ -47,23 +47,25 @@ impl Vault {
         })
     }
 
+    /// The number is the version of the connections, if it is not the newest one.
     pub(super) fn open(
         bytes: &[u8],
         password: &SecretString,
-    ) -> Result<(Self, Document), VaultError> {
+    ) -> Result<(Self, Document, Option<u32>), VaultError> {
         let sealed = read_vault(bytes)?;
         let slot = sealed.slot().clone();
         let key = unwrap_with_password(&slot, password).map_err(|error| match error {
             UnlockError::WrongPassword => VaultError::WrongPassword,
             UnlockError::NoMemory => VaultError::NoMemory,
         })?;
-        let (document, open_files) = vault_from_json(&sealed.open(&key)?)?;
+        let json = sealed.open(&key)?;
+        let (document, open_files) = vault_from_json(&json)?;
         let vault = Self {
             slot,
             key,
             open_files,
         };
-        Ok((vault, document))
+        Ok((vault, document, older_connections(&json)))
     }
 
     /// Whether this is the password of the vault.

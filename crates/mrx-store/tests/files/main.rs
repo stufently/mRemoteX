@@ -3,6 +3,7 @@
 mod secrets;
 mod tree;
 mod vault;
+mod version;
 
 use mrx_core::{
     AuthKind, HostRecord, MAX_DEPTH, NodeId, NodeKind, SavedTab, SecretId, SecretSource, Secrets,
@@ -28,7 +29,7 @@ fn secret_id(number: usize) -> SecretId {
 }
 
 fn tree(nodes: Value) -> Result<Tree, FileError> {
-    let file = json!({"version": 1, "nodes": nodes});
+    let file = json!({"version": 2, "nodes": nodes});
     connections_from_json(file.to_string().as_bytes())
 }
 
@@ -115,8 +116,8 @@ fn unknown_field_is_an_error() {
 
 #[test]
 fn a_version_is_read_before_the_rest() {
-    let newer = br#"{"version": 2, "servers": {"nobody": "knows"}}"#;
-    let expected = Some(FileError::Newer { version: 2 });
+    let newer = br#"{"version": 3, "servers": {"nobody": "knows"}}"#;
+    let expected = Some(FileError::Newer { version: 3 });
     assert_eq!(connections_from_json(newer).err(), expected);
     assert_eq!(session_from_json(newer).err(), expected);
     assert_eq!(known_hosts_from_json(newer).err(), expected);

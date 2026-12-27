@@ -1,18 +1,14 @@
 //! Saving one part.
 
-use std::collections::BTreeSet;
 use std::io;
 
-use mrx_core::{Secrets, Tree};
 use zeroize::Zeroizing;
 
 use super::load::{Loaded, load_vault};
-use super::used::{only, saved_secrets};
-use super::{Folder, OpenError, Part, SecretsKey, Store, StoreError, Value, Warning};
-use crate::container::{Content, DataKey, KeySlot, SealError, seal};
+use super::{OpenError, Part, Store, StoreError, Value, Warning};
 use crate::disk::{MAX_FILE, copy_name, replace};
 use crate::files::{
-    DataFile, connections_to_json, known_hosts_to_json, secrets_to_json, session_to_json,
+    DataFile, connections_to_json, keep_old_version, known_hosts_to_json, session_to_json,
 };
 
 impl Store {
@@ -95,42 +91,19 @@ impl Store {
         Ok(())
     }
 
-    /// The new `secrets.mrx` and what is in it. None: it stays as it is.
-    fn seal_secrets(
-        &mut self,
-        tree: &Tree,
-        secrets: &Secrets,
-    ) -> Result<Option<(Vec<u8>, Secrets)>, StoreError> {
-        let ids = |tree| saved_secrets(tree).into_iter().map(|(.., id)| id);
-        let mut used: BTreeSet<_> = ids(tree).collect();
-        let new = only(secrets, &used);
-        if matches!(self.secrets_key, SecretsKey::Unreadable) {
-            let nothing_new = new.iter().next().is_none();
-            return nothing_new
-                .then_some(None)
-                .ok_or(StoreError::SecretsUnreadable);
-        }
-        // Until the new tree is there, the one on the disk needs its passwords, and then
-        // the previous copy does.
-        used.extend(ids(&self.written.tree));
-        let old = only(&self.written.secrets, &used);
-        let both = old.iter().chain(new.iter());
-        let all: Secrets = both.map(|(id, value)| (id, value.clone())).collect();
-        if all == self.written.secrets {
-            return Ok(None);
-        }
-
-        let file = DataFile::Secrets;
-        let failed = |error| seal_failed(file, error);
-        let json = secrets_to_json(&all).map_err(|error| StoreError::Io(file, error))?;
-        if !matches!(self.secrets_key, SecretsKey::Open(..)) {
-            self.secrets_key = new_key(&self.folder)?;
-        }
-        let SecretsKey::Open(slot, key) = &self.secrets_key else {
-            return Err(StoreError::SecretsUnreadable);
+    /// Before the first write after an upgrade, whatever it is: a copy of the file that an
+    /// older program can read. Turning the master password on or changing it makes none, and
+    /// deletes what is there: no other password may open anything.
+    pub(crate) fn keep_old_file(&mut self) -> Result<(), StoreError> {
+        let file = match self.vault {
+            Some(_) => DataFile::Vault,
+            None => DataFile::Connections,
         };
-        let sealed = seal(Content::Secrets, slot, key, &json).map_err(failed)?;
-        Ok(Some((sealed, all)))
+        let (Some(version), Some(bytes)) = (self.older, self.files.get(&file)) else {
+            return Ok(());
+        };
+        keep_old_version(self.folder.disk.as_mut(), file, version, bytes)
+            .map_err(|error| StoreError::Io(file, error))
     }
 
     pub(crate) fn write(
@@ -140,6 +113,7 @@ impl Store {
         value: Value,
         warnings: &mut Vec<Warning>,
     ) -> Result<(), StoreError> {
+        self.keep_old_file()?;
         let failed = |error| StoreError::Io(file, error);
         let disk = self.folder.disk.as_mut();
         // A rename puts a file in the place of a link.
@@ -163,6 +137,9 @@ impl Store {
             return;
         };
         self.files.insert(file, bytes);
+        if matches!(value, Value::Tree(_) | Value::All(_)) {
+            self.older = None;
+        }
         match value {
             Value::Tree(tree) => self.written.tree = tree,
             Value::Secrets(secrets) => self.written.secrets = secrets,
@@ -171,21 +148,6 @@ impl Store {
             Value::All(document) => self.written = *document,
         }
     }
-}
-
-pub(crate) fn seal_failed(file: DataFile, error: SealError) -> StoreError {
-    match error {
-        SealError::TooLarge => StoreError::TooLarge(file),
-        error => StoreError::Io(file, io::Error::other(error)),
-    }
-}
-
-/// Protected by the system, for a `secrets.mrx` that is not there yet.
-pub(crate) fn new_key(folder: &Folder) -> Result<SecretsKey, StoreError> {
-    let key = DataKey::random().map_err(|error| seal_failed(DataFile::Secrets, error))?;
-    let blob = folder.protector.protect(key.expose());
-    let blob = blob.map_err(StoreError::Protect)?;
-    Ok(SecretsKey::Open(KeySlot::Dpapi { blob }, key))
 }
 
 /// Checked before the first file is written, so that a part is written whole or not at all.

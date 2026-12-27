@@ -23,16 +23,24 @@ fn newer_document_inside_the_vault() {
     let (_, document) = folder();
     let current = mrx_store::vault_to_json(&document, &mrx_store::Sums::new()).unwrap();
     let current = String::from_utf8(current.to_vec()).unwrap();
-    let mut newer = vec![r#"{"version": 2, "future": []}"#.to_owned()];
+    let mut newer = vec![(r#"{"version": 2, "future": []}"#.to_owned(), 2)];
     // Each part, also one that a newer program has changed.
-    for part in ["connections", "known_hosts", "session", "secrets"] {
+    for (part, version) in [
+        ("connections", 3),
+        ("known_hosts", 2),
+        ("session", 2),
+        ("secrets", 2),
+    ] {
         let start = current.find(&format!("\"{part}\": {{")).unwrap();
         let (before, after) = current.split_at(start);
-        newer.push(
-            before.to_owned() + &after.replacen("\"version\": 1", "\"version\": 2, \"new\": 0", 1),
-        );
+        let known = format!("\"version\": {}", version - 1);
+        let unknown = format!("\"version\": {version}, \"new\": 0");
+        newer.push((
+            before.to_owned() + &after.replacen(&known, &unknown, 1),
+            version,
+        ));
     }
-    for json in newer {
+    for (json, newer) in newer {
         let (dir, _) = vault_folder();
         let copy = fs::read(dir.path().join("vault.mrx")).unwrap();
         fs::write(dir.path().join("vault.mrx.bak"), copy).unwrap();
@@ -44,10 +52,7 @@ fn newer_document_inside_the_vault() {
         assert!(
             matches!(
                 failure,
-                UnlockFailure::Newer {
-                    file: DataFile::Vault,
-                    version: 2
-                }
+                UnlockFailure::Newer { file: DataFile::Vault, version } if version == newer
             ),
             "{failure:?}"
         );

@@ -95,7 +95,7 @@ pub fn set_host(id: NodeId, host: &str) -> Command {
 pub fn host(doc: &Document, id: NodeId) -> &str {
     match &doc.tree.get(id).unwrap().kind {
         NodeKind::Server { host, .. } => host,
-        NodeKind::Folder => panic!("a folder has no host"),
+        NodeKind::Folder | NodeKind::Foreign { .. } => panic!("not a server"),
     }
 }
 

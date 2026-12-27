@@ -18,9 +18,13 @@ pub async fn run(cx: &mut TestAppContext) {
     let bad_key = format!(
         r#"{{"version":1,"hosts":[{{"host":"web-01","port":22,"key":"ssh-ed25519 {SECRET}"}}]}}"#
     );
+    let bad_origin = format!(
+        r#"{{"version":2,"nodes":[{{"type":"foreign","origin":{{"from":"{SECRET}","key":"1"}}}}]}}"#
+    );
     let files = [
         ("connections.json", wrong_type("nodes")),
         ("connections.json", unknown_field.clone()),
+        ("connections.json", bad_origin),
         ("session.json", wrong_type("tabs")),
         ("known_hosts.json", wrong_type("hosts")),
         ("known_hosts.json", bad_key),

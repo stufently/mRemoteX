@@ -6,7 +6,7 @@ use mrx_core::{NodeId, SavedTab, SessionState};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use super::{VERSION, from_json, to_json};
+use super::{DataFile, from_json, to_json};
 use crate::error::FileError;
 
 #[derive(Serialize, Deserialize)]
@@ -35,13 +35,13 @@ pub fn session_to_json(session: &SessionState) -> io::Result<Zeroizing<Vec<u8>>>
 }
 
 pub fn session_from_json(json: &[u8]) -> Result<SessionState, FileError> {
-    Ok(from_json::<SessionJson>(json)?.into())
+    Ok(from_json::<SessionJson>(json, DataFile::Session.version())?.into())
 }
 
 impl From<&SessionState> for SessionJson {
     fn from(session: &SessionState) -> Self {
         Self {
-            version: VERSION,
+            version: DataFile::Session.version(),
             tabs: session.tabs.iter().cloned().map(TabJson::from).collect(),
             active: session.active,
             expanded: session.expanded.clone(),

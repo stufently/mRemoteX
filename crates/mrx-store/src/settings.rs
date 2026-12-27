@@ -9,10 +9,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::disk::{Disk, RealDisk, new_name};
 use crate::error::FileError;
-use crate::files::{VERSION, from_json, to_json};
+use crate::files::{from_json, to_json};
 use crate::store::{Warning, free_name};
 
 const NAME: &str = "settings.json";
+const VERSION: u32 = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -143,7 +144,7 @@ fn find(disk: &dyn Disk) -> io::Result<Found> {
     let Some(json) = json else {
         return Ok(Found::Nothing);
     };
-    Ok(match from_json::<SettingsJson>(&json) {
+    Ok(match from_json::<SettingsJson>(&json, VERSION) {
         Ok(settings) => Found::Good(settings.into()),
         Err(FileError::Damaged(_)) => Found::Damaged,
         Err(FileError::Newer { version }) => Found::Newer { version },

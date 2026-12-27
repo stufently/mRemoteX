@@ -5,10 +5,10 @@ mod duplicate;
 use secrecy::{ExposeSecret, SecretString};
 
 use super::{CommandError, SecretKind};
-use crate::address::{clean_host, clean_name};
+use crate::address::{clean_host, clean_line, clean_name, is_control_or_break};
 use crate::document::{Document, Secrets};
 use crate::props::{Props, SecretId, SecretSource};
-use crate::tree::{MAX_DEPTH, Node, NodeId, NodeKind, Protocol, Tree};
+use crate::tree::{MAX_DEPTH, MAX_TEXT_BYTES, Node, NodeId, NodeKind, Protocol, Tree};
 
 const MAX_SECRET_BYTES: usize = 4096;
 
@@ -69,6 +69,8 @@ impl<'a> Edit<'a> {
             parent,
             name: clean_name(name).ok_or(CommandError::EmptyName)?,
             kind,
+            description: String::new(),
+            origin: None,
             own: Props::default(),
         };
         let id = node.id;
@@ -87,6 +89,16 @@ impl<'a> Edit<'a> {
             return Err(CommandError::NoSuchNode);
         };
         *host = clean_host(new).ok_or(CommandError::BadHost)?;
+        Ok(())
+    }
+
+    pub(super) fn set_description(&mut self, id: NodeId, text: &str) -> Result<(), CommandError> {
+        let node = self.node(id)?;
+        let line = clean_line(text);
+        if line.len() > MAX_TEXT_BYTES {
+            return Err(CommandError::BadDescription);
+        }
+        node.description = line;
         Ok(())
     }
 
@@ -179,6 +191,5 @@ impl<'a> Edit<'a> {
 /// a paste, which would show it.
 fn can_be_saved(value: &SecretString) -> bool {
     let value = value.expose_secret();
-    let line_break = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
-    value.len() <= MAX_SECRET_BYTES && !value.contains(line_break)
+    value.len() <= MAX_SECRET_BYTES && !value.contains(is_control_or_break)
 }

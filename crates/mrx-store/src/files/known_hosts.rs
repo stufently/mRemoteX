@@ -6,7 +6,7 @@ use mrx_core::HostRecord;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use super::{VERSION, from_json, to_json};
+use super::{DataFile, from_json, to_json};
 use crate::error::FileError;
 
 #[derive(Serialize, Deserialize)]
@@ -30,7 +30,7 @@ pub fn known_hosts_to_json(records: &[HostRecord]) -> io::Result<Zeroizing<Vec<u
 }
 
 pub fn known_hosts_from_json(json: &[u8]) -> Result<Vec<HostRecord>, FileError> {
-    Ok(from_json::<KnownHostsJson>(json)?.into())
+    Ok(from_json::<KnownHostsJson>(json, DataFile::KnownHosts.version())?.into())
 }
 
 impl From<&[HostRecord]> for KnownHostsJson {
@@ -41,7 +41,7 @@ impl From<&[HostRecord]> for KnownHostsJson {
             key: record.key.clone(),
         });
         Self {
-            version: VERSION,
+            version: DataFile::KnownHosts.version(),
             hosts: hosts.collect(),
         }
     }

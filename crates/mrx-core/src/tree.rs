@@ -8,12 +8,16 @@ use std::{fmt, iter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::origin::Origin;
 use crate::props::Props;
 pub use load::BadNode;
 
 /// How many nodes can be on the way from the top to a node, with the node itself.
 /// Nested JSON takes two levels for each, and serde_json reads at most 127.
 pub const MAX_DEPTH: usize = 32;
+
+/// Of a description and of each text of a foreign connection.
+pub(crate) const MAX_TEXT_BYTES: usize = 4096;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
 pub struct NodeId(Uuid);
@@ -38,7 +42,17 @@ pub enum Protocol {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum NodeKind {
     Folder,
-    Server { protocol: Protocol, host: String },
+    Server {
+        protocol: Protocol,
+        host: String,
+    },
+    /// A connection of another program that this one cannot open. It is only kept.
+    Foreign {
+        /// As that program names it.
+        protocol: String,
+        /// Can be empty, and need not be a host for SSH.
+        host: String,
+    },
 }
 
 #[derive(Clone, PartialEq)]
@@ -48,6 +62,10 @@ pub struct Node {
     pub parent: Option<NodeId>,
     pub name: String,
     pub kind: NodeKind,
+    /// One line. Empty: there is none.
+    pub description: String,
+    /// Some: it was imported.
+    pub origin: Option<Origin>,
     /// Only what is set here and not inherited.
     pub own: Props,
 }
@@ -77,8 +95,8 @@ impl Tree {
         }
     }
 
-    /// Nodes with the text in the name or the host, in the order of the window. Upper and
-    /// lower case are the same. A blank text finds nothing.
+    /// Nodes with the text in the name, the host or the description, in the order of the
+    /// window. Upper and lower case are the same. A blank text finds nothing.
     pub fn find(&self, query: &str) -> Vec<NodeId> {
         let query = query.trim().to_lowercase();
         if query.is_empty() {
@@ -89,8 +107,13 @@ impl Tree {
         for &top in &self.top {
             found.extend(self.branch(top).into_iter().filter(|&id| {
                 self.get(id).is_some_and(|node| {
-                    matches(&node.name)
-                        || matches!(&node.kind, NodeKind::Server { host, .. } if matches(host))
+                    let host = match &node.kind {
+                        NodeKind::Folder => "",
+                        NodeKind::Server { host, .. } | NodeKind::Foreign { host, .. } => host,
+                    };
+                    [&node.name, host, &node.description]
+                        .into_iter()
+                        .any(matches)
                 })
             }));
         }

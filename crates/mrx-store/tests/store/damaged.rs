@@ -13,9 +13,14 @@ const ALL: [DataFile; 5] = [
 
 fn newer(file: DataFile) -> &'static [u8] {
     match file {
+        DataFile::Connections => br#"{"version": 3, "future": []}"#,
         DataFile::Secrets | DataFile::Vault => b"MRXSTORE\x02\0\0\0 only a newer version knows",
         _ => br#"{"version": 2, "future": []}"#,
     }
+}
+
+fn newer_version(file: DataFile) -> u32 {
+    if file == DataFile::Connections { 3 } else { 2 }
 }
 
 /// A good file, but not what belongs there.
@@ -79,11 +84,11 @@ fn damaged_newer_and_missing_files_are_never_overwritten() {
                 (
                     Err(OpenError::Newer {
                         file: named,
-                        version: 2,
+                        version,
                     }),
                     None,
                 ) => {
-                    assert_eq!(named, file, "{context}");
+                    assert_eq!((named, version), (file, newer_version(file)), "{context}");
                 }
                 (Ok(Opened::Locked(_)), Some(_)) if file == DataFile::Vault => {}
                 (Ok(opened), Some(expected)) => assert_eq!(problem(opened), expected, "{context}"),

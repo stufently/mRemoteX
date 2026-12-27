@@ -107,3 +107,16 @@ pub fn clean_name(text: &str) -> Option<String> {
     let name = text.trim();
     (!name.is_empty()).then(|| name.to_owned())
 }
+
+/// A text as one line: every run of control characters and line breaks becomes one space.
+/// None are left at the ends.
+pub fn clean_line(text: &str) -> String {
+    let parts = text.split(is_control_or_break);
+    let parts: Vec<_> = parts.filter(|part| !part.is_empty()).collect();
+    parts.join(" ").trim().to_owned()
+}
+
+/// Unicode has two line breaks that are not control characters.
+pub(crate) fn is_control_or_break(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
+}
