@@ -173,10 +173,11 @@
   `vault.mrx.v1` that is there only after consent, because a former password can open it.
   To go back to an older mRemoteX, close the program and give the `.v1` file its old name; an
   older one does not open version 2 and changes nothing. All changes to the tree since the
-  upgrade are lost then. `connections.json.v1` has no passwords: the old program asks again for
-  those that were changed or removed since. `vault.mrx.v1` has everything, also the passwords of
-  that time: the old program uses them again, even those that were changed or removed since, and
-  the tabs and trusted server keys are the old ones, too.
+  upgrade are lost then. `connections.json.v1` has no passwords: the old program can ask again
+  for those that were changed or removed since or, right after such a change, still use the
+  former ones. `vault.mrx.v1` has everything, also the passwords of that time: the old program
+  uses them again, even those that were changed or removed since, and the tabs and trusted
+  server keys are the old ones, too.
 - 2026-12-26: mRemoteX needs Windows 10 version 1809 or newer, for the shells of this computer.
 - 2026-12-26: "Load test" and "Copy report" are there only after a start with `--load-test`.
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone
