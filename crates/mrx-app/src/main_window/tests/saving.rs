@@ -172,7 +172,7 @@ async fn every_warning_is_shown_until_it_is_read(cx: &mut TestAppContext) {
     let expected = [
         "left.new is left from an interrupted save",
         "connections.json can still be read without the master password",
-        "The former master password still opens vault.mrx.bak",
+        "An older master password still opens vault.mrx.bak",
         "session.json was a link",
         "missing: “web-01” (password)",
         "Windows cannot open the saved passwords",

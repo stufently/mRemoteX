@@ -124,7 +124,7 @@ pub fn warning(warning: &Warning) -> String {
             visible_text(name)
         ),
         Warning::OldPasswordLeft(name) => format!(
-            "The former master password still opens {}. Delete this file if you do not need \
+            "An older master password still opens {}. Delete this file if you do not need \
              it.",
             visible_text(name)
         ),
