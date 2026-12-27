@@ -14,6 +14,7 @@ mod editing;
 mod files;
 mod fixture;
 mod foreign;
+mod import;
 mod interrupted;
 mod jobs;
 mod key_list;

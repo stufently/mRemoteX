@@ -8,6 +8,7 @@ mod connect_form;
 mod double_click;
 mod fatal;
 mod host_keys;
+mod import;
 mod input_order;
 mod instance;
 mod load_test;

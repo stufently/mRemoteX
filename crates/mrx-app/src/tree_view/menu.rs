@@ -2,10 +2,11 @@
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::{App, Context, Entity, SharedString, WeakEntity, Window};
-use mrx_core::{NodeId, NodeKind, Secret, Source};
+use mrx_core::{NodeId, NodeKind, OriginSource, Secret, Source};
 
 use super::{TreeRequest, TreeView};
 use crate::clipboard::{self, Attempt};
+use crate::import;
 use crate::password_clipboard::CopyError;
 use crate::question::{self, Question};
 use crate::strings;
@@ -83,12 +84,26 @@ pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupM
         };
         item(label, view, act).disabled(selected.is_none())
     };
+    let import_item = |label, source| {
+        item(label, view, move |view, window, cx| {
+            import::open(source, view.workspace.clone(), window, cx);
+        })
+    };
     menu.item(item(strings::NEW_SERVER, view, TreeView::ask_for_server))
         .item(item(strings::NEW_FOLDER, view, TreeView::add_folder))
         .separator()
         .item(of_selected(strings::RENAME, TreeView::rename))
         .item(of_selected(strings::DUPLICATE, TreeView::duplicate))
         .item(of_selected(strings::DELETE, TreeView::ask_to_delete))
+        .separator()
+        .item(import_item(
+            strings::IMPORT_FROM_MREMOTENG,
+            OriginSource::MremoteNg,
+        ))
+        .item(import_item(
+            strings::IMPORT_FROM_SSH_CONFIG,
+            OriginSource::SshConfig,
+        ))
         .separator()
         .item(item(strings::SEARCH, view, |view, window, cx| {
             view.find(window, cx);

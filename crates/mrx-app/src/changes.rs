@@ -18,10 +18,22 @@ use crate::workspace::Workspace;
 #[derive(Default)]
 pub struct Questions(Rc<()>);
 
+/// The question counts as open until this is dropped.
+pub struct QuestionGuard {
+    _open: Rc<()>,
+}
+
 impl Questions {
     /// Each question keeps a copy, which goes with it, however that happens.
     pub fn is_any_open(&self) -> bool {
         Rc::strong_count(&self.0) > 1
+    }
+
+    /// Also for a window in which the user has begun something.
+    pub fn hold(&self) -> QuestionGuard {
+        QuestionGuard {
+            _open: self.0.clone(),
+        }
     }
 }
 
@@ -64,7 +76,7 @@ pub fn ask(
     cx: &mut App,
     answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
 ) {
-    let open = workspace.read(cx).questions.0.clone();
+    let open = workspace.read(cx).questions.hold();
     question::ask(question, window, cx, move |yes, window, cx| {
         // The answer can go on with closing the window.
         drop(open);

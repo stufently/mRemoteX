@@ -5,16 +5,18 @@ mod master;
 mod news;
 mod repair;
 mod session;
+mod take_back;
 mod trouble;
 
 use std::rc::Rc;
 
-use gpui_kit::{Context, SharedString, Task};
+use gpui_kit::{Context, SharedString, Task, WeakEntity};
 use mrx_core::{Command, CommandError, Document, LoginChange, NodeId};
 use mrx_store::Warning;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::changes::Questions;
+use crate::import::ImportWindow;
 use crate::password_clipboard::PasswordClipboard;
 use crate::saver::{News, NotSaved, Saved, Saver};
 use crate::strings;
@@ -22,6 +24,7 @@ use copying::Copying;
 pub use copying::{LeftBehind, NotCleared};
 pub use master::MasterChanged;
 use session::Session;
+pub use take_back::Before;
 pub use trouble::Trouble;
 
 pub struct Workspace {
@@ -51,6 +54,8 @@ pub struct Workspace {
     /// Why the last answer before the data was open has failed.
     pub note: Option<SharedString>,
     pub questions: Questions,
+    /// The one that is open or was the last.
+    pub import: WeakEntity<ImportWindow>,
     copying: Copying,
     session: Session,
     _news: Task<()>,
@@ -90,6 +95,7 @@ impl Workspace {
             has_failed: false,
             note: None,
             questions: Questions::default(),
+            import: WeakEntity::new_invalid(),
             copying: Copying::new(clipboard),
             _news: listen,
         }

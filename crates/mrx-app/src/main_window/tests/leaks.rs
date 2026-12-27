@@ -5,6 +5,7 @@
 mod damage;
 mod dropped;
 mod import;
+mod import_files;
 mod program;
 mod search;
 mod server;
@@ -16,6 +17,7 @@ use std::path::Path;
 
 use crate::test_program::{self, TestProgram};
 use search::search;
+pub use window::open_folder;
 
 /// Not only ASCII, and long enough for a master password.
 const SECRET: &str = "hunter2-Щука";
@@ -25,12 +27,13 @@ const OPEN: &str = "data-open";
 const VAULT: &str = "data-vault";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 12] = [
+const STEPS: [&str; 13] = [
     "login",
     "refused",
     "copy",
     "dropped",
     "import",
+    "import file",
     "not saved",
     "settings",
     "master",

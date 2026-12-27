@@ -198,6 +198,13 @@
   1 MiB in 1000 files is read, and more is refused.
 - 2026-12-27: In an import a key file counts for more than its path: with many short ones the
   data files could have become too big to save.
+- 2026-12-27: The menu above the tree imports from mRemoteNG and from the config of OpenSSH. The
+  window finds the usual file, or one can be chosen. Before anything changes it shows how much is
+  new, what is already in the tree, and what is left out or changed and why. Saved passwords and
+  commands that run after login come only with a tick, and every command is shown whole. A file
+  with a password of mRemoteNG asks for it. Reading and decrypting does not stop the window, and
+  closing it ends the work. If the tree has changed meanwhile, the new numbers are shown first.
+  An import is one save. If it cannot be saved, the tree goes back to what it was.
 
 ### Changed
 

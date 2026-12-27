@@ -1,0 +1,126 @@
+//! A box with lines out of a file. It does not grow with them: a long list scrolls, with the wheel
+//! and with the keyboard, and only what is seen is drawn.
+
+use std::rc::Rc;
+
+use gpui_kit::component::label::Label;
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    App, FocusHandle, KeyDownEvent, ListAlignment, ListOffset, ListState, Role,
+    TestSupportExt as _, div, list, px, rems,
+};
+
+use super::report::Line;
+
+/// The box is as high as so many rows at most.
+const MOST_ROWS: usize = 11;
+/// About as many letters fit into a row.
+const LETTERS: usize = 60;
+/// In rem.
+const ROW: f32 = 1.25;
+const STEP: f32 = 24.;
+const PAGE: f32 = 200.;
+
+pub struct Lines {
+    id: &'static str,
+    label: &'static str,
+    lines: Rc<[Line]>,
+    list: ListState,
+    focus: FocusHandle,
+}
+
+impl Lines {
+    pub fn new(id: &'static str, label: &'static str, cx: &App) -> Self {
+        Self {
+            id,
+            label,
+            lines: Rc::new([]),
+            // What is above and below is measured, so that a page can go there.
+            list: ListState::new(0, ListAlignment::Top, px(2. * PAGE)),
+            focus: cx.focus_handle(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.lines.is_empty()
+    }
+
+    /// The same lines stay where they are.
+    pub fn set(&mut self, lines: Vec<Line>) {
+        if *self.lines != *lines {
+            self.list.reset(lines.len());
+            self.lines = lines.into();
+        }
+    }
+
+    fn rows(&self) -> usize {
+        let lines = self.lines.iter().take(MOST_ROWS + 1);
+        lines
+            .map(|line| 1 + line.text.chars().count() / LETTERS)
+            .sum()
+    }
+
+    pub fn render(&self, cx: &App) -> impl IntoElement + use<> {
+        let rows = self.rows();
+        let (lines, state) = (self.lines.clone(), self.list.clone());
+        let ring = cx.theme().ring;
+        div()
+            .id(self.id)
+            .test_support()
+            .track_focus(&self.focus.clone().tab_stop(true))
+            .role(Role::List)
+            .aria_label(self.label)
+            .on_key_down(move |event, _, cx| {
+                if scroll(&state, event) {
+                    cx.stop_propagation();
+                    cx.refresh_windows();
+                }
+            })
+            .relative()
+            .w_full()
+            .px_2()
+            .py(rems(ROW / 2.))
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded_md()
+            .focus(move |style| style.border_color(ring))
+            .text_sm()
+            .child(
+                list(self.list.clone(), move |index, _, _| row(&lines, index))
+                    .w_full()
+                    .h(rems(ROW * rows.min(MOST_ROWS) as f32)),
+            )
+            .vertical_scrollbar(&self.list)
+    }
+}
+
+fn row(lines: &[Line], index: usize) -> gpui_kit::AnyElement {
+    let Some(line) = lines.get(index) else {
+        return div().into_any_element();
+    };
+    v_flex()
+        .w_full()
+        .line_height(rems(ROW))
+        .when(line.is_item, |row| row.pl_4())
+        .child(Label::new(line.text.clone()).id(("line", index)))
+        .into_any_element()
+}
+
+/// `false`: the key means something else.
+fn scroll(list: &ListState, event: &KeyDownEvent) -> bool {
+    if event.keystroke.modifiers.modified() {
+        return false;
+    }
+    match event.keystroke.key.as_str() {
+        "down" => list.scroll_by(px(STEP)),
+        "up" => list.scroll_by(px(-STEP)),
+        "pagedown" => list.scroll_by(px(PAGE)),
+        "pageup" => list.scroll_by(px(-PAGE)),
+        "home" => list.scroll_to(ListOffset::default()),
+        "end" => list.scroll_to_end(),
+        _ => return false,
+    }
+    true
+}

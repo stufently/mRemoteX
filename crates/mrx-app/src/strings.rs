@@ -2,6 +2,9 @@
 
 mod data;
 mod host_keys;
+mod import;
+mod import_notes;
+mod import_report;
 mod load_test;
 mod local_shells;
 mod login;
@@ -21,6 +24,9 @@ use mrx_term::GridSize;
 
 pub use data::*;
 pub use host_keys::*;
+pub use import::*;
+pub use import_notes::*;
+pub use import_report::*;
 pub use load_test::*;
 pub use local_shells::*;
 pub use login::*;

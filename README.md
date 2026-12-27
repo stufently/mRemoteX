@@ -17,6 +17,7 @@ SmartScreen warns about them.
   the next start and connect after a click.
 - A terminal with colors, mouse, selection and input methods.
 - Tabs with PowerShell, the Command Prompt and WSL.
+- Import from mRemoteNG (`confCons.xml`) and from the config of OpenSSH.
 - Saved passwords, encrypted by your Windows account, or everything encrypted with a master
   password.
 
@@ -25,8 +26,7 @@ Your data is in `%APPDATA%\mRemoteX`. With an empty file `portable.txt` next to
 
 ## What it does not do yet
 
-Planned: import from mRemoteNG, tmux sessions of a server, and the state of remote AI agents in
-the tree.
+Planned: tmux sessions of a server, and the state of remote AI agents in the tree.
 
 Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH agents.
 

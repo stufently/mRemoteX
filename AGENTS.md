@@ -61,37 +61,37 @@ Where to look:
   `session/windows.rs` starts the console itself, because the library never closes its handles. Only
   the thread of `console.rs` closes the console, while another one reads: before Windows 11 24H2
   closing hangs otherwise.
-- `mrx-app/src`: `main_window.rs` connects `connect_form.rs` (the line for a quick connection),
-  `tabs.rs`, `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and
-  takes input. In `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`,
-  `blocks.rs` (block elements), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`,
-  `paste.rs`. `clipboard.rs` is the only way to copy text: it tries again while another program has
-  the clipboard. `input_order.rs` keeps typed letters before the next key (a message hook on
+- `mrx-app/src`: `main_window.rs` connects `connect_form.rs` (quick connections), `tabs.rs`,
+  `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and takes input. In
+  `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`, `blocks.rs` (block
+  elements), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`, `paste.rs`. Copy text only
+  with `clipboard.rs`. `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
   the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also while it
   is locked or waits for an answer (`saver/folder.rs`): save only through `Saver`. `unlock.rs` is
   the window before the data is open: the master password and questions about files, as plain data
-  (`unlock/question.rs`); it shows no name of a server. `workspace.rs` has the open document:
-  change it only with `Workspace::run`, which also saves. `main_window/stage.rs` switches from one
-  to the other, `main_window/closing.rs` waits for the last save. `tree_view.rs` is the tree and
+  (`unlock/question.rs`); it shows no name of a server. `workspace.rs` has the open document: change
+  it only with `Workspace::run`, which also saves. `main_window/stage.rs` switches from one to the
+  other, `main_window/closing.rs` waits for the last save. `tree_view.rs` is the tree and
   `properties.rs` what is under it; `main_window/connections.rs` does what they ask for.
-  `main_window/connect.rs` makes a request from the document of now, for every connection anew;
-  only `start_session` begins one. `logins.rs` brings the questions of a login to
-  `login_dialog.rs`, `login_target.rs` decides whether a typed password may still be saved,
-  `main_window/logged_in.rs` does it. `local_shells.rs` finds the shells of this computer, and only
-  `main_window/shells.rs` starts one: a program never comes from a file. `main_window/restore.rs`
-  opens the tabs again; `workspace/session.rs` saves them: nobody waits for that or hears of an
-  error. A change that a person makes goes through `changes.rs`, which asks before a saved password
-  gets another login, and a question through `question.rs`: its first button changes nothing.
+  `main_window/connect.rs` makes a request from the document of now, for every connection anew; only
+  `start_session` begins one. `logins.rs` brings the questions of a login to `login_dialog.rs`,
+  `login_target.rs` decides whether a typed password may still be saved, `main_window/logged_in.rs`
+  does it. `local_shells.rs` finds the shells of this computer, and only `main_window/shells.rs`
+  starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again;
+  `workspace/session.rs` saves them in silence. A change that a person makes goes through
+  `changes.rs`, which asks before a saved password gets another login. `import.rs` is the window for
+  an import: it reads on a thread of its own, and `workspace/take_back.rs` undoes one that is not
+  saved. A question goes through `question.rs`: its first button changes nothing.
   `password_clipboard.rs` and `workspace/copying.rs` are the only way of a saved password to the
   clipboard. Close the window only with `MainWindow::try_to_close`, or `leave` to lose changes: both
   clear it. `settings.rs` has the settings: read them with `settings::current`, change them with
   `settings::change`. `settings/place.rs` is the place of the window, `settings/master.rs` the
   dialogs of the master password; `workspace/master.rs` and `saver/master.rs` carry it out. A new
   saved part of the document belongs into `Workspace::saved_first`. `instance.rs` shows the window
-  of a running copy. `visible.rs` makes text from outside safe to show. `readable.rs` is for texts
-  that a screen reader must find, `check_box.rs` for check boxes, `test_program.rs` for new processes.
+  of a running copy. `visible.rs` makes text from outside safe to show, `readable.rs` is for what a
+  screen reader must find, `check_box.rs` for check boxes, `test_program.rs` for new processes.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
 to twice the memory. `MainWindow` does this for all tabs.
