@@ -1,8 +1,8 @@
 //! Files that the first one brings in.
 
-use mrx_import::{NoteKind, SshConfigError};
+use mrx_import::SshConfigError;
 
-use crate::sample::{Home, login, names, servers};
+use crate::sample::{Home, login, servers};
 
 #[test]
 fn files_stand_where_they_are_included() {
@@ -70,6 +70,10 @@ fn unreadable_folder_is_told() {
     use std::fs::{self, Permissions};
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::PermissionsExt;
+
+    use mrx_import::NoteKind;
+
+    use crate::sample::names;
 
     let home = Home::new();
     home.write("a/x.conf", "Host a");
