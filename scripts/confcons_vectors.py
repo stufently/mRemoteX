@@ -55,7 +55,10 @@ def node(kind: str, name: str, content: str = "", **attributes: str) -> str:
     return element("Node", common | attributes, content) + "\n"
 
 
-def connections(sealer: Sealer) -> str:
+def connections(sealer: Sealer, passwords: bool) -> str:
+    def seal(password: str) -> str:
+        return sealer.seal(password) if passwords else ""
+
     heir = node(
         "Connection",
         "web-01",
@@ -75,7 +78,7 @@ def connections(sealer: Sealer) -> str:
         Hostname="192.0.2.11",
         Port="22",
         Username="root",
-        Password=sealer.seal("Пароль<&>2"),
+        Password=seal("Пароль<&>2"),
     )
     prod = node(
         "Container",
@@ -85,7 +88,7 @@ def connections(sealer: Sealer) -> str:
         Hostname="",
         Port="2222",
         Username="admin",
-        Password=sealer.seal("Test-Pass-1"),
+        Password=seal("Test-Pass-1"),
     )
     rdp = node(
         "Connection",
@@ -94,7 +97,7 @@ def connections(sealer: Sealer) -> str:
         Hostname="192.0.2.30",
         Port="3389",
         Username="tester",
-        Password=sealer.seal("Rdp-Pass-1"),
+        Password=seal("Rdp-Pass-1"),
     )
     return prod + rdp
 
@@ -106,10 +109,11 @@ def write(
     master: str | None = None,
     iterations: int = 1000,
     full: bool = False,
+    passwords: bool = True,
 ) -> None:
     sealer = Sealer(file, STANDARD if master is None else master, iterations)
     protected = "ThisIsNotProtected" if master is None else "ThisIsProtected"
-    content = connections(sealer)
+    content = connections(sealer, passwords)
     root = {
         "xmlns:mrng": "http://mremoteng.org",
         "Name": "Connections",
@@ -134,6 +138,7 @@ def main() -> None:
     # The password is one byte for each letter, not UTF-8.
     write("latin1.xml", master="Geheim-ß1")
     write("full.xml", master="Test-Master-1", full=True)
+    write("full-bare.xml", master="Test-Master-1", full=True, passwords=False)
     write("iterations.xml", iterations=50_000)
 
 

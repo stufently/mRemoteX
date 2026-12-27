@@ -207,7 +207,7 @@
   An import is one save. If it cannot be saved, the tree goes back to what it was, and only
   passwords that were saved meanwhile stay. If the tree itself has changed, the import stays, and
   the window tells when it is saved. The password of mRemoteNG is forgotten once the saved ones
-  are read or not wanted any more.
+  are read or not wanted any more, and at once if the file has none.
 
 ### Changed
 

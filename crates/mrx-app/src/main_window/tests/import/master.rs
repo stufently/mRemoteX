@@ -4,6 +4,8 @@ use super::*;
 
 const MASTER: &str = include_str!("../../../../../mrx-import/tests/data/master.xml");
 const FULL: &str = include_str!("../../../../../mrx-import/tests/data/full.xml");
+/// The same without a password of a connection.
+const FULL_BARE: &str = include_str!("../../../../../mrx-import/tests/data/full-bare.xml");
 const PASSWORD: &str = "Test-Master-1";
 
 fn is_field_empty(fixture: &Fixture, cx: &mut TestAppContext) -> bool {
@@ -98,9 +100,16 @@ async fn an_encrypted_file_shows_nothing_without_its_password(cx: &mut TestAppCo
     fixture.wait_for_import(cx);
     fixture.shows(&["Will be added: 1 folder, 2 servers"], cx);
     assert!(!fixture.has_tick("import-passwords", cx));
+    assert!(knows_key(&fixture, cx));
     // Nobody is asked twice in a row.
     fixture.click("import-passwords", cx);
     fixture.wait_for_import(cx);
     fixture.shows(&["With a saved password: 3"], cx);
     asks_after_the_box_was_off(&fixture, cx);
+
+    // There is nothing more to open in this one.
+    fixture.name_file(&fixture.file("bare.xml", FULL_BARE), cx);
+    try_password(&fixture, PASSWORD, cx);
+    fixture.shows(&["Will be added: 1 folder, 2 servers"], cx);
+    assert!(!fixture.has("import-passwords", cx) && !knows_key(&fixture, cx));
 }

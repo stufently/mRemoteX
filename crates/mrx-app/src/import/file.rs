@@ -141,6 +141,8 @@ impl ImportWindow {
         cx: &mut Context<Self>,
     ) {
         self.commands.set(super::report::commands(&contents));
+        // Without a password in the file nothing is left to open, so the key goes at once.
+        let vault = vault.filter(|_| !contents.passwords.is_empty());
         self.step = Step::Preview(Box::new(Preview {
             contents: Some(contents),
             vault,
