@@ -1,7 +1,7 @@
 # Этап 2: импорт. План реализации
 
-Дата: 2026-12-27. Статус: черновик, ждёт утверждения владельца.
-Пометка **[решение автора]** означает: спека этого не говорит, решение принято при написании плана и может быть отменено. Два вопроса о паролях решает владелец: раздел «Решения владельца».
+Дата: 2026-12-27. Статус: утверждён владельцем 2026-12-27.
+Пометка **[решение автора]** означает: спека этого не говорит, решение принято при написании плана и может быть отменено. Два вопроса о паролях решил владелец: раздел «Решения владельца».
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -52,7 +52,7 @@
 ### Модель
 
 - `Node` получает `description: String` (одна строка, до 4096 байт) и `origin: Option<Origin>`. `Origin { source: OriginSource, key: String }`, `OriginSource::{MremoteNg, SshConfig}`.
-- `NodeKind::Foreign { protocol: String, host: String }` — серая строка. Адрес может быть пустым. Порт и пользователь остаются в `own`.
+- `NodeKind::Foreign { protocol: String, host: String }` — серая строка. Адрес может быть пустым. Порт, пользователь и пароль остаются в `own` и наследуются, как у сервера; пароль можно скопировать или убрать, входа по нему нет.
 - `Duplicate` сбрасывает `origin` у копии и всего внутри: копия не считается импортированной.
 - Ключ для mRemoteNG: `Id`; у второго узла с тем же `Id` — `<Id>#2` и дальше; без `Id` — путь из имён и номер среди одноимённых. Для `ssh_config` — имя из `Host`, для папки — пустой ключ.
 
@@ -166,7 +166,7 @@ Notes:
 - Consumes: всё из задачи 1.
 - Produces: `properties::fields::{first_key(PathBuf), remove_key(PathBuf), inherit_keys()} -> Change` вместо `key_file`; `Field::Description`.
 
-- [ ] **Step 1: Тесты окна.** `foreign_row_is_grey_and_says_its_type`: цвет `muted_foreground`, подпись `RDP`, имя для чтения с экрана `win-01, RDP, cannot be opened`; `foreign_row_does_not_open`: Enter и двойной щелчок не создают вкладку, пунктов `Open`, `Copy password…` и замены ключа в меню нет, а `Rename`, `Delete` и перенос работают; вопрос об удалении папки называет их отдельно: `2 servers, 1 other connection`; у чужого узла в свойствах имя, тип, адрес и описание, адрес не правится.
+- [ ] **Step 1: Тесты окна.** `foreign_row_is_grey_and_says_its_type`: цвет `muted_foreground`, подпись `RDP`, имя для чтения с экрана `win-01, RDP, cannot be opened`; `foreign_row_does_not_open`: Enter и двойной щелчок не создают вкладку, пунктов `Open` и замены ключа в меню нет, а `Rename`, `Delete` и перенос работают; `foreign_password_can_be_copied`: `Copy password…` есть только при сохранённом пароле, своём или папки, и работает через тот же вопрос, что у сервера; вопрос об удалении папки называет их отдельно: `2 servers, 1 other connection`; у чужого узла в свойствах имя, тип, адрес, описание, порт, пользователь и пароль (сохранить, убрать); тип и адрес не правятся.
 - [ ] **Step 2: Тесты ключей.** `other_keys_stay_when_the_first_changes`: `[a, b, c]`, новый путь `x` → `[x, b, c]`; под полем список `Also tried, in this order` с `Remove` у каждого; `Inherit` убирает все; пустое поле убирает только первый ключ, и первым становится следующий; был один — снова наследуется. Парольная фраза и вопрос о ней — только если сменился `key_files[0]`: удаление второго ключа её не трогает.
 - [ ] **Step 3: Красный CI `windows`, реализация, зелёный CI. Commit.** `git commit -m "Show foreign connections in grey"`
 
@@ -180,14 +180,14 @@ Notes:
 - Consumes: `Origin`, `NodeKind::Foreign`.
 - Produces:
   - `Import { nodes: Vec<ImportNode>, skip_empty_folders: bool }`; папка стоит раньше содержимого.
-  - `ImportNode { origin: Origin, parent: Option<Origin>, name: String, description: String, kind: NodeKind, own: Props, password: Option<SecretString>, expects: Option<ExpectedLogin> }`, без `Debug`; `expects` есть у серверов; в `own` сохранённых секретов нет.
+  - `ImportNode { origin: Origin, parent: Option<Origin>, name: String, description: String, kind: NodeKind, own: Props, password: Option<SecretString>, expects: Option<ExpectedLogin> }`, без `Debug`; `expects` есть у серверов и чужих узлов, у вторых сверяется только пароль; в `own` сохранённых секретов нет.
   - `ExpectedLogin { port: Expect<u16>, user: Expect<Option<String>>, command: Option<String>, password: ExpectedPassword }`; `Expect::{Exactly(T), FromFolder}`; `ExpectedPassword::{Own, Ask, Folder(Origin)}`. `FromFolder` только у пользователя: в `ssh_config` нет `User` или в mRemoteNG он пуст и своего пароля у сервера нет. Со своим паролем пустой пользователь — `Exactly(None)`, чтобы пароль не ушёл под именем из папки. Нет `Port` в `ssh_config` — `Exactly(22)`.
   - `ImportOptions { commands: bool, fill_passwords: bool }`, `Copy`; без `commands` поле `login_command` у всех узлов отбрасывается, а ожидаемая команда — «нет».
   - `Document::plan_import(&self, import: &Import, options: ImportOptions) -> ImportPlan`; `ImportPlan { folders: usize, servers: usize, foreign: BTreeMap<String, usize>, known: usize, too_deep: Vec<Origin>, passwords: usize, filled: usize, foreign_password: Vec<Origin> }`, `PartialEq`; `ImportPlan::changes_anything()` учитывает и `filled`.
   - `Command::Import { import: Rc<Import>, options: ImportOptions }`; `apply` возвращает `Ok(None)`.
 
 - [ ] **Step 1: Тесты.** `second_import_adds_nothing` (после переименования, переноса и смены адреса в дереве; документ равен себе); `new_server_goes_to_the_moved_folder`; `deleted_node_comes_back`; `order_is_kept`; `too_deep_branch_is_left_out` (узел на 32-м уровне добавлен, всё с 33-го пропущено, остальное добавлено); `plan_is_what_apply_does` (числа плана равны разнице деревьев); `empty_folder_is_skipped_when_asked`; `bad_import_changes_nothing` (содержимое раньше папки, негодный адрес, пароль из двух строк); `new_server_logs_in_as_in_the_file`, по случаю на строку: папку перенесли под другую с сохранённым паролем; папке сменили порт при сервере со своим паролем; папке сменили пользователя при сервере с пустым пользователем и своим паролем; папке `SSH config` сменили порт, а у нового `Host` его нет; порт 2222 у папки при первом импорте никто не наследовал, а новый сервер наследует; у папки есть команда, а галка снята; без изменений в `own` ничего лишнего; `known_servers_log_in_as_before`: действующий вход каждого старого сервера до и после импорта одинаков; `commands_need_their_option`.
-- [ ] **Step 2: Тесты `fill_passwords`** (вопрос 2): пароль получает известный сервер, у которого по `Tree::resolve` вход по паролю, пароль — `Ask`, а адрес, порт и пользователь те же, что в файле. Нет: другой адрес; порт или пользователь сменились у папки; пароль сохранён у сервера или пришёл от папки; вход по ключу. Папкам пароли не дополняются. Число — `filled`.
+- [ ] **Step 2: Тесты `fill_passwords`** (вопрос 2): пароль получает известный сервер, у которого по `Tree::resolve` вход по паролю, пароль — `Ask`, а адрес, порт и пользователь те же, что в файле. Нет: другой адрес; порт или пользователь сменились у папки; пароль сохранён у сервера или пришёл от папки; вход по ключу. Для чужого узла те же условия, кроме способа входа, и тип в файле должен быть прежним. Папкам пароли не дополняются. Число — `filled`.
 - [ ] **Step 3: Expected: FAIL**, реализация через `Edit`: одна копия дерева, один вызов `Secrets::update`. **Expected: PASS. Commit.** `git commit -m "Add an import command"`
 
 ### Task 4: Разбор `confCons.xml`
@@ -205,7 +205,7 @@ Notes:
 
 - [ ] **Step 1: Тесты разбора.** BOM UTF-8; UTF-16 с BOM переводится в UTF-8 до разбора, непарный суррогат → `Damaged`, предел 32 МиБ действует и на результат; DTD → `Damaged`; 32 МиБ + 1 байт → `TooBig`; 20 001 запись → `TooMany`; 100 000 вложенных `Node` — ошибка, стек цел (обход без рекурсии); обрезанный файл называет строку, а текст ошибки не содержит ничего из файла; чужой XML → `NotConfCons`.
 - [ ] **Step 2: Тесты значений**, по одному на строку таблицы «Как значения переходят в дерево», и общий пример: папка `Prod` (admin, порт 2222) > `EU` (наследует всё) > `web-02` (наследует всё) входит как admin на 2222; `web-01` в `Prod` со своими root и 22; `folder_port_of_rdp_stays_out`; `server_without_password_asks` внутри папки с паролем; `empty_folder_password_stops_inheritance`: `A` с паролем > `B` с пустым своим > `c` наследует → `c` спрашивает; `top_node_ignores_inherit`; `inherit_missing_means_false` (2.7+); порт 0, 65536 и `abc` → порт 22 с замечанием; пустое имя → адрес; два одинаковых `Id`; без `Id`.
-- [ ] **Step 3: Тесты типов.** Каждый из RDP, VNC, ARD, Telnet, Rlogin, RAW, HTTP, HTTPS, ICA, PowerShell, WSL, Terminal, AnyDesk, IntApp и незнакомый `Foo` → `Foreign` с этим именем; SSH1 и SSH2 → сервер. `ExternalCredentialProvider` не `None` → замечание `OutsideCredentials`.
+- [ ] **Step 3: Тесты типов.** Каждый из RDP, VNC, ARD, Telnet, Rlogin, RAW, HTTP, HTTPS, ICA, PowerShell, WSL, Terminal, AnyDesk, IntApp и незнакомый `Foo` → `Foreign` с этим именем; SSH1 и SSH2 → сервер. Пароль, порт и пользователь чужого узла переходят по той же таблице, что у сервера. `ExternalCredentialProvider` не `None` → замечание `OutsideCredentials`.
 - [ ] **Step 4: Expected: FAIL**, реализация. roxmltree: `allow_dtd: false`, `nodes_limit: 200_000`. **Expected: PASS. Commit.** `git commit -m "Read connections of mRemoteNG"`
 
 ### Task 5: Пароли mRemoteNG
@@ -221,7 +221,7 @@ Notes:
   - `ConfCons::contents(&self, key: Option<&FileKey>) -> Result<Contents, OpenError>` заменяет подпись задачи 4; без ключа на целиком зашифрованном файле — `OpenError::NeedsPassword`.
   - `Contents::read_passwords(&mut self, key: &FileKey, go_on: &(dyn Fn(usize, usize) -> bool + Sync)) -> Result<(), Cancelled>`.
 
-- [ ] **Step 1: Образцы.** `scripts/confcons_vectors.py` в одноразовом контейнере Python с библиотекой `cryptography` (версию проверить в день работы) делает файлы независимо от нашего кода: стандартный пароль, `Test-Master-1`, `Geheim-ß1` (Latin-1), полное шифрование, 50 000 итераций. Пароли записей: `Test-Pass-1`, `Пароль<&>2`.
+- [ ] **Step 1: Образцы.** `scripts/confcons_vectors.py` в одноразовом контейнере Python с библиотекой `cryptography` (версию проверить в день работы) делает файлы независимо от нашего кода: стандартный пароль, `Test-Master-1`, `Geheim-ß1` (Latin-1), полное шифрование, 50 000 итераций. Пароли записей: `Test-Pass-1`, `Пароль<&>2`, у RDP `Rdp-Pass-1`.
 - [ ] **Step 2: Тесты.** Все образцы читаются; кириллический мастер-пароль → `WrongPassword` без вычисления ключа; `KdfIterations` 999 и 1 000 001 → `Unreadable`; Twofish, Serpent, CCM, EAX и версия 2.5 → `Unreadable` с узлами, а целиком зашифрованные → `EncryptedOtherwise`; одна испорченная строка → узел с `ask` и замечание, остальные прочитаны; пароль из двух строк → `BadPassword`; отмена после третьего; внутренний XML с DTD и сверх пределов отклонён; `no_secret_in_debug_or_errors`.
 - [ ] **Step 3: Expected: FAIL**, реализация. Ключ на каждую строку свой, поэтому работа делится между `available_parallelism()` потоками `std::thread::scope`; открытый текст сразу в `SecretString`, ключи в `Zeroizing`. В `[profile.dev.package]` добавить `sha1` и `pbkdf2` с `opt-level = 3`.
 - [ ] **Step 4: Замер.** Наибольший импорт (20 000 узлов, 32 уровня, 8 МиБ текста) сохраняется и читается через `mrx-store` с его пределом 64 МиБ, иначе предел снизить. 500 паролей по 50 000 итераций в release: время и число ядер в отчёт. **Expected: PASS. Commit.** `git commit -m "Decrypt passwords of mRemoteNG"`
@@ -279,12 +279,12 @@ Notes:
 
 ## Решения владельца
 
-Ждут ответа; план написан под первый вариант.
+Приняты 27.12.2026.
 
-| № | Вопрос | Рекомендация |
+| № | Вопрос | Решение |
 |---|---|---|
-| 1 | Пароли серых строк (RDP, VNC) | Не переносить: программа ими не пользуется, лишняя копия — лишний риск, исходный файл остаётся |
-| 2 | Сначала импортировали без паролей, потом ещё раз с галкой | Дополнить пароли там, где их нет и адрес, порт и пользователь не менялись |
+| 1 | Пароли серых строк (RDP, VNC) | Переносить в базу паролей по той же галке; в меню строки есть `Copy password…` |
+| 2 | Сначала импортировали без паролей, потом ещё раз с галкой | Дополнить пароли там, где их нет, а адрес, порт и пользователь не менялись |
 
 ## Не входит в этап
 
