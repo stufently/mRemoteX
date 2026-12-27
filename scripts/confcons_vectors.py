@@ -22,6 +22,10 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 DATA = Path(__file__).parent.parent / "crates/mrx-import/tests/data"
 STANDARD = "mR3m"
+# Of the folder, of a server in it and of a connection of RDP.
+PASSWORDS = ("Test-Pass-1", "Пароль<&>2", "Rdp-Pass-1")
+# The test `no_secret_leaves_the_program` of mrx-app looks for this one.
+LEAK = "hunter2-Щука"
 
 
 class Sealer:
@@ -55,10 +59,11 @@ def node(kind: str, name: str, content: str = "", **attributes: str) -> str:
     return element("Node", common | attributes, content) + "\n"
 
 
-def connections(sealer: Sealer, passwords: bool) -> str:
+def connections(sealer: Sealer, passwords: tuple[str, str, str]) -> str:
     def seal(password: str) -> str:
-        return sealer.seal(password) if passwords else ""
+        return sealer.seal(password) if password else ""
 
+    of_folder, of_server, of_rdp = passwords
     heir = node(
         "Connection",
         "web-01",
@@ -78,7 +83,7 @@ def connections(sealer: Sealer, passwords: bool) -> str:
         Hostname="192.0.2.11",
         Port="22",
         Username="root",
-        Password=seal("Пароль<&>2"),
+        Password=seal(of_server),
     )
     prod = node(
         "Container",
@@ -88,7 +93,7 @@ def connections(sealer: Sealer, passwords: bool) -> str:
         Hostname="",
         Port="2222",
         Username="admin",
-        Password=seal("Test-Pass-1"),
+        Password=seal(of_folder),
     )
     rdp = node(
         "Connection",
@@ -97,9 +102,30 @@ def connections(sealer: Sealer, passwords: bool) -> str:
         Hostname="192.0.2.30",
         Port="3389",
         Username="tester",
-        Password=seal("Rdp-Pass-1"),
+        Password=seal(of_rdp),
     )
     return prod + rdp
+
+
+def damaged(sealer: Sealer, password: str) -> str:
+    """Servers whose password no program can take: not encrypted, cut, and of two lines."""
+
+    def server(name: str, value: str) -> str:
+        return node(
+            "Connection",
+            name,
+            Protocol="SSH2",
+            Hostname="192.0.2.40",
+            Port="22",
+            Username="tester",
+            Password=value,
+        )
+
+    return (
+        server("open", password)
+        + server("cut", sealer.seal(password)[:-8])
+        + server("lines", sealer.seal(f"{password}\n{password}"))
+    )
 
 
 def write(
@@ -109,11 +135,14 @@ def write(
     master: str | None = None,
     iterations: int = 1000,
     full: bool = False,
-    passwords: bool = True,
+    passwords: tuple[str, str, str] = PASSWORDS,
+    damage: str | None = None,
 ) -> None:
     sealer = Sealer(file, STANDARD if master is None else master, iterations)
     protected = "ThisIsNotProtected" if master is None else "ThisIsProtected"
     content = connections(sealer, passwords)
+    if damage is not None:
+        content += damaged(sealer, damage)
     root = {
         "xmlns:mrng": "http://mremoteng.org",
         "Name": "Connections",
@@ -138,8 +167,9 @@ def main() -> None:
     # The password is one byte for each letter, not UTF-8.
     write("latin1.xml", master="Geheim-ß1")
     write("full.xml", master="Test-Master-1", full=True)
-    write("full-bare.xml", master="Test-Master-1", full=True, passwords=False)
+    write("full-bare.xml", master="Test-Master-1", full=True, passwords=("", "", ""))
     write("iterations.xml", iterations=50_000)
+    write("leak.xml", master="hunter2-Master", passwords=(LEAK,) * 3, damage=LEAK)
 
 
 if __name__ == "__main__":

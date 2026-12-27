@@ -6,6 +6,7 @@ mod damage;
 mod dropped;
 mod import;
 mod import_files;
+mod imported;
 mod program;
 mod search;
 mod server;
@@ -25,15 +26,19 @@ const SECRET: &str = "hunter2-Щука";
 /// The names of the data folders begin so. The program leaves them for this test.
 const OPEN: &str = "data-open";
 const VAULT: &str = "data-vault";
+const IMPORTED: &str = "data-imported";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 13] = [
+const STEPS: [&str; 16] = [
     "login",
     "refused",
     "copy",
     "dropped",
     "import",
     "import file",
+    "import password",
+    "import not saved",
+    "imported",
     "not saved",
     "settings",
     "master",
@@ -60,7 +65,7 @@ fn no_secret_leaves_the_program() {
             leaks.extend(search(name, line));
         }
     }
-    let files = [OPEN, VAULT].map(|start| read_folder(program.folder(), start));
+    let files = [OPEN, VAULT, IMPORTED].map(|start| read_folder(program.folder(), start));
     for (name, content) in files.iter().flatten() {
         leaks.extend(search("the name of a file", name.as_bytes()));
         leaks.extend(search(name, content));
@@ -77,7 +82,7 @@ fn no_secret_leaves_the_program() {
         assert!(text.lines().any(|line| line.starts_with(&start)), "{step}");
     }
     assert!(errors.contains("sessions.rs:"), "no panic: {errors}");
-    let [open, vault] = files;
+    let [open, vault, imported] = files;
     let has = |files: &[(String, Vec<u8>)], name: &str| {
         let name = format!("/{name}");
         files.iter().any(|(file, _)| file.ends_with(&name))
@@ -94,6 +99,7 @@ fn no_secret_leaves_the_program() {
         assert!(has(&open, name), "{name}");
     }
     assert!(has(&vault, "vault.mrx") && !has(&vault, "secrets.mrx"));
+    assert!(has(&imported, "connections.json") && has(&imported, "secrets.mrx"));
 }
 
 /// Every file of the folder whose name begins so.

@@ -8,7 +8,7 @@ use super::super::files::files;
 use super::super::*;
 use super::server::Server;
 use super::window::{keep, kept_folder, open_folder, texts, wait_for};
-use super::{OPEN, SECRET, VAULT, damage, dropped, import, import_files, sessions, tell};
+use super::{OPEN, SECRET, VAULT, damage, dropped, import, import_files, imported, sessions, tell};
 use crate::clipboard::tests::wait;
 use crate::fatal::install_panic_hook;
 use crate::password_clipboard::CopyError;
@@ -47,6 +47,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     let dir = fixture.quit(cx);
     assert!(clipboard.text().is_none());
     use_a_master_password(&files(dir.path()), cx).await;
+    imported::run(cx).await;
     damage::run(cx).await;
 }
 
