@@ -121,7 +121,7 @@ fn encryption(engine: &str, mode: &str, iterations: &str, full: bool) -> String 
         "EncryptionEngine=\"{engine}\" BlockCipherMode=\"{mode}\" \
         KdfIterations=\"{iterations}\" FullFileEncryption=\"{full}\" \
         Protected=\"{}\"",
-        "A".repeat(64)
+        "A".repeat(84)
     )
 }
 

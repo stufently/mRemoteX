@@ -3,7 +3,7 @@
 use roxmltree::Node;
 
 use super::OpenError;
-use super::crypto::is_sealed;
+use super::crypto::is_proof;
 
 /// More would take hours.
 const ITERATIONS: std::ops::RangeInclusive<u32> = 1000..=1_000_000;
@@ -47,7 +47,7 @@ fn encryption(root: Node) -> Option<Encryption> {
     let is_known = is("EncryptionEngine", "AES")
         && is("BlockCipherMode", "GCM")
         && ITERATIONS.contains(&iterations)
-        && is_sealed(&proof);
+        && is_proof(&proof);
     is_known.then_some(Encryption { iterations, proof })
 }
 

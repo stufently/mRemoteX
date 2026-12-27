@@ -93,10 +93,7 @@ impl ConfCons {
         };
         let key = key.ok_or(OpenError::NeedsPassword)?;
         let text = key.decrypt(text).ok_or(damaged)?;
-        let records = xml::read_inside(&text).map_err(|error| match error {
-            OpenError::Damaged { .. } => damaged,
-            other => other,
-        })?;
+        let records = xml::read_inside(&text, damaged)?;
         nodes::contents(header, &records)
     }
 }

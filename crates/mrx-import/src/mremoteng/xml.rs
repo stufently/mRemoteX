@@ -7,7 +7,7 @@ use super::OpenError;
 use super::guard;
 use super::header::{Header, header, is_true};
 use super::records::{Record, records};
-use super::text::{damaged_after, decode};
+use super::text::{MAX_FILE_BYTES, damaged_after};
 
 const MAX_XML_NODES: u32 = 200_000;
 
@@ -54,17 +54,32 @@ pub(super) fn read(text: &str) -> Result<File, OpenError> {
     Ok(File { header, content })
 }
 
-/// The entries of a file that was encrypted as a whole. They have no root of their own.
-pub(super) fn read_inside(bytes: &[u8]) -> Result<Vec<Record>, OpenError> {
-    let text = decode(bytes)?;
+/// The entries of a file that was encrypted as a whole: UTF-8, without a root of their own.
+/// `damaged` is the error for everything that is wrong with the text.
+pub(super) fn read_inside(bytes: &[u8], damaged: OpenError) -> Result<Vec<Record>, OpenError> {
+    if bytes.len() > MAX_FILE_BYTES {
+        return Err(OpenError::TooBig);
+    }
+    let text = str::from_utf8(bytes).map_err(|_| damaged)?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let (begin, end) = ("<Connections>", "</Connections>");
     // Its full size from the start: one that grows leaves copies behind.
     let size = begin.len() + text.len() + end.len();
     let mut whole = Zeroizing::new(String::with_capacity(size));
-    for part in [begin, &text, end] {
+    for part in [begin, text, end] {
         whole.push_str(part);
     }
-    records(parse(&whole)?.root_element())
+    let document = parse(&whole).map_err(|error| match error {
+        OpenError::Damaged { .. } => damaged,
+        other => other,
+    })?;
+    let root = document.root_element();
+    let mut texts = root.children().filter_map(|node| node.text());
+    // No list of entries, even if it can be parsed.
+    if texts.any(|text| !text.trim().is_empty()) {
+        return Err(damaged);
+    }
+    records(root)
 }
 
 fn encrypted(document: &Document, root: Node) -> Content {

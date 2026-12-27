@@ -85,9 +85,14 @@ impl FileKey {
     }
 }
 
-/// Is it long enough to be an encrypted text?
-pub(super) fn is_sealed(text: &str) -> bool {
-    decode(text).is_some_and(|bytes| bytes.len() >= SALT + NONCE + TAG)
+/// Can it be one of the known texts? Encryption does not change the length.
+pub(super) fn is_proof(text: &str) -> bool {
+    let is_known = |length| {
+        PROOFS
+            .iter()
+            .any(|it| SALT + NONCE + it.len() + TAG == length)
+    };
+    decode(text).is_some_and(|bytes| is_known(bytes.len()))
 }
 
 fn decode(text: &str) -> Option<Vec<u8>> {

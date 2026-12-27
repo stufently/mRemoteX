@@ -98,7 +98,7 @@ pub fn xml_with(version: &str, root: &str, content: &str) -> String {
 /// Looks encrypted, and no password opens it.
 pub const PLAIN: &str = "EncryptionEngine=\"AES\" BlockCipherMode=\"GCM\" \
     KdfIterations=\"1000\" FullFileEncryption=\"false\" \
-    Protected=\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"";
+    Protected=\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"";
 
 pub fn content(items: &[Item]) -> String {
     let mut content = String::new();

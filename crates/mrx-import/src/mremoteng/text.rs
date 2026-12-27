@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use super::OpenError;
 
-const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
+pub(super) const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
 
 pub(super) fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, OpenError> {
     if bytes.len() > MAX_FILE_BYTES {

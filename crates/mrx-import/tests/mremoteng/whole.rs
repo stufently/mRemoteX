@@ -64,6 +64,19 @@ fn spaces_around_the_text_do_not_count() {
 }
 
 #[test]
+fn file_without_connections_is_empty() {
+    for (inside, count) in [
+        ("", 0),
+        (" \r\n", 0),
+        ("\u{feff}<Node Type=\"Container\"/>\n", 1),
+    ] {
+        let file = ConfCons::open(whole(inside).as_bytes()).ok().unwrap();
+        let key = file.key(None).ok().unwrap();
+        assert_eq!(read_with(&file, Some(&key)).import.nodes.len(), count);
+    }
+}
+
+#[test]
 fn damage_has_the_place_of_the_encrypted_text() {
     for inside in [
         "<!DOCTYPE a [<!ENTITY b \"c\">]><Node/>",
@@ -72,17 +85,24 @@ fn damage_has_the_place_of_the_encrypted_text() {
         "<Node a=\"\" a=\"\"/>",
         "</Connections><Connections>",
         "&b;",
+        "garbage",
+        "<Node/>garbage<Node/>",
+        "<![CDATA[garbage]]>",
     ] {
         let file = whole(inside);
         assert_eq!(error(&file), damaged(&file), "{inside}");
     }
     let body = seal("<Node/>", DEFAULT);
     let not_text = seal_with(b"\xFF", DEFAULT, 1000);
+    // mRemoteNG encrypts UTF-8 and nothing else.
+    let utf16 = "\u{feff}<Node/>".encode_utf16().flat_map(u16::to_le_bytes);
+    let utf16 = seal_with(&utf16.collect::<Vec<_>>(), DEFAULT, 1000);
     for body in [
         "",
         "AAAA",
         "not base64",
         &not_text,
+        &utf16,
         &body.replacen('w', "x", 1),
     ] {
         let file =

@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use mrx_import::{Cancelled, ConfCons, Protection, WrongPassword};
+use mrx_import::{Cancelled, ConfCons, OpenError, Protection, WrongPassword};
 use secrecy::SecretString;
 
 use crate::sample::{PLAIN, ssh, xml_with};
@@ -68,13 +68,25 @@ fn letters_beyond_one_byte_are_wrong_at_once() {
 #[test]
 fn file_without_a_proof_is_unreadable() {
     let other = PLAIN.split("Protected").next().unwrap();
-    let short = "A".repeat(60);
-    for proof in [
+    // No text, and one byte less or more than the two that it can be.
+    let sealed = [
         "",
-        "Protected=\"\"",
-        "Protected=\"?\"",
-        &format!("Protected=\"{short}\""),
-    ] {
+        "ThisIsProtecte",
+        "ThisIsProtected!",
+        "ThisIsNotProtecte",
+        "ThisIsNotProtected!",
+    ];
+    let sealed = sealed.map(|text| seal(text, DEFAULT));
+    let texts = ["", "?"]
+        .into_iter()
+        .chain(sealed.iter().map(String::as_str));
+    let proofs = texts.map(|text| format!("Protected=\"{text}\""));
+    for proof in proofs.chain([String::new()]) {
+        let whole = PLAIN.replace("=\"false\"", "=\"true\"");
+        let whole = whole.split("Protected").next().unwrap();
+        let whole = xml_with("2.9", &format!("{whole} {proof}"), "AAAA");
+        let error = ConfCons::open(whole.as_bytes()).err();
+        assert_eq!(error, Some(OpenError::EncryptedOtherwise), "{proof}");
         let file = open(&format!("{other} {proof}"));
         assert_eq!(file.protection(), Protection::Unreadable, "{proof}");
         assert!(file.key(None).is_err());
