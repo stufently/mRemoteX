@@ -19,12 +19,16 @@ fn change(
     result: Result<Vec<Warning>, NotChanged>,
     cx: &mut TestAppContext,
 ) {
+    end(fixture, jobs, Changed::new(is_on, result), cx);
+}
+
+fn end(fixture: &Fixture, jobs: &Jobs, changed: Changed, cx: &mut TestAppContext) {
     let workspace = fixture.workspace(cx).unwrap();
     workspace.update(cx, |workspace, cx| {
         workspace.change_master(MasterChange::TurnOff { old: MASTER.into() }, cx);
     });
     let (.., answer) = jobs.master().unwrap();
-    assert!(answer.send(Changed::new(is_on, result)).is_ok());
+    assert!(answer.send(changed).is_ok());
     cx.run_until_parked();
 }
 
@@ -36,6 +40,7 @@ async fn a_change_removes_the_warnings_that_it_makes_untrue(cx: &mut TestAppCont
     jobs.next().unwrap().send(Ok(())).unwrap();
     let server = workspace.read_with(cx, |workspace, _| workspace.document.tree.find("web-02")[0]);
     let open_left = || Warning::OpenFileLeft("connections.json".into());
+    let still_open = || Warning::StillOpen(vec!["session.json".into()]);
     let not_deleted = |name: &str| Warning::NotDeleted(name.into());
     let old_password = |name: &str| Warning::OldPasswordLeft(name.into());
     // The content is elsewhere, and the password is missing, whatever happens here.
@@ -46,6 +51,7 @@ async fn a_change_removes_the_warnings_that_it_makes_untrue(cx: &mut TestAppCont
     let others = [
         Warning::SecretsUnreadable,
         open_left(),
+        still_open(),
         old_password("vault.mrx.bak"),
         old_password("vault.mrx.v1"),
         old_password("vault.mrx.v1.new"),
@@ -65,7 +71,7 @@ async fn a_change_removes_the_warnings_that_it_makes_untrue(cx: &mut TestAppCont
         (
             true,
             true,
-            vec![open_left(), not_deleted("secrets.mrx.new")],
+            vec![open_left(), still_open(), not_deleted("secrets.mrx.new")],
         ),
         (true, false, vec![old_password(OTHER_VAULT)]),
     ] {
@@ -98,4 +104,21 @@ async fn a_change_adds_its_own_warnings(cx: &mut TestAppContext) {
     assert!(!fixture.texts(cx).contains(text), "it is the only file now");
     change(&fixture, &jobs, true, Ok(left), cx);
     assert!(fixture.texts(cx).contains(text));
+}
+
+/// Each try deletes what the one before has left, so only the last list is true.
+#[gpui_kit::test]
+async fn a_second_failure_names_only_what_is_left_now(cx: &mut TestAppContext) {
+    let (fixture, jobs, _news) = Fixture::with_jobs(folder(), cx).await;
+    for name in ["connections.json", "session.json"] {
+        let failed = NotChanged::Store(NotSaved::Failed("the disk is full".into()));
+        let changed = Changed {
+            still_open: vec![name.into()],
+            ..Changed::new(true, Err(failed))
+        };
+        end(&fixture, &jobs, changed, cx);
+        let workspace = fixture.workspace(cx).unwrap();
+        let warnings = workspace.read_with(cx, |this, _| this.warnings.clone());
+        assert_eq!(warnings, [Warning::StillOpen(vec![name.into()])]);
+    }
 }

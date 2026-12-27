@@ -47,6 +47,21 @@ async fn commands_are_shown_whole_and_come_only_with_the_box(cx: &mut TestAppCon
         let expected = expected.map(|command| command.filter(|_| wanted));
         assert_eq!(commands(&fixture, cx), expected);
     }
+
+    // The agreement was about the commands of this file and not of the next one.
+    let fixture = Fixture::importing(&xml, cx).await;
+    let boxes = ["import-commands", "import-passwords"];
+    for id in boxes {
+        fixture.click(id, cx);
+        fixture.wait_for_import(cx);
+        assert!(fixture.has_tick(id, cx), "{id}");
+    }
+    let next = xml.replace("uptime", "reboot");
+    fixture.name_file(&fixture.file("next.xml", &next), cx);
+    fixture.shows(&["run-1: reboot"], cx);
+    for id in boxes {
+        assert!(!fixture.has_tick(id, cx), "{id}: nobody has agreed to this");
+    }
 }
 
 /// Another tab can change the tree while somebody reads the numbers.

@@ -52,6 +52,13 @@ fn what_the_login_does_not_use_asks_nothing() {
     // Without its own password it would get the one of the folder.
     asks_nothing(&doc, secret(keyed, SecretKind::Password, None));
     asks(&doc, || other_key(keyed), &[keyed]);
+    // The login tries all of them.
+    let one_more = || {
+        with_props(&doc, keyed, |own| {
+            own.key_files = Some(vec!["own.key".into(), "b.key".into()]);
+        })
+    };
+    asks(&doc, one_more, &[keyed]);
     asks(
         &doc,
         || secret(keyed, SecretKind::Passphrase, None),

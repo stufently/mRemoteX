@@ -24,6 +24,9 @@ async fn turning_on_names_extra_files(cx: &mut TestAppContext) {
     let (readable, encrypted) = ("connections.json.outside-1", "secrets.mrx.outside-1");
     fixture.put(readable);
     fixture.put(encrypted);
+    // A list of its own: the agreement is for both.
+    let old = "vault.mrx.v1";
+    fixture.put(old);
     fixture.put("notes.txt");
     let before = files(fixture.dir.path());
 
@@ -31,6 +34,7 @@ async fn turning_on_names_extra_files(cx: &mut TestAppContext) {
     let texts = fixture.texts(cx);
     for expected in [
         readable,
+        old,
         encrypted,
         strings::READABLE_FILES,
         strings::ENCRYPTED_BY_WINDOWS,
@@ -67,6 +71,7 @@ async fn turning_on_names_extra_files(cx: &mut TestAppContext) {
     fixture.press("enter", cx);
     fixture.wait_for_the_change(cx);
     assert!(fixture.is_on(cx) && !fixture.there(late) && !fixture.there(readable));
+    assert!(!fixture.there(old));
     assert!(fixture.there(encrypted) && fixture.there("notes.txt"));
 }
 

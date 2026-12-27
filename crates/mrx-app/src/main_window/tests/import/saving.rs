@@ -182,4 +182,5 @@ async fn closing_waits_for_the_save_of_an_import(cx: &mut TestAppContext) {
     }
     assert!(!fixture.is_gone(cx), "nobody would know that it has failed");
     fixture.shows(&[TOO_LARGE], cx);
+    assert_eq!(fixture.notices(cx), 0, "there is nothing to answer");
 }

@@ -39,7 +39,15 @@ async fn a_key_that_is_there_goes_only_after_a_question(cx: &mut TestAppContext)
     fixture.choose_key(0, "old-key", cx);
     assert!(!fixture.has(REPLACE, cx) && fixture.own(prod, cx) == before);
 
+    // Another one takes its place while the question is open: that one was not in it.
     fixture.choose_key(0, "new-key", cx);
+    fixture.set(prod, cx, |own| {
+        own.key_files = Some(vec!["third-key".into(), "other-key".into()]);
+    });
+    let before = fixture.own(prod, cx);
+    fixture.choose(REPLACE, cx);
+    fixture.shows(&["Replace the key of \"Prod\"?", "third-key"], cx);
+    assert!(fixture.has(REPLACE, cx) && fixture.own(prod, cx) == before);
     fixture.choose(REPLACE, cx);
     fixture.choose("login-agree", cx);
     let own = fixture.own(prod, cx);

@@ -55,6 +55,11 @@ fn only_what_the_file_says_is_a_pattern() {
     std::fs::create_dir_all(&other).unwrap();
     std::fs::write(other.join("a.conf"), "Host other").unwrap();
     home_is_no_pattern(&home);
+    // Both kinds of stars in one name cannot be told from each other.
+    if cfg!(unix) {
+        let contents = home.read("Include %d*/.ssh/sub/a.conf\nHost web");
+        assert_eq!(servers(&contents), ["web"]);
+    }
 }
 
 #[cfg(windows)]

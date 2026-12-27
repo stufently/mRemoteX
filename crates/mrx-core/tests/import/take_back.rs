@@ -64,10 +64,19 @@ fn passwords_that_were_saved_since_stay() {
     }
     let new = id(&doc, "new");
     save_password(&mut doc, new, "gone");
+    let older = doc.tree.find("older")[0];
+    run(
+        &mut doc,
+        secret(older, SecretKind::Passphrase, Some("phrase")),
+    );
     assert!(doc.take_back(before, &after));
+    let Some(SecretSource::Saved(phrase)) = doc.tree.get(older).unwrap().own.passphrase else {
+        panic!("the passphrase is lost");
+    };
+    assert_eq!(text(&doc, phrase), Some("phrase"));
     let expected = [("here", "own"), ("older", "second"), ("other", "third")];
     assert_eq!(saved(&doc), pairs(&expected));
-    assert_eq!(doc.secrets.iter().count(), 3);
+    assert_eq!(doc.secrets.iter().count(), 4);
 
     let (mut doc, before, after) = imported();
     let older = doc.tree.find("older")[0];

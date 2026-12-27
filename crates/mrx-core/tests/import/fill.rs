@@ -153,6 +153,16 @@ fn foreign_node_needs_the_same_type_and_address() {
         let plan = import(&mut doc, FILL, list(vec![prod(None), node]));
         assert_eq!((plan.filled, password(&doc, "web")), (0, None));
     }
+
+    // The file does not say whose password it is.
+    let mut doc = Document::default();
+    import(&mut doc, PLAIN, list(vec![prod(None), win(None)]));
+    let mut node = win(Some("late"));
+    expected(&mut node).user = Expect::FromFolder;
+    assert_eq!(
+        import(&mut doc, FILL, list(vec![prod(None), node])).filled,
+        0
+    );
 }
 
 #[test]

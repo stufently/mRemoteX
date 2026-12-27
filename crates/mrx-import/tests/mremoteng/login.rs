@@ -154,9 +154,14 @@ fn inherited_value_comes_from_the_folder() {
     let web = ssh("web")
         .heir()
         .with("Port", "abc")
-        .with("Username", "x\ny");
+        .with("Username", "x\ny")
+        .with("Password", PASSWORD);
     let items = [prod(vec![web])];
     let expected = found(2222, "admin", "", Some("Prod"));
     assert_eq!(login(&items, "web"), expected);
-    assert!(contents(&items).notes.is_empty());
+    let list = contents(&items);
+    assert!(list.notes.is_empty());
+    // A second one would make the whole list a contradiction.
+    let encrypted: Vec<_> = list.passwords.iter().map(|(_, text)| text).collect();
+    assert_eq!(encrypted, ["UHJvZA=="]);
 }

@@ -49,6 +49,13 @@ fn password_of_a_folder_needs_the_user_of_the_file() {
         let error = refuse(&mut Document::default(), vec![prod(Some("one")), node]);
         assert_eq!(error, CommandError::BadImport);
     }
+    // The own password of a server, too.
+    let own = with(web_with("a", None, "one"), |node| {
+        node.own.user = None;
+        expected(node).user = Expect::FromFolder;
+    });
+    let error = refuse(&mut Document::default(), vec![own]);
+    assert_eq!(error, CommandError::BadImport);
 }
 
 #[test]
