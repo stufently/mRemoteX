@@ -17,7 +17,7 @@ pub const MAX_IMPORT_NODES: usize = 15_000;
 /// Of each text of a node, as it is in the list.
 pub const MAX_IMPORT_VALUE_BYTES: usize = 4096;
 /// Of all texts of the list together, with the parents and `expects`: a long text that many
-/// servers inherit can end up in each of them.
+/// servers inherit can end up in each of them. A key file counts for more than its path.
 pub const MAX_IMPORT_TEXT_BYTES: usize = 8 * 1024 * 1024;
 
 pub struct Import {

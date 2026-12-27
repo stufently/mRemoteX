@@ -10,6 +10,10 @@ use crate::import::{
 };
 use crate::tree::NodeKind;
 
+/// Every key file is a line of its own in the files of `mrx-store`, and in the deepest
+/// folder most of it is indentation: about 140 bytes. A text counts half of what it can take.
+const KEY_LINE_BYTES: usize = 80;
+
 pub(super) fn check(import: &Import) -> Result<(), CommandError> {
     if import.nodes.len() > MAX_IMPORT_NODES {
         return Err(CommandError::BadImport);
@@ -73,8 +77,12 @@ fn sizes(node: &ImportNode) -> impl Iterator<Item = (usize, CommandError)> {
     let others = origins.into_iter().flatten().map(|origin| origin.key.len());
     let others = others.chain([node.name.len(), protocol.len()]);
     let others = others.chain(lines(node).map(str::len));
-    let keys = node.own.key_files.iter().flatten();
-    let others = others.chain(keys.map(|path| path.as_os_str().len()));
+    let keys = node.own.key_files.iter();
+    let others = others.chain(keys.flat_map(|keys| {
+        // The list itself is two lines more.
+        let lines = std::iter::repeat_n(KEY_LINE_BYTES, keys.len() + 2);
+        lines.chain(keys.iter().map(|path| path.as_os_str().len()))
+    }));
     let others = others.map(|bytes| (bytes, CommandError::BadImport));
     others.chain([
         (node.description.len(), CommandError::BadDescription),
