@@ -94,7 +94,11 @@ impl Contents {
         } else {
             let names = names.collect();
             let kind = NoteKind::BadPassword;
-            self.notes.push(Note { kind, names });
+            self.notes.push(Note {
+                kind,
+                names,
+                times: 0,
+            });
         }
     }
 

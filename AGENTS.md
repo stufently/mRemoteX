@@ -30,9 +30,10 @@ Where to look:
   decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
-- `mrx-import/src`: `mremoteng.rs` and `mremoteng/` read `confCons.xml`. A bad entry becomes a
-  `Note` and never a node: `mrx-core` refuses a list with one bad value as a whole. The encrypted
-  files in `tests/data` come from `scripts/confcons_vectors.py`, not from our code or mRemoteNG.
+- `mrx-import/src`: `mremoteng.rs` and `mremoteng/` read `confCons.xml`, `ssh_config.rs` and
+  `ssh_config/` the config of OpenSSH: only `include.rs` opens files, and nothing is ever run. A bad
+  entry becomes a `Note`: `mrx-core` refuses a list with one bad value as a whole. The files in
+  `tests/data` come from `scripts/confcons_vectors.py`.
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
   `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
@@ -104,9 +105,9 @@ it.
 
 - `scripts/test-linux.sh`: tests of the license check, formatting for the whole workspace, clippy
   and tests for all crates except `mrx-app`. Needs only Docker. Caches stay in `target/`.
-- The same script starts the sshd servers of `tests/fixture` for the tests in `crates/mrx-ssh/tests`
-  marked `#[ignore = "needs tests/fixture"]`. Keys and passwords are made for each run, no port is
-  published, everything is removed.
+- The same script starts the sshd servers of `tests/fixture` for the tests marked `#[ignore = "needs
+  tests/fixture"]`; those of `mrx-import` compare with the real `ssh -G`. Keys and passwords are
+  made for each run, no port is published, everything is removed.
 - `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs
   clippy and all tests and builds the ZIP; `local-shells-windows-2022` tests only `mrx-local`.
 - The exe has the C runtime inside (`.cargo/config.toml`). `scripts/check-imports.ps1` fails in CI

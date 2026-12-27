@@ -188,6 +188,16 @@
   tried again. A saved password that cannot be read becomes a note, and its server asks. The
   work uses all processors and can be cancelled. Files with another encryption, or with less
   than 1000 or more than 1,000,000 iterations, come without passwords.
+- 2026-12-27: `mrx-import` reads the config file of OpenSSH, not in the window yet. Every name
+  in a `Host` line becomes a server with the address, user, port and key files that `ssh` would
+  use, also from `Include` and `Match all`. All of them come into the folder `SSH config`, which
+  has the user of the computer and the usual keys in `~/.ssh`. Other settings are counted, and a
+  server behind `ProxyJump` or `ProxyCommand` says so in its description. No command out of the
+  file is run. Only `HOME`, `APPDATA` and six more variables are replaced. An `Include` on the
+  network or of something that is not a file is not opened. At most 50 keys come for a server,
+  1 MiB in 1000 files is read, and more is refused.
+- 2026-12-27: In an import a key file counts for more than its path: with many short ones the
+  data files could have become too big to save.
 
 ### Changed
 

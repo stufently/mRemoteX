@@ -62,7 +62,7 @@ export MRX_FIXTURE_PASSWORD MRX_FIXTURE_PASSPHRASE MRX_FIXTURE_CODE
 
 trap cleanup EXIT
 mkdir -p "$MRX_FIXTURE_DIR"
-# ssh-keygen refuses to work for a user without a name.
+# ssh-keygen and ssh refuse to work for a user without a name.
 echo "tester:x:$(id -u):$(id -g)::/tmp:/bin/sh" >"$MRX_FIXTURE_DIR/passwd"
 "${compose[@]}" build --quiet
 docker run --rm \
@@ -77,12 +77,13 @@ docker run --rm \
 "${compose[@]}" up --detach --wait
 
 # The network of the fixture has no way out: everything is built by now, and
-# rustup must not look for the components of rust-toolchain.toml. The user has no entry
-# in /etc/passwd, and without USER and SHELL no local shell starts.
+# rustup must not look for the components of rust-toolchain.toml. Without a name for the user
+# in /etc/passwd neither ssh nor a local shell starts.
 in_rust \
     --name "$run-tests" \
     --network "${run}_default" \
     --volume "${run}_logs:/logs:ro" \
+    --volume "$MRX_FIXTURE_DIR/passwd:/etc/passwd:ro" \
     --env "RUSTUP_TOOLCHAIN=$rust" \
     --env USER=tester \
     --env SHELL=/bin/sh \

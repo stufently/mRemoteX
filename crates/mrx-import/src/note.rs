@@ -6,7 +6,10 @@ use std::fmt::{Debug, Formatter, Result};
 pub struct Note {
     pub kind: NoteKind,
     /// The nodes it is about, as they are named in the tree. Empty: about the whole file.
+    /// For `BadInclude` the paths, as they stand in the file.
     pub names: Vec<String>,
+    /// How often an `Unsupported` setting is in the file. 0 for all others.
+    pub times: usize,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -22,8 +25,15 @@ pub enum NoteKind {
     BadName,
     /// Port 22 stands for it.
     BadPort,
-    /// Too long or more than one line: comes without the user.
+    /// Too long, more than one line or not to be known: comes without the user.
     BadUser,
+    /// This server comes without some of its key files: their paths cannot be known.
+    BadKey,
+    /// This server comes only with its first key files.
+    TooManyKeys,
+    /// Files that were not read: on the network, not a file, not readable or too much to
+    /// look for. Servers can be missing.
+    BadInclude,
     /// Too long or more than one line: comes without the command.
     BadCommand,
     /// The password of this node cannot be read or saved.
@@ -58,6 +68,9 @@ impl Debug for NoteKind {
             Self::BadName => "BadName",
             Self::BadPort => "BadPort",
             Self::BadUser => "BadUser",
+            Self::BadKey => "BadKey",
+            Self::TooManyKeys => "TooManyKeys",
+            Self::BadInclude => "BadInclude",
             Self::BadCommand => "BadCommand",
             Self::BadPassword => "BadPassword",
             Self::Ssh1 => "Ssh1",
@@ -84,6 +97,10 @@ impl Notes {
         self.of(kind);
     }
 
+    pub(crate) fn add_setting(&mut self, name: &str, times: usize) {
+        self.of(NoteKind::Unsupported(name.to_owned())).times += times;
+    }
+
     pub(crate) fn into_list(self) -> Vec<Note> {
         self.0
     }
@@ -92,7 +109,11 @@ impl Notes {
         let place = self.0.iter().position(|note| note.kind == kind);
         let place = place.unwrap_or_else(|| {
             let names = Vec::new();
-            self.0.push(Note { kind, names });
+            self.0.push(Note {
+                kind,
+                names,
+                times: 0,
+            });
             self.0.len() - 1
         });
         &mut self.0[place]

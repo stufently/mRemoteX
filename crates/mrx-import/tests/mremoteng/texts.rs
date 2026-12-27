@@ -29,6 +29,13 @@ fn long_description_is_cut_between_letters() {
 fn debug_tells_no_name() {
     let names = vec!["hunter2".to_owned(), "hunter2".to_owned()];
     let kind = NoteKind::Unsupported("hunter2".to_owned());
-    let text = format!("{:?}", Note { kind, names });
+    let text = format!(
+        "{:?}",
+        Note {
+            kind,
+            names,
+            times: 0
+        }
+    );
     assert_eq!(text, "Unsupported of 2");
 }
