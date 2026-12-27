@@ -41,6 +41,12 @@ impl Entry<'_> {
     pub(super) fn is_server(&self) -> bool {
         matches!(self.kind, NodeKind::Server { .. })
     }
+
+    /// mRemoteNG itself writes 0 for a program that needs no port.
+    pub(super) fn needs_no_port(&self) -> bool {
+        let is_foreign = matches!(self.kind, NodeKind::Foreign { .. });
+        is_foreign && matches!(self.record.port.trim(), "" | "0")
+    }
 }
 
 pub(super) fn entries<'a>(

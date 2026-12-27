@@ -1,9 +1,9 @@
 //! Which entry becomes a server, and what is told about it.
 
-use mrx_core::{Expect, ExpectedPassword, NodeKind, SecretSource};
+use mrx_core::{Document, Expect, ExpectedPassword, NodeKind, SecretSource};
 use mrx_import::NoteKind;
 
-use crate::check::{contents, node, noted};
+use crate::check::{contents, give_passwords, import, node, noted};
 use crate::sample::{folder, prod, ssh};
 
 #[test]
@@ -80,11 +80,34 @@ fn settings_of_a_foreign_node_follow_the_same_rules() {
 /// It has none, and mRemoteNG writes 0.
 #[test]
 fn program_without_a_port_is_no_mistake() {
-    let app = ssh("app").with("Protocol", "IntApp").with("Port", "0");
-    let bad = ssh("bad").with("Protocol", "RDP").with("Port", "abc");
-    let list = contents(&[app, bad]);
-    assert_eq!(node(&list, "app").own.port, Some(22));
-    assert_eq!(noted(&list, NoteKind::BadPort), Some(vec!["bad"]));
+    let app = ssh("app").with("Protocol", "IntApp");
+    for app in [
+        app.clone().with("Port", "0"),
+        app.clone().with("Port", ""),
+        app.without("Port"),
+    ] {
+        let bad = ssh("bad").with("Protocol", "RDP").with("Port", "abc");
+        let list = contents(&[app, bad]);
+        assert_eq!(node(&list, "app").own.port, None);
+        assert_eq!(node(&list, "bad").own.port, Some(22));
+        assert_eq!(noted(&list, NoteKind::BadPort), Some(vec!["bad"]));
+    }
+}
+
+/// Also where a folder in the tree has a port, which then stands for it.
+#[test]
+fn password_comes_later_without_a_port() {
+    let app = |name| {
+        let app = ssh(name).with("Protocol", "IntApp").with("Port", "0");
+        app.with("Password", "QUFB")
+    };
+    let inner = folder("inner", vec![app("deep")]);
+    let items = [prod(vec![ssh("heir").heir(), inner]), app("top")];
+    let mut doc = Document::default();
+    import(&mut doc, contents(&items).import, false);
+    let mut list = contents(&items);
+    give_passwords(&mut list);
+    assert_eq!(import(&mut doc, list.import, false).filled, 2);
 }
 
 #[test]

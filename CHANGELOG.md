@@ -250,6 +250,8 @@
 
 ### Fixed
 
+- 2026-12-27: A connection of another protocol that has no port in mRemoteNG, or 0, comes without
+  one. It got port 22.
 - 2026-12-27: The import names at most five protocols that cannot be opened, the most frequent
   ones, each with at most 60 letters, and counts the others. A file could fill one line of the
   window with megabytes of text.

@@ -1,8 +1,6 @@
 //! From the records of the file to the list for the tree.
 
-use mrx_core::{
-    Import, ImportNode, MAX_IMPORT_TEXT_BYTES, MAX_IMPORT_VALUE_BYTES, NodeKind, clean_line,
-};
+use mrx_core::{Import, ImportNode, MAX_IMPORT_TEXT_BYTES, MAX_IMPORT_VALUE_BYTES, clean_line};
 
 use super::OpenError;
 use super::entries::{Entry, entries, fits, has_tunnel};
@@ -25,7 +23,7 @@ pub(super) fn contents(header: &Header, records: &[Record]) -> Result<Contents, 
     let (mut nodes, mut passwords) = (Vec::with_capacity(entries.len()), Vec::new());
     let mut bytes = 0;
     for (number, entry) in entries.iter().enumerate() {
-        if values.is_port_used(number) && has_bad_port(entry) {
+        if values.is_port_used(number) && entry.port.is_none() && !entry.needs_no_port() {
             notes.add(NoteKind::BadPort, &entry.name);
         }
         if entry.has_password {
@@ -68,13 +66,6 @@ pub(super) fn contents(header: &Header, records: &[Record]) -> Result<Contents, 
         skip_empty_folders: false,
     };
     Ok(Contents::new(import, notes.into_list(), passwords))
-}
-
-/// mRemoteNG itself writes 0 for a program that needs no port.
-fn has_bad_port(entry: &Entry) -> bool {
-    let is_foreign = matches!(entry.kind, NodeKind::Foreign { .. });
-    let port = entry.record.port.trim();
-    entry.port.is_none() && !(is_foreign && (port.is_empty() || port == "0"))
 }
 
 /// One line, and as much of it as fits.

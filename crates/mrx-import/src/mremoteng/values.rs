@@ -96,7 +96,8 @@ impl<'a> Values<'a> {
             ExpectedPassword::Folder(self.entries[password_from].origin.clone())
         };
         let own = Props {
-            port: self.port.is_own(number).then(|| self.port_of(number)),
+            port: (self.port.is_own(number) && !self.entries[number].needs_no_port())
+                .then(|| self.port_of(number)),
             user: self.user.own(number),
             password: (password_from == number).then_some(SecretSource::Ask),
             // Nothing is ever sent to a foreign connection.
@@ -124,8 +125,18 @@ impl<'a> Values<'a> {
     }
 
     fn port_of(&self, number: usize) -> u16 {
-        self.entries[self.port.from[number]]
-            .port
-            .unwrap_or(SSH_PORT)
+        let from = self.port.from[number];
+        if self.entries[from].needs_no_port() {
+            return self.port_above(from);
+        }
+        self.entries[from].port.unwrap_or(SSH_PORT)
+    }
+
+    /// What the tree gives to a node that has no port and does not say so.
+    fn port_above(&self, number: usize) -> u16 {
+        let above = |&number: &usize| self.entries[number].parent;
+        let mut folders = std::iter::successors(above(&number), above);
+        let folder = folders.find(|&folder| self.is_port_used(folder));
+        folder.map_or(SSH_PORT, |folder| self.port_of(folder))
     }
 }
