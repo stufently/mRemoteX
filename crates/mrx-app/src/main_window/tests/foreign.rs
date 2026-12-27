@@ -81,11 +81,10 @@ impl Fixture {
 }
 
 #[gpui_kit::test]
-async fn foreign_row_says_its_type(cx: &mut TestAppContext) {
+async fn foreign_row_hides_no_character(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     fixture.server(None, "web-01", cx);
     let id = fixture.foreign(None, "win-01", cx);
-    assert_eq!(fixture.rows(cx), ["web-01", ROW]);
     // Both come from a file of somebody else.
     let name = "win\u{202e}".to_owned();
     fixture.run(Command::Rename { id, name }, cx);
@@ -95,10 +94,11 @@ async fn foreign_row_says_its_type(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-async fn foreign_row_is_grey_and_shows_its_type(cx: &mut TestAppContext) {
+async fn foreign_row_is_grey_and_says_its_type(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let web = fixture.server(None, "web-01", cx);
     let win = fixture.foreign(None, "win-01", cx);
+    assert_eq!(fixture.rows(cx), ["web-01", ROW]);
     let row = fixture.row_at(ROW, 0.5, cx);
     let captions = fixture.window(cx, |window, _| window.find_all("caption"));
     assert_eq!(captions.len(), 1, "a server has none");

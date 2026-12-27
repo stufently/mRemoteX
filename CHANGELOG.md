@@ -196,6 +196,8 @@
 
 ### Fixed
 
+- 2026-12-27: The warning about a file that an older master password still opens no longer calls
+  it the former one: it can appear after a master password is set for the first time, too.
 - 2026-12-26: A key file on a disk that does not answer ends the login with a reason after
   15 seconds. The tab waited forever.
 - 2026-12-24: If the window cannot open, the application shows an error and exits

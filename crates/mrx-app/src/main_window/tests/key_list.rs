@@ -131,7 +131,12 @@ async fn only_another_first_key_drops_the_passphrase(cx: &mut TestAppContext) {
     fixture.set(id, cx, |own| own.key_files = keys(&["a", "b"]));
     fixture.save_passphrase(id, cx);
     fixture.click("prop-key-inherit", cx);
+    fixture.press("enter", cx);
     assert!(has_passphrase(cx), "nobody has agreed");
+    assert_eq!(fixture.own(id, cx).key_files, keys(&["a", "b"]));
+    assert_eq!(fixture.value_of("prop-key", cx), "a");
+    assert_eq!(fixture.removes(cx), ["Remove b"]);
+    fixture.click("prop-key-inherit", cx);
     fixture.choose("remove-agree", cx);
     let own = fixture.own(id, cx);
     assert!(own.key_files.is_none() && own.passphrase.is_none());

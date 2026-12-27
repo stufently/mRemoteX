@@ -98,6 +98,11 @@ async fn foreign_properties_have_no_login_of_ssh(cx: &mut TestAppContext) {
         !shown.iter().any(|line| line.starts_with("22")),
         "{shown:?}"
     );
+    let port = fixture.window(cx, |window, _| {
+        let port = window.find(("prop-port", 1_usize));
+        port.value().map(str::to_owned)
+    });
+    assert_eq!(port.as_deref(), Some(strings::NOTHING_SET));
     for id in [
         "prop-name",
         "prop-description",
