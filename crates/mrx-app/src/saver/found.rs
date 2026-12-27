@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use mrx_core::Document;
-use mrx_store::{Keep, OpenError, Problem, Warning};
+use mrx_store::{Keep, OpenError, Problem, ShownFile, Warning};
 use secrecy::SecretString;
 
 /// What is in the folder now, and why the last answer has not led further.
@@ -26,8 +26,8 @@ pub enum Found {
     },
     /// The password was right, but there are also open files.
     Conflict(Vec<FileInfo>),
-    /// The open files that a new start deletes. An agreement counts for exactly these.
-    StartOver(Vec<FileInfo>),
+    /// The open files that a new start deletes.
+    StartOver(Vec<AskedFile>),
     Problem(Problem, FileInfo),
     Stopped(OpenError),
 }
@@ -47,6 +47,13 @@ pub struct FileInfo {
     pub changed: Option<SystemTime>,
 }
 
+/// A file that goes if a person agrees: what they see, and what the answer counts for.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct AskedFile {
+    pub info: FileInfo,
+    pub shown: ShownFile,
+}
+
 impl FileInfo {
     pub(super) fn of(folder: &Path, name: String) -> Self {
         let data = std::fs::metadata(folder.join(&name));
@@ -63,8 +70,8 @@ pub enum Answer {
     UsePreviousCopy,
     StartWithout,
     AskToStartOver,
-    /// Deletes these files.
-    StartOver(Vec<String>),
+    /// Deletes these files, if they are still as they were shown.
+    StartOver(Vec<ShownFile>),
     /// Back from `StartOver`.
     Cancel,
     OpenAgain,

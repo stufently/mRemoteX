@@ -9,20 +9,20 @@ use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed};
 use crate::container::Kdf;
 use crate::files::{DataFile, Sums};
-use crate::leftovers::{OpenFiles, extra_files, late_vaults, split, vault_remains};
+use crate::leftovers::{OpenFiles, ShownFile, agreed, extra_files, late_vaults, split};
 use crate::store::{SecretsKey, Store, StoreError, Warning, used};
 
 impl Store {
     /// Encrypts what was saved last. Save the tree and the tabs before.
     ///
     /// `delete`: the files of `ExtraFiles::readable` and `ExtraFiles::older_version` that a
-    /// person agreed to delete. If there are others: `FilesLeft`. After any error the master
-    /// password is off. If it is `RestartNeeded`, the next start can find it turned on.
+    /// person agreed to delete. If there are others, or if one has changed since: `FilesLeft`.
+    /// After any error the master password is off. If it is `RestartNeeded`, the next start can find it turned on.
     /// `Warning::OldPasswordLeft` names such old vaults that came meanwhile.
     pub fn set_master_password(
         &mut self,
         new: &SecretString,
-        delete: &[String],
+        delete: &[ShownFile],
     ) -> Result<Vec<Warning>, MasterError> {
         self.set_master_password_with(new, delete, Kdf::DEFAULT)
     }
@@ -31,7 +31,7 @@ impl Store {
     pub fn set_master_password_with(
         &mut self,
         new: &SecretString,
-        delete: &[String],
+        delete: &[ShownFile],
         kdf: Kdf,
     ) -> Result<Vec<Warning>, MasterError> {
         if self.has_master_password() {
@@ -53,26 +53,17 @@ impl Store {
         ] {
             self.check(file)?;
         }
-        let extra = extra_files(self.folder.disk.as_ref()).map_err(failed)?;
-        let (agreed, others): (Vec<_>, Vec<_>) = extra
-            .readable
-            .into_iter()
-            .chain(extra.older_version)
-            .partition(|name| delete.contains(name));
-        if !others.is_empty() {
-            return Err(MasterError::FilesLeft(others));
-        }
+        self.agreed_to_turn_on(delete)?;
 
         let mut document = self.written.clone();
         document.secrets = used(&document.tree, &document.secrets);
         let vault = Vault::new(new, kdf, self.open_files()?)?;
         let bytes = vault.seal(&document)?;
 
-        // Nothing was written until here.
+        // The key took a while. Nothing was written until here.
+        let agreed = self.agreed_to_turn_on(delete)?;
         let mut warnings = Vec::new();
-        let mut former = vault_remains(self.folder.disk.as_ref()).map_err(failed)?;
-        former.extend(agreed);
-        self.erase_extra(former, &mut warnings)?;
+        self.erase_former(&agreed, &mut warnings)?;
         self.write_vault(&bytes, new, |read, sums| {
             *read == document && *sums == vault.open_files
         })?;
@@ -88,6 +79,12 @@ impl Store {
         self.written = document;
         self.vault = Some(vault);
         Ok(warnings)
+    }
+
+    fn agreed_to_turn_on(&self, delete: &[ShownFile]) -> Result<Vec<ShownFile>, MasterError> {
+        let mut now = extra_files(self.folder.disk.as_ref()).map_err(failed)?;
+        now.readable.append(&mut now.older_version);
+        agreed(now.readable, delete).map_err(MasterError::FilesLeft)
     }
 
     /// What the vault replaces, with sums.

@@ -4,12 +4,14 @@
 //! in any combination, until `sync_dir`, and on Windows even then.
 
 mod failing;
+mod fingerprint;
 mod real;
 
 use std::io;
 
 use crate::files::{DataFile, unfinished_versions};
 pub use failing::FailingDisk;
+pub use fingerprint::Fingerprint;
 pub use real::RealDisk;
 
 /// Longer files are neither read nor written.
@@ -34,6 +36,26 @@ pub trait Disk: Send {
     /// Empties the file, waits until this is on the disk and deletes it. A file that is
     /// not there is erased already.
     fn erase(&mut self, name: &str) -> io::Result<Erased>;
+
+    /// Of a file of any length. None: as with `read`.
+    fn fingerprint(&self, name: &str) -> io::Result<Option<Fingerprint>> {
+        Ok(self.read(name)?.as_deref().map(Fingerprint::of))
+    }
+
+    /// As `erase`, but only while the file has this content, or none any more. `expected` is
+    /// None: only while it has none. The result is None if there is something else in it or if
+    /// nobody can tell; then it stays. On a real disk nothing may come between the look and the
+    /// erasing, so `RealDisk` does both through one open file.
+    fn erase_if(
+        &mut self,
+        name: &str,
+        expected: Option<&Fingerprint>,
+    ) -> io::Result<Option<Erased>> {
+        match self.fingerprint(name) {
+            Ok(now) if now.is_none() || now.as_ref() == expected => self.erase(name).map(Some),
+            Ok(_) | Err(_) => Ok(None),
+        }
+    }
 
     /// Makes renames and deletions last. Windows has no way to promise this.
     fn sync_dir(&mut self) -> io::Result<()>;

@@ -37,9 +37,9 @@ fn a_change_deletes_nothing_but_older_vaults() {
     for name in others {
         fs::write(path(name), "x").unwrap();
     }
-    let mut agreed = others.map(str::to_owned).to_vec();
-    agreed.push("vault.mrx.bak".to_owned());
-    assert_eq!(change(&mut unlocked(dir.path()), &agreed).unwrap(), []);
+    let mut store = unlocked(dir.path());
+    let agreed = shown(&store, &["connections.json.outside-1"]);
+    assert_eq!(change(&mut store, &agreed).unwrap(), []);
     let after = files(dir.path());
     assert!(others.iter().all(|name| after[*name] == b"x"));
     assert!(opens(&after["vault.mrx.bak"], NEW));

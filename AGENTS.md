@@ -44,10 +44,10 @@ Where to look:
   program out, `protect.rs` is the protection of the key by the system and `dpapi.rs` the one of
   Windows. `master.rs` is the master password: `master/{turn_on,change,turn_off}.rs` (the order of
   their steps keeps the data), `master/unlock.rs`, `master/resolve.rs` (open files that the vault
-  does not know), `master/start_over.rs` and `master/vault.rs` (saving); `leftovers.rs` finds what
-  can be read next to a vault. Before the right password nothing there may be read as data, moved
-  or erased. `settings.rs` is `settings.json`: it stays open with a master password, so no field may
-  tell about a server, a user or a folder, and it is the one file without `replace` and a copy.
+  does not know), `master/start_over.rs`, `master/vault.rs` (saving); `leftovers.rs` finds what can be
+  read next to a vault: before the right password never read as data, moved or erased. With consent
+  a file goes only as a `ShownFile`: name and sum. `settings.rs` is `settings.json`: always open, so
+  nothing in it about a server, user or folder; the one file without `replace` and a copy.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps the terminal,
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key

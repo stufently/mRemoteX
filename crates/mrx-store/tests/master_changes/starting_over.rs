@@ -1,8 +1,10 @@
 use super::*;
+use mrx_store::{MAX_FILE, ShownFile};
+use std::io::Write as _;
 
 fn over(
     waiting: Box<LockedStore>,
-    delete: &[String],
+    delete: &[ShownFile],
 ) -> Result<Opened, (Box<LockedStore>, MasterError)> {
     waiting.start_over(delete)
 }
@@ -41,23 +43,20 @@ fn nothing_is_deleted_without_consent() {
     let (dir, ..) = returned();
     let mut waiting = locked(start(dir.path()));
     let before = files(dir.path());
-    let names = waiting.open_files().unwrap();
+    let shown = waiting.open_files().unwrap();
     let expected: Vec<_> = before
         .keys()
         .filter(|name| !name.starts_with("vault"))
         .collect();
-    assert!(names.iter().eq(expected.iter().copied()));
-    for agreed in [&[][..], &names[1..]] {
-        let left: Vec<_> = names[..names.len() - agreed.len()]
-            .iter()
-            .map(String::as_str)
-            .collect();
+    assert_eq!(names_of(&shown), expected);
+    for agreed in [&[][..], &shown[1..]] {
+        let left = names_of(&shown[..shown.len() - agreed.len()]);
         let error;
         (waiting, error) = over(waiting, agreed).err().unwrap();
         assert_left(&error, &left);
         assert!(files(dir.path()) == before);
     }
-    let (_, read, _) = ready(over(waiting, &names).ok().unwrap());
+    let (_, read, _) = ready(over(waiting, &shown).ok().unwrap());
     assert!(read == Document::default());
     let after = files(dir.path());
     assert!(
@@ -72,7 +71,7 @@ fn nothing_is_deleted_without_consent() {
 fn consent_is_only_for_what_was_shown() {
     let (dir, ..) = returned();
     let waiting = locked(start(dir.path()));
-    let mut names = waiting.open_files().unwrap();
+    let shown = waiting.open_files().unwrap();
     fs::write(
         dir.path().join("connections.json"),
         r#"{"version": 1, "nodes": []}"#,
@@ -80,19 +79,31 @@ fn consent_is_only_for_what_was_shown() {
     .unwrap();
     fs::write(dir.path().join("session.json.v1"), "older").unwrap();
     let before = files(dir.path());
-    names.push("session.json.v1".to_owned());
-    let (waiting, error) = over(waiting, &names).err().unwrap();
+    let (waiting, error) = over(waiting, &shown).err().unwrap();
     assert_left(&error, &["connections.json", "session.json.v1"]);
     assert!(files(dir.path()) == before);
-    // The error has shown them.
-    assert!(over(waiting, &names).is_ok());
+    let shown = waiting.open_files().unwrap();
+    assert!(over(waiting, &shown).is_ok());
+}
 
-    // Nothing was shown at all.
-    let (dir, ..) = returned();
-    let before = files(dir.path());
-    let (_, error) = over(locked(start(dir.path())), &names).err().unwrap();
-    assert!(matches!(error, MasterError::FilesLeft(left) if left.len() == 8));
-    assert!(files(dir.path()) == before);
+/// Nothing of these fits into the memory of a small computer, but a person can agree to it.
+#[test]
+fn files_that_are_too_long_are_told_apart() {
+    let (dir, _) = vault_folder();
+    let path = dir.path().join("session.json.bak");
+    let file = fs::File::create(&path).unwrap();
+    file.set_len(MAX_FILE as u64 + 1).unwrap();
+    let waiting = locked(start(dir.path()));
+    let shown = waiting.open_files().unwrap();
+    // As long as before.
+    (&file).write_all(b"theirs").unwrap();
+    let (waiting, error) = over(waiting, &shown).err().unwrap();
+    assert_left(&error, &["session.json.bak"]);
+    assert_eq!(file.metadata().unwrap().len(), MAX_FILE as u64 + 1);
+    drop(file);
+    let shown = waiting.open_files().unwrap();
+    assert!(over(waiting, &shown).is_ok());
+    assert!(!path.exists());
 }
 
 /// Only its name could be deleted: the content would stay readable somewhere else.
@@ -108,15 +119,15 @@ fn a_link_stops_the_new_start() {
         fs::hard_link(&elsewhere, &link).unwrap();
         let before = files(dir.path());
         let waiting = locked(start(dir.path()));
-        let names = waiting.open_files().unwrap();
-        let (waiting, error) = over(waiting, &names).err().unwrap();
+        let shown = waiting.open_files().unwrap();
+        let (waiting, error) = over(waiting, &shown).err().unwrap();
         assert!(
             matches!(&error, MasterError::Store(StoreError::Io(file, _)) if name.starts_with(file.name())),
             "{error:?}"
         );
         assert!(files(dir.path()) == before, "{name}");
         fs::remove_file(link).unwrap();
-        assert!(over(waiting, &names).is_ok());
+        assert!(over(waiting, &shown).is_ok());
     }
 }
 
@@ -142,9 +153,9 @@ fn a_damaged_vault_and_its_copies_are_kept() {
     for name in ["vault.mrx", "vault.mrx.bak"] {
         fs::remove_file(dir.path().join(name)).unwrap();
     }
-    let names = waiting.open_files().unwrap();
+    let shown = waiting.open_files().unwrap();
     let (waiting, error) = over(waiting, &[]).err().unwrap();
-    assert!(matches!(&error, MasterError::FilesLeft(left) if *left == names));
-    assert!(ready(over(waiting, &names).ok().unwrap()).1 == Document::default());
+    assert_left(&error, &names_of(&shown));
+    assert!(ready(over(waiting, &shown).ok().unwrap()).1 == Document::default());
     assert!(files(dir.path()).is_empty());
 }

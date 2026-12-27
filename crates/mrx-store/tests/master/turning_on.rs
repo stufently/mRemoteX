@@ -27,14 +27,22 @@ fn turning_on_leaves_no_open_copies() {
 
     let extra = store.extra_files().unwrap();
     assert_eq!(extra.readable.len(), 2, "{extra:?}");
-    assert!(extra.readable[0].starts_with("connections.json.damaged-"));
-    assert!(extra.readable[1].starts_with("session.json.outside-"));
+    assert!(
+        extra.readable[0]
+            .name()
+            .starts_with("connections.json.damaged-")
+    );
+    assert!(
+        extra.readable[1]
+            .name()
+            .starts_with("session.json.outside-")
+    );
     let before = files(dir.path());
     for agreed in [&[][..], &extra.readable[1..]] {
         let error = turn_on(&mut store, agreed).unwrap_err();
-        let expected = &extra.readable[..extra.readable.len() - agreed.len()];
+        let expected = names_of(&extra.readable[..extra.readable.len() - agreed.len()]);
         assert!(
-            matches!(&error, MasterError::FilesLeft(names) if names == expected),
+            matches!(&error, MasterError::FilesLeft(names) if *names == expected),
             "{error:?}"
         );
         assert!(files(dir.path()) == before);
@@ -64,10 +72,9 @@ fn unreadable_base_survives_turning_on() {
     let extra = store.extra_files().unwrap();
     assert_eq!(extra.encrypted.len(), 2);
     assert!(extra.readable.is_empty() && extra.older_password.is_empty());
-    // Not even if somebody asks for it.
     let id = document.tree.children(None)[0];
     let missing = Warning::SecretMissing(id, mrx_core::SecretKind::Password);
-    assert_eq!(turn_on(&mut store, &extra.encrypted).unwrap(), []);
+    assert_eq!(turn_on(&mut store, &[]).unwrap(), []);
     assert_eq!(named(&files(dir.path()), "secrets.mrx.unreadable-"), kept);
     assert_eq!(names(dir.path()).len(), 3);
     drop(store);
@@ -107,9 +114,11 @@ fn extra_files_are_only_those_of_the_program() {
         let names = expected.iter().filter(|(_, of)| *of == kind);
         names.map(|(name, _)| *name).collect::<Vec<_>>()
     };
-    assert_eq!(extra.readable, list(0));
+    assert_eq!(names_of(&extra.readable), list(0));
     assert_eq!(extra.encrypted, list(1));
-    assert_eq!(extra.older_password, list(2));
+    assert_eq!(names_of(&extra.older_password), list(2));
+    // What is in a file is nobody's business.
+    assert_eq!(format!("{:?}", extra.readable), format!("{:?}", list(0)));
 }
 
 #[test]
@@ -144,7 +153,8 @@ fn links_are_named_and_their_content_stays() {
     fs::hard_link(&theirs, dir.path().join(&extra)).unwrap();
     let content = fs::read(&elsewhere).unwrap();
     let (mut store, ..) = open(dir.path());
-    let warnings = turn_on(&mut store, std::slice::from_ref(&extra)).unwrap();
+    let agreed = shown(&store, &[&extra]);
+    let warnings = turn_on(&mut store, &agreed).unwrap();
     let known_hosts = "known_hosts.json".to_owned();
     let expected = [extra, known_hosts].map(Warning::LinkRemoved);
     assert_eq!(warnings, expected);

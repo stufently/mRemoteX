@@ -15,7 +15,8 @@ fn before() -> (FailingDisk, Document) {
 }
 
 fn act(store: &mut Store) -> Result<Vec<Warning>, MasterError> {
-    change(store, &[EXTRA.to_owned()])
+    let agreed = shown(store, &[EXTRA]);
+    change(store, &agreed)
 }
 
 fn store(disk: &Shared) -> Box<Store> {

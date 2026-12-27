@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
@@ -25,6 +25,14 @@ pub(super) fn is_link(path: &Path) -> io::Result<bool> {
 }
 
 pub(super) fn open_to_erase(path: &Path) -> io::Result<Found> {
+    find(path, File::options().write(true))
+}
+
+pub(super) fn open_to_compare(path: &Path) -> io::Result<Found> {
+    find(path, File::options().read(true).write(true))
+}
+
+fn find(path: &Path, options: &OpenOptions) -> io::Result<Found> {
     let named = match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Found::Nothing),
         named => named?,
@@ -35,7 +43,7 @@ pub(super) fn open_to_erase(path: &Path) -> io::Result<Found> {
     if !named.is_file() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a file"));
     }
-    let file = File::options().write(true).open(path)?;
+    let file = options.open(path)?;
     let opened = file.metadata()?;
     // Somebody could have put a link there since.
     if (opened.dev(), opened.ino()) != (named.dev(), named.ino()) {

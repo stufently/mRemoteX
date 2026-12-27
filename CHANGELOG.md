@@ -252,6 +252,10 @@
   names that file. It could name a leftover of mRemoteX next to it.
 - 2026-12-27: If the master password cannot be removed, and the files without encryption that were
   already written cannot be deleted again, the window names them. Before, nobody learned of them.
+- 2026-12-27: Setting or changing the master password deletes a file only as it was in the list
+  that the user has agreed to. If another program changes it, also while the key is made, it stays,
+  the password stays as it was, and mRemoteX asks again. "Start over" compares files over 64 MB,
+  too.
 - 2026-12-27: A click next to the window for a new server or next to the settings no longer closes
   it. What was typed there was lost. X and Esc close both as before.
 - 2026-12-27: The warning about a file that an older master password still opens no longer calls

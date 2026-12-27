@@ -15,9 +15,9 @@ fn old_password_opens_nothing_after_a_change() {
     assert_eq!(older.len(), 3);
     for agreed in [&[][..], &older[1..]] {
         let error = change(&mut store, agreed).unwrap_err();
-        let expected = &older[..older.len() - agreed.len()];
+        let expected = names_of(&older[..older.len() - agreed.len()]);
         assert!(
-            matches!(&error, MasterError::FilesLeft(names) if names == expected),
+            matches!(&error, MasterError::FilesLeft(names) if *names == expected),
             "{error:?}"
         );
         assert!(files(dir.path()) == before);
@@ -48,13 +48,13 @@ fn old_password_opens_nothing_after_a_change() {
 #[test]
 fn the_same_password_is_refused() {
     let (dir, document) = vault_folder();
-    let older = "vault.mrx.locked-1".to_owned();
-    fs::copy(dir.path().join("vault.mrx"), dir.path().join(&older)).unwrap();
+    let older = "vault.mrx.locked-1";
+    fs::copy(dir.path().join("vault.mrx"), dir.path().join(older)).unwrap();
     let mut store = unlocked(dir.path());
+    let agreed = shown(&store, &[older]);
     let before = files(dir.path());
     for (password, is_right) in [(MASTER, true), ("wrong password", false)] {
         let (old, new) = (password.into(), password.into());
-        let agreed = [older.clone()];
         let result = store.change_master_password_with(&old, &new, &agreed, Kdf::MIN);
         let error = result.unwrap_err();
         assert_eq!(matches!(error, MasterError::SamePassword), is_right);
@@ -68,12 +68,13 @@ fn the_same_password_is_refused() {
 #[test]
 fn wrong_old_password_changes_nothing() {
     let (dir, mut document) = vault_folder();
-    let older = "vault.mrx.locked-1".to_owned();
-    fs::write(dir.path().join(&older), "x").unwrap();
+    let older = "vault.mrx.locked-1";
+    fs::write(dir.path().join(older), "x").unwrap();
     let mut store = unlocked(dir.path());
+    let agreed = shown(&store, &[older]);
     let before = files(dir.path());
     let (wrong, new) = ("wrong password".into(), NEW.into());
-    let changed = store.change_master_password_with(&wrong, &new, &[older], Kdf::MIN);
+    let changed = store.change_master_password_with(&wrong, &new, &agreed, Kdf::MIN);
     for error in [changed, store.remove_master_password(&wrong)] {
         assert!(matches!(error, Err(MasterError::WrongPassword)));
         assert!(files(dir.path()) == before);

@@ -71,6 +71,10 @@ opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
 
+# The sums of long files.
+[profile.dev.package.sha2]
+opt-level = 3
+
 # The same for the passwords in a file of mRemoteNG.
 [profile.dev.package.pbkdf2]
 opt-level = 3

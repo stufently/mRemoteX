@@ -17,8 +17,8 @@ fn files_in_capital_letters_are_found() {
     fs::write(dir.path().join("Connections.JSON.Damaged-1"), "secret-name").unwrap();
     fs::write(dir.path().join("VAULT.mrx.Locked-1"), "x").unwrap();
     let extra = store.extra_files().unwrap();
-    assert_eq!(extra.readable, ["connections.json.damaged-1"]);
-    assert_eq!(extra.older_password, ["vault.mrx.locked-1"]);
+    assert_eq!(names_of(&extra.readable), ["connections.json.damaged-1"]);
+    assert_eq!(names_of(&extra.older_password), ["vault.mrx.locked-1"]);
     assert_eq!(turn_on(&mut store, &extra.readable).unwrap(), []);
     assert_eq!(names(dir.path()), ["VAULT.mrx.Locked-1", "vault.mrx"]);
     assert_nothing_readable(&files(dir.path()));

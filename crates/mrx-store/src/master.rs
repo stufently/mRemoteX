@@ -52,8 +52,9 @@ pub enum MasterError {
     SecretsUnreadable,
     #[error("not enough memory for the key")]
     NoMemory,
-    /// Nothing was changed. These files would stay readable, and nobody agreed to delete
-    /// them.
+    /// These files would stay readable, and nobody agreed to delete what is in them now. The
+    /// password is as before. If one has changed at the last moment, others that a person has
+    /// agreed to delete can be gone already.
     #[error("some files would stay readable: {}", .0.join(", "))]
     FilesLeft(Vec<String>),
     /// Turning off has failed for this reason, and so has taking back what it had written: these

@@ -10,25 +10,34 @@ use super::vault::{Vault, VaultError};
 use super::{MasterError, failed};
 use crate::disk::{Disk, Erased, copy_name, new_name};
 use crate::files::{DataFile, Sums};
-use crate::leftovers::{OpenFiles, split};
+use crate::leftovers::{OpenFiles, Remains, ShownFile, split, vault_remains};
 use crate::store::{Store, StoreError, Warning, exists};
 
 impl Store {
-    /// Before the vault: after it nothing would look for these files any more.
-    pub(super) fn erase_extra(
+    /// Before the vault: after it nothing would look for these files any more. What the program
+    /// itself has left goes without a question, unless something has come into it. `agreed` goes
+    /// only as it was shown. Otherwise `FilesLeft`, and nothing more is deleted.
+    pub(super) fn erase_former(
         &mut self,
-        names: Vec<String>,
+        agreed: &[ShownFile],
         warnings: &mut Vec<Warning>,
-    ) -> Result<(), StoreError> {
-        for name in names {
-            match self.folder.disk.erase(&name) {
-                Ok(Erased::Data) => {}
-                Ok(Erased::LinkOnly) => warnings.push(Warning::LinkRemoved(name)),
-                Err(error) => {
-                    let file = split(&name).map_or(DataFile::Connections, |(file, _)| file);
-                    return Err(StoreError::Io(file, error));
-                }
-            }
+    ) -> Result<(), MasterError> {
+        let disk = self.folder.disk.as_mut();
+        let Remains {
+            unfinished,
+            emptied,
+        } = vault_remains(disk).map_err(failed)?;
+        for name in unfinished {
+            let erased = disk.erase(&name).map(Some);
+            after_erasing(name, erased, warnings)?;
+        }
+        for name in emptied {
+            let erased = disk.erase_if(&name, None);
+            after_erasing(name, erased, warnings)?;
+        }
+        for file in agreed {
+            let erased = file.erase(disk);
+            after_erasing(file.name().to_owned(), erased, warnings)?;
         }
         Ok(())
     }
@@ -128,6 +137,24 @@ impl Store {
             Err((file, _)) => warnings.push(Warning::OpenFileLeft(file.name().to_owned())),
         }
     }
+}
+
+/// None: there is something else in it now.
+fn after_erasing(
+    name: String,
+    erased: io::Result<Option<Erased>>,
+    warnings: &mut Vec<Warning>,
+) -> Result<(), MasterError> {
+    match erased {
+        Ok(Some(Erased::Data)) => {}
+        Ok(Some(Erased::LinkOnly)) => warnings.push(Warning::LinkRemoved(name)),
+        Ok(None) => return Err(MasterError::FilesLeft(vec![name])),
+        Err(error) => {
+            let file = split(&name).map_or(DataFile::Connections, |(file, _)| file);
+            return Err(StoreError::Io(file, error).into());
+        }
+    }
+    Ok(())
 }
 
 /// Turning off has written some of the open files, but the vault with their list has lost its

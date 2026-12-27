@@ -17,7 +17,6 @@ mod seal;
 mod tests;
 mod used;
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
@@ -27,7 +26,6 @@ use mrx_core::{Document, HostRecord, NodeId, SecretKind, Secrets, SessionState, 
 use crate::container::{DataKey, KeySlot};
 use crate::disk::{Disk, Leftovers};
 use crate::files::DataFile;
-use crate::leftovers::Contents;
 use crate::lock::FolderLock;
 use crate::master::{Asked, Vault};
 use crate::protect::{KeyProtector, ProtectError};
@@ -153,8 +151,6 @@ pub struct LockedStore {
     pub(crate) problem: Option<(Problem, [Seen; 3])>,
     /// What the last `Conflict` was about.
     pub(crate) asked: Option<Asked>,
-    /// The open files that a person has seen, for `start_over`.
-    pub(crate) shown: RefCell<Contents>,
 }
 
 /// The folder, for this program only.

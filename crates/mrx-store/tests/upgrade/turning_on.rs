@@ -16,6 +16,7 @@ fn turning_on_asks_about_an_old_vault() {
 
     let before = files_of(&disk);
     assert!(before[&copy_of(VAULT)] == files[VAULT] && !before.contains_key(VAULT));
+    let agreed = shown(&store, &[&copy_of(VAULT)]);
     let error = turn_on(&mut store, &[]).unwrap_err();
     assert!(
         matches!(&error, MasterError::FilesLeft(names) if *names == [copy_of(VAULT)]),
@@ -23,7 +24,7 @@ fn turning_on_asks_about_an_old_vault() {
     );
     assert!(files_of(&disk) == before && !store.has_master_password());
 
-    assert_eq!(turn_on(&mut store, &[copy_of(VAULT)]).unwrap(), []);
+    assert_eq!(turn_on(&mut store, &agreed).unwrap(), []);
     let after = files_of(&disk);
     assert!(!after.contains_key(&copy_of(VAULT)));
     // These stay, as in stage 1.

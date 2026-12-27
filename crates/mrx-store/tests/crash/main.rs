@@ -5,6 +5,7 @@ mod changes;
 mod changing;
 #[path = "../common/mod.rs"]
 mod common;
+mod consent;
 mod disk_errors;
 mod full_disk;
 mod key_time;

@@ -1,4 +1,4 @@
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
@@ -10,7 +10,8 @@ use std::time::Duration;
 use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES,
-    GetFileInformationByHandle, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    FILE_SHARE_READ, GetFileInformationByHandle, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+    MoveFileExW,
 };
 
 use super::Found;
@@ -67,11 +68,21 @@ pub(super) fn is_link(path: &Path) -> io::Result<bool> {
 }
 
 pub(super) fn open_to_erase(path: &Path) -> io::Result<Found> {
+    find(path, File::options().write(true))
+}
+
+/// Until the file is closed nobody else can write, delete or replace it.
+pub(super) fn open_to_compare(path: &Path) -> io::Result<Found> {
     let mut options = File::options();
+    find(
+        path,
+        options.read(true).write(true).share_mode(FILE_SHARE_READ),
+    )
+}
+
+fn find(path: &Path, options: &mut OpenOptions) -> io::Result<Found> {
     // Opens a link itself and not its target.
-    options
-        .write(true)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
     let file = match options.open(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Found::Nothing),
         file => file?,
@@ -108,4 +119,27 @@ fn wide(path: &Path) -> Vec<u16> {
     });
     let path = full.as_deref().unwrap_or(path);
     path.as_os_str().encode_wide().chain([0]).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Between the look and the erasing nobody can put something else there.
+    #[test]
+    fn a_compared_file_stays_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, theirs) = (dir.path().join("file"), dir.path().join("theirs"));
+        fs::write(&path, "seen").unwrap();
+        fs::write(&theirs, "theirs").unwrap();
+        let Ok(Found::File(file)) = open_to_compare(&path) else {
+            panic!("it is not a file");
+        };
+        assert!(File::options().write(true).open(&path).is_err());
+        assert!(fs::rename(&theirs, &path).is_err());
+        assert!(fs::remove_file(&path).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"seen");
+        drop(file);
+        fs::rename(&theirs, &path).unwrap();
+    }
 }

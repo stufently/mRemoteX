@@ -136,8 +136,9 @@ fn a_file_that_comes_during_the_new_start_stops_it() {
     let theirs = "connections.json.bak".to_owned();
     assert!(matches!(&error, MasterError::FilesLeft(left) if *left == [theirs.clone()]));
     assert!(look(&disk).files()["vault.mrx"] == vault);
-    // The error has shown it.
-    assert!(ready(waiting.start_over(&[theirs]).ok().unwrap()).1 == Document::default());
+    let shown = waiting.open_files().unwrap();
+    assert_eq!(names_of(&shown), [theirs]);
+    assert!(ready(waiting.start_over(&shown).ok().unwrap()).1 == Document::default());
     assert!(
         with_content(&look(&disk))
             .iter()

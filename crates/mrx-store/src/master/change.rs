@@ -7,7 +7,7 @@ use super::vault::Vault;
 use super::{MIN_CHARACTERS, MasterError, failed, no_master_password};
 use crate::container::Kdf;
 use crate::files::DataFile;
-use crate::leftovers::{ASIDE, any_left, extra_files, late_vaults, vault_remains};
+use crate::leftovers::{ASIDE, ShownFile, agreed, any_left, extra_files, late_vaults};
 use crate::store::{Store, Warning};
 
 impl Store {
@@ -15,13 +15,13 @@ impl Store {
     /// `Warning::OldPasswordLeft` names.
     ///
     /// `delete`: the files of `ExtraFiles::older_password` that a person agreed to delete. If
-    /// there are others: `FilesLeft`. After any error the old password counts. If it is
+    /// there are others, or if one has changed since: `FilesLeft`. After any error the old password counts. If it is
     /// `RestartNeeded`, the next start can ask for the new one.
     pub fn change_master_password(
         &mut self,
         old: &SecretString,
         new: &SecretString,
-        delete: &[String],
+        delete: &[ShownFile],
     ) -> Result<Vec<Warning>, MasterError> {
         self.change_master_password_with(old, new, delete, Kdf::DEFAULT)
     }
@@ -31,7 +31,7 @@ impl Store {
         &mut self,
         old: &SecretString,
         new: &SecretString,
-        delete: &[String],
+        delete: &[ShownFile],
         kdf: Kdf,
     ) -> Result<Vec<Warning>, MasterError> {
         self.check(DataFile::Vault)?;
@@ -58,11 +58,7 @@ impl Store {
         let agreed = self.agreed(delete)?;
 
         let mut warnings = Vec::new();
-        // Nobody is asked about what a failed save has left, as with `vault.mrx.bak.new`.
-        let disk = self.folder.disk.as_ref();
-        let mut former = vault_remains(disk).map_err(failed)?;
-        former.extend(agreed);
-        self.erase_extra(former, &mut warnings)?;
+        self.erase_former(&agreed, &mut warnings)?;
         self.write_vault(&bytes, new, |read, sums| {
             *read == document && *sums == vault.open_files
         })?;
@@ -77,16 +73,8 @@ impl Store {
     }
 
     /// The vaults under former passwords, if a person agreed to delete all of them.
-    fn agreed(&self, delete: &[String]) -> Result<Vec<String>, MasterError> {
-        let older = extra_files(self.folder.disk.as_ref()).map_err(failed)?;
-        let (agreed, others): (Vec<_>, Vec<_>) = older
-            .older_password
-            .into_iter()
-            .partition(|name| delete.contains(name));
-        if others.is_empty() {
-            Ok(agreed)
-        } else {
-            Err(MasterError::FilesLeft(others))
-        }
+    fn agreed(&self, delete: &[ShownFile]) -> Result<Vec<ShownFile>, MasterError> {
+        let now = extra_files(self.folder.disk.as_ref()).map_err(failed)?;
+        agreed(now.older_password, delete).map_err(MasterError::FilesLeft)
     }
 }

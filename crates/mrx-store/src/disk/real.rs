@@ -4,11 +4,13 @@
 #[cfg_attr(windows, path = "real/windows.rs")]
 mod system;
 
+mod erase;
+
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use super::{Disk, Erased, MAX_FILE, new_name};
+use super::{Disk, Erased, Fingerprint, MAX_FILE, new_name};
 use crate::leftovers::split;
 
 pub struct RealDisk {
@@ -47,13 +49,8 @@ impl RealDisk {
 
 impl Disk for RealDisk {
     fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
-        let path = self.path(name)?;
-        let file = match File::open(&path) {
-            // A link that leads nowhere is also "not found", but the file exists.
-            Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
-                return Ok(None);
-            }
-            file => file?,
+        let Some(file) = open(&self.path(name)?)? else {
+            return Ok(None);
         };
         let mut bytes = Vec::new();
         file.take(MAX_FILE as u64 + 1).read_to_end(&mut bytes)?;
@@ -85,18 +82,19 @@ impl Disk for RealDisk {
     }
 
     fn erase(&mut self, name: &str) -> io::Result<Erased> {
-        let path = self.path(name)?;
-        let erased = match system::open_to_erase(&path)? {
-            Found::Nothing => return Ok(Erased::Data),
-            Found::Link => Erased::LinkOnly,
-            Found::File(file) => {
-                file.set_len(0)?;
-                file.sync_all()?;
-                Erased::Data
-            }
-        };
-        fs::remove_file(&path)?;
-        Ok(erased)
+        erase::erase(&self.path(name)?)
+    }
+
+    fn fingerprint(&self, name: &str) -> io::Result<Option<Fingerprint>> {
+        open(&self.path(name)?)?.map_or(Ok(None), Fingerprint::of_file)
+    }
+
+    fn erase_if(
+        &mut self,
+        name: &str,
+        expected: Option<&Fingerprint>,
+    ) -> io::Result<Option<Erased>> {
+        erase::erase_if(&self.path(name)?, expected)
     }
 
     fn sync_dir(&mut self) -> io::Result<()> {
@@ -120,6 +118,15 @@ impl Disk for RealDisk {
         }
         names.sort();
         Ok(names)
+    }
+}
+
+/// To read, also through a link. None: there is nothing with this name.
+fn open(path: &Path) -> io::Result<Option<File>> {
+    match File::open(path) {
+        // A link that leads nowhere is also "not found", but the file exists.
+        Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => Ok(None),
+        file => file.map(Some),
     }
 }
 

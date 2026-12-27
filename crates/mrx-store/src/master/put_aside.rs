@@ -53,13 +53,21 @@ impl Store {
         let open = OpenFiles::find(disk).map_err(|(file, error)| StoreError::Io(file, error))?;
         let file_of = |name: &str| split(name).map_or(DataFile::Connections, |(file, _)| file);
         // Too long to be copied, and also too long to be a file of this program.
-        for (name, _) in open.contents().iter().filter(|(_, sum)| sum.is_none()) {
+        for (name, _) in open
+            .contents()
+            .iter()
+            .filter(|(_, content)| content.too_long)
+        {
             let file = file_of(name);
             let moved = set_aside(disk, name, file, "outside");
             moved.map_err(|error| StoreError::Io(file, error))?;
         }
         let mut list = Sums::new();
-        for (name, _) in open.contents().iter().filter(|(_, sum)| sum.is_some()) {
+        for (name, _) in open
+            .contents()
+            .iter()
+            .filter(|(_, content)| !content.too_long)
+        {
             let file = file_of(name);
             let failed = |error| StoreError::Io(file, error);
             let Some(bytes) = disk.read(name).map_err(failed)? else {

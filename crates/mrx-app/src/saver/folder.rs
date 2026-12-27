@@ -9,7 +9,7 @@ use mrx_store::{
 };
 use secrecy::SecretString;
 
-use super::found::{Answer, FileInfo, Found, Open, Step};
+use super::found::{Answer, Found, Open, Step};
 use crate::strings;
 
 type OpenFolder = Box<dyn FnMut() -> Result<Opened, OpenError> + Send>;
@@ -186,13 +186,5 @@ impl Folder {
             found: self.locked(store, false),
             note: Some(note),
         }
-    }
-
-    pub(super) fn infos(&self, names: Vec<String>) -> Vec<FileInfo> {
-        names.into_iter().map(|name| self.info(name)).collect()
-    }
-
-    fn info(&self, name: String) -> FileInfo {
-        FileInfo::of(&self.path, name)
     }
 }

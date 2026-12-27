@@ -53,6 +53,11 @@ fn a_file_that_stays_open_is_not_called_erased() {
     assert!(disk.erase(TREE.name()).is_err());
     assert_eq!(fs::read(&path).unwrap(), OLD);
 
+    // It has the right content, so this is no question about another file.
+    let sum = disk.fingerprint(TREE.name()).unwrap();
+    assert!(disk.erase_if(TREE.name(), sum.as_ref()).is_err());
+    assert_eq!(fs::read(&path).unwrap(), OLD);
+
     drop(opened);
     assert_eq!(disk.erase(TREE.name()).unwrap(), Erased::Data);
     assert!(!path.exists());

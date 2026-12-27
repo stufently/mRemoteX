@@ -5,6 +5,7 @@
 mod end;
 mod folder;
 mod found;
+mod infos;
 mod keys;
 mod master;
 mod saving;
@@ -25,7 +26,7 @@ use end::Document;
 
 pub use end::{End, SaverEnd};
 pub use folder::Folder;
-pub use found::{Answer, FileInfo, Found, Open, Step};
+pub use found::{Answer, AskedFile, FileInfo, Found, Open, Step};
 pub use master::{Changed, ExtraInfo, MasterChange, NotChanged};
 pub use saving::{NotSaved, Saved};
 pub use settings::Loaded;

@@ -3,24 +3,24 @@
 use std::mem::discriminant;
 use std::sync::atomic::Ordering;
 
-use mrx_store::{ExtraFiles, Kdf, MasterError, Part, Store, Warning};
+use mrx_store::{ExtraFiles, Kdf, MasterError, Part, ShownFile, Store, Warning};
 use secrecy::SecretString;
 use tokio::sync::{mpsc, oneshot};
 
 use super::folder::Folder;
-use super::{FileInfo, Job, News, NotSaved, Saver};
+use super::{AskedFile, FileInfo, Job, News, NotSaved, Saver};
 use crate::visible::visible_text;
 
-/// `delete`: the files that a person has seen and agreed to delete.
+/// `delete`: the files that a person agreed to delete, as they were shown.
 pub enum MasterChange {
     TurnOn {
         new: SecretString,
-        delete: Vec<String>,
+        delete: Vec<ShownFile>,
     },
     Change {
         old: SecretString,
         new: SecretString,
-        delete: Vec<String>,
+        delete: Vec<ShownFile>,
     },
     TurnOff {
         old: SecretString,
@@ -54,12 +54,12 @@ pub enum NotChanged {
 /// Files that a change of the master password does not take along.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ExtraInfo {
-    pub readable: Vec<FileInfo>,
+    pub readable: Vec<AskedFile>,
     /// By the Windows account.
     pub encrypted: Vec<FileInfo>,
-    pub older_password: Vec<FileInfo>,
+    pub older_password: Vec<AskedFile>,
     /// Those of them from before an upgrade.
-    pub older_version: Vec<FileInfo>,
+    pub older_version: Vec<AskedFile>,
 }
 
 impl Saver {
@@ -161,10 +161,10 @@ impl Folder {
 
     fn extra_info(&self, extra: ExtraFiles) -> ExtraInfo {
         ExtraInfo {
-            readable: self.infos(extra.readable),
+            readable: self.asked(extra.readable),
             encrypted: self.infos(extra.encrypted),
-            older_password: self.infos(extra.older_password),
-            older_version: self.infos(extra.older_version),
+            older_password: self.asked(extra.older_password),
+            older_version: self.asked(extra.older_version),
         }
     }
 }

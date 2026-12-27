@@ -11,6 +11,7 @@ use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, SharedString, Subscription, Window, px};
+use mrx_store::ShownFile;
 
 use crate::double_click::Shown;
 use crate::saver::ExtraInfo;
@@ -37,8 +38,8 @@ pub struct MasterDialog {
     page: Page,
     /// The box "I understand".
     understood: bool,
-    /// The files that were on the screen when the user agreed to delete them.
-    agreed: Vec<String>,
+    /// The files that were on the screen when the user agreed to delete them, as they were then.
+    agreed: Vec<ShownFile>,
     /// Why the last try has not worked.
     error: Option<SharedString>,
     old: Entity<InputState>,

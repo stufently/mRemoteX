@@ -2,8 +2,8 @@
 
 use mrx_core::Document;
 use mrx_store::{
-    Content, DataKey, Kdf, LockedStore, MasterError, Opened, Store, Sums, UnlockFailure, Warning,
-    read_header, seal, unwrap_with_password, vault_from_json, wrap_with_password,
+    Content, DataKey, Kdf, LockedStore, MasterError, Opened, ShownFile, Store, Sums, UnlockFailure,
+    Warning, read_header, seal, unwrap_with_password, vault_from_json, wrap_with_password,
 };
 
 pub const MASTER: &str = "correct horse";
@@ -11,7 +11,21 @@ pub const MASTER: &str = "correct horse";
 /// After a change.
 pub const NEW: &str = "battery staple";
 
-pub fn change(store: &mut Store, delete: &[String]) -> Result<Vec<Warning>, MasterError> {
+/// The files with these names, as a question would show them now.
+pub fn shown(store: &Store, names: &[&str]) -> Vec<ShownFile> {
+    let extra = store.extra_files().unwrap();
+    let mut files = extra.readable;
+    files.extend(extra.older_password);
+    files.retain(|file| names.contains(&file.name()));
+    assert_eq!(files.len(), names.len(), "{files:?}");
+    files
+}
+
+pub fn names_of(files: &[ShownFile]) -> Vec<&str> {
+    files.iter().map(ShownFile::name).collect()
+}
+
+pub fn change(store: &mut Store, delete: &[ShownFile]) -> Result<Vec<Warning>, MasterError> {
     store.change_master_password_with(&MASTER.into(), &NEW.into(), delete, Kdf::MIN)
 }
 
@@ -28,7 +42,7 @@ pub fn conflict(opened: Opened) -> Box<LockedStore> {
     }
 }
 
-pub fn turn_on(store: &mut Store, delete: &[String]) -> Result<Vec<Warning>, MasterError> {
+pub fn turn_on(store: &mut Store, delete: &[ShownFile]) -> Result<Vec<Warning>, MasterError> {
     store.set_master_password_with(&MASTER.into(), delete, Kdf::MIN)
 }
 

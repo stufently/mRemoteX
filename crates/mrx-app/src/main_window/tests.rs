@@ -25,6 +25,7 @@ mod locked;
 mod login_limits;
 mod logins;
 mod master;
+mod master_agreed;
 mod master_files;
 mod master_saving;
 mod master_still_open;

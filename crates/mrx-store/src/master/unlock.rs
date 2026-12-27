@@ -1,7 +1,6 @@
 //! The folder before the password. Nothing next to the vault is read as data or changed until
 //! the password is right.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use mrx_core::Document;
@@ -14,7 +13,7 @@ use super::vault::{Vault, VaultError};
 use super::{UnlockFailure, VaultDamage};
 use crate::error::FileError;
 use crate::files::DataFile;
-use crate::leftovers::{Contents, OpenFiles};
+use crate::leftovers::OpenFiles;
 use crate::store::{
     Folder, Loaded, LockedStore, OpenError, Opened, Problem, Recovery, SecretsKey, Seen, Store,
     Warning, clean_up, load_vault, missing_secrets, open_locked, vault_has_copy,
@@ -58,7 +57,6 @@ impl LockedStore {
             warnings,
             problem,
             asked: None,
-            shown: RefCell::new(Contents::new()),
         }
     }
 

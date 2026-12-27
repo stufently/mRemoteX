@@ -2,7 +2,7 @@
 
 use std::io;
 
-use super::{has_content, split};
+use super::{ShownFile, has_content, split};
 use crate::disk::Disk;
 use crate::files::{
     DataFile, is_old_version, is_unfinished_version, old_versions, unfinished_versions,
@@ -16,13 +16,13 @@ pub(crate) const ASIDE: [&str; 3] = [".outside-", ".damaged-", ".locked-"];
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ExtraFiles {
     /// The tree, tabs and server keys: anybody can read them.
-    pub readable: Vec<String>,
+    pub readable: Vec<ShownFile>,
     /// Passwords, encrypted for a Windows account and not with a master password.
     pub encrypted: Vec<String>,
     /// Vaults that a former master password can open.
-    pub older_password: Vec<String>,
+    pub older_password: Vec<ShownFile>,
     /// Those of them from before an upgrade. Turning on asks about these, too.
-    pub older_version: Vec<String>,
+    pub older_version: Vec<ShownFile>,
 }
 
 /// Files that a transition does not take along.
@@ -34,8 +34,12 @@ pub(crate) fn extra_files(disk: &dyn Disk) -> io::Result<ExtraFiles> {
         };
         let aside = |reasons: &[&str]| reasons.iter().any(|reason| end.starts_with(reason));
         let list = match file {
+            // These always stay.
             DataFile::Secrets if aside(&[".outside-", ".damaged-", ".unreadable-"]) => {
-                &mut extra.encrypted
+                if has_content(disk, &name) {
+                    extra.encrypted.push(name);
+                }
+                continue;
             }
             DataFile::Vault if aside(&ASIDE) || is_old_version(end) => &mut extra.older_password,
             DataFile::Connections | DataFile::Session | DataFile::KnownHosts
@@ -45,11 +49,10 @@ pub(crate) fn extra_files(disk: &dyn Disk) -> io::Result<ExtraFiles> {
             }
             _ => continue,
         };
-        if has_content(disk, &name) {
-            list.push(name);
-        }
+        list.extend(ShownFile::find(disk, name));
     }
-    let is_older = |name: &&String| split(name).is_some_and(|(_, end)| is_old_version(end));
+    let is_older =
+        |file: &&ShownFile| split(file.name()).is_some_and(|(_, end)| is_old_version(end));
     extra.older_version = extra
         .older_password
         .iter()
@@ -59,13 +62,21 @@ pub(crate) fn extra_files(disk: &dyn Disk) -> io::Result<ExtraFiles> {
     Ok(extra)
 }
 
-/// Copies of a vault from before an upgrade that nobody has to be asked about: they have no name
-/// yet, or were emptied and perhaps only for this start.
-pub(crate) fn vault_remains(disk: &dyn Disk) -> io::Result<Vec<String>> {
-    let mut names = unfinished_versions(disk, DataFile::Vault)?;
-    let old = old_versions(disk, DataFile::Vault)?;
-    names.extend(old.into_iter().filter(|name| !has_content(disk, name)));
-    Ok(names)
+/// Copies of a vault from before an upgrade that nobody has to be asked about.
+pub(crate) struct Remains {
+    /// They have no name yet.
+    pub(crate) unfinished: Vec<String>,
+    /// Perhaps only for this start: a power loss can bring the content back.
+    pub(crate) emptied: Vec<String>,
+}
+
+pub(crate) fn vault_remains(disk: &dyn Disk) -> io::Result<Remains> {
+    let mut emptied = old_versions(disk, DataFile::Vault)?;
+    emptied.retain(|name| !has_content(disk, name));
+    Ok(Remains {
+        unfinished: unfinished_versions(disk, DataFile::Vault)?,
+        emptied,
+    })
 }
 
 /// After a transition: vaults that a former password can open and nobody was asked about,

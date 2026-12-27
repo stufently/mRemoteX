@@ -23,7 +23,8 @@ pub use container::{
     unwrap_with_password, wrap_with_password,
 };
 pub use disk::{
-    Disk, Erased, FailingDisk, Leftovers, MAX_FILE, RealDisk, copy_name, finish, new_name, replace,
+    Disk, Erased, FailingDisk, Fingerprint, Leftovers, MAX_FILE, RealDisk, copy_name, finish,
+    new_name, replace,
 };
 #[cfg(windows)]
 pub use dpapi::Dpapi;
@@ -33,7 +34,7 @@ pub use files::{
     known_hosts_to_json, secrets_from_json, secrets_to_json, session_from_json, session_to_json,
     vault_from_json, vault_to_json,
 };
-pub use leftovers::ExtraFiles;
+pub use leftovers::{ExtraFiles, ShownFile};
 pub use master::{Keep, MasterError, UnlockFailure, VaultDamage};
 pub use protect::{KeyProtector, NoProtector, ProtectError};
 pub use settings::{

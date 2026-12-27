@@ -10,12 +10,12 @@ use gpui_kit::{Context, Div, Window};
 use super::view::{cancel, footer, texts};
 use super::{Kind, MasterDialog, Page};
 use crate::check_box::with_enter;
-use crate::saver::{ExtraInfo, FileInfo};
+use crate::saver::{AskedFile, ExtraInfo};
 use crate::strings;
 
 impl MasterDialog {
     /// The files that go if the user agrees, and what to say about them.
-    fn to_delete<'a>(&self, extra: &'a ExtraInfo) -> Vec<(&'static str, &'a [FileInfo])> {
+    fn to_delete<'a>(&self, extra: &'a ExtraInfo) -> Vec<(&'static str, &'a [AskedFile])> {
         let mut lists = match self.kind {
             Kind::TurnOn => vec![
                 (strings::READABLE_FILES, &extra.readable[..]),
@@ -37,13 +37,19 @@ impl MasterDialog {
         let turning_on = self.kind == Kind::TurnOn;
         let delete = self.to_delete(extra);
         let loss = turning_on.then_some([strings::LOSS_WARNING, strings::OLD_COPIES_STAY]);
-        let encrypted = (turning_on && !extra.encrypted.is_empty())
-            .then(|| (strings::ENCRYPTED_BY_WINDOWS, &extra.encrypted[..], None));
+        let encrypted = (turning_on && !extra.encrypted.is_empty()).then(|| {
+            (
+                strings::ENCRYPTED_BY_WINDOWS,
+                extra.encrypted.iter().collect(),
+                None,
+            )
+        });
         let nothing_to_delete = delete.is_empty();
         let last = delete.len().saturating_sub(1);
         let deleted = delete.into_iter().enumerate().map(|(list, (text, files))| {
             // Once, after all of them.
             let advice = (list == last).then_some(strings::MOVE_THEM_FIRST);
+            let files: Vec<_> = files.iter().map(|file| &file.info).collect();
             (text, files, advice)
         });
         let lists = deleted.chain(encrypted).enumerate();
@@ -51,7 +57,7 @@ impl MasterDialog {
             .gap_3()
             .children(loss.map(|loss| texts("loss", loss)))
             .children(lists.map(|(list, (text, files, advice))| {
-                let files = files.iter().enumerate().map(move |(index, file)| {
+                let files = files.into_iter().enumerate().map(move |(index, file)| {
                     Label::new(strings::file_line(file)).id(("extra-file", list * 1000 + index))
                 });
                 v_flex()
@@ -93,10 +99,10 @@ impl MasterDialog {
         if self.shown.is_too_fresh() || !self.may_go_on() {
             return;
         }
-        // Exactly the names on the screen.
+        // Exactly the files on the screen.
         let lists = self.to_delete(extra).into_iter();
         let agreed = lists.flat_map(|(_, files)| files);
-        self.agreed = agreed.map(|file| file.name.clone()).collect();
+        self.agreed = agreed.map(|file| file.shown.clone()).collect();
         self.error = None;
         self.ask_for_passwords(window, cx);
     }

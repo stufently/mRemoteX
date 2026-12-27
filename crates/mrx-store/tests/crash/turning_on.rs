@@ -26,7 +26,8 @@ fn store(disk: &Shared) -> Box<Store> {
 }
 
 fn act(store: &mut Store) -> Result<Vec<Warning>, MasterError> {
-    turn_on(store, &[EXTRA.to_owned()])
+    let agreed = shown(store, &[EXTRA]);
+    turn_on(store, &agreed)
 }
 
 /// The names of those that have something in them.

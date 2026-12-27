@@ -2,7 +2,7 @@
 
 use mrx_store::{Keep, OpenError, Problem};
 
-use crate::saver::{Answer, FileInfo, Found};
+use crate::saver::{Answer, AskedFile, FileInfo, Found};
 use crate::strings;
 
 pub struct Question {
@@ -111,7 +111,7 @@ fn about(problem: Problem, copy: &FileInfo) -> Question {
     }
 }
 
-fn start_over(files: Vec<FileInfo>) -> Question {
+fn start_over(files: Vec<AskedFile>) -> Question {
     let nothing_open = files.is_empty();
     let mut advice = vec![strings::START_OVER_ADVICE.to_owned()];
     if !nothing_open {
@@ -120,7 +120,10 @@ fn start_over(files: Vec<FileInfo>) -> Question {
     Question {
         title: strings::START_OVER_TITLE,
         text: strings::start_over(nothing_open).into(),
-        files: files.iter().map(strings::file_line).collect(),
+        files: files
+            .iter()
+            .map(|file| strings::file_line(&file.info))
+            .collect(),
         advice,
         choices: vec![Choice {
             id: "delete-and-start-over",
@@ -128,8 +131,8 @@ fn start_over(files: Vec<FileInfo>) -> Question {
                 true => strings::START_OVER,
                 false => strings::DELETE_THEM,
             },
-            // Exactly the names on the screen.
-            answer: Answer::StartOver(files.into_iter().map(|file| file.name).collect()),
+            // Exactly the files on the screen.
+            answer: Answer::StartOver(files.into_iter().map(|file| file.shown).collect()),
         }],
         back: Some(Answer::Cancel),
     }

@@ -41,7 +41,7 @@ impl<F: Fn(&str, Read) -> Read + Send> Disk for Reads<F> {
 }
 
 /// Another program has this file open for a moment.
-fn without(disk: &Shared, hidden: &'static str) -> Box<dyn Disk> {
+pub fn without(disk: &Shared, hidden: &'static str) -> Box<dyn Disk> {
     Box::new(Reads(disk.clone(), move |name: &str, content| {
         match name == hidden {
             true => Err(io::ErrorKind::PermissionDenied.into()),

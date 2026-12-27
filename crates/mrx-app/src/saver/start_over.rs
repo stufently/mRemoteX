@@ -12,11 +12,11 @@ impl Folder {
         store: Box<LockedStore>,
         note: Option<String>,
     ) -> Step {
-        // The whole list: an agreement counts only for what this call has seen.
+        // The whole list: an agreement counts only for what is in the files now.
         match store.open_files() {
             Ok(files) => {
                 self.held = Held::Locked(store, None);
-                let found = Found::StartOver(self.infos(files));
+                let found = Found::StartOver(self.asked(files));
                 Step { found, note }
             }
             Err(error) => Step {

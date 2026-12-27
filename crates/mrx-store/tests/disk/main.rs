@@ -1,5 +1,6 @@
 //! Writing files: what a crash, a power loss and links leave.
 
+mod erasing;
 #[path = "../common/link.rs"]
 mod link;
 mod links;

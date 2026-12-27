@@ -31,8 +31,8 @@ pub const MOVE_THEM_FIRST: &str = "If you want to keep one of them, cancel and m
     another folder first.";
 pub const ENCRYPTED_BY_WINDOWS: &str = "These files stay. They are encrypted by your Windows \
     account, not by the master password:";
-pub const FILES_HAVE_CHANGED: &str = "Nothing was changed: there are other files now. Look at \
-    the list again.";
+pub const FILES_HAVE_CHANGED: &str = "The master password was not changed: some files have \
+    changed or cannot be read. Look at the list again.";
 
 pub const CURRENT_PASSWORD: &str = "Current master password";
 pub const NEW_PASSWORD: &str = "New master password";

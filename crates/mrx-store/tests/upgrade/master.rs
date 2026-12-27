@@ -53,9 +53,9 @@ fn a_change_asks_about_an_old_vault() {
     let mut store = store(&disk);
     save_all(&mut store, &document);
     let older = store.extra_files().unwrap().older_password;
-    assert_eq!(older, [copy_of(VAULT)]);
+    assert_eq!(names_of(&older), [copy_of(VAULT)]);
     let error = change(&mut store, &[]).unwrap_err();
-    assert!(matches!(error, MasterError::FilesLeft(names) if names == older));
+    assert!(matches!(error, MasterError::FilesLeft(names) if names == names_of(&older)));
     assert_eq!(change(&mut store, &older).unwrap(), []);
     assert_eq!(names(&files_of(&disk)), [VAULT, "vault.mrx.bak"]);
 }
@@ -75,7 +75,8 @@ fn a_failed_change_does_not_lose_the_old_vault() {
         };
         let disk = share(disk.fail([first + failed]));
         let mut store = store(&disk);
-        if change(&mut store, &[copy_of(VAULT)]).is_ok() {
+        let agreed = shown(&store, &[&copy_of(VAULT)]);
+        if change(&mut store, &agreed).is_ok() {
             continue;
         }
         store.save(connections(&changed(&document))).unwrap();
