@@ -168,8 +168,9 @@
 - 2026-12-27: `connections.json` has version 2, also inside `vault.mrx`; all other files stay at
   version 1. Files of version 1 are read. Before the first save the old file is kept as
   `connections.json.v1`, or as `vault.mrx.v1` with a master password. Setting or changing the
-  master password makes no such copy and deletes the one that is there, and so does removing it
-  with `vault.mrx.v1`: a former password must not open anything.
+  master password makes no such copy. Setting it deletes `connections.json.v1`, which anybody
+  can read, and removing it deletes `vault.mrx.v1`. A change deletes `vault.mrx.v1` only after
+  consent, as other files that a former password opens.
   To go back to an older mRemoteX, close the program and give the `.v1` file its old name; an
   older one does not open version 2 and changes nothing. It asks again for passwords that were
   changed or removed after the upgrade.

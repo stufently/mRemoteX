@@ -29,23 +29,21 @@ Where to look:
   `login.rs` decides when a saved password or key needs a question, `props.rs` resolves
   inherited settings, `tree.rs` keeps the nodes, `origin.rs` says where an imported one came
   from, `address.rs` reads names and addresses, `document.rs` has everything that is saved.
-- `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master
-  password) and `container/header.rs`; `files.rs` has the names, versions and JSON of the
-  data files, and `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade
-  makes: every new way to write must call `Store::keep_old_file` first; `disk.rs` has the
-  rules of writing (`replace`, `finish`), `disk/real.rs` the folder and `disk/failing.rs` a
-  disk for tests that stops, fails and loses renames. Never write a data file in another way.
-  `store.rs` is the way in for the window: `open` and
-  `Store::save`, with `store/{open,read,load,save,outside,recovery}.rs`; `lock.rs` keeps a
-  second copy of the program out, `protect.rs` is the protection of the key by the system
-  and `dpapi.rs` the one of Windows.
-  `master.rs` is the master password: `master/{turn_on,change,turn_off}.rs` (the order of
-  their steps keeps the data), `master/unlock.rs`, `master/resolve.rs` (open files that the
-  vault does not know), `master/start_over.rs` and `master/vault.rs` (saving); `leftovers.rs`
-  finds what can be read next to a vault. Before the right password nothing there may be
-  read as data, moved or erased. `settings.rs` is `settings.json`: it stays open with a
-  master password, so no field may tell about a server, a user or a folder, and it is the
-  one file without `replace` and a previous copy.
+- `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
+  and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
+  `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
+  way to write must call `Store::keep_old_file` first; `disk.rs` has the rules of writing
+  (`replace`, `finish`), `disk/real.rs` the folder and `disk/failing.rs` a disk for tests that
+  stops, fails and loses renames. Never write a data file in another way. `store.rs` is the way in
+  for the window: `open` and `Store::save`, with
+  `store/{open,read,load,save,seal,outside,recovery}.rs`; `lock.rs` keeps a second copy of the
+  program out, `protect.rs` is the protection of the key by the system and `dpapi.rs` the one of
+  Windows. `master.rs` is the master password: `master/{turn_on,change,turn_off}.rs` (the order of
+  their steps keeps the data), `master/unlock.rs`, `master/resolve.rs` (open files that the vault
+  does not know), `master/start_over.rs` and `master/vault.rs` (saving); `leftovers.rs` finds what
+  can be read next to a vault. Before the right password nothing there may be read as data, moved
+  or erased. `settings.rs` is `settings.json`: it stays open with a master password, so no field may
+  tell about a server, a user or a folder, and it is the one file without `replace` and a copy.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps
   the terminal, `selection.rs` selects its text, `screen.rs` takes snapshots,
   `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
