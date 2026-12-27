@@ -13,7 +13,8 @@ const GONE: &str = "This folder is not there any more.";
 /// `STANDARD` with one more server in its folder, which has no password.
 fn with_keyless() -> String {
     let asks = node("asks", "SSH2", "192.0.2.12", "");
-    STANDARD.replacen("</Node>\n</Node>", &format!("</Node>\n{asks}\n</Node>"), 1)
+    let first = STANDARD.find("<Node Name=\"web-01\"").unwrap();
+    format!("{}{asks}{}", &STANDARD[..first], &STANDARD[first..])
 }
 
 impl Fixture {
