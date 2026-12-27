@@ -17,7 +17,9 @@ SmartScreen warns about them.
   the next start and connect after a click.
 - A terminal with colors, mouse, selection and input methods.
 - Tabs with PowerShell, the Command Prompt and WSL.
-- Import from mRemoteNG (`confCons.xml`) and from the config of OpenSSH.
+- Import from mRemoteNG (`confCons.xml`, on request with its saved passwords) and from the config of
+  OpenSSH. First you see what would come, and the file itself is only read. RDP, VNC and other
+  connections come as grey rows that mRemoteX does not open.
 - Saved passwords, encrypted by your Windows account, or everything encrypted with a master
   password.
 
@@ -51,5 +53,6 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
 ## More
 
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
-- [docs/stage1-check.md](docs/stage1-check.md): what to check on a real Windows (in Russian).
+- [docs/stage1-check.md](docs/stage1-check.md) and [docs/stage2-check.md](docs/stage2-check.md), the
+  import: what to check on a real Windows (in Russian).
 - [LICENSE](LICENSE): MIT.

@@ -214,6 +214,11 @@
   on using it, and the program asks before the login of any other one changes. A key that the
   folder has already is shown, and goes only after a question. The key of servers in no imported
   folder is set in their properties.
+- 2026-12-27: The search for the password in all that the program shows and writes also imports a file
+  of mRemoteNG with it: encrypted, open and damaged, with a wrong password of the file and a save
+  that fails.
+- 2026-12-27: Checklist for stage 2, the import, on a real Windows: `docs/stage2-check.md`. The text
+  of a test release names the import.
 
 ### Changed
 
