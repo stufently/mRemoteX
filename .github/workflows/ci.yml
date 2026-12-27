@@ -211,13 +211,15 @@ jobs:
 
           **Как запустить.** Скачайте \`$zip\`, распакуйте в новую папку и запустите \`mRemoteX.exe\`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
 
+          **Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Новая сборка переводит список серверов в новый формат, прежняя его не откроет; старый список остаётся рядом в файле с \`.v1\` на конце.
+
           **Нашли ошибку?** Напишите в [Issues](https://github.com/$GITHUB_REPOSITORY/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
 
           Лицензии и условия встроенной среды выполнения Microsoft C — в файле \`THIRD-PARTY-LICENSES.html\` в архиве.
 
           ---
 
-          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password and import from mRemoteNG and the SSH config. Use it with test servers for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
+          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password and import from mRemoteNG and the SSH config. Use it with test servers for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Before an update, close the program and copy the data folder: this build moves the list of servers to a new format that older builds do not open, and keeps the old list next to it in a file ending in \`.v1\`. Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
 
           The licenses and the terms of the built-in Microsoft C runtime are in \`THIRD-PARTY-LICENSES.html\` in the ZIP.
 
