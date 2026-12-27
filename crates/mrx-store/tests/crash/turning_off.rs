@@ -118,13 +118,29 @@ fn errors_while_turning_off_hide_no_save() {
     let (first, end) = operations(&before, store, |mut store| {
         off(&mut store).unwrap();
     });
-    let (mut kept, mut done) = (0, 0);
+    let (mut kept, mut done, mut open) = (0, 0, 0);
     for a in first..end {
+        // The reason if nothing else fails.
+        let mut alone = None;
         for b in a..=end + 1 {
             let context = format!("failed {a} and {b}");
             let disk = share(before.clone().fail([a, b]));
             let mut store = store(&disk);
             let result = off(&mut store);
+            let left = with_content(&look(&disk)).into_iter();
+            let left: Vec<_> = left.filter(|name| !name.starts_with("vault")).collect();
+            match &result {
+                Ok(_) => {}
+                Err(MasterError::StillOpen { reason, files }) => {
+                    assert_eq!(*files, left, "{context}");
+                    assert_eq!(Some(reason.to_string()), alone, "{context}");
+                    open += 1;
+                }
+                Err(_) => assert!(left.is_empty(), "{context}: nobody knows about {left:?}"),
+            }
+            if a == b {
+                alone = result.as_ref().err().map(ToString::to_string);
+            }
             if matches!(result, Err(MasterError::Store(StoreError::RestartNeeded))) {
                 assert!(matches!(save(&mut store), Err(StoreError::RestartNeeded)));
                 check(&look(&disk), |read| *read == document, &context);
@@ -157,5 +173,5 @@ fn errors_while_turning_off_hide_no_save() {
             }
         }
     }
-    assert!(kept > 10 && done > 0, "{kept} {done}");
+    assert!(kept > 10 && done > 0 && open > 5, "{kept} {done} {open}");
 }

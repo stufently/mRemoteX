@@ -32,6 +32,8 @@ pub struct Changed {
     /// Whether there is a master password now.
     pub is_on: bool,
     pub result: Result<Vec<Warning>, NotChanged>,
+    /// Open files that turning off has written and could not take back after an error.
+    pub still_open: Vec<String>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -94,9 +96,14 @@ impl Folder {
         change: MasterChange,
         news: &mpsc::UnboundedSender<News>,
     ) -> Option<Changed> {
-        let result = self.save_and_change(first, change, news)?;
+        let mut still_open = Vec::new();
+        let result = self.save_and_change(first, change, news, &mut still_open)?;
         let is_on = self.store()?.has_master_password();
-        Some(Changed { is_on, result })
+        Some(Changed {
+            is_on,
+            result,
+            still_open,
+        })
     }
 
     fn save_and_change(
@@ -104,6 +111,7 @@ impl Folder {
         first: Vec<Part>,
         change: MasterChange,
         news: &mpsc::UnboundedSender<News>,
+        still_open: &mut Vec<String>,
     ) -> Option<Result<Vec<Warning>, NotChanged>> {
         // Saving again what is saved would lose the previous copy.
         let unsaved = |part: &Part| self.failed.contains(&discriminant(part));
@@ -120,7 +128,13 @@ impl Folder {
                 Err(reason) => return Some(Err(NotChanged::DocumentNotSaved(reason))),
             }
         }
-        let changed = carry_out(self.store()?, &change);
+        let changed = carry_out(self.store()?, &change).map_err(|error| match error {
+            MasterError::StillOpen { reason, files } => {
+                *still_open = files;
+                *reason
+            }
+            error => error,
+        });
         Some(changed.map_err(|error| self.not_changed(error)))
     }
 
@@ -140,6 +154,8 @@ impl Folder {
                 }
             },
             MasterError::Store(error) => NotChanged::Store(self.not_saved(error)),
+            // `save_and_change` has taken the files out.
+            MasterError::StillOpen { reason, .. } => self.not_changed(*reason),
         }
     }
 

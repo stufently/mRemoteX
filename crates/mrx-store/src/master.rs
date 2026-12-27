@@ -56,6 +56,13 @@ pub enum MasterError {
     /// them.
     #[error("some files would stay readable: {}", .0.join(", "))]
     FilesLeft(Vec<String>),
+    /// Turning off has failed for this reason, and so has taking back what it had written: these
+    /// open files are still there. The next unlock erases them if nothing else changes.
+    #[error("{reason}; still not encrypted: {}", files.join(", "))]
+    StillOpen {
+        reason: Box<MasterError>,
+        files: Vec<String>,
+    },
     #[error(transparent)]
     Store(#[from] StoreError),
 }

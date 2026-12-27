@@ -131,8 +131,13 @@ impl OpenFiles {
 
 /// Whether the list is still needed: a file of it is there.
 pub(crate) fn any_left(disk: &dyn Disk, list: &Sums) -> bool {
-    let mut names = list.keys().flat_map(|name| [name.clone(), new_name(name)]);
-    names.any(|name| has_content(disk, &name))
+    left(disk, list).next().is_some()
+}
+
+/// The files of the list that are there, also those that were not written to the end.
+pub(crate) fn left(disk: &dyn Disk, list: &Sums) -> impl Iterator<Item = String> {
+    let names = list.keys().flat_map(|name| [name.clone(), new_name(name)]);
+    names.filter(|name| has_content(disk, name))
 }
 
 /// Which file a name belongs to, and what comes after the name of that file.

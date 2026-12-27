@@ -5,6 +5,7 @@ use std::error::Error;
 use mrx_core::{SecretKind, Tree};
 use mrx_store::{DataFile, Warning};
 
+use super::master::still_open;
 use crate::saver::NotSaved;
 use crate::visible::{visible, visible_text};
 
@@ -123,6 +124,7 @@ pub fn warning(warning: &Warning) -> String {
              deleted. mRemoteX tries again at the next start. You can also delete it yourself.",
             visible_text(name)
         ),
+        Warning::StillOpen(names) => still_open(names),
         Warning::OldPasswordLeft(name) => format!(
             "An older master password still opens {}. Delete this file if you do not need \
              it.",

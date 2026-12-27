@@ -4,6 +4,8 @@
 //! in the middle leaves files that the next unlock knows as ours. When all of them are there
 //! and can be read, the vault goes, its copies first: the previous one alone would count as a vault.
 
+mod own_files;
+
 use std::collections::BTreeMap;
 use std::io;
 
@@ -18,14 +20,14 @@ use crate::files::{
     DataFile, Sums, connections_to_json, known_hosts_to_json, old_versions, secrets_to_json,
     session_to_json, unfinished_versions,
 };
-use crate::leftovers::{OpenFiles, has_content, split};
 use crate::store::{
     Read, SecretsKey, Store, StoreError, Warning, new_key, read_files, ready, seal_failed,
 };
 
 impl Store {
-    /// Writes what was saved last to open files. After any error the master password is on.
-    /// If it is `RestartNeeded`, the next start can find it turned off.
+    /// Writes what was saved last to open files. After any error the master password is on, and
+    /// `StillOpen` names the files that could not be taken back. If the reason is
+    /// `RestartNeeded`, the next start can find it turned off.
     pub fn remove_master_password(
         &mut self,
         old: &SecretString,
@@ -54,6 +56,8 @@ impl Store {
         if let Some(vault) = &mut self.vault {
             vault.open_files = list;
         }
+        // The key took a while: again, right before the first write.
+        self.erase_own_open_files()?;
         match self.leave_vault(files, &document, &mut warnings) {
             Ok(read) => {
                 self.files = read.files;
@@ -61,10 +65,7 @@ impl Store {
                 self.vault = None;
                 Ok(warnings)
             }
-            Err(error) => {
-                self.take_back();
-                Err(error)
-            }
+            Err(error) => Err(self.take_back(error)),
         }
     }
 
@@ -94,42 +95,12 @@ impl Store {
         Ok(files)
     }
 
-    /// What is next to the vault would be written over. Leftovers of this program go, and
-    /// anything else is somebody else's: the next start asks about it.
-    fn erase_own_open_files(&mut self) -> Result<(), MasterError> {
-        let io = |(file, error)| StoreError::Io(file, error);
-        let vault = self.vault.as_ref().ok_or_else(no_master_password)?;
-        let disk = self.folder.disk.as_mut();
-        let open = OpenFiles::find(disk).map_err(io)?;
-        if let Some(name) = open.first_other(&vault.open_files) {
-            let file = split(name).map_or(DataFile::Connections, |(file, _)| file);
-            return Err(StoreError::ChangedOutside(file).into());
-        }
-        let names: Vec<_> = open
-            .names()
-            .map(|(file, name)| (file, name.to_owned()))
-            .collect();
-        if names.is_empty() {
-            return Ok(());
-        }
-        open.erase(disk, &mut Vec::new());
-        match names.into_iter().find(|(_, name)| has_content(disk, name)) {
-            None => Ok(()),
-            Some((file, _)) => {
-                let error = io::Error::other("an old file cannot be deleted");
-                Err(StoreError::Io(file, error).into())
-            }
-        }
-    }
-
     fn leave_vault(
         &mut self,
         files: Vec<(DataFile, Vec<u8>)>,
         document: &Document,
         warnings: &mut Vec<Warning>,
     ) -> Result<Read, MasterError> {
-        // The key took a while: again, right before the first write.
-        self.erase_own_open_files()?;
         for (file, bytes) in &files {
             let written = replace(self.folder.disk.as_mut(), *file, bytes);
             written.map_err(|error| StoreError::Io(*file, error))?;
@@ -171,14 +142,6 @@ impl Store {
                 self.restart_needed = true;
                 Err(StoreError::RestartNeeded.into())
             }
-        }
-    }
-
-    /// The open files go again, but only while the vault that has the same is there. What
-    /// stays is in its list, and the next unlock erases it.
-    fn take_back(&mut self) {
-        if self.check(DataFile::Vault).is_ok() {
-            let _ = self.erase_own_open_files();
         }
     }
 }

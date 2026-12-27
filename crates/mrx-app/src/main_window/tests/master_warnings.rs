@@ -24,7 +24,7 @@ fn change(
         workspace.change_master(MasterChange::TurnOff { old: MASTER.into() }, cx);
     });
     let (.., answer) = jobs.master().unwrap();
-    assert!(answer.send(Changed { is_on, result }).is_ok());
+    assert!(answer.send(Changed::new(is_on, result)).is_ok());
     cx.run_until_parked();
 }
 

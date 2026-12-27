@@ -83,6 +83,9 @@ pub enum Warning {
     NotDeleted(String),
     /// There is a master password, but this file can still be read without it.
     OpenFileLeft(String),
+    /// Turning the master password off has failed and has left these. See
+    /// `MasterError::StillOpen`.
+    StillOpen(Vec<String>),
     /// The master password was set or changed, but a former one still opens this file.
     OldPasswordLeft(String),
     /// The content is still somewhere else.

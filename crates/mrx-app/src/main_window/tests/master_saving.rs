@@ -96,10 +96,7 @@ async fn a_change_is_started_once(cx: &mut TestAppContext) {
     assert!(fixture.has("close-anyway", cx));
     let texts = fixture.texts(cx);
     assert!(texts.contains(strings::MASTER_NOT_CHANGED_YET), "{texts}");
-    let changed = Changed {
-        is_on: true,
-        result: Ok(Vec::new()),
-    };
+    let changed = Changed::new(true, Ok(Vec::new()));
     assert!(answer.send(changed).is_ok());
     assert!(fixture.is_gone(cx));
 }
@@ -128,7 +125,7 @@ async fn a_failed_change_keeps_the_window_open(cx: &mut TestAppContext) {
         let (_, _, answer) = jobs.master().unwrap();
         assert!(!fixture.close(cx));
         let is_on = result.is_err();
-        assert!(answer.send(Changed { is_on, result }).is_ok());
+        assert!(answer.send(Changed::new(is_on, result)).is_ok());
         assert!(!fixture.is_gone(cx), "{expected}");
         let texts = fixture.texts(cx);
         assert!(texts.contains(expected), "{texts}");

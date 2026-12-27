@@ -8,6 +8,17 @@ use secrecy::ExposeSecret as _;
 
 use super::*;
 
+impl Changed {
+    /// Without open files that are left.
+    pub fn new(is_on: bool, result: Result<Vec<Warning>, NotChanged>) -> Self {
+        Self {
+            is_on,
+            result,
+            still_open: Vec::new(),
+        }
+    }
+}
+
 pub struct Jobs {
     waiting: Receiver<Job>,
     flags: Arc<Flags>,

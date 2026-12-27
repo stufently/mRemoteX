@@ -54,6 +54,41 @@ fn a_change_of_the_master_password_knows_about_the_document() {
     }
 }
 
+/// The disk works for a while and then does nothing more, not even a deletion.
+#[test]
+fn open_files_that_stay_are_named_next_to_the_reason() {
+    let password = || "correct horse battery".into();
+    let mut named = 0;
+    for works in 1..12 {
+        let disk = Disk::new(Mutex::new(FailingDisk::new::<String>([])));
+        let of_store = disk.clone();
+        let started = start(Path::new("not used"), move || {
+            mrx_store::open_on(Box::new(of_store.clone()), Arc::new(NoProtector))
+        });
+        assert!(started.first.blocking_recv().is_ok());
+        let change = |change| {
+            let changed = started.saver.change_master(Vec::new(), change);
+            changed.blocking_recv().unwrap()
+        };
+        let on = change(MasterChange::TurnOn {
+            new: password(),
+            delete: Vec::new(),
+        });
+        assert!(on.is_on && on.still_open.is_empty());
+        let files = disk.lock().unwrap().files();
+        *disk.lock().unwrap() = FailingDisk::new(files).fail(works..1000);
+        let off = change(MasterChange::TurnOff { old: password() });
+        let mut left: Vec<_> = disk.lock().unwrap().files().into_keys().collect();
+        left.retain(|name| !name.starts_with("vault.mrx"));
+        if off.result.is_err() {
+            assert_eq!(off.still_open, left, "{works}");
+            assert!(off.is_on, "{works}");
+            named += usize::from(!left.is_empty());
+        }
+    }
+    assert!(named > 1, "{named}");
+}
+
 /// Nothing was saved before, but the program must not end in the middle of this.
 #[test]
 fn the_end_waits_for_a_change_of_the_master_password() {

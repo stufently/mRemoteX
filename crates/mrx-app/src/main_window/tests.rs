@@ -27,6 +27,7 @@ mod logins;
 mod master;
 mod master_files;
 mod master_saving;
+mod master_still_open;
 mod master_warnings;
 mod meanwhile;
 mod new_secrets;

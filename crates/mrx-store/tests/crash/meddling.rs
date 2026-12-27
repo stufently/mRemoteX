@@ -87,7 +87,11 @@ fn turning_off_takes_nothing_from_others() {
     let (disk, opened) = meddled(&before, "write connections.json", bring);
     let mut store = unlock(opened).unwrap().0;
     let error = store.remove_master_password(&MASTER.into()).unwrap_err();
-    assert!(is_changed_outside(&error, DataFile::Vault), "{error:?}");
+    let MasterError::StillOpen { reason, files } = &error else {
+        panic!("nobody knows about the open files: {error:?}");
+    };
+    assert!(is_changed_outside(reason, DataFile::Vault), "{error:?}");
+    assert!(files.contains(&"connections.json".to_owned()), "{files:?}");
     assert!(store.has_master_password());
     assert!(look(&disk).files()["vault.mrx"] == theirs);
     drop(store);

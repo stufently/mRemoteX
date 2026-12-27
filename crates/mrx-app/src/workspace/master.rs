@@ -13,6 +13,8 @@ use crate::strings;
 pub struct MasterChanged {
     pub result: Result<(), NotChanged>,
     pub warnings: bool,
+    /// See `Changed::still_open`. The window has a line about them, too.
+    pub still_open: Vec<String>,
 }
 
 impl EventEmitter<MasterChanged> for Workspace {}
@@ -78,14 +80,15 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let was_on = self.master_password;
-        let result = match changed {
+        let (result, still_open) = match changed {
             Some(changed) => {
                 self.master_password = changed.is_on;
-                changed.result
+                (changed.result, changed.still_open)
             }
-            None => Err(NotChanged::DocumentNotSaved(NotSaved::Failed(
-                strings::SAVING_BROKE.into(),
-            ))),
+            None => {
+                let broke = NotSaved::Failed(strings::SAVING_BROKE.into());
+                (Err(NotChanged::DocumentNotSaved(broke)), Vec::new())
+            }
         };
         // The document was saved on the way. A later save knows better.
         if is_newest {
@@ -106,9 +109,19 @@ impl Workspace {
             self.warnings
                 .retain(|warning| is_still_true(warning, was_on, is_on));
         }
+        if !still_open.is_empty() {
+            // What the last try has left is all that is left.
+            let is_old = |warning: &Warning| matches!(warning, Warning::StillOpen(_));
+            self.warnings.retain(|warning| !is_old(warning));
+            self.warn(vec![Warning::StillOpen(still_open.clone())]);
+        }
         let warnings = result.as_ref().is_ok_and(|warnings| !warnings.is_empty());
         let result = result.map(|warnings| self.warn(warnings));
-        cx.emit(MasterChanged { result, warnings });
+        cx.emit(MasterChanged {
+            result,
+            warnings,
+            still_open,
+        });
     }
 }
 
@@ -120,7 +133,7 @@ fn is_still_true(warning: &Warning, was_on: bool, is_on: bool) -> bool {
         // A change needs all passwords and encrypts them again.
         Warning::SecretsUnreadable => false,
         // Turning on deletes these files, and after turning off they are the data.
-        Warning::OpenFileLeft(_) => is_other_password,
+        Warning::OpenFileLeft(_) | Warning::StillOpen(_) => is_other_password,
         Warning::OldPasswordLeft(name) => {
             // Turning on and off leave only the vaults under other names alone.
             let own = [

@@ -4,6 +4,7 @@ use super::saving::{ways_on, why_not_saved};
 use super::{NO_MEMORY_FOR_KEY, WRONG_PASSWORD};
 use crate::saver::{NotChanged, NotSaved};
 use crate::settings::Kind;
+use crate::visible::visible_text;
 
 pub const MASTER_IS_ON: &str = "On: mRemoteX asks for it at each start, and all your data is \
     encrypted with it.";
@@ -95,6 +96,17 @@ pub fn not_changed(reason: &NotChanged) -> String {
             why_not_saved(reason)
         ),
     }
+}
+
+/// After an error. What the next unlock does depends on what is there by then.
+pub fn still_open(names: &[String]) -> String {
+    let names: Vec<_> = names.iter().map(|name| visible_text(name)).collect();
+    format!(
+        "Files without encryption by the master password are left from removing it: {}. After the \
+         next unlock mRemoteX tries to delete them. If one of them or vault.mrx has changed by \
+         then, it asks you instead.",
+        names.join(", ")
+    )
 }
 
 /// The red line in the window.

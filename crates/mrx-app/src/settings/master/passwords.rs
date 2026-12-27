@@ -81,7 +81,11 @@ impl MasterDialog {
                 self.close(window, cx);
             }
             Err(reason) => {
-                self.fail(strings::not_changed(reason), cx);
+                let mut text = strings::not_changed(reason);
+                if !changed.still_open.is_empty() {
+                    text = format!("{text} {}", strings::still_open(&changed.still_open));
+                }
+                self.fail(text, cx);
                 self.focus_first(window, cx);
             }
         }
