@@ -23,7 +23,11 @@ impl ImportWindow {
     pub(super) fn wait_for_save(&mut self, before: Before, cx: &mut Context<Self>) {
         let workspace = self.workspace.read(cx);
         let tree = &workspace.document.tree;
-        let keys = Keys::after_import(self.source, &before, tree);
+        let import = match &self.step {
+            Step::Preview(preview) => preview.contents.as_ref().map(|contents| &contents.import),
+            _ => None,
+        };
+        let keys = import.and_then(|it| Keys::after_import(self.source, it, &before, tree));
         self.saving = Some(Saving {
             number: workspace.last_save(),
             way_back: Some((before, tree.clone())),

@@ -1,8 +1,11 @@
 //! What is left to do after an import: the program that a file comes from can keep its keys in
 //! another place.
 
+use std::collections::BTreeSet;
+
 use super::Before;
 use crate::origin::Origin;
+use crate::props::{AuthKind, Props};
 use crate::tree::{Node, NodeId, NodeKind, Tree};
 
 /// New servers without a word about their login. The key of a folder would be theirs.
@@ -16,8 +19,9 @@ pub struct Undecided {
 }
 
 impl Before {
-    /// `after` is the tree right after the import.
-    pub fn undecided(&self, after: &Tree) -> Undecided {
+    /// `file`: the origins of all that was in the list. `after` is the tree right after the
+    /// import.
+    pub fn undecided(&self, file: &BTreeSet<Origin>, after: &Tree) -> Undecided {
         let mut found = Undecided::default();
         let top = after.children(None).iter();
         for id in top.flat_map(|&top| after.branch(top)) {
@@ -25,7 +29,7 @@ impl Before {
             match after
                 .get(id)
                 .filter(|_| is_new)
-                .map(|node| place(after, node))
+                .map(|node| place(after, file, node))
             {
                 Some(Place::Folder(folder)) => {
                     // Another folder can be between two servers of this one.
@@ -49,28 +53,32 @@ enum Place {
     Decided,
 }
 
-/// Upwards as long as the folders come from the same program: one of the user around them can
-/// have other servers, too.
-fn place(tree: &Tree, node: &Node) -> Place {
-    let is_server = matches!(node.kind, NodeKind::Server { .. });
-    let Some(origin) = node.origin.as_ref().filter(|_| is_server) else {
+/// Upwards as long as the folders are in the file, too: one of the user or out of another file can
+/// have other servers.
+fn place(tree: &Tree, file: &BTreeSet<Origin>, node: &Node) -> Place {
+    if !matches!(node.kind, NodeKind::Server { .. }) {
         return Place::Decided;
-    };
+    }
     let mut place = Place::Alone;
     let mut below = &node.own;
     for folder in tree.path(node.id).skip(1) {
-        let is_imported = |it: &Origin| it.source == origin.source;
-        if !folder.origin.as_ref().is_some_and(is_imported) {
+        let origin = folder.origin.as_ref();
+        if !origin.is_some_and(|origin| file.contains(origin)) {
             break;
         }
-        if below.auth.is_some() || below.key_files.is_some() {
+        if is_decided(below) {
             return Place::Decided;
         }
         below = &folder.own;
         place = Place::Folder(folder.id);
     }
     match place {
-        Place::Alone if node.own.auth.is_some() => Place::Decided,
+        Place::Alone if is_decided(&node.own) => Place::Decided,
         place => place,
     }
+}
+
+/// The key of a folder above would not get here. A node that only wants some key takes it.
+fn is_decided(own: &Props) -> bool {
+    own.auth == Some(AuthKind::Password) || own.key_files.is_some()
 }

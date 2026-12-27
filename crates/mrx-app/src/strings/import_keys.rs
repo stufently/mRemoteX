@@ -4,7 +4,8 @@ use super::import_report::count;
 
 pub const PUTTY_KEYS: &str = "mRemoteNG keeps PuTTY keys outside of this file.";
 pub const CHOOSE_KEYS: &str = "These folders have new servers without a password. Choose a key for \
-    a folder, and they log in with it. Servers with a saved password go on using that.";
+    a folder, and they log in with it. Servers that came with a password go on using that. The \
+    program asks before the login of any server changes.";
 pub const CHOOSE_KEY: &str = "Choose key…";
 pub const FOLDER_IS_GONE: &str = "This folder is not there any more.";
 pub const KEY_IS_NOT_USED: &str = "Not used: the login is with a password.";

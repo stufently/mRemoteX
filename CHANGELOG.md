@@ -210,9 +210,10 @@
   are read or not wanted any more, and at once if the file has none.
 - 2026-12-27: mRemoteNG keeps PuTTY keys outside of its file. After an import from it the window
   names the imported folders that have new servers without a password, wherever these folders are
-  now, and `Choose key…` sets a key for all of such a folder. Servers with a saved password go
-  on using it. A key that the folder has already is shown, and goes only after a question. The key
-  of servers in no imported folder is set in their properties.
+  now, and `Choose key…` sets a key for all of such a folder. Servers that came with a password go
+  on using it, and the program asks before the login of any other one changes. A key that the
+  folder has already is shown, and goes only after a question. The key of servers in no imported
+  folder is set in their properties.
 
 ### Changed
 

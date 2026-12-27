@@ -1,16 +1,18 @@
 //! Which folders need a key after an import.
 
-use mrx_core::{Before, Command, Document, ImportNode};
+use mrx_core::{AuthKind, Before, Command, Document, ImportNode};
 
-use crate::common::{folder, move_to, run, use_key};
+use crate::common::{folder, move_to, run, set_props, use_key};
 use crate::file::{PLAIN, dir, heir, import, list, prod, rdp, web, web_with};
 use crate::look::id;
 
 /// Imports. The folders with the number of servers, and how many servers have no folder.
 fn left(doc: &mut Document, nodes: Vec<ImportNode>) -> (Vec<(String, usize)>, usize) {
     let before = Before::of(doc);
-    import(doc, PLAIN, list(nodes));
-    let found = before.undecided(&doc.tree);
+    let file = list(nodes);
+    let origins = file.nodes.iter().map(|node| node.origin.clone()).collect();
+    import(doc, PLAIN, file);
+    let found = before.undecided(&origins, &doc.tree);
     let folders = found.folders.into_iter();
     let folders = folders.map(|(id, servers)| (doc.tree.get(id).unwrap().name.clone(), servers));
     (folders.collect(), found.alone)
@@ -80,6 +82,31 @@ fn the_folder_counts_where_it_is_now() {
 
     run(&mut doc, Command::Remove { id: a });
     assert_eq!(left(&mut doc, nodes("two")), (named(&[("a", 2)]), 0));
+}
+
+/// A folder out of another file has other servers, too.
+#[test]
+fn only_folders_of_this_file_count() {
+    let mut doc = Document::default();
+    import(&mut doc, PLAIN, list(vec![dir("other", None)]));
+    let nodes = |new| vec![dir("a", None), dir("b", Some("a")), web(new, Some("b"))];
+    import(&mut doc, PLAIN, list(nodes("one")));
+    let [a, other] = ["a", "other"].map(|name| id(&doc, name));
+    run(&mut doc, move_to(a, Some(other)));
+    assert_eq!(left(&mut doc, nodes("two")), (named(&[("a", 1)]), 0));
+}
+
+/// The key of a folder above gets there.
+#[test]
+fn a_folder_that_only_wants_a_key_is_not_decided() {
+    let mut doc = Document::default();
+    let nodes = |new| vec![dir("a", None), dir("b", Some("a")), web(new, Some("b"))];
+    import(&mut doc, PLAIN, list(nodes("one")));
+    let b = id(&doc, "b");
+    set_props(&mut doc, b, |own| own.auth = Some(AuthKind::KeyFile));
+    assert_eq!(left(&mut doc, nodes("two")), (named(&[("a", 1)]), 0));
+    set_props(&mut doc, b, |own| own.auth = Some(AuthKind::Password));
+    assert_eq!(left(&mut doc, nodes("three")), (named(&[]), 0));
 }
 
 /// The key of a folder above would not get there.

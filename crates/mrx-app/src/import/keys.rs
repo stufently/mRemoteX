@@ -6,7 +6,7 @@ mod view;
 use std::path::PathBuf;
 
 use gpui_kit::{Context, SharedString, Window};
-use mrx_core::{Before, NodeId, OriginSource, Tree};
+use mrx_core::{Before, Import, NodeId, OriginSource, Tree};
 
 use super::ImportWindow;
 use super::state::Step;
@@ -35,11 +35,21 @@ struct Folder {
 
 impl Keys {
     /// None: the file has named the keys itself.
-    pub(super) fn after_import(source: OriginSource, before: &Before, tree: &Tree) -> Option<Self> {
+    pub(super) fn after_import(
+        source: OriginSource,
+        import: &Import,
+        before: &Before,
+        tree: &Tree,
+    ) -> Option<Self> {
         if source == OriginSource::SshConfig {
             return None;
         }
-        let found = before.undecided(tree);
+        let file = import
+            .nodes
+            .iter()
+            .map(|node| node.origin.clone())
+            .collect();
+        let found = before.undecided(&file, tree);
         let folders = found.folders.into_iter().filter_map(|(id, servers)| {
             Some(Folder {
                 id,
