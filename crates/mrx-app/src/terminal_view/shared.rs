@@ -46,10 +46,11 @@ impl SharedTerminal {
         self.dirty.store(true, Ordering::Release);
     }
 
-    /// Before a new local shell. Its console believes that the screen is empty and writes to
-    /// places on it. What is there goes into the scrollback.
+    /// Before a program that believes that the screen is empty and writes to places on it: the
+    /// console of a local shell, or tmux. What is there goes into the scrollback.
     pub fn new_screen(&self) {
         let mut model = self.model.lock();
+        model.feed(PROGRAM_IS_GONE);
         model.feed(b"\x1b[2J\x1b[H");
         begin(&mut model);
         drop(model);

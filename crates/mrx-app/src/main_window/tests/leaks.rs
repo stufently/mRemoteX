@@ -11,6 +11,7 @@ mod program;
 mod search;
 mod server;
 mod sessions;
+mod tmux;
 mod window;
 
 use std::fs;
@@ -29,9 +30,10 @@ const VAULT: &str = "data-vault";
 const IMPORTED: &str = "data-imported";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 16] = [
+const STEPS: [&str; 17] = [
     "login",
     "refused",
+    "tmux",
     "copy",
     "dropped",
     "import",

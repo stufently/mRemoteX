@@ -16,6 +16,7 @@ mod saving;
 mod session;
 mod settings;
 mod start;
+mod tmux;
 mod tree;
 mod units;
 
@@ -39,6 +40,7 @@ pub use saving::*;
 pub use session::*;
 pub use settings::*;
 pub use start::*;
+pub use tmux::*;
 pub use tree::*;
 pub use units::*;
 

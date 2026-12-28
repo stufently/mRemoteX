@@ -5,105 +5,25 @@ mod ends;
 mod losing;
 mod opening;
 mod saved;
+mod wire;
 
-use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
 use std::rc::Rc;
 
 use mrx_core::{NodeId, SavedSession};
-use mrx_ssh::{ExecError, ExecLimits, ExecOutput, Program, PtySize};
+use mrx_ssh::{ExecError, ExecOutput};
 
 use super::*;
-use crate::terminal_view::Remote;
-
-type Answer = Result<ExecOutput, ExecError>;
-
-/// Takes the place of a connection and keeps what it is told to do.
-#[derive(Clone, Default)]
-struct Wire {
-    sent: Rc<RefCell<Vec<u8>>>,
-    polls: Rc<RefCell<VecDeque<Poll>>>,
-    programs: Rc<RefCell<Vec<String>>>,
-    closed: Rc<Cell<bool>>,
-}
-
-/// Somebody wants to know the sessions.
-struct Poll {
-    mark: String,
-    answer: oneshot::Sender<Answer>,
-}
-
-impl Remote for Wire {
-    fn send(&self, bytes: Vec<u8>) {
-        self.sent.borrow_mut().extend(bytes);
-    }
-
-    fn resize(&self, _: PtySize) {}
-
-    fn close(&self) {
-        self.closed.set(true);
-    }
-
-    fn exec(
-        &self,
-        command: &'static str,
-        stdin: Vec<u8>,
-        limits: ExecLimits,
-    ) -> oneshot::Receiver<Answer> {
-        assert_eq!(command, "/bin/sh");
-        assert_eq!((limits.time.as_secs(), limits.bytes), (10, 1024 * 1024));
-        let script = String::from_utf8(stdin).unwrap();
-        let mark = mark_in(&script);
-        let (answer, receiver) = oneshot::channel();
-        self.polls.borrow_mut().push_back(Poll { mark, answer });
-        receiver
-    }
-
-    fn start(&self, program: Program) {
-        let Program::Command(command) = program else {
-            panic!("a shell");
-        };
-        self.programs.borrow_mut().push(command);
-    }
-}
-
-impl Wire {
-    fn sent(&self) -> String {
-        String::from_utf8(self.sent.take()).unwrap()
-    }
-
-    fn polls(&self) -> usize {
-        self.polls.borrow().len()
-    }
-
-    fn programs(&self) -> usize {
-        self.programs.borrow().len()
-    }
-
-    /// Answers the only poll.
-    fn answer(&self, answer: Answer, cx: &mut TestAppContext) {
-        let poll = self.polls.borrow_mut().pop_front().expect("no poll");
-        assert_eq!(self.polls(), 0, "one at a time");
-        let _ = poll.answer.send(answer);
-        cx.run_until_parked();
-    }
-
-    fn find(&self, tmux: &Tmux, cx: &mut TestAppContext) {
-        let mark = self.polls.borrow().front().expect("no poll").mark.clone();
-        self.answer(Ok(tmux.output(&mark)), cx);
-    }
-}
+use wire::{Answer, Wire};
 
 /// The mark of this call: `MRX` and 16 digits.
-#[allow(dead_code)]
-fn mark_in(script: &str) -> String {
+pub fn mark_in(script: &str) -> String {
     let start = script.find("MRX").expect("no mark");
     script[start..start + 19].to_owned()
 }
 
 /// What runs on the server.
 #[derive(Clone)]
-struct Tmux {
+pub struct Tmux {
     /// The number and the name of each session.
     sessions: Vec<(u32, String)>,
     /// When tmux was started.
@@ -113,7 +33,7 @@ struct Tmux {
 }
 
 impl Tmux {
-    fn new(sessions: &[(u32, &str)]) -> Self {
+    pub fn new(sessions: &[(u32, &str)]) -> Self {
         let owned = |(id, name): &(u32, &str)| (*id, (*name).to_owned());
         Self {
             sessions: sessions.iter().map(owned).collect(),
@@ -123,7 +43,7 @@ impl Tmux {
         }
     }
 
-    fn output(&self, n: &str) -> ExecOutput {
+    pub fn output(&self, n: &str) -> ExecOutput {
         let (start, destroy) = (self.start, self.destroy_unattached);
         let panes = self.sessions.iter().map(|(id, name)| {
             format!(
@@ -149,7 +69,7 @@ impl Tmux {
 }
 
 /// The session with the number 3.
-fn billing(port: u16) -> SavedSession {
+pub fn billing(port: u16) -> SavedSession {
     SavedSession {
         pid: 812,
         start: 1_798_300_000,
@@ -164,7 +84,7 @@ fn billing(port: u16) -> SavedSession {
 
 impl Fixture {
     /// As a double click on the session in the tree.
-    fn open_session(&self, server: NodeId, session: SavedSession, cx: &mut TestAppContext) {
+    pub fn open_session(&self, server: NodeId, session: SavedSession, cx: &mut TestAppContext) {
         self.update(cx, |main, window, cx| {
             main.open_session(server, session, window, cx);
         });

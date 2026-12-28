@@ -72,9 +72,14 @@ A new module or rule adds its line here.
   `login_target.rs` decides whether a typed password may still be saved, `main_window/logged_in.rs`
   does it. `local_shells.rs` finds the shells of this computer, and only `main_window/shells.rs`
   starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again;
-  `workspace/session.rs` saves them in silence. A change by a person goes through `changes.rs`,
-  which asks before a saved password gets another login. `import.rs` imports: it reads on a thread
-  of its own, `import/keys.rs` gives folders a key, `workspace/take_back.rs` undoes an unsaved one.
+  `workspace/session.rs` saves them in silence. A tab of tmux goes its own way from the login to the
+  client: `main_window/tmux.rs` compares the login with the one that has found the session and asks
+  for the sessions, `tmux/tab.rs` says what comes next, `tmux/sink.rs` takes the first line of the
+  client out of the output, `main_window/consent.rs` asks when a session can end with its window.
+  Each connection of a tab has a number (`SessionTab::attempt`): check it with `tab_in` when an
+  answer comes later. The name of a session goes to the screen only through `visible.rs`.
+  A change by a person goes through `changes.rs`, which asks before a saved password gets another
+  login. `import.rs` imports: it reads on a thread of its own, `import/keys.rs` gives folders a key, `workspace/take_back.rs` undoes an unsaved one.
   `import/progress.rs` tells the window how far the passwords are, about ten times in a second.
   A question goes through `question.rs`: its first button changes nothing. `password_clipboard.rs`
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window

@@ -25,8 +25,9 @@ impl Fixture {
     }
 
     fn is_asked(&self, cx: &mut TestAppContext) -> bool {
-        let asked = self.has("tmux-agree", cx);
-        assert_eq!(self.texts(cx).contains(WARNING), asked);
+        // One that is closed can still fade away.
+        let asked = self.has("tmux-agree", cx) && self.has_dialog(cx);
+        assert!(!asked || self.texts(cx).contains(WARNING));
         asked
     }
 }
@@ -100,6 +101,7 @@ async fn the_question_waits_for_other_dialogs(cx: &mut TestAppContext) {
     // Nobody waits for the answer any more.
     fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
     assert!(!fixture.is_asked(cx));
+    cx.executor().advance_clock(TICK);
     let wire = fixture.connect_again(&tmux("on", "off"), cx);
     assert!(fixture.is_asked(cx));
     fixture.update(cx, |main, window, cx| main.close_tab(0, window, cx));

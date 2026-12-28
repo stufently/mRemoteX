@@ -114,7 +114,7 @@ impl MainWindow {
         let again = move |main: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             main.reconnect(id, window, cx);
         };
-        if let SavedTab::Server(server) = saved
+        if let SavedTab::Server(server) | SavedTab::Tmux { server, .. } = saved
             && self.finish_typing_for(server, again, window, cx)
         {
             return;
@@ -137,13 +137,15 @@ impl MainWindow {
             SavedTab::Address { host, port, user } => {
                 self.ask_quick(Place::Tab(id), (host, port, user), key_file, window, cx);
             }
-            // No tab has a session of tmux yet.
-            SavedTab::Local(_) | SavedTab::Tmux { .. } => {}
+            SavedTab::Tmux { server, session } => {
+                self.connect_tmux(id, server, &session, window, cx);
+            }
+            SavedTab::Local(_) => {}
         }
         cx.notify();
     }
 
-    fn prepare(
+    pub(super) fn prepare(
         &mut self,
         id: NodeId,
         size: GridSize,

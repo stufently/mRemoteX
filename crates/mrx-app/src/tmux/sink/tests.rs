@@ -25,7 +25,7 @@ impl Fixture {
     fn new() -> Self {
         let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(80, 24), 100));
         let (view, events) = ViewSink::new(shared.clone());
-        let client = Arc::new(Client);
+        let client = Arc::new(Client::default());
         let sink = ClientSink {
             inner: CountingSink {
                 view,

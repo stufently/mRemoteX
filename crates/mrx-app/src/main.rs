@@ -36,7 +36,6 @@ mod tabs;
 mod terminal_view;
 #[cfg(test)]
 mod test_program;
-#[allow(dead_code)] // The tests come first.
 mod tmux;
 mod tree_view;
 mod unlock;

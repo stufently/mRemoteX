@@ -4,6 +4,7 @@
 mod closing;
 mod connect;
 mod connections;
+mod consent;
 mod listen;
 mod logged_in;
 mod logins;
@@ -76,6 +77,8 @@ pub struct MainWindow {
     logins: Logins,
     /// The question of a login on the screen and its dialog.
     login_dialog: Option<(u64, Opened)>,
+    /// The tab that asks before its client of tmux starts, its attempt and the dialog.
+    consent: Option<(u64, u64, DialogId)>,
     /// The active tab gets the keyboard when that dialog has gone.
     focus_waits: bool,
     form: Entity<ConnectForm>,
@@ -160,6 +163,7 @@ impl MainWindow {
             dialog: None,
             logins,
             login_dialog: None,
+            consent: None,
             focus_waits: false,
             form,
             problem: None,

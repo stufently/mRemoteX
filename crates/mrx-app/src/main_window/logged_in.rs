@@ -9,7 +9,7 @@ use crate::login_target::Target;
 use crate::strings;
 
 impl MainWindow {
-    /// The server has let the user in, and the shell has started.
+    /// The server has let the user in. The shell has started, or there is none.
     pub(super) fn logged_in(&mut self, id: u64, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;

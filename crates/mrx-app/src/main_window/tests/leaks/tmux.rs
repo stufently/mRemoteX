@@ -1,0 +1,78 @@
+//! A tab with a session of tmux. What others have on the same server is nobody's business: the
+//! name of a session or an error can have a password in it.
+
+use mrx_ssh::{ExecError, ExecOutput};
+use mrx_tmux::poll::PollProblem;
+
+use super::super::tmux::{Tmux, billing, mark_in};
+use super::super::*;
+use super::server::Server;
+use super::window::{texts, wait_for};
+use super::{SECRET, tell};
+use crate::tmux::{Unknown, new_mark, read};
+
+/// The process of the client on the server of the test.
+pub const CLIENT: u32 = 4711;
+
+/// What `/bin/sh` answers to this script.
+pub fn answer(script: &str) -> ExecOutput {
+    let tmux = Tmux::new(&[(3, "billing"), (7, SECRET)]);
+    let mut output = tmux.output(&mark_in(script));
+    // What a login shell can write before it.
+    output.stdout.splice(0..0, SECRET.bytes());
+    output.stderr.splice(0..0, SECRET.bytes());
+    output
+}
+
+/// Shows a session of the first server until the client is detached.
+pub fn run(fixture: &Fixture, server: &Server, cx: &mut TestAppContext) {
+    let id = fixture.document(cx, |all| all.tree.find("web-01")[0]);
+    let index = fixture.tabs(cx);
+    fixture.open_session(id, billing(server.port), cx);
+    wait_for("no client", fixture, cx, |cx| {
+        fixture.last_line(index, cx).contains("the screen of tmux")
+    });
+    wait_for("not connected", fixture, cx, |cx| {
+        fixture.state(index, cx) == "connected"
+    });
+    assert_eq!(server.received(), 1);
+    let pid = |cx: &mut TestAppContext| {
+        fixture
+            .main
+            .read_with(cx, |main, _| main.tabs.active_tab().unwrap().client_pid())
+    };
+    assert_eq!(pid(cx), Some(CLIENT));
+    tell("tmux", fixture.last_line(index, cx));
+    texts("tmux", fixture, cx);
+    // This server detaches at any key.
+    fixture.press("d", cx);
+    wait_for("no end", fixture, cx, |cx| {
+        fixture.state(index, cx) == "ended"
+    });
+    assert_eq!(pid(cx), None);
+    tell("tmux", fixture.last_line(index, cx));
+    let shown = texts("tmux", fixture, cx);
+    assert!(shown.contains("Detached."));
+
+    let mark = new_mark().unwrap();
+    let output = Tmux::new(&[(7, SECRET)]).output(&{
+        let script = mrx_tmux::poll::script(&mark);
+        mark_in(&String::from_utf8(script.stdin).unwrap())
+    });
+    let found = read(&mark, Ok(output)).unwrap();
+    tell("tmux", format!("{found:?} {:?}", found.sessions));
+    let garbled = ExecOutput {
+        stdout: SECRET.into(),
+        stderr: SECRET.into(),
+        status: None,
+    };
+    let unknown = read(&mark, Ok(garbled)).unwrap_err();
+    assert_eq!(unknown, Unknown::Answer(PollProblem::Garbled));
+    let lost = Unknown::Command(ExecError::Lost);
+    for unknown in [unknown, lost] {
+        tell(
+            "tmux",
+            format!("{unknown:?} {}", strings::no_sessions(unknown)),
+        );
+    }
+}

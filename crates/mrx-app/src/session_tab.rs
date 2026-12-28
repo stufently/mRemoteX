@@ -13,7 +13,9 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, Task};
-use mrx_ssh::{ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, spawn_session};
+use mrx_ssh::{
+    ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, SessionSink, spawn_session,
+};
 use mrx_term::{GridSize, TerminalModel};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
@@ -21,7 +23,7 @@ use tokio::sync::mpsc;
 use crate::load_test::{CountingSink, Traffic};
 use crate::tabs::tab_title;
 use crate::terminal_view::{Remote, SharedTerminal, TerminalView, ViewSink};
-use crate::tmux::TmuxTab;
+use crate::tmux::{ClientSink, TmuxTab};
 use crate::{settings, strings};
 
 pub use kinds::{Login, Origin, TabState};
@@ -44,7 +46,6 @@ pub struct SessionTab {
     /// The number of the last connection. What a former one still says does not count.
     pub attempt: u64,
     /// None: this tab is for something else than a session of tmux.
-    #[allow(dead_code)] // The tests come first.
     pub tmux: Option<TmuxTab>,
     /// The program of a local shell. Windows makes it the title.
     program: Option<String>,
@@ -100,13 +101,22 @@ impl SessionTab {
         self.origin.host = Some(HostId::new(&request.host, request.port));
         self.changed_key = None;
         self.state = TabState::Connecting;
-        self.shared.new_line();
+        match self.tmux {
+            // It draws on the whole screen.
+            Some(_) => self.shared.new_screen(),
+            None => self.shared.new_line(),
+        }
         self.update_title();
         let (view, events) = ViewSink::new(self.shared.clone());
-        let sink = Box::new(CountingSink {
-            view,
-            traffic: self.traffic.clone(),
-        });
+        let traffic = self.traffic.clone();
+        let inner = CountingSink { view, traffic };
+        let sink: Box<dyn SessionSink> = match &mut self.tmux {
+            Some(tmux) => Box::new(ClientSink {
+                inner,
+                client: tmux.begin(),
+            }),
+            None => Box::new(inner),
+        };
         let asks = login.prompt.clone();
         self.login = Some(login);
         let session = spawn_session(runtime, request, keys, prompt, asks, sink);
@@ -123,8 +133,17 @@ impl SessionTab {
         self.view.update(cx, |view, cx| view.attach(session, cx));
     }
 
+    pub fn remote(&self) -> Option<&Rc<dyn Remote>> {
+        self.session.as_ref()
+    }
+
     pub fn is_connected(&self) -> bool {
         matches!(self.state, TabState::Connected)
+    }
+
+    /// Commands of the load test go only to a shell: in a session of tmux an agent can read them.
+    pub fn has_shell(&self) -> bool {
+        self.is_connected() && self.tmux.is_none()
     }
 
     pub fn is_over(&self) -> bool {

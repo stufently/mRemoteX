@@ -26,13 +26,14 @@ pub struct Question {
 type Answer = Box<dyn FnOnce(bool, &mut Window, &mut App)>;
 
 /// Opens the question. `answer` gets `true` only from the button that says so. The dialog gives
-/// the focus to its first control, which changes nothing, as do Enter and Escape.
+/// the focus to its first control, which changes nothing, as do Enter and Escape. Whoever closes
+/// it by its id gets no answer.
 pub fn ask(
     question: Question,
     window: &mut Window,
     cx: &mut App,
     answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
-) {
+) -> DialogId {
     let answer: Rc<Cell<Option<Answer>>> = Rc::new(Cell::new(Some(Box::new(answer))));
     let dialog: Rc<Cell<Option<DialogId>>> = Rc::default();
     let opened = dialog.clone();
@@ -89,4 +90,5 @@ pub fn ask(
             )
     });
     opened.set(Some(id));
+    id
 }

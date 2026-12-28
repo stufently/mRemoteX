@@ -1,23 +1,26 @@
 //! A terminal and how its session is doing.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::label::Label;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, div, px};
 
 use super::super::MainWindow;
 use crate::session_tab::{SessionTab, TabState};
 use crate::strings;
+use crate::tmux::TmuxTab;
 
 /// The terminal under a line that says how the session is doing.
 pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
     let is_local = tab.is_local();
+    let tmux = tab.tmux.as_ref();
     let state: SharedString = match &tab.state {
         TabState::Waiting if is_local => strings::SHELL_NOT_STARTED_YET.into(),
         TabState::Connecting if is_local => strings::LOOKING_FOR_SHELL.into(),
         TabState::Connected if is_local => strings::SHELL_RUNS.into(),
         TabState::Waiting => strings::NOT_CONNECTED_YET.into(),
-        TabState::Connecting => strings::CONNECTING.into(),
+        TabState::Connecting => tmux.map_or(strings::CONNECTING, TmuxTab::progress).into(),
         TabState::Connected => strings::CONNECTED.into(),
         TabState::Ended(reason) => reason.clone(),
     };
@@ -41,6 +44,17 @@ pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement 
                 .when(tab.is_over(), |this| this.text_color(color))
                 .child(state),
         )
+        .children(
+            tmux.filter(|tmux| tmux.incomplete && tab.is_connected())
+                .map(|_| Label::new(strings::SESSION_INCOMPLETE).id("session-incomplete")),
+        )
+        .children(tmux.filter(|tmux| tmux.is_gone).map(|_| {
+            // Nothing creates a session yet.
+            Button::new("new-session")
+                .xsmall()
+                .label(strings::NEW_SESSION)
+                .disabled(true)
+        }))
         .children(tab.can_connect().then(|| {
             let id = tab.id;
             Button::new("connect-tab")

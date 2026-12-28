@@ -222,7 +222,7 @@
 - 2026-12-28: Sessions in `mrx-ssh` run commands next to the terminal on the same connection, with a
   limit for the time and the output, and can start a command in the terminal instead of the shell.
   A connection can wait after the login and outlive its programs. At most eight commands run at a
-  time on one connection. The window does not use this yet.
+  time on one connection.
 - 2026-12-28: The new crate `mrx-tmux` lists, shows, creates and ends the sessions of tmux 3.0 and
   newer on a server. A session is known by its number, its creation and the process of tmux, so
   another one that gets the same number or name is left alone. Tested with tmux 3.0a, 3.4, 3.6a and
@@ -236,6 +236,11 @@
   folder. They came without a word, and the first connection said that no user is set.
 - 2026-12-28: The import is tested with six files that mRemoteNG 1.76.20 and 1.78.2 have saved:
   plain, with a password and encrypted as a whole. Everything in them is made up.
+- 2026-12-28: A tab can show a session of tmux; the tree does not list any yet. After the login it
+  looks for the session first and then shows it on an empty screen, asks before that if the
+  settings of tmux end the session with its last window, and says how it has ended: detached, the
+  session is gone, or nobody knows. If the server has another address or user than when the
+  session was found, nothing connects. The tab comes back at the next start and waits for Enter.
 
 ### Changed
 
@@ -257,7 +262,7 @@
   server keys are the old ones, too.
 - 2026-12-28: `session.json` has version 2, also inside `vault.mrx`. It can keep tabs of tmux
   sessions, up to ten last folders for each server, changed start commands and up to 1000 answers
-  about the clipboard. The window does not use these yet. Files of version 1 are read. The first
+  about the clipboard. The window uses only the tabs yet. Files of version 1 are read. The first
   save of anything after the update keeps the old file as `session.json.v1`, next to
   `connections.json.v1` if that has version 1, too. With a master password the copy is
   `vault.mrx.v2`; a `vault.mrx.v1` of the update before stays. Data of the first versions gets one

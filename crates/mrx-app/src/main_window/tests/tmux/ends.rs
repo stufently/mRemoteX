@@ -12,10 +12,8 @@ impl Fixture {
         assert!(wire.closed.get(), "{reason}");
         // The one before the end.
         has_connection(server);
-        for _ in 0..60 {
-            cx.executor().advance_clock(TICK);
-            cx.run_until_parked();
-        }
+        cx.executor().advance_clock(TICK * 10);
+        cx.run_until_parked();
         assert_eq!(self.state(0, cx), "ended");
         assert!(!has_connection(server), "{reason}");
         self.press_enter_later(cx);

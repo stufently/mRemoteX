@@ -10,7 +10,9 @@ use russh::{Channel, ChannelId, MethodKind, MethodSet};
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
+use super::super::tmux::mark_in;
 use super::SECRET;
+use super::tmux::{CLIENT, answer};
 
 pub struct Server {
     pub port: u16,
@@ -33,6 +35,8 @@ impl Server {
         let connection = Connection {
             lets_in,
             received: received.clone(),
+            script: None,
+            client: None,
         };
         let listener = runtime.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -75,6 +79,10 @@ fn try_a_password() -> Auth {
 struct Connection {
     lets_in: bool,
     received: Arc<Mutex<Vec<String>>>,
+    /// What `/bin/sh` reads.
+    script: Option<(ChannelId, Vec<u8>)>,
+    /// tmux runs here.
+    client: Option<ChannelId>,
 }
 
 impl Handler for Connection {
@@ -125,13 +133,62 @@ impl Handler for Connection {
         session.data(channel, &b"welcome"[..])
     }
 
-    /// Only the secret is a program here: it shows itself and ends. Others get no answer.
+    async fn data(
+        &mut self,
+        channel: ChannelId,
+        data: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        match &mut self.script {
+            Some((script, input)) if *script == channel => input.extend_from_slice(data),
+            _ if self.client == Some(channel) => {
+                self.client = None;
+                session.exit_status_request(channel, 0)?;
+                session.close(channel)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    async fn channel_eof(
+        &mut self,
+        channel: ChannelId,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        if let Some((_, input)) = self.script.take_if(|(script, _)| *script == channel) {
+            let output = answer(&String::from_utf8(input).unwrap());
+            session.data(channel, output.stdout)?;
+            session.extended_data(channel, 1, output.stderr)?;
+            session.exit_status_request(channel, 0)?;
+            session.close(channel)?;
+        }
+        Ok(())
+    }
+
+    /// The programs here are the secret, which shows itself and ends, a shell that knows one
+    /// script, and tmux, after a greeting. Others get no answer.
     async fn exec_request(
         &mut self,
         channel: ChannelId,
         command: &[u8],
         session: &mut Session,
     ) -> Result<(), Self::Error> {
+        let text = String::from_utf8_lossy(command);
+        if text == "/bin/sh" {
+            self.script = Some((channel, Vec::new()));
+            return session.channel_success(channel);
+        }
+        if text.contains("attach-session") {
+            self.client = Some(channel);
+            session.channel_success(channel)?;
+            let mark = mark_in(&text);
+            let line = format!("{SECRET}\r\n{mark}{CLIENT}\r\n");
+            return session.data(
+                channel,
+                format!("{line}\x1b[?1049hthe screen of tmux").into_bytes(),
+            );
+        }
         if command != SECRET.as_bytes() {
             return Ok(());
         }

@@ -17,6 +17,9 @@ impl SessionTab {
     pub fn end(&mut self, reason: SharedString, line: &str, cx: &mut App) {
         self.state = TabState::Ended(reason);
         self.login = None;
+        if let Some(tmux) = &mut self.tmux {
+            tmux.end();
+        }
         self.shared.write_line(line);
         self.attach(None, cx);
     }
@@ -34,8 +37,15 @@ impl SessionTab {
                 self.view.update(cx, |view, _| view.take_input());
                 return None;
             }
-            // Only with `Begin::Wait`, which no tab uses yet.
-            SessionEvent::LoggedIn | SessionEvent::Exited { .. } => return None,
+            // Both only with `Begin::Wait`, for tmux. The window goes on.
+            SessionEvent::LoggedIn => return None,
+            SessionEvent::Exited { .. } => {
+                self.state = TabState::Connecting;
+                // The connection stays, but nothing takes input.
+                let session = self.session.clone();
+                self.view.update(cx, |view, cx| view.attach(session, cx));
+                return None;
+            }
             SessionEvent::Closed {
                 exit_status: None | Some(0),
             } => (strings::CONNECTION_CLOSED.to_owned(), strings::CLOSED_LINE),

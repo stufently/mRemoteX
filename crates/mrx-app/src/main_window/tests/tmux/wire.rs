@@ -1,0 +1,89 @@
+//! A connection without a server.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+use mrx_ssh::{ExecError, ExecLimits, ExecOutput, Program, PtySize};
+
+use super::super::*;
+use super::{Tmux, mark_in};
+use crate::terminal_view::Remote;
+
+pub type Answer = Result<ExecOutput, ExecError>;
+
+/// Takes the place of a connection and keeps what it is told to do.
+#[derive(Clone, Default)]
+pub struct Wire {
+    sent: Rc<RefCell<Vec<u8>>>,
+    pub polls: Rc<RefCell<VecDeque<Poll>>>,
+    pub programs: Rc<RefCell<Vec<String>>>,
+    pub closed: Rc<Cell<bool>>,
+}
+
+/// Somebody wants to know the sessions.
+pub struct Poll {
+    pub mark: String,
+    answer: oneshot::Sender<Answer>,
+}
+
+impl Remote for Wire {
+    fn send(&self, bytes: Vec<u8>) {
+        self.sent.borrow_mut().extend(bytes);
+    }
+
+    fn resize(&self, _: PtySize) {}
+
+    fn close(&self) {
+        self.closed.set(true);
+    }
+
+    fn exec(
+        &self,
+        command: &'static str,
+        stdin: Vec<u8>,
+        limits: ExecLimits,
+    ) -> oneshot::Receiver<Answer> {
+        assert_eq!(command, "/bin/sh");
+        assert_eq!((limits.time.as_secs(), limits.bytes), (10, 1024 * 1024));
+        let script = String::from_utf8(stdin).unwrap();
+        let mark = mark_in(&script);
+        let (answer, receiver) = oneshot::channel();
+        self.polls.borrow_mut().push_back(Poll { mark, answer });
+        receiver
+    }
+
+    fn start(&self, program: Program) {
+        let Program::Command(command) = program else {
+            panic!("a shell");
+        };
+        self.programs.borrow_mut().push(command);
+    }
+}
+
+impl Wire {
+    pub fn sent(&self) -> String {
+        String::from_utf8(self.sent.take()).unwrap()
+    }
+
+    pub fn polls(&self) -> usize {
+        self.polls.borrow().len()
+    }
+
+    pub fn programs(&self) -> usize {
+        self.programs.borrow().len()
+    }
+
+    /// Answers the only poll.
+    pub fn answer(&self, answer: Answer, cx: &mut TestAppContext) {
+        let poll = self.polls.borrow_mut().pop_front().expect("no poll");
+        assert_eq!(self.polls(), 0, "one at a time");
+        let _ = poll.answer.send(answer);
+        cx.run_until_parked();
+    }
+
+    pub fn find(&self, tmux: &Tmux, cx: &mut TestAppContext) {
+        let mark = self.polls.borrow().front().expect("no poll").mark.clone();
+        self.answer(Ok(tmux.output(&mark)), cx);
+    }
+}

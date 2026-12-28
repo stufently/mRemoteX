@@ -6,6 +6,7 @@ use mrx_ssh::HostId;
 
 use super::MainWindow;
 use super::connect::server_origin;
+use super::tmux::session_origin;
 use crate::session_tab::{Origin, SessionTab};
 use crate::visible::visible_text;
 
@@ -51,7 +52,7 @@ impl MainWindow {
     }
 }
 
-/// None: the server is not in the tree any more, or nothing opens this kind of tab yet.
+/// None: the server is not in the tree any more, or it is a local shell.
 fn origin(document: &Document, saved: &SavedTab) -> Option<Origin> {
     match saved {
         SavedTab::Server(id) => server_origin(document, *id),
@@ -60,6 +61,10 @@ fn origin(document: &Document, saved: &SavedTab) -> Option<Origin> {
             name: visible_text(host),
             host: Some(HostId::new(host, *port)),
         }),
-        SavedTab::Local(_) | SavedTab::Tmux { .. } => None,
+        SavedTab::Tmux { server, session } => {
+            let node = document.tree.get(*server);
+            node.map(|_| session_origin(*server, session.clone()))
+        }
+        SavedTab::Local(_) => None,
     }
 }

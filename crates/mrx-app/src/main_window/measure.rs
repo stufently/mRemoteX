@@ -17,16 +17,16 @@ impl MainWindow {
     }
 
     pub(super) fn can_fill(&self) -> bool {
-        !self.is_flooding() && self.tabs.iter().any(SessionTab::is_connected)
+        !self.is_flooding() && self.tabs.iter().any(SessionTab::has_shell)
     }
 
     pub(super) fn can_flood(&self) -> bool {
-        !self.is_flooding() && self.tabs.active_tab().is_some_and(SessionTab::is_connected)
+        !self.is_flooding() && self.tabs.active_tab().is_some_and(SessionTab::has_shell)
     }
 
     pub(super) fn fill_scrollback(&mut self) {
         if self.can_fill() {
-            for tab in self.tabs.iter().filter(|tab| tab.is_connected()) {
+            for tab in self.tabs.iter().filter(|tab| tab.has_shell()) {
                 tab.send(load_test::FILL_SCROLLBACK);
             }
         }

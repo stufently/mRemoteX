@@ -8,6 +8,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::MainWindow;
 use crate::host_keys::{self, Asked};
+use crate::session_tab::SessionTab;
 
 /// How often to look whether a session still waits for the answer to a question.
 pub(super) const QUESTION_TICK: Duration = Duration::from_millis(200);
@@ -41,6 +42,7 @@ impl MainWindow {
         self.show_login(window, cx);
         // It can have made room.
         self.show_notice(window, cx);
+        self.show_consent(window, cx);
         if self.focus_waits && !window.has_active_dialog(cx) {
             self.focus_active(window, cx);
         }
@@ -51,7 +53,8 @@ impl MainWindow {
 
     fn has_questions(&self) -> bool {
         let is_late = self.dialog.is_none() && self.notices.first().is_some();
-        is_late || self.notices.has_questions() || !self.logins.is_empty()
+        let asks = self.tabs.iter().any(SessionTab::asks);
+        is_late || asks || self.notices.has_questions() || !self.logins.is_empty()
     }
 
     /// Closes the questions that nobody waits for any more, and shows the next one when

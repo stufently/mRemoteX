@@ -81,6 +81,11 @@ impl MainWindow {
             return;
         };
         let login = tab.login.as_ref().map(|login| login.prompt.login);
+        // The connection is there, without a program.
+        let is_idle = matches!(
+            event,
+            Some(SessionEvent::LoggedIn | SessionEvent::Exited { .. })
+        );
         let changed = match event {
             Some(event) => tab.on_event(event, cx),
             None => {
@@ -90,7 +95,7 @@ impl MainWindow {
         };
         tab.update_title();
         let host = tab.origin.host.clone();
-        if tab.is_connected() {
+        if tab.is_connected() || is_idle && !tab.can_connect() {
             self.logged_in(id, cx);
             if let Some(host) = &host {
                 self.key_is_trusted(host);
@@ -105,6 +110,9 @@ impl MainWindow {
         }
         if let (Some((old, new)), Some(host)) = (changed, host) {
             self.notices.changed(host, old, new);
+        }
+        if is_idle {
+            self.look_for_session(id, window, cx);
         }
         self.show_questions(window, cx);
         cx.notify();

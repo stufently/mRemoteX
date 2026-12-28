@@ -34,17 +34,9 @@ impl Workspace {
         cx.notify();
     }
 
-    /// The tabs of the window. It cannot open those of tmux yet, so they stay as they were, after
-    /// the others.
-    pub fn set_tabs(
-        &mut self,
-        mut tabs: Vec<SavedTab>,
-        active: Option<usize>,
-        cx: &mut Context<Self>,
-    ) {
+    /// The tabs of the window.
+    pub fn set_tabs(&mut self, tabs: Vec<SavedTab>, active: Option<usize>, cx: &mut Context<Self>) {
         let session = &mut self.document.session;
-        let is_closed = |tab: &SavedTab| matches!(tab, SavedTab::Tmux { .. });
-        tabs.extend(session.tabs.drain(..).filter(is_closed));
         (session.tabs, session.active) = (tabs, active);
         self.save_session_soon(cx);
     }
