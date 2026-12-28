@@ -46,6 +46,7 @@ pub enum ExecError {
     /// this connection have not given their places back.
     #[error("the server gives no channel for a command")]
     NoChannel,
+    /// Nobody knows whether the command has run: it can leave in the last moment.
     #[error("the command did not end in time")]
     Timeout,
     #[error("the command wrote too much")]
