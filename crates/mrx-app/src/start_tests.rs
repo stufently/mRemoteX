@@ -21,9 +21,9 @@ use crate::test_program::{self, TestProgram, is_started_by_a_test};
 use crate::{main, strings};
 
 /// A program that shows an error or does not close its window would never end.
-fn end_after_a_minute() {
-    thread::spawn(|| {
-        sleep(Duration::from_secs(60));
+fn end_after(minutes: u64) {
+    thread::spawn(move || {
+        sleep(Duration::from_secs(60 * minutes));
         eprintln!("the program still runs");
         process::exit(3);
     });
@@ -40,9 +40,10 @@ fn with_window<T>(is_it: impl Fn(HWND) -> bool, act: impl FnOnce(HWND) -> T) -> 
     }
 }
 
-/// Agrees to every message of this process, until it ends.
+/// Agrees to every message of this process, until it ends. The program that needs it does a lot:
+/// a slow CI runner has taken a minute.
 pub fn close_all_messages() {
-    end_after_a_minute();
+    end_after(3);
     thread::spawn(|| {
         loop {
             // The only button of a message has the id of "Cancel".
@@ -83,7 +84,7 @@ fn the_whole_program() {
     if !is_started_by_a_test() {
         return;
     }
-    end_after_a_minute();
+    end_after(1);
     let user = thread::spawn(|| {
         // A message about an error has another title.
         with_window(
@@ -114,7 +115,7 @@ fn a_program_with_a_file_dialog() {
         return;
     }
     system::only_system_dlls().unwrap();
-    end_after_a_minute();
+    end_after(1);
     let user = thread::spawn(|| {
         with_window(
             |_| true,
