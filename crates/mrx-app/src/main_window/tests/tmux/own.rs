@@ -1,22 +1,20 @@
 //! The connection only for the list of the sessions, for servers with room for one command.
 
 use mrx_core::AuthKind;
-use mrx_ssh::{LoginPrompt as _, Refused};
 
 use super::super::line::has_connection;
 use super::listed::PAUSE;
 use super::*;
-use crate::tmux::OwnEvent;
 
-const NO_ROOM: Answer = Err(ExecError::NoChannel);
+pub const NO_ROOM: Answer = Err(ExecError::NoChannel);
 
 /// The one of a tab, if it has come at all before the test took its place.
-fn forget_connection(server: &TcpListener) {
+pub fn forget_connection(server: &TcpListener) {
     has_connection(server);
 }
 
 /// A server with this saved password and one tab.
-async fn with_password(
+pub async fn with_password(
     password: Option<&str>,
     cx: &mut TestAppContext,
 ) -> (Fixture, NodeId, TcpListener, Wire) {
@@ -38,7 +36,7 @@ async fn a_busy_server_gets_one_more_connection(cx: &mut TestAppContext) {
     assert!(has_connection(&server));
     let own = fixture.own_wire(id, cx);
     assert_eq!(own.polls(), 0, "not before the login");
-    fixture.own_event(id, OwnEvent::Session(SessionEvent::LoggedIn), cx);
+    fixture.own_event(id, SessionEvent::LoggedIn, cx);
     own.find(&Tmux::new(&[(3, "billing")]), cx);
     assert_eq!(fixture.rows(cx), ["web-01", "billing"]);
     // Another tab without room does not bring another connection.
@@ -75,7 +73,7 @@ async fn one_more_connection_is_enough(cx: &mut TestAppContext) {
     let second = fixture.shell(id, cx);
     forget_connection(&server);
     second.answer(NO_ROOM, cx);
-    fixture.own_event(id, OwnEvent::Session(SessionEvent::LoggedIn), cx);
+    fixture.own_event(id, SessionEvent::LoggedIn, cx);
     own.answer(NO_ROOM, cx);
     assert!(!has_connection(&server));
     assert!(!own.closed.get());
@@ -91,9 +89,10 @@ async fn a_failed_login_is_not_repeated(cx: &mut TestAppContext) {
     let (fixture, id, server, tab) = with_password(Some("s3cret"), cx).await;
     tab.answer(NO_ROOM, cx);
     assert!(has_connection(&server));
+    let verdict = fixture.own_verdict(id, cx);
     let own = fixture.own_wire(id, cx);
-    fixture.own_event(id, OwnEvent::Refused, cx);
-    let failed = OwnEvent::Session(SessionEvent::Failed(SshError::LoginCancelled));
+    verdict.refused();
+    let failed = SessionEvent::Failed(SshError::LoginCancelled);
     fixture.own_event(id, failed, cx);
     assert!(own.closed.get());
     assert_eq!(fixture.rows(cx), ["web-01, no data"]);
@@ -128,14 +127,7 @@ async fn without_a_good_secret_nothing_connects(cx: &mut TestAppContext) {
                 fixture.open_server(id, cx);
                 let refused = fixture.wire(1, cx);
                 forget_connection(&server);
-                fixture.update(cx, |main, _, _| {
-                    let tab = main.tabs.iter().nth(1).unwrap();
-                    tab.login
-                        .as_ref()
-                        .unwrap()
-                        .prompt
-                        .refused(Refused::Password);
-                });
+                fixture.tab_verdict(1, cx).refused();
                 fixture.event(1, SessionEvent::Failed(SshError::AuthFailed), cx);
                 assert!(refused.closed.get());
             }
@@ -146,30 +138,6 @@ async fn without_a_good_secret_nothing_connects(cx: &mut TestAppContext) {
         assert!(!has_connection(&server), "{what}");
         assert_eq!(fixture.rows(cx), ["web-01, no data"], "{what}");
     }
-}
-
-/// The password that the user types after a refusal is not the saved one.
-#[gpui_kit::test]
-async fn a_wrong_typed_password_says_nothing_about_the_saved_one(cx: &mut TestAppContext) {
-    let (fixture, id, server, tab) = with_password(None, cx).await;
-    fixture.open_server(id, cx);
-    fixture.wire(1, cx);
-    forget_connection(&server);
-    fixture.update(cx, |main, _, _| {
-        let prompt = main.tabs.iter().nth(1).unwrap().login.as_ref().unwrap();
-        drop(prompt.prompt.ask(super::super::asking::password(false)));
-        prompt.prompt.refused(Refused::Password);
-    });
-    fixture.event(1, SessionEvent::Failed(SshError::AuthFailed), cx);
-    let refused = fixture.main.read_with(cx, |main, cx| {
-        let document = &main.stage.workspace().unwrap().read(cx).document;
-        let account = crate::login_target::Target::of(document, id)
-            .unwrap()
-            .account();
-        !main.logins.refusals.queue.may_send_saved(&account)
-    });
-    assert!(!refused);
-    drop(tab);
 }
 
 /// The window can close, or the last tab, while the connection logs in.

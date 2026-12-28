@@ -142,7 +142,8 @@ impl Tree {
         found
     }
 
-    pub(crate) fn nodes(&self) -> impl Iterator<Item = &Node> {
+    /// In no order that means something.
+    pub fn nodes(&self) -> impl Iterator<Item = &Node> {
         self.entries.values().map(|entry| &entry.node)
     }
 

@@ -2,7 +2,8 @@
 
 use super::super::super::stage::Stage;
 use super::*;
-use crate::tmux::{OwnEvent, Sessions};
+use crate::logins::{Verdict, Who};
+use crate::tmux::Sessions;
 
 /// From one poll to the next.
 pub const PAUSE: Duration = Duration::from_secs(3);
@@ -55,12 +56,29 @@ impl Fixture {
     }
 
     /// What the connection only for the sessions says.
-    pub fn own_event(&self, id: NodeId, event: OwnEvent, cx: &mut TestAppContext) {
+    pub fn own_event(&self, id: NodeId, event: SessionEvent, cx: &mut TestAppContext) {
         let sessions = self.sessions(cx);
         let number = sessions.read_with(cx, |sessions, _| sessions.own_number(id));
         self.update(cx, |main, _, cx| {
             main.on_own_event(id, number.unwrap(), Some(event), cx);
         });
+    }
+
+    /// What that connection notes about its password.
+    pub fn own_verdict(&self, id: NodeId, cx: &TestAppContext) -> Verdict {
+        let sessions = self.sessions(cx);
+        let number = sessions.read_with(cx, |sessions, _| sessions.own_number(id));
+        self.main.read_with(cx, |main, _| {
+            main.logins.refusals.verdict(Who::Own(number.unwrap()))
+        })
+    }
+
+    /// The same of the login of a tab.
+    pub fn tab_verdict(&self, index: usize, cx: &TestAppContext) -> Verdict {
+        self.main.read_with(cx, |main, _| {
+            let tab = main.tabs.iter().nth(index).unwrap();
+            tab.login.as_ref().unwrap().prompt.verdict.clone()
+        })
     }
 
     /// Takes the place of that connection.

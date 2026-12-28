@@ -80,7 +80,9 @@ A new module or rule adds its line here.
   them and ends them, one command for a server at a time; `Watch` says when. `main_window/tmux/` gives it
   the tabs that are logged in to the account of now (`monitor.rs`), opens the connection only for
   the list (`own.rs`, with `tmux/own.rs`, which refuses every question) and asks before an end
-  (`ending.rs`). `logins/refusals.rs` remembers which saved password was refused.
+  (`ending.rs`). `logins/refusals.rs` remembers the refused
+  saved passwords: a login notes it in its `Verdict`, also when its tab is gone, and only
+  `may_send_saved` there says whether one may go out in silence.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.
   Each connection of a tab has a number (`SessionTab::attempt`): check it with `tab_in` when an

@@ -3,7 +3,6 @@
 mod refusals;
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mrx_core::{AuthKind, SecretKind};
@@ -12,7 +11,7 @@ use secrecy::SecretString;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::login_target::Target;
-pub use refusals::{Refusals, Who};
+pub use refusals::{Refusals, Verdict, Who};
 
 /// A question and the way back to the session.
 pub struct Asked {
@@ -30,9 +29,7 @@ pub struct TabPrompt {
     target: Option<Target>,
     /// To be saved when the server has let the user in.
     typed: Mutex<Option<(SecretKind, SecretString)>>,
-    /// Somebody was asked for the password, so the next one is not the saved one.
-    asked: AtomicBool,
-    refused: AtomicBool,
+    pub verdict: Verdict,
     questions: mpsc::UnboundedSender<Asked>,
 }
 
@@ -66,11 +63,6 @@ impl TabPrompt {
         self.typed().take()
     }
 
-    /// The server did not take the saved password. Says it once.
-    pub fn take_refusal(&self) -> bool {
-        self.refused.swap(false, Ordering::Relaxed)
-    }
-
     fn typed(&self) -> MutexGuard<'_, Option<(SecretKind, SecretString)>> {
         self.typed.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -78,9 +70,6 @@ impl TabPrompt {
 
 impl LoginPrompt for TabPrompt {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
-        if let LoginQuestion::Password { .. } = question {
-            self.asked.store(true, Ordering::Relaxed);
-        }
         let (answer, receiver) = oneshot::channel();
         // Without a window the sender is dropped here, which cancels the login.
         let _ = self.questions.send(Asked {
@@ -92,12 +81,12 @@ impl LoginPrompt for TabPrompt {
     }
 
     fn refused(&self, what: Refused<'_>) {
-        if what == Refused::Password && !self.asked.load(Ordering::Relaxed) {
-            self.refused.store(true, Ordering::Relaxed);
+        if what == (Refused::Password { saved: true }) {
+            self.verdict.refused();
         }
         let target = self.target.as_ref();
         let wrong = match what {
-            Refused::Password => SecretKind::Password,
+            Refused::Password { .. } => SecretKind::Password,
             Refused::Passphrase(path) if target.is_some_and(|target| target.has_key(path)) => {
                 SecretKind::Passphrase
             }
@@ -138,8 +127,7 @@ impl Logins {
             user,
             target,
             typed: Mutex::default(),
-            asked: AtomicBool::new(false),
-            refused: AtomicBool::new(false),
+            verdict: Verdict::default(),
             questions: self.questions.clone(),
         }
     }

@@ -81,7 +81,7 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.note_refusals();
+        self.note_refusals(cx);
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
@@ -128,7 +128,7 @@ impl MainWindow {
     }
 
     pub(super) fn close_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.note_refusals();
+        self.note_refusals(cx);
         if let Some(tab) = self.tabs.close(index) {
             self.logins.refusals.queue.drop(Who::Tab(tab.id));
             if let Some(flood) = &mut self.flood {

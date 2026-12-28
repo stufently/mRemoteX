@@ -104,20 +104,21 @@ impl MainWindow {
     pub(in crate::main_window) fn login_begins(&mut self, id: u64, cx: &Context<Self>) {
         let tab = self.tabs.iter().find(|tab| tab.id == id);
         let server = tab.and_then(server_of);
-        if let (Some(server), Some(workspace)) = (server, self.stage.workspace()) {
+        let login = tab.and_then(|tab| tab.login.as_ref());
+        let workspace = self.stage.workspace();
+        if let (Some(server), Some(login), Some(workspace)) = (server, login, workspace) {
             let document = &workspace.read(cx).document;
             let refusals = &mut self.logins.refusals;
-            refusals.started(Who::Tab(id), server, document);
+            let verdict = login.prompt.verdict.clone();
+            refusals.started(Who::Tab(id), server, document, verdict);
         }
     }
 
-    /// Call it before anything that counts on them.
-    pub(in crate::main_window) fn note_refusals(&mut self) {
-        for tab in self.tabs.iter() {
-            let login = tab.login.as_ref();
-            if login.is_some_and(|login| login.prompt.take_refusal()) {
-                self.logins.refusals.queue.saved_refused(Who::Tab(tab.id));
-            }
+    /// Call it before a login is dropped and before anything that counts on the refusals.
+    pub(in crate::main_window) fn note_refusals(&mut self, cx: &Context<Self>) {
+        if let Some(workspace) = self.stage.workspace() {
+            let document = &workspace.read(cx).document;
+            self.logins.refusals.follow(document);
         }
     }
 }

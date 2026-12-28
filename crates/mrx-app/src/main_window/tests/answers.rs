@@ -18,7 +18,7 @@ async fn password_is_saved_only_after_the_server_took_it(cx: &mut TestAppContext
     assert!(!fixture.has_dialog(cx));
     assert_eq!(saved(cx), None, "nobody knows yet whether it is right");
 
-    fixture.refused(Refused::Password, cx);
+    fixture.refused(Refused::Password { saved: false }, cx);
     let mut answer = fixture.login_asks(0, password(true), cx);
     assert!(fixture.texts(cx).contains(strings::WRONG_LAST_PASSWORD));
     fixture.type_into("login-answer", "s3cret", cx);
@@ -59,7 +59,7 @@ async fn a_refused_password_is_not_saved_after_another_login(cx: &mut TestAppCon
     fixture.type_into("login-answer", "wrong", cx);
     fixture.click("login-save", cx);
     fixture.choose("login-submit", cx);
-    fixture.refused(Refused::Password, cx);
+    fixture.refused(Refused::Password { saved: false }, cx);
     fixture.event(0, SessionEvent::Connected, cx);
     assert_eq!(fixture.saved_secret(id, SecretKind::Password, cx), None);
 }

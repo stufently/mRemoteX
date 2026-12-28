@@ -6,7 +6,7 @@ use secrecy::{ExposeSecret, SecretString};
 use super::password::Russh;
 use super::{Login, Step, lost};
 use crate::error::SshError;
-use crate::login::{LoginQuestion, Refused, ServerPrompt};
+use crate::login::{LoginQuestion, ServerPrompt};
 use crate::visible::printable;
 
 /// How many answers the server may want at once.
@@ -53,8 +53,9 @@ impl<H: Handler> Login<'_, H> {
                     if password_sent {
                         // The same question again can mean something else. The user
                         // sees what the server writes, and decides.
-                        self.account.prompt.refused(Refused::Password);
+                        self.refuse_password();
                         self.count_password()?;
+                        self.saved_was_last = false;
                         self.ask_for_server(&name, &instructions, &prompts).await?
                     } else {
                         password_sent = true;
@@ -68,9 +69,9 @@ impl<H: Handler> Login<'_, H> {
                         self.count_password()?;
                         self.password = None;
                         if password_sent {
-                            self.account.prompt.refused(Refused::Password);
+                            self.refuse_password();
                         }
-                        password_sent = true;
+                        (password_sent, self.saved_was_last) = (true, false);
                     }
                     self.ask_for_server(&name, &instructions, prompts).await?
                 }

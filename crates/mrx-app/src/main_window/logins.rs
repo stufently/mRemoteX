@@ -23,7 +23,7 @@ impl MainWindow {
     }
 
     pub(super) fn ask_login(&mut self, asked: Asked, window: &mut Window, cx: &mut Context<Self>) {
-        self.note_refusals();
+        self.note_refusals(cx);
         // Otherwise the tab is closed, or connects anew.
         if self.asking(asked.login).is_some() {
             self.logins.push(asked);

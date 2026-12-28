@@ -1,9 +1,12 @@
 //! Saved passwords that a server has refused. Nothing sends them again without a person.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use mrx_core::{Account, Document, NodeId, Secret};
+use mrx_core::{Account, Document, NodeId, NodeKind, Secret};
 use mrx_tmux::queue::Queue;
+use secrecy::{ExposeSecret as _, SecretString};
 
 use crate::login_target::Target;
 
@@ -14,29 +17,60 @@ pub enum Who {
     Own(u64),
 }
 
+/// What the server says to the saved password of one login. The login notes it here, on a thread
+/// of its own, so it is not lost with the tab or the connection.
+#[derive(Clone, Default)]
+pub struct Verdict(Arc<AtomicBool>);
+
+impl Verdict {
+    pub fn refused(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// A login that has a saved password. No `Debug`.
+struct Sent {
+    who: Who,
+    account: Account,
+    password: SecretString,
+    verdict: Verdict,
+}
+
 #[derive(Default)]
 pub struct Refusals {
+    /// Ask `may_send_saved` here and not there: the queue does not know the passwords.
     pub queue: Queue<Who, Account>,
-    /// What would have been sent to the servers with a login since the start.
-    saved: BTreeMap<NodeId, (Account, Secret)>,
+    /// Until nobody is left who could say something about it.
+    sent: Vec<Sent>,
+    /// Kept until the program ends: somebody can save the same one again. No `Debug`.
+    refused: Vec<(Account, SecretString)>,
     own: BTreeMap<NodeId, u64>,
     last_own: u64,
 }
 
 impl Refusals {
     /// A login to this server of the tree begins.
-    pub fn started(&mut self, who: Who, server: NodeId, document: &Document) {
-        if let Some((account, secret)) = login_of(document, server) {
-            self.queue.started(who, account.clone());
-            self.saved.insert(server, (account, secret));
+    pub fn started(&mut self, who: Who, server: NodeId, document: &Document, verdict: Verdict) {
+        let Some(target) = Target::of(document, server) else {
+            return;
+        };
+        let account = target.account();
+        self.queue.started(who, account.clone());
+        if let Some(password) = saved_password(document, server) {
+            self.sent.push(Sent {
+                who,
+                account,
+                password: password.clone(),
+                verdict,
+            });
         }
     }
 
     /// The number of a new connection only for the sessions.
-    pub fn start_own(&mut self, server: NodeId, document: &Document) -> u64 {
+    pub fn start_own(&mut self, server: NodeId, document: &Document, verdict: Verdict) -> u64 {
         self.last_own += 1;
         self.own.insert(server, self.last_own);
-        self.started(Who::Own(self.last_own), server, document);
+        self.started(Who::Own(self.last_own), server, document, verdict);
         self.last_own
     }
 
@@ -52,23 +86,66 @@ impl Refusals {
         });
     }
 
-    /// The document has changed: another password deserves another try.
+    /// Reads what the logins have noted. Call it before one is dropped, before anything that
+    /// counts on the refusals, and after a change of the document.
     pub fn follow(&mut self, document: &Document) {
-        let queue = &mut self.queue;
-        self.saved.retain(|server, known| {
-            let Some(now) = login_of(document, *server) else {
-                return false;
-            };
-            if now.1 != known.1 {
-                queue.saved_changed(now.0.clone());
+        let mut refused = Vec::new();
+        self.sent.retain_mut(|sent| {
+            // First: nobody can note anything after that.
+            let is_over = Arc::get_mut(&mut sent.verdict.0).is_some();
+            if sent.verdict.0.swap(false, Ordering::Relaxed) {
+                refused.push((sent.who, sent.account.clone(), sent.password.clone()));
             }
-            *known = now;
-            true
+            !is_over
         });
+        for (who, account, password) in refused {
+            // Otherwise another one was saved during the login.
+            if is_saved(document, &account, &password) {
+                self.queue.saved_refused(who);
+            }
+            let mut known = self.refused.iter();
+            if !known.any(|(of, old)| *of == account && is_same(old, &password)) {
+                self.refused.push((account, password));
+            }
+        }
+        for (account, _) in &self.refused {
+            if !self.queue.may_send_saved(account) && self.may_send_saved(account, document) {
+                self.queue.saved_changed(account.clone());
+            }
+        }
+    }
+
+    /// Not while any server with this login still has a password that was refused: several can
+    /// have the same one, each for itself or from a folder.
+    pub fn may_send_saved(&self, account: &Account, document: &Document) -> bool {
+        let mut refused = self.refused.iter().filter(|(of, _)| of == account);
+        !refused.any(|(_, password)| is_saved(document, account, password))
+    }
+
+    #[cfg(test)]
+    pub fn verdict(&self, who: Who) -> Verdict {
+        let mut sent = self.sent.iter();
+        sent.find(|sent| sent.who == who).unwrap().verdict.clone()
     }
 }
 
-fn login_of(document: &Document, server: NodeId) -> Option<(Account, Secret)> {
-    let account = Target::of(document, server)?.account();
-    Some((account, document.tree.resolve(server)?.password.value))
+fn is_same(one: &SecretString, other: &SecretString) -> bool {
+    one.expose_secret() == other.expose_secret()
+}
+
+/// Whether a server with this login has this password now.
+fn is_saved(document: &Document, account: &Account, password: &SecretString) -> bool {
+    document.tree.nodes().any(|node| {
+        matches!(&node.kind, NodeKind::Server { host, .. } if *host == account.host)
+            && saved_password(document, node.id).is_some_and(|saved| is_same(saved, password))
+            && Target::of(document, node.id).is_some_and(|target| target.account() == *account)
+    })
+}
+
+/// Its own or that of a folder.
+fn saved_password(document: &Document, server: NodeId) -> Option<&SecretString> {
+    match document.tree.resolve(server)?.password.value {
+        Secret::Saved(id) => document.secrets.get(id),
+        Secret::Ask => None,
+    }
 }

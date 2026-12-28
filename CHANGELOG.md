@@ -242,7 +242,8 @@
   question; if the connection is lost meanwhile, it says that nobody knows. After the last tab the
   rows stay as "disconnected". If the server has no room for one more channel, mRemoteX logs in once
   more only for the list, and only without any question: with a trusted server key and a key file
-  or a saved password that was not refused. "New session…" is there, but does nothing yet.
+  or a saved password that was not refused. A refused one stays here until no server with this
+  address and user has it any more. "New session…" is there, but does nothing yet.
 - 2026-12-28: A tab can show a session of tmux. After the login it
   looks for the session first and then shows it on an empty screen, asks before that if the
   settings of tmux end the session with its last window, and says how it has ended: detached, the

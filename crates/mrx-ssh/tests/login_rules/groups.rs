@@ -68,6 +68,30 @@ async fn a_group_with_the_password_is_one_of_three() {
     }
 }
 
+/// A refused saved password must not go out again in silence, and a wrong answer of the user says
+/// nothing about it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_says_which_password_it_was() {
+    const CODE_ALONE: Round = Round::Ask(&[("Code: ", true)]);
+    let (typed, saved) = ("password", "saved password");
+    for (rounds, asked, refused) in [
+        (&[WITH_CODE, Round::Refuse][..], 1, &[typed][..]),
+        (&[ALONE, Round::Refuse], 0, &[saved]),
+        (&[ALONE, CODE_ALONE, Round::Refuse], 1, &[saved]),
+        (&[ALONE, ALONE, Round::Refuse], 1, &[saved, typed]),
+        (&[ALONE, WITH_CODE, Round::Refuse], 1, &[saved, typed]),
+    ] {
+        let (port, _) = serve(Behavior::AsksInGroups(rounds)).await;
+        let (mut session, mut questions) = start(with_password(port));
+        for _ in 0..asked {
+            let (prompts, sender) = questions.server().await;
+            answer(sender, &["typed", CODE][..prompts.len()]);
+        }
+        session.connected().await;
+        assert_eq!(questions.refused(), refused);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_group_without_a_hidden_password_does_not_count() {
     const OTHERS: Round = Round::Ask(&[("Password: ", true), ("Code: ", false)]);

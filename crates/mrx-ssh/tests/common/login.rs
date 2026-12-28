@@ -25,7 +25,8 @@ impl LoginPrompt for AskTest {
 
     fn refused(&self, what: Refused<'_>) {
         let what = match what {
-            Refused::Password => "password".to_owned(),
+            Refused::Password { saved: true } => "saved password".to_owned(),
+            Refused::Password { saved: false } => "password".to_owned(),
             Refused::Passphrase(path) => path.display().to_string(),
         };
         self.1.lock().unwrap().push(what);
@@ -66,7 +67,8 @@ impl LoginQuestions {
         }
     }
 
-    /// What the session has called wrong since the last call: "password", or the path of a key.
+    /// What the session has called wrong since the last call: "saved password",
+    /// "password" for a typed one, or the path of a key.
     pub fn refused(&self) -> Vec<String> {
         std::mem::take(&mut *self.1.lock().unwrap())
     }

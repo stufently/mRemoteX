@@ -9,6 +9,7 @@ mod losing;
 mod opening;
 mod own;
 mod polls;
+mod refused;
 mod rows;
 mod saved;
 mod unchanged;

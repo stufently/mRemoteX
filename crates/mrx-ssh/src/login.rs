@@ -54,7 +54,8 @@ impl fmt::Debug for LoginQuestion {
 /// An answer that was wrong.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Refused<'a> {
-    Password,
+    /// `saved`: it was the one of the request, and nobody has typed it.
+    Password { saved: bool },
     /// Of this key file.
     Passphrase(&'a Path),
 }

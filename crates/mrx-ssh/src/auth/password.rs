@@ -24,13 +24,19 @@ impl<H: Handler> Login<'_, H> {
     pub(super) fn password_was(&mut self, step: &Step) {
         self.password_refused = matches!(step, Step::Refused(_));
         if self.password_refused {
-            self.account.prompt.refused(Refused::Password);
+            self.refuse_password();
         }
+    }
+
+    pub(super) fn refuse_password(&self) {
+        let saved = self.saved_was_last;
+        self.account.prompt.refused(Refused::Password { saved });
     }
 
     /// The saved password if it has not been sent yet. Otherwise the user is asked.
     pub(super) async fn next_password(&mut self, russh: Russh) -> Result<SecretString, SshError> {
         self.count_password()?;
+        self.saved_was_last = self.password.is_some();
         match self.password.take() {
             Some(password) => Ok(password),
             None => {

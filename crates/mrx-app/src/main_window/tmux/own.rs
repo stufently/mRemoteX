@@ -9,16 +9,16 @@ use std::sync::Arc;
 use tokio::sync::mpsc;
 
 use crate::login_target::Target;
-use crate::logins::Who;
+use crate::logins::{Verdict, Who};
 use crate::main_window::MainWindow;
 use crate::main_window::connect::{pty_size, request_for};
 use crate::main_window::listen::listen;
 use crate::settings;
-use crate::tmux::{OwnEvent, OwnLine, Silent};
+use crate::tmux::{OwnLine, Silent};
 
 impl MainWindow {
     pub(super) fn open_own(&mut self, server: NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        self.note_refusals();
+        self.note_refusals(cx);
         let line = self.own_line(server, window, cx);
         let Some(sessions) = self.stage.sessions().cloned() else {
             return;
@@ -39,9 +39,11 @@ impl MainWindow {
         let request = self.own_request(server, cx)?;
         let keys = self.stage.keys()?.clone();
         let document = &self.stage.workspace()?.read(cx).document;
-        let number = self.logins.refusals.start_own(server, document);
-        let (say, said) = mpsc::unbounded_channel();
-        let silent = Silent(say);
+        let verdict = Verdict::default();
+        let refusals = &mut self.logins.refusals;
+        let number = refusals.start_own(server, document, verdict.clone());
+        let (events, said) = mpsc::unbounded_channel();
+        let silent = Silent { events, verdict };
         let prompt = Arc::new(silent.clone());
         let sink = Box::new(silent);
         let session = spawn_session(&self.runtime, request, keys, prompt.clone(), prompt, sink);
@@ -62,7 +64,7 @@ impl MainWindow {
         let mut request = request_for(document, server, pty_size(self.grid)).ok()?;
         let is_known = match &request.auth {
             AuthMethod::Password(saved) => {
-                saved.is_some() && self.logins.refusals.queue.may_send_saved(&account)
+                saved.is_some() && self.logins.refusals.may_send_saved(&account, document)
             }
             // A passphrase stays on this computer.
             AuthMethod::KeyFiles { .. } => true,
@@ -76,22 +78,16 @@ impl MainWindow {
         &mut self,
         server: NodeId,
         number: u64,
-        event: Option<OwnEvent>,
+        event: Option<SessionEvent>,
         cx: &mut Context<Self>,
     ) {
-        let queue = &mut self.logins.refusals.queue;
         let is_ready = match event {
-            Some(OwnEvent::Refused) => {
-                queue.saved_refused(Who::Own(number));
-                return;
-            }
-            Some(OwnEvent::Session(SessionEvent::LoggedIn)) => {
-                queue.logged_in(Who::Own(number));
+            Some(SessionEvent::LoggedIn) => {
+                self.logins.refusals.queue.logged_in(Who::Own(number));
                 true
             }
-            Some(OwnEvent::Session(SessionEvent::Failed(_) | SessionEvent::Closed { .. }))
-            | None => false,
-            Some(OwnEvent::Session(_)) => return,
+            Some(SessionEvent::Failed(_) | SessionEvent::Closed { .. }) | None => false,
+            Some(_) => return,
         };
         if let Some(sessions) = self.stage.sessions().cloned() {
             sessions.update(cx, |sessions, cx| match is_ready {

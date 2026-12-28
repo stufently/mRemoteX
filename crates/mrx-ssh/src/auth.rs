@@ -49,6 +49,7 @@ pub(crate) async fn log_in<H: Handler>(
         password: None,
         passwords_sent: 0,
         password_refused: false,
+        saved_was_last: false,
     };
     match credentials {
         Credentials::Password(password) => {
@@ -81,6 +82,8 @@ struct Login<'a, H: Handler> {
     passwords_sent: usize,
     /// The last password was wrong.
     password_refused: bool,
+    /// The last password was the saved one.
+    saved_was_last: bool,
 }
 
 /// What the server says to one method, and the methods it takes next.

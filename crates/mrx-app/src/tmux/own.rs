@@ -10,17 +10,15 @@ use mrx_ssh::{
 use secrecy::SecretString;
 use tokio::sync::{mpsc, oneshot};
 
+use crate::logins::Verdict;
 use crate::terminal_view::Remote;
 
-pub enum OwnEvent {
-    /// The server did not take the saved password.
-    Refused,
-    Session(SessionEvent),
-}
-
-/// Trusts no key and types no answer. All it says comes in order over the one channel.
+/// Trusts no key and types no answer.
 #[derive(Clone)]
-pub struct Silent(pub mpsc::UnboundedSender<OwnEvent>);
+pub struct Silent {
+    pub events: mpsc::UnboundedSender<SessionEvent>,
+    pub verdict: Verdict,
+}
 
 impl LoginPrompt for Silent {
     fn ask(&self, _: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
@@ -29,8 +27,8 @@ impl LoginPrompt for Silent {
     }
 
     fn refused(&self, what: Refused<'_>) {
-        if what == Refused::Password {
-            let _ = self.0.send(OwnEvent::Refused);
+        if what == (Refused::Password { saved: true }) {
+            self.verdict.refused();
         }
     }
 }
@@ -47,7 +45,7 @@ impl SessionSink for Silent {
     }
 
     fn on_event(&mut self, event: SessionEvent) {
-        let _ = self.0.send(OwnEvent::Session(event));
+        let _ = self.events.send(event);
     }
 }
 
@@ -75,8 +73,10 @@ mod tests {
     /// Whoever drops the sender says "no" to a key and cancels a login.
     #[tokio::test]
     async fn nothing_is_answered_or_trusted() {
-        let (events, mut said) = mpsc::unbounded_channel();
-        let silent = Silent(events);
+        let silent = Silent {
+            events: mpsc::unbounded_channel().0,
+            verdict: Verdict::default(),
+        };
         let host = HostId::new("web-01", 22);
         let question = HostKeyQuestion {
             host: host.clone(),
@@ -90,9 +90,5 @@ mod tests {
             retry: true,
         };
         assert!(LoginPrompt::ask(&silent, question).await.is_err());
-        silent.refused(Refused::Passphrase("key".as_ref()));
-        assert!(said.try_recv().is_err(), "a key file is no saved password");
-        silent.refused(Refused::Password);
-        assert!(matches!(said.try_recv(), Ok(OwnEvent::Refused)));
     }
 }
