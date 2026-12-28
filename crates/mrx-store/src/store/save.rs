@@ -73,7 +73,7 @@ impl Store {
                 Ok(_) | Err(_) => changed,
             };
         }
-        if self.has_foreign_copy(file)? {
+        if self.stops_a_save(file)? {
             return changed;
         }
         let disk = self.folder.disk.as_mut();

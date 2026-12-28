@@ -263,7 +263,10 @@
   `vault.mrx.v2`; a `vault.mrx.v1` of the update before stays. Data of the first versions gets one
   copy with everything, `vault.mrx.v1`. For a change of the master password and for going back the
   new copies are the same as those with `.v1`: an older mRemoteX does not open version 2 and
-  changes nothing, and gets its data back with the old names.
+  changes nothing, and gets its data back with the old names. A `session.json.v1` without
+  `session.json` does not stop the tabs from being saved.
+- 2026-12-28: When a server or folder is deleted and that is saved, `session.json` is written
+  again without it. If the deletion cannot be saved, nothing is forgotten.
 - 2026-12-26: mRemoteX needs Windows 10 version 1809 or newer, for the shells of this computer.
 - 2026-12-26: "Load test" and "Copy report" are there only after a start with `--load-test`.
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone

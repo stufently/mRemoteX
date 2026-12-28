@@ -1,9 +1,11 @@
 //! When `session.json` is written.
 
-use mrx_core::{Agent, Command, SavedSession, SavedTab, SessionState};
+use mrx_core::{Agent, Before, Command, SavedSession, SavedTab, SessionState};
 
 use super::restoring::{address, folder_with, saved};
 use super::*;
+use crate::saver::NotSaved;
+use crate::workspace::Workspace;
 
 #[gpui_kit::test]
 async fn the_session_is_saved_a_second_after_a_change(cx: &mut TestAppContext) {
@@ -130,4 +132,51 @@ async fn folders_and_commands_of_sessions_are_saved(cx: &mut TestAppContext) {
     assert!(session.folders == [(kept, folders)].into());
     let launch = (Agent::Claude, "claude --continue".to_owned());
     assert!(session.launch == [launch].into());
+}
+
+/// Folders of deleted servers leave the disk, but not before the servers have.
+#[gpui_kit::test]
+async fn folders_go_after_their_server(cx: &mut TestAppContext) {
+    let (fixture, jobs, _news) = Fixture::with_jobs(tempfile::tempdir().unwrap(), cx).await;
+    let failed = || Err(NotSaved::Failed("the disk is full".into()));
+    let workspace = fixture.workspace(cx).unwrap();
+    let parent = fixture.folder(None, "EU", cx);
+    let id = fixture.server(Some(parent), "web-01", cx);
+    for _ in 0..2 {
+        jobs.next().unwrap().send(Ok(())).unwrap();
+    }
+    workspace.update(cx, |workspace, cx| {
+        workspace.remember_folder(id, "~/billing".into(), cx);
+    });
+    let sent = |cx: &mut TestAppContext| {
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(1100));
+        cx.run_until_parked();
+        let (session, answer) = jobs.session()?;
+        answer.send(true).unwrap();
+        cx.run_until_parked();
+        Some(session.folders)
+    };
+    let folders = Some([(id, vec!["~/billing".to_owned()])].into());
+    assert!(sent(cx) == folders);
+
+    // Not saved, and the servers come back.
+    let before = fixture.document(cx, Before::of);
+    fixture.run(Command::Remove { id: parent }, cx);
+    let after = fixture.document(cx, |document| document.tree.clone());
+    jobs.next().unwrap().send(failed()).unwrap();
+    assert!(sent(cx).is_none());
+    assert!(workspace.update(cx, |workspace, cx| workspace.take_back(before, &after, cx)));
+    jobs.next().unwrap().send(Ok(())).unwrap();
+    assert!(sent(cx).is_none());
+    let kept = fixture.document(cx, |document| document.session.folders.clone());
+    assert!(Some(kept) == folders);
+
+    // Not saved at first, but then.
+    fixture.run(Command::Remove { id: parent }, cx);
+    jobs.next().unwrap().send(failed()).unwrap();
+    assert!(sent(cx).is_none());
+    workspace.update(cx, Workspace::save);
+    jobs.next().unwrap().send(Ok(())).unwrap();
+    assert!(sent(cx) == Some([].into()));
 }

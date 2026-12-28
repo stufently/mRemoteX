@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gpui_kit::{Context, Task};
-use mrx_core::{Agent, NodeId, SavedTab, SessionState};
+use mrx_core::{Agent, Document, NodeId, SavedTab, SessionState};
 
 use super::Workspace;
 
@@ -67,7 +67,9 @@ impl Workspace {
     }
 
     fn save_session_soon(&mut self, cx: &mut Context<Self>) {
-        if self.session.timer.is_some() || self.session.sent.as_ref() == Some(&self.session()) {
+        if self.session.timer.is_some()
+            || self.session.sent.as_ref() == Some(&self.document.session)
+        {
             return;
         }
         self.session.timer = Some(cx.spawn(async move |this, cx| {
@@ -81,7 +83,7 @@ impl Workspace {
 
     /// Without a delay, for the end. Does nothing if nothing has changed.
     pub fn save_session(&mut self, cx: &mut Context<Self>) {
-        let session = self.session();
+        let session = self.document.session.clone();
         if self.session.sent.as_ref() == Some(&session) {
             return;
         }
@@ -98,12 +100,18 @@ impl Workspace {
         .detach();
     }
 
-    /// Without the folders and servers that somebody has deleted.
-    pub(super) fn session(&self) -> SessionState {
-        let mut session = self.document.session.clone();
-        let tree = &self.document.tree;
-        session.expanded.retain(|id| tree.get(*id).is_some());
-        session.folders.retain(|id, _| tree.get(*id).is_some());
-        session
+    /// After an answer about a save: forgets the folders and servers that somebody has deleted.
+    /// Until the tree is on the disk without them they can come back, now or at the next start.
+    pub(super) fn forget_deleted(&mut self, cx: &mut Context<Self>) {
+        if self.unsaved.is_none() && self.done == self.sent {
+            retain_known(&mut self.document);
+            self.save_session_soon(cx);
+        }
     }
+}
+
+pub(super) fn retain_known(document: &mut Document) {
+    let (tree, session) = (&document.tree, &mut document.session);
+    session.expanded.retain(|id| tree.get(*id).is_some());
+    session.folders.retain(|id, _| tree.get(*id).is_some());
 }

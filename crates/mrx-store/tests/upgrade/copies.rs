@@ -104,3 +104,39 @@ fn a_file_that_was_put_back_is_still_an_old_one() {
         assert!(files_of(&disk)[old.copy] == old.files[old.name]);
     }
 }
+
+/// Nobody hears of tabs that are not saved, so a copy without its file must not stop them.
+#[test]
+fn a_copy_without_its_file_does_not_stop_the_tabs() {
+    let (old, document) = open_files(2);
+    for start_without in [true, false] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = |name: &str| dir.path().join(name);
+        for (name, content) in &old {
+            std::fs::write(path(name), content).unwrap();
+        }
+        let (mut store, ..) = open(dir.path());
+        save_all(&mut store, &changed(&document));
+        drop(store);
+        let opened = if start_without {
+            std::fs::write(path(TABS), "{ damaged").unwrap();
+            let question = recovery(mrx_store::open(dir.path(), home()).unwrap());
+            question.set_aside().unwrap()
+        } else {
+            for name in [TABS, "session.json.bak"] {
+                std::fs::remove_file(path(name)).unwrap();
+            }
+            mrx_store::open(dir.path(), home()).unwrap()
+        };
+        let (mut store, ..) = ready(opened);
+        for active in [Some(0), None] {
+            let mut session = document.session.clone();
+            session.active = active;
+            store.save(Part::Session(session.clone())).unwrap();
+            assert!(files(dir.path())["session.json.v1"] == old[TABS]);
+            assert!(session_from_json(&files(dir.path())[TABS]).unwrap() == session);
+        }
+        drop(store);
+        assert!(open(dir.path()).1.session == document.session);
+    }
+}

@@ -7,7 +7,7 @@ use mrx_core::Secrets;
 use super::aside::{exists, set_aside};
 use super::{SecretsKey, Store, StoreError};
 use crate::disk::{Disk, copy_name, new_name};
-use crate::files::{DataFile, old_versions};
+use crate::files::{DataFile, is_old_version, old_versions};
 use crate::leftovers::{OpenFiles, split};
 
 impl Store {
@@ -20,6 +20,8 @@ impl Store {
         }
         match self.check(file) {
             Err(StoreError::ChangedOutside(_)) => {}
+            // It stops no save, but turning the master password on.
+            Ok(()) if self.has_foreign_copy(file, |_| true)? => {}
             unchanged => return unchanged,
         }
         self.put_back(file)
@@ -28,18 +30,37 @@ impl Store {
 
     /// The first save of a file must not begin next to such a copy: a later one would
     /// write over it. Next to a vault the open files are no business of a save.
-    pub(super) fn has_foreign_copy(&self, file: DataFile) -> Result<bool, StoreError> {
+    /// Nobody hears of a session that is not saved, and no save writes over its old versions, so
+    /// those do not count.
+    pub(super) fn stops_a_save(&self, file: DataFile) -> Result<bool, StoreError> {
+        self.has_foreign_copy(file, |end| {
+            file != DataFile::Session || !is_old_version(end)
+        })
+    }
+
+    /// `counts`: whether one with this end of the name does.
+    fn has_foreign_copy(
+        &self,
+        file: DataFile,
+        counts: impl Fn(&str) -> bool,
+    ) -> Result<bool, StoreError> {
         if self.vault.is_some() || self.files.contains_key(&file) {
             return Ok(false);
         }
         let found = OpenFiles::find(self.folder.disk.as_ref());
         let found = found.map_err(|(file, error)| StoreError::Io(file, error))?;
-        Ok(self.foreign_copies(&found).contains(&file))
+        let mut names = found.data();
+        names.retain(|name| name.strip_prefix(file.name()).is_some_and(&counts));
+        Ok(self.foreign(names).contains(&file))
     }
 
     /// Files of which this store has nothing, but there is a copy with data. What its own
     /// failed first save has left does not count, under either name.
     pub(crate) fn foreign_copies(&self, found: &OpenFiles) -> Vec<DataFile> {
+        self.foreign(found.data())
+    }
+
+    fn foreign(&self, names: Vec<String>) -> Vec<DataFile> {
         let disk = self.folder.disk.as_ref();
         let is_own = |name: &str, file: DataFile| {
             let own = self.attempts.get(&file).map(|(own, _)| own);
@@ -47,8 +68,7 @@ impl Store {
                 && own.is_some()
                 && disk.read(name).is_ok_and(|now| now.as_ref() == own)
         };
-        let names = found.data().into_iter();
-        let foreign = names.filter_map(|name| {
+        let foreign = names.into_iter().filter_map(|name| {
             let (file, _) = split(&name)?;
             (!self.files.contains_key(&file) && !is_own(&name, file)).then_some(file)
         });

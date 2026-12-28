@@ -86,6 +86,10 @@ fn a_copy_that_appears_stops_the_first_save() {
         DataFile::KnownHosts,
     ] {
         for end in [".bak", ".new", ".v1"] {
+            // No save writes over that one, and nobody would hear of an error.
+            if (file, end) == (DataFile::Session, ".v1") {
+                continue;
+            }
             let dir = tempfile::tempdir().unwrap();
             let theirs = files(folder().0.path())[file.name()].clone();
             let (mut store, ..) = open(dir.path());

@@ -23,7 +23,7 @@ use crate::strings;
 use copying::Copying;
 pub use copying::{LeftBehind, NotCleared};
 pub use master::MasterChanged;
-use session::Session;
+use session::{Session, retain_known};
 pub use trouble::Trouble;
 
 pub struct Workspace {
@@ -62,7 +62,7 @@ pub struct Workspace {
 
 impl Workspace {
     pub fn new(
-        document: Document,
+        mut document: Document,
         warnings: Vec<Warning>,
         master_password: bool,
         saver: Saver,
@@ -77,8 +77,11 @@ impl Workspace {
                 }
             }
         });
+        let session = Session::new(&document.session);
+        // The program can have ended before it saved them without what was deleted.
+        retain_known(&mut document);
         Self {
-            session: Session::new(&document.session),
+            session,
             document,
             warnings,
             saver,
@@ -138,11 +141,12 @@ impl Workspace {
         let saved = self.saver.save(self.connections());
         self.sent += 1;
         let number = self.sent;
-        self.wait_for(saved, cx, move |this, saved, _| {
+        self.wait_for(saved, cx, move |this, saved, cx| {
             // The tasks can run in another order than the jobs.
             if number > this.done {
                 this.done = number;
                 this.set_unsaved(saved);
+                this.forget_deleted(cx);
             }
         });
     }

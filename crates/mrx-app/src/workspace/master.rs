@@ -62,7 +62,10 @@ impl Workspace {
     /// The master password encrypts what was saved last: everything that this window can
     /// change belongs here.
     fn saved_first(&self) -> Vec<Part> {
-        vec![self.connections(), Part::Session(self.session())]
+        vec![
+            self.connections(),
+            Part::Session(self.document.session.clone()),
+        ]
     }
 
     pub(super) fn connections(&self) -> Part {
@@ -96,6 +99,7 @@ impl Workspace {
                 Err(NotChanged::DocumentNotSaved(reason)) => Err(reason.clone()),
                 _ => Ok(()),
             });
+            self.forget_deleted(cx);
         }
         if let Err(NotChanged::Store(
             reason @ (NotSaved::Outside { .. } | NotSaved::RestartNeeded),
