@@ -116,7 +116,7 @@ pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, CreateProblem> {
             sh(&argument(text))
         ),
     };
-    let errors_begin = mark.errors_begin("R");
+    let (errors_begin, errors_end) = (mark.errors_begin("R"), mark.errors_end());
     let body = format!(
         "if [ -z \"$LANG$LC_ALL$LC_CTYPE\" ] &&\n\
          [ \"$(LC_ALL=C.UTF-8 locale charmap 2>/dev/null </dev/null)\" = UTF-8 ]\n\
@@ -133,25 +133,27 @@ pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, CreateProblem> {
          tmux -u new-session -d -P \
          -F '{n}<#{{pid}}{n}#{{start_time}}{n}#{{session_id}}{n}#{{session_created}}{n}>' \
          -s {name} \\; set-option destroy-unattached off{typing} </dev/null\n\
-         echo \"{n}R$?\""
+         echo \"{n}R$?\"\n\
+         {errors_end}"
     );
     Ok(Script::new(mark, &body))
 }
 
 /// A printed session is there, whatever else went wrong.
 pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Created, CreateProblem> {
+    let n = mark.as_str();
     let text = String::from_utf8_lossy(stdout);
     let errors = String::from_utf8_lossy(stderr);
-    let own_errors = mark.errors(&errors, "R");
     let Some(mut parts) = mark.parts(&text) else {
         // The account may have no shell. Then the reason is not an error for the server.
         let reason = reason(&errors).or_else(|| reason(&text));
         return Err(match reason {
-            Some(reason) if own_errors.is_none() => CreateProblem::Refused(reason),
+            // With a mark there the script did run.
+            Some(reason) if !errors.contains(n) => CreateProblem::Refused(reason),
             _ => CreateProblem::Unknown,
         });
     };
-    let (mut session, mut status) = (None, None);
+    let (mut printed, mut session, mut status) = (false, None, None);
     while let Some(part) = parts.next() {
         match part {
             "NOTMUX\n" => return Err(CreateProblem::NoTmux),
@@ -159,6 +161,7 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Created, Create
             _ => {}
         }
         if let Some(first) = part.strip_prefix('<') {
+            printed = true;
             // Without the end of the line a number may be cut.
             session = key(first, &mut parts).filter(|_| parts.next() == Some(">\n"));
         }
@@ -168,10 +171,11 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Created, Create
         let incomplete = status != Some("0");
         return Ok(Created { key, incomplete });
     }
-    let (Some(own_errors), Some(1..)) = (own_errors, status.and_then(number::<u32>)) else {
+    let failed = !printed && matches!(status.and_then(number::<u32>), Some(1..));
+    let Some(errors) = mark.errors(&errors, "R").filter(|_| failed) else {
         return Err(CreateProblem::Unknown);
     };
-    let reason = reason(own_errors).unwrap_or_default();
+    let reason = reason(errors).unwrap_or_default();
     Err(if reason.starts_with("duplicate session: ") {
         CreateProblem::NameTaken
     } else {

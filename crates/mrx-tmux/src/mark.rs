@@ -26,11 +26,17 @@ impl Mark {
         format!("echo {}{kind} >&2", self.0)
     }
 
-    /// The errors after that, up to the next mark. None: nobody knows whose errors these are. A
-    /// login shell can write what looks like an error of tmux.
+    /// Comes after the last call of tmux. What follows is not from tmux.
+    pub(crate) fn errors_end(&self) -> String {
+        self.errors_begin("END")
+    }
+
+    /// The errors between that mark and the next one. None: nobody knows whose errors these
+    /// are. A login shell can write what looks like an error of tmux, also when it ends.
     pub(crate) fn errors<'a>(&self, text: &'a str, kind: &str) -> Option<&'a str> {
         let mut parts = text.split(self.as_str()).skip(1);
-        parts.find_map(|part| part.strip_prefix(kind)?.strip_prefix('\n'))
+        let errors = parts.find_map(|part| part.strip_prefix(kind)?.strip_prefix('\n'))?;
+        parts.next().map(|_| errors)
     }
 }
 

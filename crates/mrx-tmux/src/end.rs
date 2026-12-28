@@ -16,14 +16,15 @@ pub enum EndProblem {
 pub fn script(key: &SessionKey, mark: &Mark) -> Script {
     let n = mark.as_str();
     let (target, condition) = (key.target(), key.condition());
-    let errors_begin = mark.errors_begin("R");
+    let (errors_begin, errors_end) = (mark.errors_begin("R"), mark.errors_end());
     Script::new(
         mark,
         &format!(
             "{errors_begin}\n\
              tmux -u if-shell -F -t '{target}' '{condition}' \
              'kill-session -t {target}' 'display-message -p {n}GONE' </dev/null\n\
-             echo \"{n}R$?\""
+             echo \"{n}R$?\"\n\
+             {errors_end}"
         ),
     )
 }

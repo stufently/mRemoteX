@@ -2,7 +2,7 @@
 
 use mrx_tmux::create::{BadName, CreateProblem, Created, NewSession, read, script};
 
-use super::{KEY, mark, marked, text};
+use super::{KEY, N, mark, marked, text};
 
 fn new(name: &str, folder: &str, command: &str) -> NewSession {
     NewSession {
@@ -38,6 +38,14 @@ fn a_name_and_a_folder_are_one_word() {
         assert!(script.contains(&format!("\nd={folder}\n")), "{typed}");
         assert!(!script.contains("send-keys"), "{typed}");
     }
+}
+
+/// After it a login shell can say something of its own.
+#[test]
+fn the_errors_of_tmux_have_an_end() {
+    let script = script_of("x", "", "");
+    let (_, after) = script.split_once("tmux -u new-session").unwrap();
+    assert!(after.contains(&format!("\necho {N}END >&2\n")), "{script}");
 }
 
 #[test]
@@ -98,9 +106,12 @@ fn a_printed_session_is_there_whatever_the_status() {
             })
         );
     }
-    // A number that was cut is not the number of the session.
-    let cut = marked("~BEGIN\n~<812~1798300000~$3~17983");
-    assert_eq!(read(&mark(), &cut, b""), Err(CreateProblem::Unknown));
+    // A number that was cut is not the number of the session. But tmux had one to print.
+    for status in ["", "\n~R1\n~END\n"] {
+        let cut = marked(&format!("~BEGIN\n~<812~1798300000~$3~17983{status}"));
+        let errors = marked("~R\nlost server\n~END\n");
+        assert_eq!(read(&mark(), &cut, &errors), Err(CreateProblem::Unknown));
+    }
 }
 
 #[test]
@@ -111,14 +122,25 @@ fn why_nothing_was_created() {
         ("~BEGIN\n~NOFOLDER\n", "", CreateProblem::NoFolder),
         (
             "~BEGIN\n~R1\n~END\n",
-            "rc: noise\n~R\nduplicate session: work\n",
+            "rc: noise\n~R\nduplicate session: work\n~END\n",
             CreateProblem::NameTaken,
         ),
-        // Written by the login shell.
+        // Written by the login shell, when it begins and when it ends.
         (
             "~BEGIN\n~R1\n~END\n",
-            "duplicate session: work\n~R\n",
+            "duplicate session: work\n~R\n~END\nduplicate session: work\n",
             refused(""),
+        ),
+        (
+            "~BEGIN\n~R1\n~END\n",
+            "~R\nbad session name: x\n~END\nlogout\n",
+            refused("bad session name: x"),
+        ),
+        // Nobody knows where the errors of tmux end.
+        (
+            "~BEGIN\n~R1\n~END\n",
+            "~R\nduplicate session: work\n",
+            CreateProblem::Unknown,
         ),
         (
             "~BEGIN\n~R1\n~END\n",
@@ -127,7 +149,7 @@ fn why_nothing_was_created() {
         ),
         (
             "~BEGIN\n~R1\n~END\n",
-            "rc: noise\n~R\nbad session name: x\n\n",
+            "rc: noise\n~R\nbad session name: x\n\n~END\n",
             refused("bad session name: x"),
         ),
         ("~BEGIN\n", "", CreateProblem::Unknown),
