@@ -19,6 +19,8 @@ pub const STOPPING: &str = "Stopping…";
 pub const IMPORTING: &str = "Saving…";
 pub const IMPORT_PASSWORDS: &str = "Also import saved passwords";
 pub const IMPORT_COMMANDS: &str = "Also import commands that run after login";
+pub const KNOWN_COMMANDS_STAY: &str = "\
+    An import does not add or change the commands of servers and folders that are already here.";
 pub const COMMANDS_IN_FILE: &str = "Commands in the file";
 pub const MREMOTENG_PASSWORD: &str = "mRemoteNG password";
 pub const MREMOTENG_PASSWORD_TEXT: &str =

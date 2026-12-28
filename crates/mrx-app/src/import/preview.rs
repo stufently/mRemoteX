@@ -34,7 +34,24 @@ impl ImportWindow {
             .children(note.map(|note| Label::new(note).id("import-note")))
             .children(is_shown.then(|| self.report.render(cx)))
             .children(has_passwords.then(|| self.passwords(cx)))
-            .children((!self.commands.is_empty()).then(|| self.command_box(cx)))
+            .children(self.command_choice(preview, cx))
+    }
+
+    /// The box is only for commands that would come: a known server keeps what it has.
+    fn command_choice(&self, preview: &Preview, cx: &Context<Self>) -> Option<Div> {
+        let plan = preview.plan.as_ref();
+        let has_new = plan.is_none_or(|plan| plan.commands > 0) && !self.commands.is_empty();
+        let has_known = plan.is_some_and(|plan| plan.known_commands > 0);
+        (has_new || has_known).then(|| {
+            v_flex()
+                .gap_2()
+                .children(has_new.then(|| self.command_box(cx)))
+                .children(has_known.then(|| {
+                    Label::new(strings::KNOWN_COMMANDS_STAY)
+                        .id("import-commands-stay")
+                        .text_color(cx.theme().muted_foreground)
+                }))
+        })
     }
 
     fn passwords(&self, cx: &Context<Self>) -> Div {
