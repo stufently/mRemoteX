@@ -60,6 +60,22 @@ async fn the_question_says_what_goes(cx: &mut TestAppContext) {
     }
     fixture.choose_in_menu("billing", strings::END_SESSION, cx);
     assert!(!fixture.texts(cx).contains("other connection"));
+    fixture.press("escape", cx);
+
+    // The name is a text of somebody on the server.
+    fixture.wait(PAUSE, cx);
+    wire.find(&Tmux::new(&[(3, "bil\u{202e}ling")]), cx);
+    fixture.choose_in_menu("bil\u{fffd}ling", strings::END_SESSION, cx);
+    let is_safe = |text: &str, cx: &mut TestAppContext| {
+        let shown = fixture.texts(cx) + &fixture.accessibility_tree(cx);
+        assert!(shown.contains(text), "{text}");
+        assert!(!shown.contains('\u{202e}'), "{text}");
+    };
+    is_safe("End the session \"bil\u{fffd}ling\"?", cx);
+    fixture.choose("end-agree", cx);
+    wire.answer(Err(ExecError::Lost), cx);
+    is_safe("bil\u{fffd}ling", cx);
+    assert!(fixture.accessibility_tree(cx).contains("It is not known"));
 }
 
 #[gpui_kit::test]
