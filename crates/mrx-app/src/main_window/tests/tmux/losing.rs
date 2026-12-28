@@ -1,5 +1,6 @@
 //! Settings of tmux that end a session with its last window: the user has to agree first.
 
+use super::again::LONG;
 use super::*;
 
 const WARNING: &str = "tmux on this server ends the session when the last window on it closes.";
@@ -14,10 +15,16 @@ fn tmux(destroy_unattached: &'static str, exit_unattached: &'static str) -> Tmux
 }
 
 impl Fixture {
-    /// Connects again after a loss, up to the answer of tmux.
+    /// Connects again after a loss, up to the answer of tmux. Only a tab that is over already
+    /// needs a person for that.
     fn connect_again(&self, tmux: &Tmux, cx: &mut TestAppContext) -> Wire {
-        self.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
-        self.press_enter_later(cx);
+        if self.state(0, cx) == "ended" {
+            self.press_enter_later(cx);
+        } else {
+            self.lose(0, cx);
+            self.wait(LONG, cx);
+        }
+        assert_eq!(self.state(0, cx), "connecting");
         let wire = self.wire(0, cx);
         self.event(0, SessionEvent::LoggedIn, cx);
         wire.find(tmux, cx);

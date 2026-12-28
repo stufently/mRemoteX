@@ -85,6 +85,24 @@ async fn code_after_the_password_goes_to_the_user() {
     }
 }
 
+/// Another login has been refused with it while this one was on its way.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forbidden_password_is_asked_for() {
+    for behavior in [
+        Behavior::Asks(&[("Password: ", false)]),
+        Behavior::Drops(""),
+    ] {
+        let (port, received) = serve(behavior).await;
+        let (mut session, mut questions) =
+            TestSession::start_asking_if(false, with_password(port), new_store().1);
+        let (retry, sender) = questions.password().await;
+        assert!(!retry, "nobody has refused it here");
+        answer(sender, &["typed"]);
+        session.connected().await;
+        assert_eq!(*received.lock().unwrap(), ["typed"]);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn no_exchange_takes_more_than_three_passwords() {
     let (port, received) = serve(Behavior::Asks(&[("Password: ", false); 9])).await;

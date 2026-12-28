@@ -1,4 +1,4 @@
-//! An SSH server that lets this password in, or nobody.
+//! An SSH server that lets one password in, or nobody.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -21,7 +21,16 @@ pub struct Server {
 }
 
 impl Server {
+    /// Takes the secret, or nothing.
     pub fn start(lets_in: bool) -> Self {
+        Self::with(lets_in.then_some(SECRET))
+    }
+
+    pub fn taking(password: &'static str) -> Self {
+        Self::with(Some(password))
+    }
+
+    fn with(right: Option<&'static str>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()
@@ -33,7 +42,7 @@ impl Server {
         let config = Arc::new(config);
         let received = Arc::<Mutex<Vec<String>>>::default();
         let connection = Connection {
-            lets_in,
+            right,
             received: received.clone(),
             script: None,
             client: None,
@@ -61,9 +70,14 @@ impl Server {
     /// How many passwords have come since the last time. All of them must be the right one:
     /// without it there is nothing that could leak.
     pub fn received(&self) -> usize {
-        let received = std::mem::take(&mut *self.received.lock().unwrap());
+        let received = self.passwords();
         assert!(received.iter().all(|password| password == SECRET));
         received.len()
+    }
+
+    /// Those since the last time.
+    pub fn passwords(&self) -> Vec<String> {
+        std::mem::take(&mut *self.received.lock().unwrap())
     }
 }
 
@@ -77,7 +91,7 @@ fn try_a_password() -> Auth {
 
 #[derive(Clone)]
 struct Connection {
-    lets_in: bool,
+    right: Option<&'static str>,
     received: Arc<Mutex<Vec<String>>>,
     /// What `/bin/sh` reads.
     script: Option<(ChannelId, Vec<u8>)>,
@@ -94,7 +108,7 @@ impl Handler for Connection {
 
     async fn auth_password(&mut self, _: &str, password: &str) -> Result<Auth, Self::Error> {
         self.received.lock().unwrap().push(password.to_owned());
-        Ok(match self.lets_in {
+        Ok(match self.right == Some(password) {
             true => Auth::Accept,
             false => try_a_password(),
         })

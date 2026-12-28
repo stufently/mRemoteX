@@ -1,6 +1,7 @@
 //! Tabs with sessions of tmux, without a server: the test answers for tmux.
 
 mod accounts;
+mod again;
 mod checking;
 mod ending;
 mod ends;
@@ -8,10 +9,13 @@ mod listed;
 mod losing;
 mod opening;
 mod own;
+mod passwords;
 mod polls;
 mod refused;
 mod rows;
 mod saved;
+mod starting;
+mod turns;
 mod unchanged;
 mod wire;
 

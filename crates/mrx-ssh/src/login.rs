@@ -71,6 +71,12 @@ pub trait LoginPrompt: Send + Sync + 'static {
     /// before the next question. The login can still work in another way, so `Connected`
     /// alone does not make an answer right.
     fn refused(&self, _: Refused<'_>) {}
+
+    /// Asked just before the saved password goes to the server. `false`: the user is asked for
+    /// one instead.
+    fn may_send_saved(&self) -> bool {
+        true
+    }
 }
 
 /// Nobody is there to answer: a login that needs a question is cancelled.

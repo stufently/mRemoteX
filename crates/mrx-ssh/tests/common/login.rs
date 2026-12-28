@@ -11,15 +11,16 @@ use super::{PATIENCE, TestSession, TrustAll};
 
 pub type Answer = oneshot::Sender<Option<Vec<SecretString>>>;
 
-struct AskTest(
-    mpsc::UnboundedSender<(LoginQuestion, Answer)>,
-    Arc<Mutex<Vec<String>>>,
-);
+struct AskTest {
+    questions: mpsc::UnboundedSender<(LoginQuestion, Answer)>,
+    refused: Arc<Mutex<Vec<String>>>,
+    may_send_saved: bool,
+}
 
 impl LoginPrompt for AskTest {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
         let (answer, receiver) = oneshot::channel();
-        let _ = self.0.send((question, answer));
+        let _ = self.questions.send((question, answer));
         receiver
     }
 
@@ -29,7 +30,11 @@ impl LoginPrompt for AskTest {
             Refused::Password { saved: false } => "password".to_owned(),
             Refused::Passphrase(path) => path.display().to_string(),
         };
-        self.1.lock().unwrap().push(what);
+        self.refused.lock().unwrap().push(what);
+    }
+
+    fn may_send_saved(&self) -> bool {
+        self.may_send_saved
     }
 }
 
@@ -91,9 +96,22 @@ impl TestSession {
         request: ConnectRequest,
         keys: Arc<HostKeyStore>,
     ) -> (Self, LoginQuestions) {
+        Self::start_asking_if(true, request, keys)
+    }
+
+    /// The same, and the test says whether the saved password may go out.
+    pub fn start_asking_if(
+        may_send_saved: bool,
+        request: ConnectRequest,
+        keys: Arc<HostKeyStore>,
+    ) -> (Self, LoginQuestions) {
         let (sender, questions) = mpsc::unbounded_channel();
         let refused = Arc::<Mutex<Vec<String>>>::default();
-        let login = Arc::new(AskTest(sender, refused.clone()));
+        let login = Arc::new(AskTest {
+            questions: sender,
+            refused: refused.clone(),
+            may_send_saved,
+        });
         let session = Self::spawn(request, keys, Arc::new(TrustAll), login, None);
         (session, LoginQuestions(questions, refused))
     }

@@ -1,4 +1,5 @@
-//! How it can end, and what the tab says then. Nothing connects again by itself yet.
+//! How it can end for good, and what the tab says then. After these ends nothing connects by
+//! itself.
 
 use super::super::line::has_connection;
 use super::*;
@@ -88,7 +89,7 @@ async fn without_an_answer_nothing_starts(cx: &mut TestAppContext) {
         }
     };
     type Say = Box<dyn Fn(&str) -> Answer>;
-    let cases: [(Say, &str); 7] = [
+    let cases: [(Say, &str); 6] = [
         (
             Box::new(says("~BEGIN\n~NOTMUX\n", "")),
             "tmux is not installed on this server.",
@@ -107,10 +108,6 @@ async fn without_an_answer_nothing_starts(cx: &mut TestAppContext) {
         (
             Box::new(says("hunter2", "hunter2")),
             "The answer of the server about its sessions makes no sense.",
-        ),
-        (
-            Box::new(|_| Err(ExecError::Timeout)),
-            "The server did not list its sessions in time.",
         ),
         (
             Box::new(|_| Err(ExecError::TooLong)),
@@ -139,14 +136,13 @@ async fn a_lost_answer_waits_for_the_reason(cx: &mut TestAppContext) {
         fixture.event(0, SessionEvent::LoggedIn, cx);
         wire.answer(Err(ExecError::Lost), cx);
         assert_eq!(fixture.state(0, cx), "connecting");
-        let reason = if connection_goes {
-            fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
-            "Disconnected: the connection was lost"
-        } else {
-            cx.executor().advance_clock(Duration::from_secs(3));
-            cx.run_until_parked();
-            "The server runs no command that lists its sessions."
-        };
+        if connection_goes {
+            fixture.lose(0, cx);
+            assert!(fixture.says(0, "Connection lost.", cx));
+            continue;
+        }
+        fixture.wait(Duration::from_secs(3), cx);
+        let reason = "The server runs no command that lists its sessions.";
         fixture.is_over(reason, &server, &wire, cx);
     }
 }
@@ -171,8 +167,4 @@ async fn errors_are_told_and_wait_for_a_person(cx: &mut TestAppContext) {
         fixture.event(0, SessionEvent::Failed(error), cx);
         fixture.is_over(reason, &server, &wire, cx);
     }
-    let (fixture, _, server, wire) = shown(cx).await;
-    fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
-    let reason = "Disconnected: the connection was lost";
-    fixture.is_over(reason, &server, &wire, cx);
 }

@@ -9,10 +9,10 @@ mod import_files;
 mod imported;
 mod program;
 mod search;
-mod server;
+pub mod server;
 mod sessions;
 mod tmux;
-mod window;
+pub mod window;
 
 use std::fs;
 use std::path::Path;

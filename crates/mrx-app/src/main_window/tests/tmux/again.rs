@@ -1,0 +1,181 @@
+//! A tab whose connection is lost comes back by itself.
+
+use super::super::line::has_connection;
+use super::*;
+
+pub const SECOND: Duration = Duration::from_secs(1);
+/// Longer than any pause between two tries.
+pub const LONG: Duration = Duration::from_secs(120);
+
+pub fn invoices(port: u16) -> SavedSession {
+    SavedSession {
+        id: 7,
+        name: "invoices".into(),
+        ..billing(port)
+    }
+}
+
+impl Fixture {
+    pub fn lose(&self, index: usize, cx: &mut TestAppContext) {
+        self.event(index, SessionEvent::Failed(SshError::ConnectionLost), cx);
+    }
+
+    /// The line over the terminal of this tab, among all other texts.
+    pub fn says(&self, index: usize, text: &str, cx: &mut TestAppContext) -> bool {
+        self.update(cx, |main, _, _| main.tabs.activate(index));
+        self.texts(cx).contains(text)
+    }
+
+    pub fn states(&self, cx: &TestAppContext) -> Vec<&'static str> {
+        let tabs = 0..self.tabs(cx);
+        tabs.map(|index| self.state(index, cx)).collect()
+    }
+}
+
+#[gpui_kit::test]
+async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
+    let (fixture, _, server, _) = shown(cx).await;
+    has_connection(&server);
+    fixture.lose(0, cx);
+    assert!(fixture.says(0, "Connection lost. Trying again in 1 s", cx));
+    assert!(!has_connection(&server));
+    fixture.wait(SECOND, cx);
+    assert!(has_connection(&server));
+
+    for seconds in [2, 5, 10, 30, 30] {
+        let refused = SshError::Network("refused".into());
+        fixture.event(0, SessionEvent::Failed(refused), cx);
+        let text = format!("Not connected: refused. Trying again in {seconds} s");
+        assert!(fixture.says(0, &text, cx), "{seconds}");
+        fixture.wait(SECOND * (seconds - 1), cx);
+        assert!(fixture.says(0, "Trying again in 1 s", cx), "{seconds}");
+        assert_eq!(fixture.state(0, cx), "ended");
+        fixture.wait(SECOND, cx);
+        assert_eq!(fixture.state(0, cx), "connecting");
+    }
+
+    let tmux = Tmux::new(&[(0, "other"), (3, "billing")]);
+    // The pause is short again only after a good minute.
+    for (lived, pause) in [(59, 30), (60, 1)] {
+        let wire = fixture.wire(0, cx);
+        fixture.event(0, SessionEvent::LoggedIn, cx);
+        wire.find(&tmux, cx);
+        let program = wire.programs.borrow()[0].clone();
+        for part in ["attach-session -t $3'", "812", "1798300000", "1798300100"] {
+            assert!(program.contains(part), "{part}: {program}");
+        }
+        fixture.event(0, SessionEvent::Connected, cx);
+        fixture.wait(SECOND * lived, cx);
+        fixture.lose(0, cx);
+        let text = format!("Connection lost. Trying again in {pause} s");
+        assert!(fixture.says(0, &text, cx), "{lived}");
+        fixture.wait(SECOND * pause, cx);
+    }
+}
+
+#[gpui_kit::test]
+async fn a_loss_counts_at_every_step(cx: &mut TestAppContext) {
+    let asks = Tmux {
+        destroy_unattached: "on",
+        ..Tmux::new(&[(3, "billing")])
+    };
+    for step in ["login", "looking", "too slow", "asking", "checking"] {
+        let (fixture, _, server, wire) = match step {
+            "checking" => shown(cx).await,
+            _ => opened(cx).await,
+        };
+        match step {
+            "login" => {}
+            "checking" => {
+                let exit_status = Some(0);
+                fixture.event(0, SessionEvent::Exited { exit_status }, cx);
+            }
+            _ => fixture.event(0, SessionEvent::LoggedIn, cx),
+        }
+        let mut reason = "Connection lost";
+        match step {
+            "too slow" => {
+                // Nobody can tell a dead connection from a slow server.
+                wire.answer(Err(ExecError::Timeout), cx);
+                reason = "The server did not list its sessions in time";
+            }
+            _ => {
+                if step == "asking" {
+                    wire.find(&asks, cx);
+                    assert!(fixture.has_dialog(cx));
+                }
+                fixture.lose(0, cx);
+            }
+        }
+        let text = format!("{reason}. Trying again in 1 s");
+        assert!(fixture.says(0, &text, cx), "{step}");
+        assert!(!fixture.has_dialog(cx) && wire.closed.get(), "{step}");
+        has_connection(&server);
+        fixture.wait(SECOND, cx);
+        assert!(has_connection(&server), "{step}");
+    }
+}
+
+/// Another tab is in use meanwhile.
+#[gpui_kit::test]
+async fn a_countdown_disturbs_nobody(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (fixture, jobs, _news) = Fixture::with_jobs(dir, cx).await;
+    let (_server, port) = silent_server();
+    let id = fixture.here(None, "web-01", port, cx);
+    let shell = fixture.shell(id, cx);
+    fixture.open_session(id, billing(port), cx);
+    fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
+    for _ in 0..5 {
+        fixture.lose(1, cx);
+        fixture.wait(SECOND * 30, cx);
+        assert_eq!(fixture.state(1, cx), "connecting");
+    }
+    while let Some(job) = jobs.next() {
+        job.send(Ok(())).unwrap();
+        fixture.wait(SECOND, cx);
+    }
+    fixture.lose(1, cx);
+    for _ in 0..30 {
+        assert_eq!(fixture.state(1, cx), "ended");
+        fixture.wait(SECOND, cx);
+    }
+    assert_eq!(fixture.state(1, cx), "connecting");
+    assert!(jobs.next().is_none(), "nothing to save");
+    assert_eq!(fixture.active(cx), Some(0));
+    assert!(!fixture.has_dialog(cx));
+    fixture.press("x", cx);
+    assert_eq!(shell.sent(), "x", "the keyboard stays where it is");
+}
+
+#[gpui_kit::test]
+async fn what_does_not_come_back(cx: &mut TestAppContext) {
+    let lost = "Disconnected: the connection was lost";
+    for (what, reason) in [
+        ("a closed tab", None),
+        ("a shell", Some(lost)),
+        ("a deleted server", Some(strings::SERVER_IS_GONE)),
+        ("another user", Some(strings::ACCOUNT_CHANGED)),
+    ] {
+        let fixture = Fixture::new(cx).await;
+        let (server, port) = silent_server();
+        let id = fixture.here(None, "web-01", port, cx);
+        fixture.save_password(id, "s3cret", cx);
+        match what {
+            "a shell" => drop(fixture.shell(id, cx)),
+            _ => fixture.open_session(id, billing(port), cx),
+        }
+        fixture.lose(0, cx);
+        has_connection(&server);
+        match what {
+            "a closed tab" => fixture.close_tab(0, cx),
+            "a deleted server" => drop(fixture.run(mrx_core::Command::Remove { id }, cx)),
+            "another user" => fixture.set(id, cx, |own| own.user = Some("root".into())),
+            _ => {}
+        }
+        fixture.wait(SECOND, cx);
+        fixture.wait(LONG, cx);
+        assert!(!has_connection(&server), "{what}");
+        assert_eq!(fixture.reasons(cx), Vec::from_iter(reason), "{what}");
+    }
+}

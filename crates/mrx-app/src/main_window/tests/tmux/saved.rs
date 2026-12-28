@@ -26,14 +26,9 @@ async fn a_tab_comes_back_in_its_place_until_it_is_closed(cx: &mut TestAppContex
     let fixture = Fixture::with_folder(dir, cx).await;
     assert_eq!(fixture.titles(cx), ["web-01", "billing", "web-02"]);
     assert_eq!(fixture.active(cx), Some(1));
-    cx.executor().advance_clock(TICK * 10);
-    cx.run_until_parked();
-    assert_eq!(fixture.state(1, cx), "waiting");
-    assert_eq!(fixture.last_line(1, cx), strings::WAITING_LINE);
-    assert!(!has_connection(&server));
-    fixture.press_enter_later(cx);
-    assert!(has_connection(&server));
-    assert_eq!(fixture.state(1, cx), "connecting");
+    // Only the one with a session connects by itself.
+    assert_eq!(fixture.states(cx), ["waiting", "connecting", "waiting"]);
+    assert!(has_connection(&server) && !has_connection(&server));
     let dir = fixture.quit(cx);
     assert!(saved(dir.path()).tabs == tabs);
 
