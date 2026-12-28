@@ -39,7 +39,7 @@ fn every_step_is_told_in_order() {
     assert_eq!(told.into_inner().unwrap(), expected);
 }
 
-/// With all of them at work the window stands still, and a screen reader gets no answer.
+/// The window and a screen reader need it.
 #[test]
 fn one_processor_stays_free() {
     let processors = thread::available_parallelism().map_or(1, NonZero::get);
