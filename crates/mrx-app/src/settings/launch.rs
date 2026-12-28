@@ -52,9 +52,10 @@ impl Launch {
     ) {
         let typed = self.field.read(cx).text().to_string();
         let wanted: String = typed.chars().filter(|c| !is_control_or_break(*c)).collect();
-        let wanted = match wanted.trim() {
-            "" => self.agent.default_command(),
-            command => command,
+        let wanted = match wanted.trim().is_empty() {
+            true => self.agent.default_command(),
+            // A space at the end can belong to the command.
+            false => wanted.as_str(),
         };
         if command(workspace, self.agent, cx) != wanted {
             workspace.update(cx, |workspace, cx| {
