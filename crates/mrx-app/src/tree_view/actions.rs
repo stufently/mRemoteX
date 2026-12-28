@@ -6,22 +6,23 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Focusable as _, Window};
 use mrx_core::{Command, NodeId, NodeKind};
 
+use super::branches::RowId;
 use super::drag::{self, Drop};
 use super::{DeleteNode, FindNode, OpenNode, RenameNode, TreeRequest, TreeView};
 use crate::changes::{self, Outcome};
 use crate::strings;
 
 impl TreeView {
-    /// The node that a key means. None while a question is open or a name is being typed.
-    fn node_for_key(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<NodeId> {
+    /// The row that a key means. None while a question is open or a name is being typed.
+    fn row_for_key(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<RowId> {
         let has_keyboard = self.list.focus_handle(cx).is_focused(window);
         let is_free = has_keyboard && self.renaming.is_none() && !window.has_active_dialog(cx);
         self.selected.filter(|_| is_free)
     }
 
     pub(super) fn on_open(&mut self, _: &OpenNode, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = self.node_for_key(window, cx) {
-            self.open(id, cx);
+        if let Some(row) = self.row_for_key(window, cx) {
+            self.open(row, cx);
         }
     }
 
@@ -31,7 +32,8 @@ impl TreeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(id) = self.node_for_key(window, cx) {
+        let row = self.row_for_key(window, cx);
+        if let Some(id) = row.and_then(RowId::only_node) {
             self.rename(id, window, cx);
         }
     }
@@ -42,7 +44,8 @@ impl TreeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(id) = self.node_for_key(window, cx) {
+        let row = self.row_for_key(window, cx);
+        if let Some(id) = row.and_then(RowId::only_node) {
             self.ask_to_delete(id, window, cx);
         }
     }
@@ -64,7 +67,13 @@ impl TreeView {
     }
 
     /// Enter or a double click. Nothing here opens a connection of another program.
-    pub(super) fn open(&mut self, id: NodeId, cx: &mut Context<Self>) {
+    pub(super) fn open(&mut self, row: RowId, cx: &mut Context<Self>) {
+        let id = match row {
+            RowId::Node(id) => id,
+            RowId::Session(server, key) => {
+                return cx.emit(TreeRequest::OpenSession(server, key));
+            }
+        };
         let node = self.workspace.read(cx).document.tree.get(id);
         match node.map(|node| &node.kind) {
             Some(NodeKind::Folder) => self.toggle(id, cx),
@@ -73,9 +82,9 @@ impl TreeView {
         }
     }
 
-    /// The selected folder, or the one around the selected server.
+    /// The selected folder, or the one around the selected server or its session.
     pub(super) fn folder_for_new(&self, cx: &Context<Self>) -> Option<NodeId> {
-        let selected = self.selected?;
+        let selected = self.selected?.node();
         match self.is_folder(selected, cx)? {
             true => Some(selected),
             false => self.workspace.read(cx).document.tree.get(selected)?.parent,

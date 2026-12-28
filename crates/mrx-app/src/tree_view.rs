@@ -1,6 +1,8 @@
 //! The tree of folders and servers. It exists only while the data is open.
 
 mod actions;
+mod branches;
+mod count;
 mod delete;
 mod drag;
 mod look;
@@ -10,6 +12,7 @@ mod rename;
 mod row;
 mod rows;
 mod selection;
+mod session_row;
 mod view;
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -20,14 +23,17 @@ use gpui_kit::{
     Window, actions,
 };
 use mrx_core::{NodeId, Tree};
-use std::collections::HashMap;
+use mrx_tmux::SessionKey;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::strings;
+use crate::tmux::Sessions;
 use crate::workspace::Workspace;
+use branches::{Branch, RowId};
 use drag::Drop;
 pub use menu::ask_to_copy;
 use rename::Renaming;
-use rows::{Found, Rows, folders_of};
+use rows::{Below, Found, Rows, folders_of};
 
 const KEY_CONTEXT: &str = "Servers";
 
@@ -49,35 +55,48 @@ pub fn init(cx: &mut App) {
 pub enum TreeRequest {
     Open(NodeId),
     ReplaceKey(NodeId),
+    OpenSession(NodeId, SessionKey),
+    EndSession(NodeId, SessionKey),
+    NewSession(#[expect(dead_code, reason = "nothing creates a session yet")] NodeId),
 }
 
-/// Another node is selected, or none.
+/// Another node is selected, or none. For a session it is the server.
 pub struct Selected(pub Option<NodeId>);
 
 pub struct TreeView {
     workspace: Entity<Workspace>,
     list: Entity<TreeState>,
-    nodes: HashMap<SharedString, NodeId>,
+    sessions: Entity<Sessions>,
+    nodes: HashMap<SharedString, RowId>,
     /// What the rows were made from.
     shown: (Tree, Vec<NodeId>),
+    branches: BTreeMap<NodeId, Branch>,
+    /// Servers whose sessions are hidden, until the program ends.
+    folded: BTreeSet<NodeId>,
     search: Entity<InputState>,
     found: Option<Found>,
-    selected: Option<NodeId>,
+    selected: Option<RowId>,
     renaming: Option<Renaming>,
     /// Where the dragged row would go.
     drop: Option<Drop>,
-    _events: [Subscription; 4],
+    _events: [Subscription; 5],
 }
 
 impl EventEmitter<TreeRequest> for TreeView {}
 impl EventEmitter<Selected> for TreeView {}
 
 impl TreeView {
-    pub fn new(workspace: Entity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        workspace: Entity<Workspace>,
+        sessions: Entity<Sessions>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let list = cx.new(|cx| TreeState::new(cx));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(strings::SEARCH));
         let events = [
             cx.observe(&workspace, |this, _, cx| this.follow(cx)),
+            cx.observe(&sessions, |this, _, cx| this.follow_sessions(cx)),
             cx.observe(&list, |this, _, cx| this.take_selection(cx)),
             cx.subscribe(&list, |this, _, event, cx| match event {
                 TreeEvent::Expanded(key) => this.set_open(key, true, cx),
@@ -92,8 +111,11 @@ impl TreeView {
         let mut this = Self {
             workspace,
             list,
+            sessions,
             nodes: HashMap::new(),
             shown: Default::default(),
+            branches: BTreeMap::new(),
+            folded: BTreeSet::new(),
             search,
             found: None,
             selected: None,
@@ -121,15 +143,18 @@ impl TreeView {
     fn rebuild(&mut self, cx: &mut Context<Self>) {
         let document = &self.workspace.read(cx).document;
         let (tree, expanded) = (&document.tree, &document.session.expanded);
-        let rows = Rows::new(tree, expanded, self.found.as_ref());
-        // What is selected can be in a folder that has just been closed.
-        let around = self.selected.into_iter().flat_map(|id| {
-            let folders = folders_of(tree, id);
-            std::iter::once(id).chain(folders)
+        let below = Below {
+            branches: &self.branches,
+            folded: &self.folded,
+        };
+        let rows = Rows::new(tree, expanded, self.found.as_ref(), below);
+        // What is selected can be in a folder that has just been closed, or a session that has
+        // ended.
+        let around = self.selected.into_iter().flat_map(|row| {
+            let nodes = std::iter::once(row.node()).chain(folders_of(tree, row.node()));
+            std::iter::once(row).chain(nodes.map(RowId::Node))
         });
-        let around: Vec<_> = around
-            .map(|id| SharedString::from(id.to_string()))
-            .collect();
+        let around: Vec<_> = around.map(RowId::key).collect();
         self.shown = (tree.clone(), expanded.clone());
         self.nodes = rows.nodes;
         self.list.update(cx, |list, cx| {

@@ -1,8 +1,9 @@
 //! What is selected, open and searched for.
 
 use gpui_kit::{Context, SharedString, Window};
-use mrx_core::NodeId;
+use mrx_core::{NodeId, NodeKind};
 
+use super::branches::RowId;
 use super::rows::{Found, folders_of};
 use super::{Selected, TreeView};
 
@@ -11,17 +12,26 @@ impl TreeView {
     pub(super) fn take_selection(&mut self, cx: &mut Context<Self>) {
         let entry = self.list.read(cx).selected_entry();
         let selected = entry.and_then(|entry| self.nodes.get(&entry.item().id).copied());
-        if self.selected != selected {
-            self.selected = selected;
-            cx.emit(Selected(selected));
+        let nodes = [self.selected, selected].map(|row| row.map(RowId::node));
+        self.selected = selected;
+        if nodes[0] != nodes[1] {
+            cx.emit(Selected(nodes[1]));
         }
         cx.notify();
     }
 
     pub(super) fn set_open(&mut self, key: &SharedString, open: bool, cx: &mut Context<Self>) {
-        let Some(&id) = self.nodes.get(key) else {
+        let Some(&RowId::Node(id)) = self.nodes.get(key) else {
             return;
         };
+        let node = self.workspace.read(cx).document.tree.get(id);
+        if node.is_some_and(|node| node.kind != NodeKind::Folder) {
+            match open {
+                true => self.folded.remove(&id),
+                false => self.folded.insert(id),
+            };
+            return self.rebuild(cx);
+        }
         // A search does not change what is open without it.
         if let Some(found) = &mut self.found {
             match open {
@@ -41,7 +51,7 @@ impl TreeView {
     }
 
     pub(super) fn toggle(&mut self, id: NodeId, cx: &mut Context<Self>) {
-        let key = SharedString::from(id.to_string());
+        let key = RowId::Node(id).key();
         let list = self.list.read(cx);
         let entry = list.index_of(&key).and_then(|index| list.entry(index));
         if let Some(is_open) = entry.map(|entry| entry.is_expanded()) {
@@ -49,9 +59,9 @@ impl TreeView {
         }
     }
 
-    pub(super) fn select(&mut self, id: NodeId, cx: &mut Context<Self>) {
+    pub(super) fn select(&mut self, row: RowId, cx: &mut Context<Self>) {
         self.list.update(cx, |list, cx| {
-            let index = list.index_of(&id.to_string().into());
+            let index = list.index_of(&row.key());
             list.set_selected_index(index, cx);
         });
     }
@@ -68,10 +78,10 @@ impl TreeView {
         }
         self.workspace
             .update(cx, |workspace, cx| workspace.set_expanded(expanded, cx));
-        self.selected = Some(id);
+        self.selected = Some(RowId::Node(id));
         self.rebuild(cx);
         self.list.update(cx, |list, _| {
-            if let Some(index) = list.index_of(&id.to_string().into()) {
+            if let Some(index) = list.index_of(&RowId::Node(id).key()) {
                 list.scroll_to_item(index, gpui_kit::ScrollStrategy::Center);
             }
         });
@@ -97,7 +107,7 @@ impl TreeView {
         let tree = &self.workspace.read(cx).document.tree;
         let first = tree.find(&self.search.read(cx).text().to_string());
         if let Some(&first) = first.first() {
-            self.select(first, cx);
+            self.select(RowId::Node(first), cx);
             self.focus(window, cx);
         }
     }

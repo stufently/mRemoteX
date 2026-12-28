@@ -1,10 +1,16 @@
 //! Tabs with sessions of tmux, without a server: the test answers for tmux.
 
 mod accounts;
+mod ending;
 mod ends;
+mod listed;
 mod losing;
 mod opening;
+mod own;
+mod polls;
+mod rows;
 mod saved;
+mod unchanged;
 mod wire;
 
 use std::rc::Rc;
@@ -30,6 +36,10 @@ pub struct Tmux {
     start: u64,
     destroy_unattached: &'static str,
     exit_unattached: &'static str,
+    /// The process of each client and the number of its session.
+    clients: Vec<(u32, u32)>,
+    /// Of each session.
+    windows: u32,
 }
 
 impl Tmux {
@@ -40,24 +50,36 @@ impl Tmux {
             start: 1_798_300_000,
             destroy_unattached: "off",
             exit_unattached: "off",
+            clients: Vec::new(),
+            windows: 1,
         }
     }
 
     pub fn output(&self, n: &str) -> ExecOutput {
         let (start, destroy) = (self.start, self.destroy_unattached);
-        let panes = self.sessions.iter().map(|(id, name)| {
+        let windows = self.sessions.iter().flat_map(|session| {
+            let windows = 0..self.windows;
+            windows.map(move |window| (session, session.0 * 100 + window))
+        });
+        let panes = windows.map(|((id, name), pane)| {
+            let attached = self.clients.iter().filter(|(_, shown)| shown == id).count();
             format!(
-                "{n}<812{n}{start}{n}${id}{n}1798300100{n}0{n}@{id}{n}%{id}{n}{destroy}{n}{name}{n}>\n"
+                "{n}<812{n}{start}{n}${id}{n}1798300100{n}{attached}{n}@{pane}{n}%{pane}{n}{destroy}{n}{name}{n}>\n"
             )
         });
         let panes: String = panes.collect();
+        let clients = self
+            .clients
+            .iter()
+            .map(|(pid, id)| format!("{n}[812{n}{start}{n}{pid}{n}${id}{n}]\n"));
+        let clients: String = clients.collect();
         let exit = self.exit_unattached;
         let (status, error) = match self.sessions.is_empty() {
             true => (1, "no server running on /tmp/tmux-1000/default\n"),
             false => (0, ""),
         };
         let stdout = format!(
-            "{n}BEGIN\n{n}Vtmux 3.4\n{panes}{n}P{status}\n{n}C{status}\n{n}X{exit}\n{n}END\n"
+            "{n}BEGIN\n{n}Vtmux 3.4\n{panes}{n}P{status}\n{clients}{n}C{status}\n{n}X{exit}\n{n}END\n"
         );
         let stderr = format!("{n}P\n{error}{n}C\n{error}{n}X\n");
         ExecOutput {
@@ -121,5 +143,7 @@ async fn shown(cx: &mut TestAppContext) -> (Fixture, NodeId, TcpListener, Wire) 
     wire.find(&Tmux::new(&[(3, "billing")]), cx);
     fixture.event(0, SessionEvent::Connected, cx);
     assert_eq!(fixture.state(0, cx), "connected");
+    // The tree wants to know the sessions too.
+    wire.find(&Tmux::new(&[(3, "billing")]), cx);
     (fixture, id, server, wire)
 }

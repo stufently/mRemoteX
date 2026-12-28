@@ -8,34 +8,50 @@ use gpui_kit::component::tree::TreeEntry;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, DragMoveEvent, MouseButton, TestSupportExt as _, Window, div,
-    px,
+    AnyElement, ClickEvent, Context, DragMoveEvent, MouseButton, SharedString, TestSupportExt as _,
+    Window, div, px,
 };
 use mrx_core::NodeId;
 
 use super::TreeView;
-use super::drag::{Drop, RowKind, drop_target};
+use super::branches::RowId;
+use super::drag::{Drop, drop_target};
 use crate::strings;
 use dragged::DragLabel;
 pub use dragged::Dragged;
 
 /// How far each level is moved to the right.
-const STEP: f32 = 14.;
+pub const STEP: f32 = 14.;
+
+/// At the end of a row.
+pub fn caption(text: SharedString) -> impl IntoElement {
+    div()
+        .id("caption")
+        .test_support()
+        .flex_shrink_0()
+        .max_w(px(96.))
+        .truncate()
+        .text_xs()
+        .child(text)
+}
 
 impl TreeView {
     pub(super) fn row(&self, index: usize, entry: &TreeEntry, cx: &Context<Self>) -> AnyElement {
-        let found = self.nodes.get(&entry.item().id);
-        let found = found.and_then(|&id| Some((id, self.look(id, entry.is_expanded(), cx)?)));
+        let found = match self.nodes.get(&entry.item().id).copied() {
+            Some(RowId::Session(server, key)) => {
+                return self.session_row(index, (server, key), entry, cx);
+            }
+            Some(RowId::Node(id)) => {
+                let look = self.look(id, entry.is_expanded(), cx);
+                look.map(|look| (id, look))
+            }
+            None => None,
+        };
         let Some((id, look)) = found else {
             return div().into_any_element();
         };
         let theme = cx.theme();
         let name = look.name;
-        let kind = if entry.is_folder() {
-            RowKind::Folder
-        } else {
-            RowKind::Server
-        };
         let line = |at_top: bool| {
             let line = div()
                 .absolute()
@@ -89,30 +105,25 @@ impl TreeView {
         };
         content
             // The name of the row for a screen reader has it already.
-            .children(look.caption.map(|caption| {
-                div()
-                    .id("caption")
-                    .test_support()
-                    .flex_shrink_0()
-                    .max_w(px(96.))
-                    .truncate()
-                    .text_xs()
-                    .child(caption)
-            }))
+            .children(look.caption.map(caption))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 // The list would open a folder at the first click.
                 cx.stop_propagation();
-                this.on_row_click(id, event, window, cx);
+                this.on_row_click(RowId::Node(id), event, window, cx);
             }))
             .on_mouse_down(
                 MouseButton::Right,
-                cx.listener(move |this, _, _, cx| this.select(id, cx)),
+                cx.listener(move |this, _, _, cx| this.select(RowId::Node(id), cx)),
             )
             .on_drag_move(
                 cx.listener(move |this, event: &DragMoveEvent<Dragged>, _, cx| {
                     let (bounds, pointer) = (event.bounds, event.event.position);
                     let target = bounds.contains(&pointer).then(|| {
-                        drop_target(id, kind, (pointer.y - bounds.top()) / bounds.size.height)
+                        drop_target(
+                            id,
+                            look.kind,
+                            (pointer.y - bounds.top()) / bounds.size.height,
+                        )
                     });
                     let moved = event.drag(cx).id;
                     this.point_at(id, moved, target, cx);
@@ -156,9 +167,9 @@ impl TreeView {
             })
     }
 
-    fn on_row_click(
+    pub(super) fn on_row_click(
         &mut self,
-        id: NodeId,
+        row: RowId,
         event: &ClickEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -166,15 +177,15 @@ impl TreeView {
         if self
             .renaming
             .as_ref()
-            .is_some_and(|renaming| renaming.id == id)
+            .is_some_and(|renaming| RowId::Node(renaming.id) == row)
         {
             return;
         }
-        self.select(id, cx);
+        self.select(row, cx);
         self.focus(window, cx);
         // Not with a third click.
         if event.click_count() == 2 {
-            self.open(id, cx);
+            self.open(row, cx);
         }
     }
 }

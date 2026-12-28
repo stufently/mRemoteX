@@ -6,7 +6,7 @@ use gpui_kit::{App, Context, Window};
 use mrx_core::{Command, NodeId, NodeKind};
 
 use super::TreeView;
-use super::rows::{below, count_below};
+use super::count::{below, count_below};
 use crate::changes;
 use crate::question::Question;
 use crate::strings;

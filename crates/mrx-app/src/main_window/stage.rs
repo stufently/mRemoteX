@@ -14,6 +14,7 @@ use crate::properties::Properties;
 use crate::saver::Open;
 use crate::start::Start;
 use crate::strings;
+use crate::tmux::Sessions;
 use crate::unlock::{Opened, Unlock};
 use crate::workspace::Workspace;
 
@@ -56,6 +57,13 @@ impl Stage {
         match self {
             Self::Starting(_) => None,
             Self::Open { side, .. } => Some(&side.properties),
+        }
+    }
+
+    pub(super) fn sessions(&self) -> Option<&Entity<Sessions>> {
+        match self {
+            Self::Starting(_) => None,
+            Self::Open { side, .. } => Some(&side.sessions),
         }
     }
 
@@ -111,6 +119,7 @@ impl MainWindow {
         });
         cx.observe_in(&workspace, window, |main, _, window, cx| {
             main.saves_have_changed(window, cx);
+            main.sync_sessions(cx);
             cx.notify();
         })
         .detach();

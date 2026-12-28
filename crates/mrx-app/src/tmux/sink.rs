@@ -33,6 +33,13 @@ impl Client {
         self.0.lock().pid
     }
 
+    /// As if the first line had come.
+    #[cfg(test)]
+    pub fn runs_as(&self, pid: u32) {
+        let mut state = self.0.lock();
+        (state.first, state.pid) = (None, Some(pid));
+    }
+
     /// Nothing that still comes is for the screen.
     pub fn leave(&self) {
         *self.0.lock() = State {

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use mrx_core::{AuthKind, Document, NodeId, NodeKind, SecretKind, SecretSource, Source};
+use mrx_core::{Account, AuthKind, Document, NodeId, NodeKind, SecretKind, SecretSource, Source};
 use secrecy::{ExposeSecret as _, SecretString};
 
 /// A server of the tree as it was when the login began.
@@ -86,6 +86,14 @@ impl Target {
                 .unwrap_or_default(),
             key: path.zip(owner).map(|(path, owner)| Key { path, owner }),
         })
+    }
+
+    pub fn account(&self) -> Account {
+        Account {
+            host: self.host.clone(),
+            port: self.port,
+            user: self.user.clone(),
+        }
     }
 
     pub fn has_key(&self, path: &Path) -> bool {

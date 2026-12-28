@@ -21,9 +21,10 @@ pub struct Wire {
     pub closed: Rc<Cell<bool>>,
 }
 
-/// Somebody wants to know the sessions.
+/// Somebody wants to know the sessions, or to end one.
 pub struct Poll {
     pub mark: String,
+    pub script: String,
     answer: oneshot::Sender<Answer>,
 }
 
@@ -49,7 +50,11 @@ impl Remote for Wire {
         let script = String::from_utf8(stdin).unwrap();
         let mark = mark_in(&script);
         let (answer, receiver) = oneshot::channel();
-        self.polls.borrow_mut().push_back(Poll { mark, answer });
+        self.polls.borrow_mut().push_back(Poll {
+            mark,
+            script,
+            answer,
+        });
         receiver
     }
 
@@ -72,6 +77,13 @@ impl Wire {
 
     pub fn programs(&self) -> usize {
         self.programs.borrow().len()
+    }
+
+    /// Answers the first one. Another one can come at once.
+    pub fn answer_next(&self, answer: Answer, cx: &mut TestAppContext) {
+        let poll = self.polls.borrow_mut().pop_front().expect("no poll");
+        let _ = poll.answer.send(answer);
+        cx.run_until_parked();
     }
 
     /// Answers the only poll.

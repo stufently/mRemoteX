@@ -69,9 +69,9 @@ async fn a_session_that_is_gone_is_not_opened(cx: &mut TestAppContext) {
     fixture.event(0, SessionEvent::LoggedIn, cx);
     wire.find(&anew, cx);
     assert_eq!(wire.programs(), 0);
-    assert!(fixture.texts(cx).contains("New session…"));
+    assert!(fixture.has("new-session", cx));
     fixture.is_over(GONE, &server, &wire, cx);
-    assert!(!fixture.texts(cx).contains("New session…"));
+    assert!(!fixture.has("new-session", cx));
 }
 
 /// Nobody knows the sessions, so nothing may be said about this one.

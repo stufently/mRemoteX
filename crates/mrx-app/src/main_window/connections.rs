@@ -12,6 +12,7 @@ use crate::properties::Properties;
 use crate::readable;
 use crate::session_tab::SessionTab;
 use crate::strings;
+use crate::tmux::Sessions;
 use crate::tree_view::{Selected, TreeRequest, TreeView};
 use crate::workspace::{NotCleared, Workspace};
 
@@ -19,6 +20,8 @@ use crate::workspace::{NotCleared, Workspace};
 pub(super) struct Side {
     pub tree: Entity<TreeView>,
     pub properties: Entity<Properties>,
+    /// What the servers have.
+    pub sessions: Entity<Sessions>,
 }
 
 impl Side {
@@ -27,7 +30,12 @@ impl Side {
         window: &mut Window,
         cx: &mut Context<MainWindow>,
     ) -> Self {
-        let tree = cx.new(|cx| TreeView::new(workspace.clone(), window, cx));
+        let sessions = cx.new(|_| Sessions::default());
+        cx.subscribe_in(&sessions, window, |main, _, event, window, cx| {
+            main.on_sessions_event(event, window, cx);
+        })
+        .detach();
+        let tree = cx.new(|cx| TreeView::new(workspace.clone(), sessions.clone(), window, cx));
         let properties = cx.new(|cx| Properties::new(workspace.clone(), window, cx));
         cx.subscribe_in(
             &tree,
@@ -35,6 +43,12 @@ impl Side {
             |main, _, request, window, cx| match *request {
                 TreeRequest::Open(id) => main.open_server(id, window, cx),
                 TreeRequest::ReplaceKey(id) => main.replace_key_of(id, window, cx),
+                TreeRequest::OpenSession(server, key) => {
+                    main.open_found_session(server, &key, window, cx);
+                }
+                TreeRequest::EndSession(server, key) => main.ask_to_end(server, key, window, cx),
+                // Nothing creates a session yet.
+                TreeRequest::NewSession(_) => {}
             },
         )
         .detach();
@@ -47,7 +61,11 @@ impl Side {
             window.push_notification(readable::error(strings::NOT_CLEARED), cx);
         })
         .detach();
-        Self { tree, properties }
+        Self {
+            tree,
+            properties,
+            sessions,
+        }
     }
 }
 

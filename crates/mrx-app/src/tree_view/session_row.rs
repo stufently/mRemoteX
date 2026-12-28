@@ -1,0 +1,114 @@
+//! The sessions of tmux under a server. They are not in the document, so nothing here renames,
+//! moves or deletes them.
+
+use gpui_kit::component::menu::PopupMenu;
+use gpui_kit::component::scroll::Scrollbar;
+use gpui_kit::component::tree::TreeEntry;
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, ClickEvent, Context, MouseButton, WeakEntity, div, px};
+use mrx_core::NodeId;
+use mrx_tmux::SessionKey;
+use mrx_tmux::watch::Rows;
+
+use super::branches::RowId;
+use super::menu::item;
+use super::row::{Dragged, STEP, caption};
+use super::{TreeRequest, TreeView};
+use crate::strings;
+
+impl TreeView {
+    pub(super) fn session_row(
+        &self,
+        index: usize,
+        (server, key): (NodeId, SessionKey),
+        entry: &TreeEntry,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let branch = self.branches.get(&server);
+        let session = branch.and_then(|branch| {
+            let mut sessions = branch.sessions.iter();
+            sessions.find(|session| session.key == key)
+        });
+        let Some(session) = session else {
+            return div().into_any_element();
+        };
+        let (grey, row) = (cx.theme().muted_foreground, RowId::Session(server, key));
+        h_flex()
+            .id(("session", index))
+            .w_full()
+            .h(px(26.))
+            .gap_1()
+            .pl(px(4. + STEP * entry.depth() as f32))
+            // The scrollbar lies over the rows.
+            .pr(Scrollbar::width())
+            .text_sm()
+            .when(session.is_old, |this| this.text_color(grey))
+            .child(div().size_4().flex_shrink_0())
+            .child(Icon::new(IconName::Frame).small().text_color(grey))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(session.name.clone()),
+            )
+            .children(session.caption.map(|text| caption(text.into())))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                cx.stop_propagation();
+                this.on_row_click(row, event, window, cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, _, cx| this.select(row, cx)),
+            )
+            // Otherwise it would go to the room under the rows.
+            .on_drop(cx.listener(|this, _: &Dragged, _, cx| {
+                this.drop = None;
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+}
+
+pub fn menu(
+    menu: PopupMenu,
+    (server, key): (NodeId, SessionKey),
+    view: &WeakEntity<TreeView>,
+    tree: &TreeView,
+    cx: &App,
+) -> PopupMenu {
+    // Without an answer of the server nobody knows what would end.
+    let is_live = matches!(tree.sessions.read(cx).rows(server), Rows::Live(_));
+    let open = item(strings::OPEN, view, move |_, _, cx| {
+        cx.emit(TreeRequest::OpenSession(server, key));
+    });
+    let end = item(strings::END_SESSION, view, move |_, _, cx| {
+        cx.emit(TreeRequest::EndSession(server, key));
+    });
+    menu.item(open).separator().item(end.disabled(!is_live))
+}
+
+/// What the menu of a server says about its sessions.
+pub fn menu_of_server(
+    menu: PopupMenu,
+    server: NodeId,
+    view: &WeakEntity<TreeView>,
+    tree: &TreeView,
+    cx: &App,
+) -> PopupMenu {
+    // Nothing creates a session yet.
+    let new = item(strings::NEW_SESSION, view, move |_, _, cx| {
+        cx.emit(TreeRequest::NewSession(server));
+    });
+    let why = tree.sessions.read(cx).why(server);
+    let why = why.map(|why| {
+        let why = strings::no_sessions(why);
+        item(why, view, |_, _, _| {}).disabled(true)
+    });
+    let menu = menu.item(new.disabled(true));
+    match why {
+        Some(why) => menu.item(why),
+        None => menu,
+    }
+}

@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, Task};
+use mrx_core::Account;
 use mrx_ssh::{
     ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, SessionSink, spawn_session,
 };
@@ -45,6 +46,8 @@ pub struct SessionTab {
     pub login: Option<Login>,
     /// The number of the last connection. What a former one still says does not count.
     pub attempt: u64,
+    /// Where it has logged in, or tried to.
+    pub account: Option<Account>,
     /// None: this tab is for something else than a session of tmux.
     pub tmux: Option<TmuxTab>,
     /// The program of a local shell. Windows makes it the title.
@@ -71,6 +74,7 @@ impl SessionTab {
             events: None,
             login: None,
             attempt: 0,
+            account: None,
             program: None,
             shared,
             session: None,
@@ -99,6 +103,11 @@ impl SessionTab {
         self.events = None;
         self.attempt += 1;
         self.origin.host = Some(HostId::new(&request.host, request.port));
+        self.account = Some(Account {
+            host: request.host.clone(),
+            port: request.port,
+            user: request.user.clone(),
+        });
         self.changed_key = None;
         self.state = TabState::Connecting;
         match self.tmux {

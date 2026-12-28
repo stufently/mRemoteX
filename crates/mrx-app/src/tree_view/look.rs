@@ -5,14 +5,17 @@ use gpui_kit::{App, Hsla, SharedString};
 use mrx_core::{NodeId, NodeKind};
 
 use super::TreeView;
+use super::drag::RowKind;
 use crate::visible::visible_text;
 
 pub struct Look {
     pub icon: IconName,
+    /// For what is dragged over it. A server with sessions is no folder.
+    pub kind: RowKind,
     pub name: SharedString,
     /// None: the color of every text.
     pub color: Option<Hsla>,
-    /// After the name: what this program cannot open.
+    /// After the name: what this program cannot open, or that a server says nothing.
     pub caption: Option<SharedString>,
 }
 
@@ -24,7 +27,10 @@ impl TreeView {
         let (icon, color, caption) = match &node.kind {
             NodeKind::Folder if is_open => (IconName::FolderOpen, None, None),
             NodeKind::Folder => (IconName::Folder, None, None),
-            NodeKind::Server { .. } => (IconName::SquareTerminal, None, None),
+            NodeKind::Server { .. } => {
+                let caption = self.branches.get(&id).and_then(|branch| branch.caption);
+                (IconName::SquareTerminal, None, caption.map(Into::into))
+            }
             NodeKind::Foreign { protocol, .. } => (
                 IconName::Network,
                 Some(cx.theme().muted_foreground),
@@ -33,6 +39,10 @@ impl TreeView {
         };
         Some(Look {
             icon,
+            kind: match node.kind {
+                NodeKind::Folder => RowKind::Folder,
+                NodeKind::Server { .. } | NodeKind::Foreign { .. } => RowKind::Server,
+            },
             name: visible_text(&node.name).into(),
             color,
             caption,

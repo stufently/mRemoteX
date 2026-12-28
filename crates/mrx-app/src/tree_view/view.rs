@@ -5,12 +5,14 @@ use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::tree::tree;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Window, div};
 
 use super::row::Dragged;
-use super::{KEY_CONTEXT, TreeView, menu};
+use super::{KEY_CONTEXT, TreeRequest, TreeView, menu};
 use crate::strings;
 
 impl Render for TreeView {
@@ -32,11 +34,18 @@ impl Render for TreeView {
                         this.focus(window, cx);
                     }))
                     .child(
-                        Input::new(&self.search)
-                            .id("tree-search")
-                            .small()
-                            .aria_label(strings::SEARCH)
-                            .prefix(Icon::new(IconName::Search).small()),
+                        h_flex()
+                            .gap_1()
+                            .child(
+                                div().flex_1().min_w_0().child(
+                                    Input::new(&self.search)
+                                        .id("tree-search")
+                                        .small()
+                                        .aria_label(strings::SEARCH)
+                                        .prefix(Icon::new(IconName::Search).small()),
+                                ),
+                            )
+                            .child(self.new_session(cx)),
                     ),
             )
             .children(hint.map(|hint| {
@@ -51,6 +60,21 @@ impl Render for TreeView {
 }
 
 impl TreeView {
+    /// For the selected server. The row above has no room for it. Nothing creates a session yet.
+    fn new_session(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        Button::new("tree-new-session")
+            .small()
+            .icon(IconName::Plus)
+            .tooltip(strings::NEW_SESSION)
+            .accessibility_label(strings::NEW_SESSION)
+            .disabled(true)
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(row) = this.selected {
+                    cx.emit(TreeRequest::NewSession(row.node()));
+                }
+            }))
+    }
+
     fn toolbar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let view = cx.weak_entity();
         h_flex()

@@ -1,10 +1,15 @@
 //! Tabs with sessions of tmux: opening them, and what the window does between the steps.
 
+mod ending;
+mod monitor;
+mod own;
+
 use std::time::Duration;
 
 use gpui_kit::{Context, Window};
-use mrx_core::{Account, NodeId, SavedSession, SavedTab};
+use mrx_core::{NodeId, SavedSession, SavedTab};
 use mrx_ssh::{Begin, ExecError, HostId};
+use mrx_tmux::SessionKey;
 use mrx_tmux::poll::Found;
 
 use super::MainWindow;
@@ -18,11 +23,22 @@ use crate::visible::visible_text;
 const REASON_LIMIT: Duration = Duration::from_secs(2);
 
 impl MainWindow {
-    /// A double click on a session. It has one tab at most, which connects again if it is over.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the tree shows no sessions yet")
-    )]
+    /// A double click on a session of the tree.
+    pub(super) fn open_found_session(
+        &mut self,
+        server: NodeId,
+        key: &SessionKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let sessions = self.stage.sessions();
+        let session = sessions.and_then(|sessions| sessions.read(cx).saved(server, key));
+        if let Some(session) = session {
+            self.open_session(server, session, window, cx);
+        }
+    }
+
+    /// It has one tab at most, which connects again if it is over.
     pub(super) fn open_session(
         &mut self,
         server: NodeId,
@@ -78,11 +94,7 @@ impl MainWindow {
         let workspace = self.stage.workspace();
         let target = workspace
             .and_then(|workspace| Target::of(&workspace.read(cx).document, server))
-            .map(|now| Account {
-                host: now.host,
-                port: now.port,
-                user: now.user,
-            });
+            .map(|now| now.account());
         let reason = match target {
             None => strings::SERVER_IS_GONE,
             Some(now) if now != account(session) => strings::ACCOUNT_CHANGED,
@@ -143,6 +155,7 @@ impl MainWindow {
             tab.on_sessions(found, cx);
             // The name can be another one.
             self.remember_tabs(cx);
+            self.sync_sessions(cx);
             self.show_questions(window, cx);
             cx.notify();
         }

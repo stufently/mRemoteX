@@ -2,6 +2,8 @@
 //! only its answer starts the client: a server may allow no more than one at a time.
 
 mod losing;
+mod monitor;
+mod own;
 mod sink;
 mod steps;
 mod tab;
@@ -13,6 +15,8 @@ use mrx_ssh::{ExecError, ExecLimits, ExecOutput};
 use mrx_tmux::poll::{self, Found, PollProblem};
 use mrx_tmux::{Mark, SessionKey};
 
+pub use monitor::{Conn, Ending, Line, Now, Sessions, SessionsEvent, State, known_sessions};
+pub use own::{OwnEvent, OwnLine, Silent};
 pub use sink::{Client, ClientSink};
 pub use tab::TmuxTab;
 

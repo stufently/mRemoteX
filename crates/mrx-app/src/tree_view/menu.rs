@@ -4,7 +4,8 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::{App, Context, Entity, SharedString, WeakEntity, Window};
 use mrx_core::{NodeId, NodeKind, OriginSource, Secret, Source};
 
-use super::{TreeRequest, TreeView};
+use super::branches::RowId;
+use super::{TreeRequest, TreeView, session_row};
 use crate::clipboard::{self, Attempt};
 use crate::import;
 use crate::password_clipboard::CopyError;
@@ -15,7 +16,7 @@ use crate::workspace::Workspace;
 
 type Act = fn(&mut TreeView, NodeId, &mut Window, &mut Context<TreeView>);
 
-fn item(
+pub fn item(
     label: &'static str,
     view: &WeakEntity<TreeView>,
     act: impl Fn(&mut TreeView, &mut Window, &mut Context<TreeView>) + 'static,
@@ -37,8 +38,12 @@ pub fn of_row(
         return menu;
     };
     let tree = tree.read(cx);
-    let Some(&id) = tree.nodes.get(key) else {
-        return menu;
+    let id = match tree.nodes.get(key) {
+        Some(&RowId::Node(id)) => id,
+        Some(&RowId::Session(server, key)) => {
+            return session_row::menu(menu, (server, key), view, tree, cx);
+        }
+        None => return menu,
     };
     let workspace = tree.workspace.read(cx);
     let Some(node) = workspace.document.tree.get(id) else {
@@ -52,9 +57,10 @@ pub fn of_row(
     };
     let mut menu = menu;
     if is_server {
-        menu = menu
-            .item(of_node(strings::OPEN, |view, id, _, cx| view.open(id, cx)))
-            .separator();
+        menu = menu.item(of_node(strings::OPEN, |view, id, _, cx| {
+            view.open(RowId::Node(id), cx);
+        }));
+        menu = session_row::menu_of_server(menu, id, view, tree, cx).separator();
     }
     menu = menu
         .item(of_node(strings::RENAME, TreeView::rename))
@@ -75,7 +81,9 @@ pub fn of_row(
 
 /// Of the button above the tree.
 pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupMenu {
-    let selected = view.upgrade().and_then(|view| view.read(cx).selected);
+    let selected = view
+        .upgrade()
+        .and_then(|view| view.read(cx).selected?.only_node());
     let of_selected = |label, act: Act| {
         let act = move |view: &mut TreeView, window: &mut Window, cx: &mut Context<TreeView>| {
             if let Some(id) = selected {

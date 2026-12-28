@@ -30,6 +30,58 @@ pub const SESSION_UNKNOWN: &str =
 pub const SESSION_LEFT_ALONE: &str = "Not connected: the session was left alone.";
 pub const ACCOUNT_CHANGED: &str = "The address or the user of this server has changed.";
 
+// In the tree.
+pub const SESSION_OPEN: &str = "open";
+pub const SESSION_IN_USE: &str = "in use";
+pub const DISCONNECTED: &str = "disconnected";
+pub const NO_DATA: &str = "no data";
+pub const END_SESSION: &str = "End session…";
+pub const END: &str = "End session";
+
+/// A row for a screen reader. `name` is safe to show.
+pub fn row_with_caption(name: &str, caption: &str) -> String {
+    format!("{name}, {caption}")
+}
+
+/// `name` is safe to show.
+pub fn end_question(name: &str) -> String {
+    format!("End the session \"{name}\"?")
+}
+
+/// `server` is safe to show.
+pub fn end_text(server: &str, windows: u32) -> String {
+    let windows = match windows {
+        1 => "1 window".to_owned(),
+        windows => format!("{windows} windows"),
+    };
+    format!(
+        "It is on the server \"{server}\" and has {windows}. The programs in it are ended. This \
+         cannot be undone."
+    )
+}
+
+/// None: nobody else would lose it.
+pub fn others_text(others: u32) -> Option<String> {
+    match others {
+        0 => None,
+        1 => Some("One other connection shows this session now.".to_owned()),
+        others => Some(format!("{others} other connections show this session now.")),
+    }
+}
+
+/// `name` is safe to show.
+pub fn session_not_ended(name: &str) -> String {
+    format!("The session \"{name}\" was not ended: no connection can run the command.")
+}
+
+/// `name` is safe to show.
+pub fn ending_unknown(name: &str) -> String {
+    format!(
+        "It is not known whether the session \"{name}\" has ended. If it is still there, the tree \
+         shows it."
+    )
+}
+
 /// `name` is safe to show.
 pub fn session_is_gone(name: &str) -> String {
     format!("The session \"{name}\" has ended.")
@@ -65,6 +117,26 @@ pub fn no_sessions(problem: Unknown) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_question_counts_what_goes() {
+        assert!(end_text("web-01", 1).contains("has 1 window."));
+        assert!(end_text("web-01", 3).contains("has 3 windows."));
+        let others = [0, 1, 2].map(others_text);
+        assert_eq!(others[0], None);
+        assert!(
+            others[1]
+                .as_ref()
+                .unwrap()
+                .starts_with("One other connection shows")
+        );
+        assert!(
+            others[2]
+                .as_ref()
+                .unwrap()
+                .starts_with("2 other connections show")
+        );
+    }
 
     #[test]
     fn a_session_is_named_with_its_login() {

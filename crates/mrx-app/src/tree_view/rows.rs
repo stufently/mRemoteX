@@ -1,11 +1,12 @@
 //! Which nodes the tree shows, and in what order.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 use mrx_core::{NodeId, NodeKind, Tree};
 
+use super::branches::{Branch, RowId};
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -47,45 +48,32 @@ pub fn folders_of(tree: &Tree, id: NodeId) -> impl Iterator<Item = NodeId> {
     std::iter::successors(parent(id), move |&id| parent(id))
 }
 
-/// How many folders, servers and connections of other programs are below the node.
-pub fn count_below(tree: &Tree, id: NodeId) -> [usize; 3] {
-    let [mut folders, mut servers, mut others] = [0; 3];
-    for id in below(tree, id) {
-        match tree.get(id).map(|node| &node.kind) {
-            Some(NodeKind::Folder) => folders += 1,
-            Some(NodeKind::Server { .. }) => servers += 1,
-            Some(NodeKind::Foreign { .. }) => others += 1,
-            None => {}
-        }
-    }
-    [folders, servers, others]
-}
-
-/// Everything below the node.
-pub fn below(tree: &Tree, id: NodeId) -> Vec<NodeId> {
-    let mut found = tree.children(Some(id)).to_vec();
-    let mut next = 0;
-    while let Some(&id) = found.get(next) {
-        found.extend(tree.children(Some(id)));
-        next += 1;
-    }
-    found
-}
-
 pub struct Rows {
     pub items: Vec<TreeItem>,
     /// The library names its rows with texts.
-    pub nodes: HashMap<SharedString, NodeId>,
+    pub nodes: HashMap<SharedString, RowId>,
+}
+
+/// What is under the servers.
+#[derive(Clone, Copy)]
+pub struct Below<'a> {
+    pub branches: &'a BTreeMap<NodeId, Branch>,
+    pub folded: &'a BTreeSet<NodeId>,
 }
 
 impl Rows {
-    pub fn new(tree: &Tree, expanded: &[NodeId], found: Option<&Found>) -> Self {
+    pub fn new(tree: &Tree, expanded: &[NodeId], found: Option<&Found>, below: Below<'_>) -> Self {
         let open = match found {
             Some(found) => found.open.clone(),
             None => expanded.iter().copied().collect(),
         };
         let mut nodes = HashMap::new();
-        let builder = Builder { tree, open, found };
+        let builder = Builder {
+            tree,
+            open,
+            found,
+            below,
+        };
         let items = builder.items(None, false, &mut nodes);
         Self { items, nodes }
     }
@@ -95,6 +83,7 @@ struct Builder<'a> {
     tree: &'a Tree,
     open: BTreeSet<NodeId>,
     found: Option<&'a Found>,
+    below: Below<'a>,
 }
 
 impl Builder<'_> {
@@ -103,7 +92,7 @@ impl Builder<'_> {
         &self,
         parent: Option<NodeId>,
         all: bool,
-        nodes: &mut HashMap<SharedString, NodeId>,
+        nodes: &mut HashMap<SharedString, RowId>,
     ) -> Vec<TreeItem> {
         let mut items = Vec::new();
         for &id in self.tree.children(parent) {
@@ -121,48 +110,48 @@ impl Builder<'_> {
                 NodeKind::Foreign { protocol, .. } => {
                     strings::foreign_row(&name, &visible_text(protocol))
                 }
-                NodeKind::Folder | NodeKind::Server { .. } => name,
+                NodeKind::Server { .. } => match self.branch(id).and_then(|b| b.caption) {
+                    Some(caption) => strings::row_with_caption(&name, caption),
+                    None => name,
+                },
+                NodeKind::Folder => name,
             };
-            let key = SharedString::from(id.to_string());
-            nodes.insert(key.clone(), id);
+            let key = RowId::Node(id).key();
+            nodes.insert(key.clone(), RowId::Node(id));
+            let (is_open, children) = match node.kind {
+                NodeKind::Server { .. } => {
+                    (!self.below.folded.contains(&id), self.sessions(id, nodes))
+                }
+                NodeKind::Folder | NodeKind::Foreign { .. } => {
+                    let inside = self.items(Some(id), all || matches, nodes);
+                    (self.open.contains(&id), inside)
+                }
+            };
             items.push(
                 TreeItem::new(key, label)
                     .folder(node.kind == NodeKind::Folder)
-                    .expanded(self.open.contains(&id))
-                    .children(self.items(Some(id), all || matches, nodes)),
+                    .expanded(is_open)
+                    .children(children),
             );
         }
         items
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use mrx_core::{Command, Document, LoginChange};
+    fn branch(&self, server: NodeId) -> Option<&Branch> {
+        self.below.branches.get(&server)
+    }
 
-    use super::*;
-
-    #[test]
-    fn a_foreign_connection_is_counted_apart() {
-        let mut document = Document::default();
-        let mut run = |command| document.apply(command, LoginChange::Refuse).unwrap();
-        let folder = Command::AddFolder {
-            parent: None,
-            name: "Prod".into(),
-        };
-        let folder = run(folder);
-        let mut add = |name: &str| {
-            let (name, host) = (name.to_owned(), name.to_owned());
-            let parent = folder;
-            run(Command::AddServer { parent, name, host }).unwrap()
-        };
-        let ids = [folder.unwrap(), add("web"), add("win")];
-        let mut nodes = ids.map(|id| document.tree.get(id).unwrap().clone());
-        nodes[2].kind = NodeKind::Foreign {
-            protocol: "RDP".into(),
-            host: String::new(),
-        };
-        let tree = Tree::from_nodes(nodes).unwrap();
-        assert_eq!(count_below(&tree, ids[0]), [0, 1, 1]);
+    fn sessions(&self, server: NodeId, nodes: &mut HashMap<SharedString, RowId>) -> Vec<TreeItem> {
+        let sessions = self.branch(server).into_iter().flat_map(|b| &b.sessions);
+        let items = sessions.map(|session| {
+            let row = RowId::Session(server, session.key);
+            nodes.insert(row.key(), row);
+            let label = match session.caption {
+                Some(caption) => strings::row_with_caption(&session.name, caption).into(),
+                None => session.name.clone(),
+            };
+            TreeItem::new(row.key(), label)
+        });
+        items.collect()
     }
 }

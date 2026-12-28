@@ -55,7 +55,7 @@ impl Fixture {
     }
 
     /// The commands in the menu of the row. The menu is closed again.
-    fn menu_of(&self, name: &str, cx: &mut TestAppContext) -> Vec<String> {
+    pub fn menu_of(&self, name: &str, cx: &mut TestAppContext) -> Vec<String> {
         let at = self.row_at(name, 0.5, cx);
         self.window(cx, |window, cx| {
             window.pointer_move(at, None, cx);

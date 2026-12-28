@@ -1,6 +1,9 @@
 //! Questions of logins: from the sessions to the window, and the answers that may be saved.
 
+mod refusals;
+
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mrx_core::{AuthKind, SecretKind};
@@ -9,6 +12,7 @@ use secrecy::SecretString;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::login_target::Target;
+pub use refusals::{Refusals, Who};
 
 /// A question and the way back to the session.
 pub struct Asked {
@@ -26,6 +30,9 @@ pub struct TabPrompt {
     target: Option<Target>,
     /// To be saved when the server has let the user in.
     typed: Mutex<Option<(SecretKind, SecretString)>>,
+    /// Somebody was asked for the password, so the next one is not the saved one.
+    asked: AtomicBool,
+    refused: AtomicBool,
     questions: mpsc::UnboundedSender<Asked>,
 }
 
@@ -59,6 +66,11 @@ impl TabPrompt {
         self.typed().take()
     }
 
+    /// The server did not take the saved password. Says it once.
+    pub fn take_refusal(&self) -> bool {
+        self.refused.swap(false, Ordering::Relaxed)
+    }
+
     fn typed(&self) -> MutexGuard<'_, Option<(SecretKind, SecretString)>> {
         self.typed.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -66,6 +78,9 @@ impl TabPrompt {
 
 impl LoginPrompt for TabPrompt {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
+        if let LoginQuestion::Password { .. } = question {
+            self.asked.store(true, Ordering::Relaxed);
+        }
         let (answer, receiver) = oneshot::channel();
         // Without a window the sender is dropped here, which cancels the login.
         let _ = self.questions.send(Asked {
@@ -77,6 +92,9 @@ impl LoginPrompt for TabPrompt {
     }
 
     fn refused(&self, what: Refused<'_>) {
+        if what == Refused::Password && !self.asked.load(Ordering::Relaxed) {
+            self.refused.store(true, Ordering::Relaxed);
+        }
         let target = self.target.as_ref();
         let wrong = match what {
             Refused::Password => SecretKind::Password,
@@ -91,6 +109,7 @@ impl LoginPrompt for TabPrompt {
 
 /// The questions of all logins in the order of their arrival. The window shows the first one.
 pub struct Logins {
+    pub refusals: Refusals,
     entries: VecDeque<(u64, Asked)>,
     last_id: u64,
     last_login: u64,
@@ -102,6 +121,7 @@ impl Logins {
     pub fn new() -> (Self, mpsc::UnboundedReceiver<Asked>) {
         let (questions, receiver) = mpsc::unbounded_channel();
         let logins = Self {
+            refusals: Refusals::default(),
             entries: VecDeque::new(),
             last_id: 0,
             last_login: 0,
@@ -118,6 +138,8 @@ impl Logins {
             user,
             target,
             typed: Mutex::default(),
+            asked: AtomicBool::new(false),
+            refused: AtomicBool::new(false),
             questions: self.questions.clone(),
         }
     }
