@@ -23,10 +23,12 @@ pub const GO_ON: &str = "Continue";
 pub const DELETE_AND_GO_ON: &str = "Delete these files and continue";
 pub const READABLE_FILES: &str = "These files can be read without the master password. They are \
     deleted when it is turned on:";
-pub const OLDER_PASSWORD_FILES: &str = "These files open with an older master password. They are \
-    deleted when it is changed:";
-pub const OLD_VAULTS: &str = "These files are from before an update and open with an older \
-    master password. They are deleted when the new one is set:";
+pub const OLDER_PASSWORD_FILES: &str = "These files are encrypted with the current master password \
+    or an older one. They are deleted when the new one is set:";
+/// After an update and before the first change the password of that time is the one of now.
+pub const OLD_VAULTS: &str = "These files are copies of the server list and the passwords from \
+    before an update. They open with the master password of that time. They are deleted when the \
+    new one is set:";
 pub const MOVE_THEM_FIRST: &str = "If you want to keep one of them, cancel and move it to \
     another folder first.";
 pub const ENCRYPTED_BY_WINDOWS: &str = "These files stay. They are encrypted by your Windows \
