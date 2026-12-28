@@ -2,6 +2,7 @@
 //! belongs to the store; the thread of the saver reads and writes it, because that one has the
 //! lock of the folder.
 
+mod launch;
 mod master;
 mod number;
 pub mod place;

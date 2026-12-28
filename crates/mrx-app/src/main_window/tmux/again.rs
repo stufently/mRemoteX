@@ -52,6 +52,8 @@ impl MainWindow {
             refusals.failed(who, kind);
         }
         let tab = self.tabs.iter_mut().find(|tab| tab.id == id);
+        // Without a person nothing creates a session.
+        let tab = tab.filter(|tab| !tab.is_creating());
         let again = tab.and_then(|tab| match &tab.state {
             TabState::Ended(reason) => Some((&mut tab.tmux.as_mut()?.again, reason)),
             _ => None,
@@ -131,7 +133,7 @@ impl MainWindow {
         let tab = self.tabs.iter().find(|tab| tab.id == id);
         let saved = tab.map(|tab| tab.origin.saved.clone());
         if let Some(SavedTab::Tmux { server, session }) = saved {
-            self.connect_tmux(id, server, &session, Begins::Alone, window, cx);
+            self.connect_tmux(id, server, Some(&session), Begins::Alone, window, cx);
         }
         let mut tabs = self.tabs.iter();
         tabs.any(|tab| tab.id == id && tab.login.is_some())

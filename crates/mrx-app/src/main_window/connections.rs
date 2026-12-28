@@ -47,8 +47,7 @@ impl Side {
                     main.open_found_session(server, &key, window, cx);
                 }
                 TreeRequest::EndSession(server, key) => main.ask_to_end(server, key, window, cx),
-                // Nothing creates a session yet.
-                TreeRequest::NewSession(_) => {}
+                TreeRequest::NewSession(server) => main.new_session(server, window, cx),
             },
         )
         .detach();

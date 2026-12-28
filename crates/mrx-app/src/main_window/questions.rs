@@ -75,6 +75,7 @@ impl MainWindow {
         // It can have made room.
         self.show_notice(window, cx);
         self.show_consent(window, cx);
+        self.show_refused(window, cx);
         if self.focus_waits && !window.has_active_dialog(cx) {
             self.focus_active(window, cx);
         }
@@ -85,7 +86,8 @@ impl MainWindow {
 
     fn has_questions(&self) -> bool {
         let is_late = self.dialog.is_none() && self.notices.next(self.on_screen()).is_some();
-        let asks = self.tabs.iter().any(|tab| tab.asks().is_some());
+        let mut tabs = self.tabs.iter();
+        let asks = tabs.any(|tab| tab.asks().is_some() || tab.wants_window());
         is_late || asks || self.notices.has_questions() || !self.logins.is_empty()
     }
 

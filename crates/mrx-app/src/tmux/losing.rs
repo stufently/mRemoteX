@@ -24,6 +24,14 @@ enum Exit {
 }
 
 impl Losing {
+    /// The window for a new session has told that tmux ends with its last window.
+    pub fn exits() -> Self {
+        Self {
+            destroy_unattached: false,
+            exit_unattached: Exit::On,
+        }
+    }
+
     pub fn of(found: &Found, session: &Session) -> Self {
         Self {
             destroy_unattached: session.destroy_unattached,

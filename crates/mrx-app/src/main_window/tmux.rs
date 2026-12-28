@@ -1,6 +1,8 @@
 //! Tabs with sessions of tmux: opening them, and what the window does between the steps.
 
 mod again;
+mod asking;
+mod creating;
 mod ending;
 mod looking;
 mod monitor;
@@ -77,18 +79,18 @@ impl MainWindow {
             }
             None => self.add_tab(session_origin(server, session.clone()), window, cx),
         };
-        self.connect_tmux(id, server, &session, Begins::ByPerson, window, cx);
+        self.connect_tmux(id, server, Some(&session), Begins::ByPerson, window, cx);
         self.show_new_tab(window, cx);
     }
 
-    /// Does nothing while the tab has a connection. The numbers of a session mean something only
+    /// Does nothing while the tab has a connection. Without a session it creates one. The numbers of a session mean something only
     /// to the login that has found it, so without that one nothing begins and no password goes
     /// anywhere.
     pub(super) fn connect_tmux(
         &mut self,
         id: u64,
         server: NodeId,
-        session: &SavedSession,
+        session: Option<&SavedSession>,
         begins: Begins,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -120,7 +122,7 @@ impl MainWindow {
     fn session_request(
         &mut self,
         server: NodeId,
-        session: &SavedSession,
+        session: Option<&SavedSession>,
         size: GridSize,
         begins: Begins,
         cx: &Context<Self>,
@@ -130,7 +132,7 @@ impl MainWindow {
         let document = &workspace.read(cx).document;
         let now = Target::of(document, server).ok_or(strings::SERVER_IS_GONE)?;
         let account = now.account();
-        if account != tmux::account(session) {
+        if session.is_some_and(|session| account != tmux::account(session)) {
             return Err(strings::ACCOUNT_CHANGED);
         }
         let (_, mut request, mut login) = self

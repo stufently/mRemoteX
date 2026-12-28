@@ -31,7 +31,11 @@ async fn the_commands_of_agents_can_be_changed(cx: &mut TestAppContext) {
         assert_eq!(fixture.launch(agent, cx), "x --a 'b c';", "{id}");
         assert_eq!(fixture.value_of(id, cx), "x --a 'b c';", "{id}");
 
-        fixture.replace_text(id, &"x".repeat(4097), cx);
+        // Letter by letter this would take minutes.
+        let long = gpui_kit::ClipboardItem::new_string("x".repeat(4097));
+        cx.write_to_clipboard(long);
+        fixture.replace_text(id, "", cx);
+        fixture.press("ctrl-v", cx);
         fixture.press("enter", cx);
         assert!(fixture.texts(cx).contains("up to 4096 bytes"), "{id}");
         assert_eq!(fixture.launch(agent, cx), "x --a 'b c';", "{id}");

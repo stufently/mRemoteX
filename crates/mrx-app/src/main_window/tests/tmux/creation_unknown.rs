@@ -33,6 +33,7 @@ async fn it_is_never_created_twice(cx: &mut TestAppContext) {
             _ => wire.say(&said("~<812~17983", ""), cx),
         }
         assert_eq!(fixture.reasons(cx), [UNKNOWN], "{what}");
+        assert_eq!(fixture.says(0, cx), UNKNOWN, "{what}: no countdown");
         assert!(wire.closed.get(), "{what}");
         assert!(!fixture.last_line(0, cx).contains("try again"), "{what}");
         // Neither time nor another tab nor the next start repeats it.

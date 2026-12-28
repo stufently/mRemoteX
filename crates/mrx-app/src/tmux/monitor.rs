@@ -62,6 +62,12 @@ impl Sessions {
         self.servers.get(&server)?.shown.why
     }
 
+    /// Whether tmux ends as soon as no window shows a session, by its last answer.
+    pub fn ends_unattached(&self, server: NodeId) -> bool {
+        let server = self.servers.get(&server);
+        server.is_some_and(|server| server.ends_unattached)
+    }
+
     pub fn servers(&self) -> impl Iterator<Item = NodeId> {
         self.servers.keys().copied()
     }

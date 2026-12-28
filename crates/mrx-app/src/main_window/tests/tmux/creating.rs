@@ -173,8 +173,8 @@ async fn a_tmux_that_ends_too_soon_is_told_before(cx: &mut TestAppContext) {
         new.say(&created(0), cx);
         new.find(&tmux, cx);
         // Who has read it is not asked again.
-        assert_eq!(new.programs(), usize::from(exit_unattached != ""));
-        assert_eq!(fixture.has_dialog(cx), exit_unattached == "");
+        assert_eq!(new.programs(), usize::from(!exit_unattached.is_empty()));
+        assert_eq!(fixture.has_dialog(cx), exit_unattached.is_empty());
         fixture.wait(PAUSE, cx);
         assert_eq!((wire.creations().len(), new.creations().len()), (0, 0));
     }

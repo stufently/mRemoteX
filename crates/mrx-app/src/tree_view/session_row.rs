@@ -97,7 +97,6 @@ pub fn menu_of_server(
     tree: &TreeView,
     cx: &App,
 ) -> PopupMenu {
-    // Nothing creates a session yet.
     let new = item(strings::NEW_SESSION, view, move |_, _, cx| {
         cx.emit(TreeRequest::NewSession(server));
     });
@@ -106,7 +105,7 @@ pub fn menu_of_server(
         let why = strings::no_sessions(why);
         item(why, view, |_, _, _| {}).disabled(true)
     });
-    let menu = menu.item(new.disabled(true));
+    let menu = menu.item(new);
     match why {
         Some(why) => menu.item(why),
         None => menu,

@@ -107,6 +107,7 @@ impl MainWindow {
         if !tab.can_connect() || self.stage.keys().is_none() {
             return;
         }
+        let is_creating = tab.is_creating();
         let (saved, size, key_file) = (
             tab.origin.saved.clone(),
             tab.measure().1,
@@ -121,6 +122,9 @@ impl MainWindow {
             return;
         }
         match saved {
+            SavedTab::Server(server) if is_creating => {
+                self.go_on_creating(id, server, window, cx);
+            }
             SavedTab::Server(server) => match self.prepare(server, size, cx) {
                 Ok((origin, request, login)) => {
                     if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
@@ -139,7 +143,7 @@ impl MainWindow {
                 self.ask_quick(Place::Tab(id), (host, port, user), key_file, window, cx);
             }
             SavedTab::Tmux { server, session } => {
-                self.connect_tmux(id, server, &session, Begins::ByPerson, window, cx);
+                self.connect_tmux(id, server, Some(&session), Begins::ByPerson, window, cx);
             }
             SavedTab::Local(_) => {}
         }

@@ -5,6 +5,7 @@ use mrx_ssh::{SessionEvent, SshError};
 
 use super::{SessionTab, TabState};
 use crate::strings;
+use crate::tmux::TmuxTab;
 
 impl SessionTab {
     /// The session has gone. Normally it has said why.
@@ -15,6 +16,15 @@ impl SessionTab {
     }
 
     pub fn end(&mut self, reason: SharedString, line: &str, cx: &mut App) {
+        // Whatever has ended it: this counts more, and nothing may offer to try it again.
+        let is_unknown = self.tmux.as_mut().is_some_and(TmuxTab::loses_creation);
+        let (reason, line) = match is_unknown {
+            true => (
+                strings::CREATION_UNKNOWN.into(),
+                strings::CREATION_UNKNOWN_LINE,
+            ),
+            false => (reason, line),
+        };
         self.state = TabState::Ended(reason);
         self.login = None;
         if let Some(tmux) = &mut self.tmux {

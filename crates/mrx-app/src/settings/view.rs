@@ -11,6 +11,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, Subscription, Window, px};
 use mrx_store::ThemeChoice;
 
+use super::launch::{self, Launch};
 use super::number::Number;
 use super::{Kind, change, current, master};
 use crate::check_box::with_enter;
@@ -22,6 +23,7 @@ const THEMES: [ThemeChoice; 3] = [ThemeChoice::System, ThemeChoice::Light, Theme
 pub struct SettingsView {
     workspace: Entity<Workspace>,
     numbers: [Number; 2],
+    commands: [Launch; 4],
     dialog: Option<DialogId>,
     _events: Vec<Subscription>,
 }
@@ -38,7 +40,9 @@ pub fn open(workspace: Entity<Workspace>, window: &mut Window, cx: &mut App) {
             .overlay_closable(false)
             // Enter in a field takes the number and leaves the dialog open.
             .on_ok(|_, _, _| false)
-            .on_close(move |_, _, cx| closed.update(cx, |this, cx| this.take_numbers(cx)))
+            .on_close(move |_, window, cx| {
+                closed.update(cx, |this, cx| this.take_fields(window, cx));
+            })
             .child(shown.clone())
     });
     view.update(cx, |this, _| this.dialog = Some(dialog));
@@ -48,12 +52,14 @@ impl SettingsView {
     fn new(workspace: Entity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = current(cx);
         let numbers = Number::all(&settings, window, cx);
-        let mut events: Vec<_> = numbers
-            .iter()
-            .map(|number| {
-                cx.subscribe(&number.field, |this: &mut Self, _, event, cx| {
+        let commands = Launch::all(&workspace, window, cx);
+        let numbered = numbers.iter().map(|number| &number.field);
+        let fields = numbered.chain(commands.iter().map(|command| &command.field));
+        let mut events: Vec<_> = fields
+            .map(|field| {
+                cx.subscribe_in(field, window, |this: &mut Self, _, event, window, cx| {
                     if let InputEvent::PressEnter { .. } | InputEvent::Blur = event {
-                        this.take_numbers(cx);
+                        this.take_fields(window, cx);
                     }
                 })
             })
@@ -62,20 +68,24 @@ impl SettingsView {
         Self {
             workspace,
             numbers,
+            commands,
             dialog: None,
             _events: events,
         }
     }
 
-    fn take_numbers(&mut self, cx: &mut Context<Self>) {
+    fn take_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for number in &mut self.numbers {
             number.take(cx);
+        }
+        for command in &mut self.commands {
+            command.take(&self.workspace, window, cx);
         }
         cx.notify();
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.take_numbers(cx);
+        self.take_fields(window, cx);
         if let Some(dialog) = self.dialog.take() {
             window.close_dialog_by_id(dialog, cx);
         }
@@ -169,6 +179,7 @@ impl Render for SettingsView {
                 |_, _, _| {},
             ))
             .children(self.numbers.iter().map(|number| number.show(cx)))
+            .child(launch::show(&self.commands, cx))
             .child(self.master(cx))
             .child(
                 h_flex().justify_end().child(

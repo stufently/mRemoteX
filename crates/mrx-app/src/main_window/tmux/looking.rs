@@ -11,13 +11,13 @@ use crate::main_window::MainWindow;
 use crate::tmux::{self, Unknown};
 
 /// A command is lost a moment before its connection says why.
-const REASON_LIMIT: Duration = Duration::from_secs(2);
+pub(super) const REASON_LIMIT: Duration = Duration::from_secs(2);
 /// A server with room for one command can still have the poll for the tree when the client ends.
 /// Then the tab asks once more after this time: a poll changes nothing on the server.
 const ROOM_PAUSE: Duration = Duration::from_secs(1);
 
 impl MainWindow {
-    /// The connection has no program: finds out what has become of the session.
+    /// The connection has no program: finds out what has become of the session, or creates it.
     pub(in crate::main_window) fn look_for_session(
         &mut self,
         id: u64,
@@ -27,6 +27,9 @@ impl MainWindow {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
+        if tab.is_creating() {
+            return self.send_creation(id, window, cx);
+        }
         let attempt = tab.attempt;
         let Some((mark, answer)) = tab.look_for_session(cx) else {
             return;

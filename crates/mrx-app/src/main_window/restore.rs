@@ -47,8 +47,18 @@ impl MainWindow {
         let Some(workspace) = self.stage.workspace() else {
             return;
         };
-        let tabs = self.tabs.iter().map(|tab| tab.origin.saved.clone());
-        let (tabs, active) = (tabs.collect(), self.tabs.active());
+        // Without its session a tab would be a shell at the next start.
+        let tabs = self.tabs.iter().enumerate();
+        let tabs = tabs.filter(|(_, tab)| !tab.is_creating());
+        let (places, tabs): (Vec<_>, Vec<_>) = tabs
+            .map(|(index, tab)| (index, tab.origin.saved.clone()))
+            .unzip();
+        // The active tab, or the nearest one before it.
+        let active = self.tabs.active().filter(|_| !tabs.is_empty());
+        let active = active.map(|active| {
+            let before = places.iter().filter(|place| **place <= active).count();
+            before.saturating_sub(1)
+        });
         workspace.update(cx, |workspace, cx| workspace.set_tabs(tabs, active, cx));
     }
 }

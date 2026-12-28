@@ -10,7 +10,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Window, div};
+use mrx_core::NodeKind;
 
+use super::branches::RowId;
 use super::row::Dragged;
 use super::{KEY_CONTEXT, TreeRequest, TreeView, menu};
 use crate::strings;
@@ -60,17 +62,22 @@ impl Render for TreeView {
 }
 
 impl TreeView {
-    /// For the selected server. The row above has no room for it. Nothing creates a session yet.
+    /// For the selected server. The row above has no room for it.
     fn new_session(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let server = self.selected.map(RowId::node).filter(|id| {
+            let tree = &self.workspace.read(cx).document.tree;
+            let node = tree.get(*id);
+            node.is_some_and(|node| matches!(node.kind, NodeKind::Server { .. }))
+        });
         Button::new("tree-new-session")
             .small()
             .icon(IconName::Plus)
             .tooltip(strings::NEW_SESSION)
             .accessibility_label(strings::NEW_SESSION)
-            .disabled(true)
-            .on_click(cx.listener(|this, _, _, cx| {
-                if let Some(row) = this.selected {
-                    cx.emit(TreeRequest::NewSession(row.node()));
+            .disabled(server.is_none())
+            .on_click(cx.listener(move |_, _, _, cx| {
+                if let Some(server) = server {
+                    cx.emit(TreeRequest::NewSession(server));
                 }
             }))
     }

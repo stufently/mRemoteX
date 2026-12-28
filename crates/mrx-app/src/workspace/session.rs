@@ -42,17 +42,12 @@ impl Workspace {
     }
 
     /// A session was created in this folder of the server.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing creates a session yet"))]
     pub fn remember_folder(&mut self, server: NodeId, path: String, cx: &mut Context<Self>) {
         self.document.session.remember_folder(server, path);
         self.save_session_soon(cx);
     }
 
     /// None: the default command again.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the settings do not have it yet")
-    )]
     pub fn set_launch(&mut self, agent: Agent, command: Option<String>, cx: &mut Context<Self>) {
         self.document.session.set_launch(agent, command);
         self.save_session_soon(cx);

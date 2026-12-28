@@ -9,6 +9,7 @@ use mrx_tmux::watch::Begins;
 
 use super::Client;
 use super::again::Again;
+use super::creating::Creating;
 use super::losing::Losing;
 use crate::strings;
 
@@ -35,6 +36,10 @@ pub struct TmuxTab {
     /// What the user knows of, and wants the session nevertheless.
     pub(super) agreed: Losing,
     pub(super) client: Arc<Client>,
+    /// There is no session yet.
+    pub(super) creating: Option<Creating>,
+    /// This connection has created the session, and nobody has seen it yet.
+    pub(super) is_new: bool,
     /// Waits for the answer.
     pub looking: Option<Task<()>>,
     /// The session was created, but not all of it was done. Told until this connection ends.
@@ -66,12 +71,15 @@ impl TmuxTab {
         self.again.retry.ended(now);
         self.client.leave();
         (self.step, self.looking) = (Step::Login, None);
-        (self.incomplete, self.is_gone) = (false, false);
+        (self.incomplete, self.is_gone, self.is_new) = (false, false, false);
         self.again.leave_to_a_person();
     }
 
     /// What the tab waits for.
     pub fn progress(&self) -> &'static str {
+        if let Some(creating) = &self.creating {
+            return creating.progress();
+        }
         match self.step {
             Step::Login | Step::Shown => strings::CONNECTING,
             Step::Looking => strings::LOOKING_FOR_SESSION,

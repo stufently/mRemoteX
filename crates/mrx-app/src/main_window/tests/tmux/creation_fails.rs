@@ -120,7 +120,8 @@ async fn what_was_never_sent_can_be_sent(cx: &mut TestAppContext) {
     has_connection(&server);
     fixture.lose(0, cx);
     assert_eq!(fixture.state(0, cx), "ended");
-    assert!(!fixture.says(0, cx).contains("not known"));
+    let says = fixture.says(0, cx);
+    assert!(!says.contains("not known") && !says.contains("Trying again"));
     fixture.wait(Duration::from_secs(60), cx);
     assert!(!has_connection(&server), "a person decides");
     fixture.press_enter_later(cx);

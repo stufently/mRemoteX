@@ -57,7 +57,7 @@ pub enum TreeRequest {
     ReplaceKey(NodeId),
     OpenSession(NodeId, SessionKey),
     EndSession(NodeId, SessionKey),
-    NewSession(#[expect(dead_code, reason = "nothing creates a session yet")] NodeId),
+    NewSession(NodeId),
 }
 
 /// Another node is selected, or none. For a session it is the server.

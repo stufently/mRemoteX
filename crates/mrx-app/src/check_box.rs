@@ -1,15 +1,14 @@
-//! The keys of a check box in a form.
+//! The keys of a check box or of choices in a form.
 
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, KeyDownEvent, Keystroke, Window};
 
 /// Space ticks the box, and Enter belongs to the form: `submit` gets it, once for each press,
 /// and the tick stays as it is on the screen. By itself the box would take Enter as a click.
-pub fn with_enter(
-    check_box: Checkbox,
+pub fn with_enter<T: InteractiveElement>(
+    check_box: T,
     submit: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
-) -> Checkbox {
+) -> T {
     // Before the listeners of the box, and instead of them.
     check_box
         .capture_key_down(move |event, window, cx| {

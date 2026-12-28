@@ -2,6 +2,7 @@
 //! name of a session or an error can have a password in it.
 
 use mrx_ssh::{ExecError, ExecOutput};
+use mrx_tmux::create::CreateProblem;
 use mrx_tmux::poll::PollProblem;
 use mrx_tmux::watch::Rows;
 
@@ -10,6 +11,7 @@ use super::super::*;
 use super::server::Server;
 use super::window::{texts, wait_for};
 use super::{SECRET, tell};
+use crate::new_session::Filled;
 use crate::tmux::{Unknown, new_mark, read};
 
 /// The process of the client on the server of the test.
@@ -19,7 +21,13 @@ pub const CLIENT: u32 = 4711;
 /// them here.
 pub fn answer(script: &str) -> ExecOutput {
     let n = mark_in(script);
+    let is_new = script.contains("new-session");
     let mut output = match script.contains("kill-session") {
+        _ if is_new => ExecOutput {
+            stdout: format!("{n}BEGIN\n{n}R1\n{n}END\n").into(),
+            stderr: format!("{n}R\nbad session name: {SECRET}\n{n}END\n").into(),
+            status: Some(0),
+        },
         true => ExecOutput {
             stdout: format!("{n}BEGIN\n{n}R0\n{n}END\n").into(),
             stderr: format!("{n}R\n{n}END\n").into(),
@@ -55,6 +63,28 @@ pub fn list(fixture: &Fixture, cx: &mut TestAppContext) {
     sessions.read_with(cx, |sessions, _| {
         tell("tree", format!("{:?}", sessions.rows(id)));
     });
+}
+
+/// A session that the server refuses. Its name and its folder are on the screen, so only what goes
+/// elsewhere counts: nothing here prints the window.
+pub fn create(fixture: &Fixture, server: &Server, cx: &mut TestAppContext) {
+    let index = fixture.tabs(cx);
+    fixture.new_session(SECRET, SECRET, cx);
+    fixture.choose("session-create", cx);
+    wait_for("no answer", fixture, cx, |cx| {
+        fixture.has("session-problem", cx)
+    });
+    assert_eq!(server.received(), 1);
+    let filled = Filled {
+        name: SECRET.into(),
+        folder: SECRET.into(),
+        run: None,
+        problem: Some(CreateProblem::Refused(SECRET.into())),
+    };
+    tell("creating", format!("{filled:?} {:?}", filled.problem));
+    fixture.press("escape", cx);
+    assert_eq!(fixture.tabs(cx), index);
+    texts("creating", fixture, cx);
 }
 
 /// Shows a session of the first server until the client is detached.

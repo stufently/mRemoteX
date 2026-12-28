@@ -19,6 +19,7 @@ mod login_target;
 mod logins;
 mod main_window;
 mod memory;
+mod new_session;
 mod password_clipboard;
 mod properties;
 mod question;

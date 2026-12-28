@@ -54,6 +54,8 @@ pub struct Server {
     good: Option<Conn>,
     pub(super) problem: Option<Unknown>,
     pub(super) others: BTreeMap<SessionKey, u32>,
+    /// By the last answer.
+    pub(super) ends_unattached: bool,
     pub(super) jobs: VecDeque<Job>,
     pub(super) ending: Option<Task<()>>,
     pub shown: Shown,
@@ -72,6 +74,7 @@ impl Server {
             good: None,
             problem: None,
             others: BTreeMap::new(),
+            ends_unattached: false,
             jobs: VecDeque::new(),
             ending: None,
             shown: Shown::default(),
@@ -122,6 +125,7 @@ impl Server {
         if let Ok(found) = &found {
             self.good = Some(conn);
             self.others = others(found, &self.open);
+            self.ends_unattached = found.exit_unattached == Some(true);
         }
         let found = found.map_err(|unknown| match unknown {
             Unknown::Command(ExecError::NoChannel) => PollFailure::NoChannel,

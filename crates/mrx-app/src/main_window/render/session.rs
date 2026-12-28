@@ -2,9 +2,10 @@
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::label::Label;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Hsla, div, px};
+use mrx_core::{NodeId, SavedTab};
 
 use super::super::MainWindow;
 use crate::session_tab::{SessionTab, TabState};
@@ -42,12 +43,13 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
             tmux.filter(|tmux| tmux.incomplete && tab.is_connected())
                 .map(|_| Label::new(strings::SESSION_INCOMPLETE).id("session-incomplete")),
         )
-        .children(tmux.filter(|tmux| tmux.is_gone).map(|_| {
-            // Nothing creates a session yet.
+        .children(gone_from(tab).map(|server| {
             Button::new("new-session")
                 .xsmall()
                 .label(strings::NEW_SESSION)
-                .disabled(true)
+                .on_click(cx.listener(move |main, _, window, cx| {
+                    main.new_session(server, window, cx);
+                }))
         }))
         .children(tab.can_connect().then(|| {
             let id = tab.id;
@@ -71,6 +73,14 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
         .child(line)
         .child(div().flex_1().min_h_0().child(tab.view.clone()))
         .into_any_element()
+}
+
+/// The server, if the session of the tab is not there any more.
+fn gone_from(tab: &SessionTab) -> Option<NodeId> {
+    match tab.origin.saved {
+        SavedTab::Tmux { server, .. } if tab.tmux.as_ref()?.is_gone => Some(server),
+        _ => None,
+    }
 }
 
 /// The line over a terminal, still without its texts.
