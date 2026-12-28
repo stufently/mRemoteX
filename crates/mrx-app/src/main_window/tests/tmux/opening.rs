@@ -100,7 +100,9 @@ async fn the_tab_has_the_name_of_now(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn a_typed_password_is_saved_after_the_login(cx: &mut TestAppContext) {
     let (fixture, id, _server, _wire) = opened(cx).await;
-    let mut answer = fixture.login_asks(0, password(false), cx);
+    // As after a saved password that the server has refused.
+    let mut answer = fixture.login_asks(0, password(true), cx);
+    assert!(fixture.texts(cx).contains(strings::WRONG_LAST_PASSWORD));
     fixture.type_into("login-answer", "s3cret", cx);
     fixture.click("login-save", cx);
     fixture.choose("login-submit", cx);

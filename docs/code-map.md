@@ -79,7 +79,8 @@ A new module or rule adds its line here.
   Each connection of a tab has a number (`SessionTab::attempt`): check it with `tab_in` when an
   answer comes later. The name of a session goes to the screen only through `visible.rs`.
   A change by a person goes through `changes.rs`, which asks before a saved password gets another
-  login. `import.rs` imports: it reads on a thread of its own, `import/keys.rs` gives folders a key, `workspace/take_back.rs` undoes an unsaved one.
+  login. `import.rs` imports: it reads on a thread of its own, `import/keys.rs` gives folders a
+  key, `workspace/take_back.rs` undoes an unsaved one.
   `import/progress.rs` tells the window how far the passwords are, about ten times in a second.
   A question goes through `question.rs`: its first button changes nothing. `password_clipboard.rs`
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window

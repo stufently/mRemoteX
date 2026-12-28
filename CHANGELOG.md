@@ -226,7 +226,7 @@
 - 2026-12-28: The new crate `mrx-tmux` lists, shows, creates and ends the sessions of tmux 3.0 and
   newer on a server. A session is known by its number, its creation and the process of tmux, so
   another one that gets the same number or name is left alone. Tested with tmux 3.0a, 3.4, 3.6a and
-  3.8a. The window does not use this yet.
+  3.8a. The window only shows a session yet.
 - 2026-12-28: `mrx-tmux` decides when to ask a server for its sessions (every 3 seconds, after three
   failures or without a free channel every 30), when a tab connects again (after 1, 2, 5, 10 and
   then 30 seconds) and which tab is next: at most four at a time and one for each server. A failed
