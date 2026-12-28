@@ -42,8 +42,11 @@ pub struct TmuxTab {
     pub(super) is_new: bool,
     /// Waits for the answer.
     pub looking: Option<Task<()>>,
-    /// The session was created, but not all of it was done. Told until this connection ends.
+    /// The session was created, but not all of it was done. Told until a connection that has
+    /// shown the session ends.
     pub incomplete: bool,
+    /// This connection has shown the session.
+    pub was_shown: bool,
     /// There was no such session when the tab wanted to show it.
     pub is_gone: bool,
     /// When it connects again by itself.
@@ -71,7 +74,8 @@ impl TmuxTab {
         self.again.retry.ended(now);
         self.client.leave();
         (self.step, self.looking) = (Step::Login, None);
-        (self.incomplete, self.is_gone, self.is_new) = (false, false, false);
+        (self.is_gone, self.is_new) = (false, false);
+        self.incomplete &= !std::mem::take(&mut self.was_shown);
         self.again.leave_to_a_person();
     }
 

@@ -83,9 +83,9 @@ impl MainWindow {
         self.show_new_tab(window, cx);
     }
 
-    /// Does nothing while the tab has a connection. Without a session it creates one. The numbers of a session mean something only
-    /// to the login that has found it, so without that one nothing begins and no password goes
-    /// anywhere.
+    /// Does nothing while the tab has a connection. Without a session it creates one. The numbers
+    /// of a session mean something only to the login that has found it, so without that one
+    /// nothing begins and no password goes anywhere.
     pub(super) fn connect_tmux(
         &mut self,
         id: u64,

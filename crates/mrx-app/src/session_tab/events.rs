@@ -54,6 +54,9 @@ impl SessionTab {
         let (reason, line) = match &event {
             SessionEvent::Connected => {
                 self.state = TabState::Connected;
+                if let Some(tmux) = &mut self.tmux {
+                    tmux.was_shown = true;
+                }
                 self.view.update(cx, |view, _| view.take_input());
                 return None;
             }

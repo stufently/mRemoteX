@@ -4,6 +4,7 @@ use mrx_core::SecretKind;
 
 use super::super::asking::{answer_of, password};
 use super::super::line::has_connection;
+use super::creating::{created, creating};
 use super::*;
 
 #[gpui_kit::test]
@@ -113,20 +114,23 @@ async fn a_typed_password_is_saved_after_the_login(cx: &mut TestAppContext) {
     assert_eq!(saved.as_deref(), Some("s3cret"));
 }
 
-/// The session was created, but not all of it was done.
+/// The session was created, but not all of it was done. It is told once, however long it takes
+/// until the session is on the screen.
 #[gpui_kit::test]
 async fn an_incomplete_session_is_shown_with_a_word(cx: &mut TestAppContext) {
-    let (fixture, _, _server, wire) = opened(cx).await;
-    fixture.update(cx, |main, _, _| {
-        let tab = main.tabs.iter_mut().next().unwrap();
-        tab.tmux.as_mut().unwrap().incomplete = true;
-    });
-    fixture.event(0, SessionEvent::LoggedIn, cx);
-    wire.find(&Tmux::new(&[(3, "billing")]), cx);
-    fixture.event(0, SessionEvent::Connected, cx);
-    assert_eq!(fixture.state(0, cx), "connected");
+    let (fixture, _, _server, wire) = creating(cx).await;
     let text = "The session was created, but the command was not typed.";
-    assert!(fixture.texts(cx).contains(text));
+    wire.say(&created(1), cx);
+    for is_told in [true, false] {
+        fixture.lose(0, cx);
+        fixture.press_enter_later(cx);
+        let wire = fixture.wire(0, cx);
+        fixture.event(0, SessionEvent::LoggedIn, cx);
+        wire.find(&Tmux::new(&[(3, "billing")]), cx);
+        assert!(!fixture.texts(cx).contains(text), "no client yet");
+        fixture.event(0, SessionEvent::Connected, cx);
+        assert_eq!(fixture.texts(cx).contains(text), is_told);
+    }
 }
 
 /// Each try has its number.

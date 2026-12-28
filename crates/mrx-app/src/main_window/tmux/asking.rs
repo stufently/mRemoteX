@@ -22,8 +22,8 @@ impl MainWindow {
     }
 
     /// Nothing was created: the window comes back, with what was typed. It waits until nothing
-    /// else is open and until its tab is on the screen, or it would take the keyboard from
-    /// another terminal.
+    /// else is open, nobody types in a field and its tab is on the screen, or it would take the
+    /// keyboard from there.
     pub(in crate::main_window) fn show_refused(
         &mut self,
         window: &mut Window,
@@ -32,6 +32,7 @@ impl MainWindow {
         let tab = self.tabs.active_tab().filter(|tab| tab.wants_window());
         if let Some(tab) = tab
             && !window.has_active_dialog(cx)
+            && !window.has_focused_input(cx)
             && let Some(server) = server_of(tab)
         {
             self.ask_for_session(server, Some(tab.id), window, cx);

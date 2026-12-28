@@ -10,13 +10,24 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window, px};
+use gpui_kit::{
+    App, Context, Entity, KeyBinding, NoAction, SharedString, Subscription, Window, px,
+};
 use mrx_core::Agent;
 use mrx_tmux::create::{BadName, CreateProblem, check_name};
 
 use crate::double_click::Typing;
 use crate::strings;
 pub use filled::Filled;
+
+const KEY_CONTEXT: &str = "NewSession";
+
+/// Call it once, after `gpui_kit::init`.
+pub fn init(cx: &mut App) {
+    // A field does not tell a press from a key that is held, so `with_enter` takes the key.
+    let field = Some("NewSession > Input");
+    cx.bind_keys([KeyBinding::new("enter", NoAction, field)]);
+}
 
 /// The server for the session.
 pub struct Place {
@@ -68,7 +79,7 @@ pub fn open(
             .title(title.clone())
             // What was typed must not go with a click next to the dialog.
             .overlay_closable(false)
-            // Enter in a field also asks the dialog to close.
+            // Enter that nothing in the window takes asks the dialog to close.
             .on_ok(|_, _, _| false)
             .on_close(move |_, window, cx| {
                 closed.update(cx, |form, cx| form.answer(None, window, cx));
@@ -105,10 +116,10 @@ impl NewSession {
             field(filled.folder, strings::HOME_FOLDER),
         ];
         let events = fields.each_ref().map(|field| {
-            cx.subscribe_in(field, window, |form, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => form.create(window, cx),
-                InputEvent::Change => form.changed(cx),
-                _ => {}
+            cx.subscribe(field, |form, _, event, cx| {
+                if let InputEvent::Change = event {
+                    form.changed(cx);
+                }
             })
         });
         let [name, folder] = fields;

@@ -3,6 +3,7 @@
 use gpui_kit::{MouseButton, point};
 
 use super::super::line::has_connection;
+use super::creating::{created, creating};
 use super::*;
 
 /// "web-01" in the folder "EU", and the window of the button over the tree.
@@ -79,6 +80,8 @@ async fn enter_creates_but_not_at_once(cx: &mut TestAppContext) {
         fixture.press("enter", cx);
         assert!(fixture.has("session-name", cx), "{place}");
         crate::double_click::let_time_pass();
+        fixture.hold_enter(cx);
+        assert!(fixture.has("session-name", cx), "{place}: it is held");
         fixture.click_at(point(px(20.), px(780.)), MouseButton::Left, cx);
         assert_eq!(fixture.value_of("session-name", cx), "billing", "{place}");
         fixture.press("escape", cx);
@@ -121,4 +124,15 @@ async fn the_button_is_for_a_server(cx: &mut TestAppContext) {
         fixture.problem(cx).as_deref(),
         Some(strings::SERVER_IS_GONE)
     );
+}
+
+/// The answer can come after the end of its server.
+#[gpui_kit::test]
+async fn a_deleted_server_has_no_last_folders(cx: &mut TestAppContext) {
+    let (fixture, id, _server, wire) = creating(cx).await;
+    fixture.run(mrx_core::Command::Remove { id }, cx);
+    wire.say(&created(0), cx);
+    fixture.document(cx, |document| {
+        assert!(document.session.folders.is_empty());
+    });
 }

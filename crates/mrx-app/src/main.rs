@@ -101,6 +101,7 @@ fn main() {
             terminal_view::init(cx);
             main_window::init(cx);
             tree_view::init(cx);
+            new_session::init(cx);
             start.begin_settings(cx);
             let (display_id, bounds) = settings::place::first(settings::current(cx).window, cx);
             let options = WindowOptions {

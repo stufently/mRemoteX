@@ -41,10 +41,12 @@ impl Workspace {
         self.save_session_soon(cx);
     }
 
-    /// A session was created in this folder of the server.
+    /// A session was created in this folder of the server, which can be deleted by now.
     pub fn remember_folder(&mut self, server: NodeId, path: String, cx: &mut Context<Self>) {
-        self.document.session.remember_folder(server, path);
-        self.save_session_soon(cx);
+        if self.document.tree.get(server).is_some() {
+            self.document.session.remember_folder(server, path);
+            self.save_session_soon(cx);
+        }
     }
 
     /// None: the default command again.

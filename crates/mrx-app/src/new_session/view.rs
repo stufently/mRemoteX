@@ -12,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, Entity, Window, div};
 use mrx_core::Agent;
 
-use super::NewSession;
+use super::{KEY_CONTEXT, NewSession};
 use crate::check_box::with_enter;
 use crate::strings;
 use crate::visible::short_text;
@@ -60,8 +60,13 @@ impl NewSession {
                 cx.notify();
             }))
             .children(RUNS.map(|(id, run)| Radio::new(id).label(strings::run(run))));
+        Self::with_enter(group, cx)
+    }
+
+    /// One press creates one session.
+    fn with_enter(field: impl IntoElement, cx: &Context<Self>) -> Div {
         with_enter(
-            div().child(group),
+            div().key_context(KEY_CONTEXT).child(field),
             cx.listener(|form, _, window, cx| form.create(window, cx)),
         )
     }
@@ -79,7 +84,7 @@ impl Render for NewSession {
             )
         };
         let input = |id: &'static str, label: &'static str, state: &Entity<InputState>| {
-            Input::new(state).id(id).aria_label(label)
+            Self::with_enter(Input::new(state).id(id).aria_label(label), cx)
         };
         v_flex()
             .gap_3()
@@ -98,11 +103,11 @@ impl Render for NewSession {
                 part("session-folder", strings::SESSION_FOLDER).child(
                     h_flex()
                         .gap_1()
-                        .child(div().flex_1().min_w_0().child(input(
-                            "session-folder",
-                            strings::SESSION_FOLDER,
-                            &self.folder,
-                        )))
+                        .child(
+                            input("session-folder", strings::SESSION_FOLDER, &self.folder)
+                                .flex_1()
+                                .min_w_0(),
+                        )
                         .children(self.last_folders(cx)),
                 ),
             )

@@ -7,10 +7,12 @@ use mrx_tmux::Mark;
 
 use super::Begins;
 use super::looking::REASON_LIMIT;
+use crate::login_target::Target;
 use crate::main_window::MainWindow;
 use crate::main_window::connect::server_origin;
 use crate::new_session::Filled;
 use crate::session_tab::SessionTab;
+use crate::strings;
 use crate::tmux::Creating;
 use crate::visible::visible_text;
 
@@ -33,7 +35,8 @@ impl MainWindow {
         self.tabs.iter_mut().find(|tab| tab.id == id)
     }
 
-    /// In this tab, or in a new one. The connection of the last try is still good.
+    /// In this tab, or in a new one. The connection of the last try is still good, unless the
+    /// server has another account now.
     pub(super) fn create_session(
         &mut self,
         server: NodeId,
@@ -61,9 +64,10 @@ impl MainWindow {
                 .run
                 .map(|agent| document.session.launch_command(agent));
             let command = command.unwrap_or_default().to_owned();
-            Some((server_origin(document, server)?, command))
+            let account = Target::of(document, server)?.account();
+            Some((server_origin(document, server)?, account, command))
         });
-        let Some((mut origin, command)) = known else {
+        let Some((mut origin, account, command)) = known else {
             return self.server_is_gone(tab, cx);
         };
         origin.name = visible_text(&filled.name);
@@ -80,6 +84,13 @@ impl MainWindow {
         };
         if let Some(tab) = self.tab_of(id) {
             tab.create(creating);
+            // The next try of the user connects to the new one.
+            if is_there && tab.account != Some(account) {
+                tab.stop(strings::ACCOUNT_CHANGED, cx);
+                self.tab_is_over(id, None, window, cx);
+                self.sync_sessions(window, cx);
+                return cx.notify();
+            }
         }
         match is_there {
             true => self.send_creation(id, window, cx),

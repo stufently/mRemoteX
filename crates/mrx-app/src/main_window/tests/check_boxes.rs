@@ -31,7 +31,7 @@ impl Fixture {
     }
 
     /// Enter goes down again and again while somebody holds it.
-    fn hold_enter(&self, cx: &mut TestAppContext) {
+    pub fn hold_enter(&self, cx: &mut TestAppContext) {
         self.window(cx, |window, cx| window.key_down("enter", true, cx));
     }
 }
