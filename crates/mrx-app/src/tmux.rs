@@ -3,6 +3,7 @@
 
 mod losing;
 mod sink;
+mod steps;
 mod tab;
 
 use std::time::Duration;

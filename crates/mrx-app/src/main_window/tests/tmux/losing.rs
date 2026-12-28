@@ -3,6 +3,7 @@
 use super::*;
 
 const WARNING: &str = "tmux on this server ends the session when the last window on it closes.";
+const PERHAPS: &str = "tmux on this server can end the session when the last window on it closes.";
 
 fn tmux(destroy_unattached: &'static str, exit_unattached: &'static str) -> Tmux {
     Tmux {
@@ -38,8 +39,12 @@ impl Fixture {
     fn is_asked(&self, cx: &mut TestAppContext) -> bool {
         // One that is closed can still fade away.
         let asked = self.has("tmux-agree", cx) && self.has_dialog(cx);
-        assert!(!asked || self.texts(cx).contains(WARNING));
+        assert!(!asked || self.warns(WARNING, cx) || self.warns(PERHAPS, cx));
         asked
+    }
+
+    fn warns(&self, text: &str, cx: &mut TestAppContext) -> bool {
+        self.texts(cx).contains(text)
     }
 }
 
@@ -78,13 +83,35 @@ async fn a_consent_counts_for_the_settings_it_was_about(cx: &mut TestAppContext)
     assert_eq!(wire.programs(), 1);
 }
 
-/// tmux did not say whether it ends with its last window.
+/// tmux did not say whether it ends with its last window, so nobody may claim that it does.
 #[gpui_kit::test]
 async fn an_unknown_setting_is_asked_about(cx: &mut TestAppContext) {
+    for (destroy, exit, text) in [
+        ("off", "", PERHAPS),
+        ("on", "", WARNING),
+        ("off", "on", WARNING),
+    ] {
+        let (fixture, _, _server, wire) = opened(cx).await;
+        fixture.event(0, SessionEvent::LoggedIn, cx);
+        wire.find(&tmux(destroy, exit), cx);
+        assert!(fixture.is_asked(cx));
+        for other in [WARNING, PERHAPS] {
+            assert_eq!(fixture.warns(other, cx), other == text, "{destroy} {exit}");
+        }
+        assert_eq!(wire.programs(), 0);
+    }
+}
+
+/// Somebody who has agreed to "can end" does not know yet that it does.
+#[gpui_kit::test]
+async fn a_consent_to_perhaps_is_none_to_surely(cx: &mut TestAppContext) {
     let (fixture, _, _server, wire) = opened(cx).await;
     fixture.event(0, SessionEvent::LoggedIn, cx);
     wire.find(&tmux("off", ""), cx);
-    assert!(fixture.is_asked(cx));
+    fixture.consent(&wire, &tmux("off", ""), cx);
+    assert_eq!(wire.programs(), 1);
+    let wire = fixture.connect_again(&tmux("off", "on"), cx);
+    assert!(fixture.is_asked(cx) && fixture.warns(WARNING, cx));
     assert_eq!(wire.programs(), 0);
 }
 

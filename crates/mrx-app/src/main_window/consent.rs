@@ -13,7 +13,10 @@ impl MainWindow {
     /// else is open: what the user types there must not answer it.
     pub(super) fn show_consent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((id, attempt, dialog)) = self.consent {
-            if self.tab_in(id, attempt).is_some_and(|tab| tab.asks()) {
+            if self
+                .tab_in(id, attempt)
+                .is_some_and(|tab| tab.asks().is_some())
+            {
                 return;
             }
             self.consent = None;
@@ -22,7 +25,8 @@ impl MainWindow {
         if window.has_active_dialog(cx) {
             return;
         }
-        let Some(tab) = self.tabs.iter().find(|tab| tab.asks()) else {
+        let mut tabs = self.tabs.iter();
+        let Some((tab, text)) = tabs.find_map(|tab| Some((tab, tab.asks()?))) else {
             return;
         };
         let SavedTab::Tmux { session, .. } = &tab.origin.saved else {
@@ -31,7 +35,7 @@ impl MainWindow {
         let (id, attempt) = (tab.id, tab.attempt);
         let question = Question {
             title: strings::SHOW_SESSION_TITLE.into(),
-            text: vec![strings::SESSION_CAN_END.into()],
+            text: vec![text.into()],
             names: vec![strings::session_on(session)],
             agree: ("tmux-agree", strings::CONNECT),
         };

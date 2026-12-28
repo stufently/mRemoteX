@@ -15,8 +15,11 @@ pub const SESSION_INCOMPLETE: &str = "The session was created, but the command w
 pub const NEW_SESSION: &str = "New session…";
 
 pub const SHOW_SESSION_TITLE: &str = "Connect to this session?";
-pub const SESSION_CAN_END: &str =
+pub const SESSION_WILL_END: &str =
     "tmux on this server ends the session when the last window on it closes.";
+/// tmux did not say whether it does.
+pub const SESSION_CAN_END: &str =
+    "tmux on this server can end the session when the last window on it closes.";
 
 // How it has ended.
 pub const DETACHED: &str = "Detached.";

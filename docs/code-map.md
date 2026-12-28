@@ -74,7 +74,7 @@ A new module or rule adds its line here.
   starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again;
   `workspace/session.rs` saves them in silence. A tab of tmux goes its own way from the login to the
   client: `main_window/tmux.rs` compares the login with the one that has found the session and asks
-  for the sessions, `tmux/tab.rs` says what comes next, `tmux/sink.rs` takes the first line of the
+  for the sessions, `tmux/steps.rs` says what comes next, `tmux/sink.rs` takes the first line of the
   client out of the output, `main_window/consent.rs` asks when a session can end with its window.
   Each connection of a tab has a number (`SessionTab::attempt`): check it with `tab_in` when an
   answer comes later. The name of a session goes to the screen only through `visible.rs`.

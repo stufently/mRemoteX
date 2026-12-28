@@ -8,7 +8,6 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::MainWindow;
 use crate::host_keys::{self, Asked};
-use crate::session_tab::SessionTab;
 
 /// How often to look whether a session still waits for the answer to a question.
 pub(super) const QUESTION_TICK: Duration = Duration::from_millis(200);
@@ -53,7 +52,7 @@ impl MainWindow {
 
     fn has_questions(&self) -> bool {
         let is_late = self.dialog.is_none() && self.notices.first().is_some();
-        let asks = self.tabs.iter().any(SessionTab::asks);
+        let asks = self.tabs.iter().any(|tab| tab.asks().is_some());
         is_late || asks || self.notices.has_questions() || !self.logins.is_empty()
     }
 
