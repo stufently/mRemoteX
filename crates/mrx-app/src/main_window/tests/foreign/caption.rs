@@ -7,8 +7,7 @@ use super::*;
 #[gpui_kit::test]
 async fn the_scrollbar_does_not_cover_the_type(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
-    let name = "a long name that needs all the room that a row can have";
-    fixture.foreign(None, name, cx);
+    fixture.foreign(None, "a-long-name-that-needs-all-the-room-of-a-row", cx);
     for number in 0..40 {
         fixture.server(None, &format!("web-{number}"), cx);
     }
@@ -18,6 +17,7 @@ async fn the_scrollbar_does_not_cover_the_type(cx: &mut TestAppContext) {
         assert!(rows.len() < 41, "all rows fit, so there is no scrollbar");
         (rows[0].bounds(), window.find("caption").bounds())
     });
-    let end = row.right() - Scrollbar::width();
-    assert!(caption.right() <= end, "{:?} and {end:?}", caption.right());
+    // Right next to it, and not under it.
+    let room = row.right() - caption.right();
+    assert!((room - Scrollbar::width()).abs() < px(0.5), "{room:?}");
 }
