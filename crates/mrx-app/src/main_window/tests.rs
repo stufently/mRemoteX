@@ -19,6 +19,7 @@ mod import;
 mod interrupted;
 mod jobs;
 mod key_list;
+mod launch;
 mod leaks;
 mod line;
 mod locked;

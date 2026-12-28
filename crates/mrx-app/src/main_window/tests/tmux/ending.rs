@@ -14,7 +14,7 @@ fn tmux() -> Tmux {
 }
 
 /// What tmux says after the command.
-fn said(what: &str, error: &str) -> impl Fn(&str) -> Answer {
+pub fn said(what: &str, error: &str) -> impl Fn(&str) -> Answer + use<> {
     let (what, error) = (what.to_owned(), error.to_owned());
     move |n| {
         Ok(ExecOutput {

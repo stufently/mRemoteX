@@ -3,11 +3,15 @@
 mod accounts;
 mod again;
 mod checking;
+mod creating;
+mod creation_fails;
+mod creation_unknown;
 mod ending;
 mod ends;
 mod hidden;
 mod listed;
 mod losing;
+mod new_session;
 mod opening;
 mod own;
 mod own_again;
