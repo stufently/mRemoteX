@@ -40,8 +40,11 @@ A new module or rule adds its line here.
   session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
   through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
-  as it is: clean it for the screen. `tests/versions` runs all this with tmux 3.0a, 3.4, 3.6a and
-  3.8a in the containers of `tests/fixture/tmux`; never with the tmux of the host.
+  as it is: clean it for the screen. `watch.rs` says when to poll a server and over which
+  connection, `retry.rs` when a tab connects again, `queue.rs` which tab is next and whether a saved
+  password may still be sent; the time is a parameter there. `tests/versions` runs the commands
+  with tmux 3.0a, 3.4, 3.6a and 3.8a in the containers of `tests/fixture/tmux`; never with the tmux
+  of the host.
 - `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a shell on
   a thread of its own. `session/unix.rs` uses `alacritty_terminal` and is only for tests.
   `session/windows.rs` starts the console itself, because the library never closes its handles. Only

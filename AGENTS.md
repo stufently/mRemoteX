@@ -22,7 +22,7 @@ still has to see on a real Windows: [docs/stage1-check.md](docs/stage1-check.md)
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
-| `crates/mrx-tmux` | commands of tmux and the reading of its answers; whoever calls it runs them | no |
+| `crates/mrx-tmux` | commands of tmux, the reading of its answers, when to ask and to connect again; whoever calls it runs them and has the clock | no |
 | `crates/mrx-local` | shells of this computer in a pseudo terminal | no |
 | `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
 
