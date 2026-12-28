@@ -1,6 +1,7 @@
 //! Nobody knows whether the session was created. A second one must not come without a person.
 
 use super::super::line::has_connection;
+use super::again::LONG;
 use super::creating::creating;
 use super::ending::said;
 use super::*;
@@ -37,33 +38,41 @@ async fn it_is_never_created_twice(cx: &mut TestAppContext) {
         assert!(wire.closed.get(), "{what}");
         assert!(!fixture.last_line(0, cx).contains("try again"), "{what}");
         // Neither time nor another tab nor the next start repeats it.
-        fixture.wait(Duration::from_secs(60), cx);
+        fixture.wait(LONG, cx);
+        assert!(!has_connection(&server), "{what}");
         fixture.open_server(id, cx);
+        assert!(has_connection(&server), "the other tab");
         fixture.click_tab(0, cx);
         assert!(!fixture.has_dialog(cx), "{what}");
         let (tabs, active) = fixture.saved_tabs(cx);
         assert!(tabs == [mrx_core::SavedTab::Server(id)], "{what}");
         assert_eq!(active, Some(0), "{what}");
         fixture.close_tab(1, cx);
-        has_connection(&server);
-
-        // A person sees the window first.
-        for way in ["enter", "connect-tab"] {
-            match way {
-                "enter" => fixture.press_enter_later(cx),
-                button => fixture.click(button, cx),
-            }
-            assert_eq!(fixture.value_of("session-name", cx), "billing", "{what}");
-            assert!(fixture.texts(cx).contains(UNKNOWN), "{what}");
-            assert!(!has_connection(&server), "{what}: {way}");
-            fixture.press("escape", cx);
-            assert_eq!(fixture.reasons(cx), [UNKNOWN], "the tab still says it");
-        }
-        fixture.click("connect-tab", cx);
-        fixture.choose("session-create", cx);
-        assert!(has_connection(&server), "{what}");
-        let wire = fixture.wire(0, cx);
-        fixture.event(0, SessionEvent::LoggedIn, cx);
-        assert_eq!((wire.creations().len(), fixture.tabs(cx)), (1, 1), "{what}");
+        assert!(!has_connection(&server), "{what}");
     }
+}
+
+/// Who wants another try sees first what the last one was.
+#[gpui_kit::test]
+async fn a_person_can_create_another_one(cx: &mut TestAppContext) {
+    let (fixture, _, server, _) = creating(cx).await;
+    fixture.lose(0, cx);
+    has_connection(&server);
+    for way in ["enter", "connect-tab"] {
+        match way {
+            "enter" => fixture.press_enter_later(cx),
+            button => fixture.click(button, cx),
+        }
+        assert_eq!(fixture.value_of("session-name", cx), "billing", "{way}");
+        assert!(fixture.texts(cx).contains(UNKNOWN), "{way}");
+        assert!(!has_connection(&server), "{way}");
+        fixture.press("escape", cx);
+        assert_eq!(fixture.reasons(cx), [UNKNOWN], "the tab still says it");
+    }
+    fixture.click("connect-tab", cx);
+    fixture.choose("session-create", cx);
+    assert!(has_connection(&server));
+    let wire = fixture.wire(0, cx);
+    fixture.event(0, SessionEvent::LoggedIn, cx);
+    assert_eq!((wire.creations().len(), fixture.tabs(cx)), (1, 1));
 }

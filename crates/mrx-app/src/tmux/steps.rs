@@ -100,9 +100,6 @@ impl SessionTab {
             return;
         };
         self.rename(&session.name);
-        if let Some(tmux) = &mut self.tmux {
-            tmux.is_new = false;
-        }
         if !is_first {
             return self.end(strings::DETACHED.into(), strings::DETACHED_LINE, cx);
         }

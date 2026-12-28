@@ -38,7 +38,7 @@ pub struct TmuxTab {
     pub(super) client: Arc<Client>,
     /// There is no session yet.
     pub(super) creating: Option<Creating>,
-    /// This connection has created the session, and nobody has seen it yet.
+    /// This connection has created the session.
     pub(super) is_new: bool,
     /// Waits for the answer.
     pub looking: Option<Task<()>>,

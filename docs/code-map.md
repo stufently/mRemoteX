@@ -76,6 +76,12 @@ A new module or rule adds its line here.
   client: `main_window/tmux.rs` compares the login with the one that has found the session and asks
   for the sessions, `tmux/steps.rs` says what comes next, `tmux/sink.rs` takes the first line of the
   client out of the output, `main_window/consent.rs` asks when a session can end with its window.
+  A new session: `main_window/tmux/asking.rs` opens the window (`new_session.rs`, which only asks),
+  and `main_window/tmux/creating.rs` sends the script over the connection of the new tab.
+  `tmux/creating.rs` has its steps: the script leaves the tab when it is sent, so nothing can send
+  it twice, and `tmux/created.rs` reads the answer and makes the tab one of that session. Until
+  then `SessionTab::is_creating`: it is not saved and does not connect by itself.
+  `settings/launch.rs` has the commands for the agents, which are in `session.json`.
   `tmux/monitor.rs` (`Sessions`) has the sessions of all servers in the tree and alone polls for
   them and ends them, one command for a server at a time; `Watch` says when. `main_window/tmux/` gives it
   the tabs that are logged in to the account of now (`monitor.rs`), opens the connection only for

@@ -226,7 +226,7 @@
 - 2026-12-28: The new crate `mrx-tmux` lists, shows, creates and ends the sessions of tmux 3.0 and
   newer on a server. A session is known by its number, its creation and the process of tmux, so
   another one that gets the same number or name is left alone. Tested with tmux 3.0a, 3.4, 3.6a and
-  3.8a. The window does not create sessions yet.
+  3.8a.
 - 2026-12-28: `mrx-tmux` decides when to ask a server for its sessions (every 3 seconds, after three
   failures or without a free channel every 30), when a tab connects again (after 1, 2, 5, 10 and
   then 30 seconds) and which tab is next: at most four at a time and one for each server. A failed
@@ -243,7 +243,7 @@
   rows stay as "disconnected". If the server has no room for one more channel, mRemoteX logs in once
   more only for the list, and only without any question: with a trusted server key and a key file
   or a saved password that was not refused. A refused one stays here until no server with this
-  address and user has it any more. "New session…" is there, but does nothing yet.
+  address and user has it any more.
 - 2026-12-28: A tab can show a session of tmux. After the login it
   looks for the session first and then shows it on an empty screen, asks before that if the
   settings of tmux end the session with its last window, and says how it has ended: detached, the
@@ -257,6 +257,16 @@
   of that server wait for Enter. Its questions appear when the tab is on the screen, so they do
   not take the keyboard from another one; until then the tab says that it waits. A saved password that the server has refused is not sent again:
   Enter asks for another one. Tabs without tmux connect only when the user wants it, as before.
+- 2026-12-28: "New session…" in the menu of a server, over the tree and in the tab of a session that
+  is gone creates a session of tmux: a name, a folder (the last ten of the server are in a list)
+  and what to start there: only the shell, Claude, Codex, Antigravity or Qwen. The tab creates it
+  over its own connection and then shows it. If the name is taken, the folder is missing or tmux
+  refuses, the window comes back with what was typed and says why. If the connection is lost or
+  the answer does not come in time, the tab says that nobody knows whether the session was
+  created: it does not try it again by itself and does not come back at the next start. The window
+  warns before if tmux there ends with its last window (`exit-unattached`), and the tab says so
+  if the new session has ended at once.
+- 2026-12-28: The commands that start the agents are in the settings.
 
 ### Changed
 
@@ -278,7 +288,7 @@
   server keys are the old ones, too.
 - 2026-12-28: `session.json` has version 2, also inside `vault.mrx`. It can keep tabs of tmux
   sessions, up to ten last folders for each server, changed start commands and up to 1000 answers
-  about the clipboard. The window uses only the tabs yet. Files of version 1 are read. The first
+  about the clipboard. The window does not use the last ones yet. Files of version 1 are read. The first
   save of anything after the update keeps the old file as `session.json.v1`, next to
   `connections.json.v1` if that has version 1, too. With a master password the copy is
   `vault.mrx.v2`; a `vault.mrx.v1` of the update before stays. Data of the first versions gets one

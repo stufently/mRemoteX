@@ -36,8 +36,7 @@ async fn the_window_comes_back_with_the_reason(cx: &mut TestAppContext) {
         ),
     ];
     for (say, reason) in cases {
-        let (fixture, _, server, wire) = creating(cx).await;
-        assert!(has_connection(&server));
+        let (fixture, _, _server, wire) = creating(cx).await;
         wire.say(&say, cx);
         let texts = fixture.texts(cx);
         assert!(texts.contains(reason), "{reason}\n\n{texts}");
@@ -46,18 +45,24 @@ async fn the_window_comes_back_with_the_reason(cx: &mut TestAppContext) {
         assert_eq!(fixture.value_of("session-name", cx), "billing");
         assert_eq!(fixture.value_of("session-folder", cx), "~/billing");
         assert!(fixture.saved_tabs(cx).0.is_empty());
-
-        // Another try goes over the same connection.
-        fixture.replace_text("session-name", "billing-2", cx);
-        fixture.choose("session-create", cx);
-        assert!(!fixture.has_dialog(cx), "{reason}");
-        assert!(wire.creations()[0].contains(" -s 'billing-2' "));
-        assert_eq!((fixture.tabs(cx), wire.polls()), (1, 1));
-        assert!(!has_connection(&server));
-        wire.say(&created(0), cx);
-        wire.find(&Tmux::new(&[(3, "billing-2")]), cx);
-        assert_eq!(wire.programs(), 1);
+        assert_eq!(wire.polls(), 0, "{reason}");
     }
+}
+
+#[gpui_kit::test]
+async fn another_try_goes_over_the_same_connection(cx: &mut TestAppContext) {
+    let (fixture, _, server, wire) = creating(cx).await;
+    assert!(has_connection(&server));
+    wire.say(&said("~R1\n", "duplicate session: billing\n"), cx);
+    fixture.replace_text("session-name", "billing-2", cx);
+    fixture.choose("session-create", cx);
+    assert!(!fixture.has_dialog(cx));
+    assert!(wire.creations()[0].contains(" -s 'billing-2' "));
+    assert_eq!((fixture.tabs(cx), wire.polls()), (1, 1));
+    assert!(!has_connection(&server));
+    wire.say(&created(0), cx);
+    wire.find(&Tmux::new(&[(3, "billing-2")]), cx);
+    assert_eq!(wire.programs(), 1);
 }
 
 /// The tab was only for this session.
@@ -85,10 +90,25 @@ async fn the_window_waits_until_its_tab_is_on_the_screen(cx: &mut TestAppContext
     assert!(!fixture.has_dialog(cx));
     fixture.click_tab(0, cx);
     assert!(fixture.has("session-name", cx));
-    // What was typed for the terminal must not send it.
-    fixture.press("enter", cx);
+    // What was typed for the terminal must not send it, however long that takes.
+    for key in ["l", "s", "enter"] {
+        crate::double_click::let_pass(Duration::from_millis(400));
+        fixture.press(key, cx);
+    }
     assert!(fixture.has("session-name", cx));
     assert_eq!(wire.polls(), 0);
+}
+
+/// They count for the next connection, and this one is there already.
+#[gpui_kit::test]
+async fn bad_properties_do_not_stop_another_try(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = creating(cx).await;
+    fixture.make_tall(cx);
+    fixture.select("web-01", cx);
+    fixture.replace_text("prop-port", "70000", cx);
+    wire.say(&said("~NOFOLDER\n", ""), cx);
+    fixture.choose("session-create", cx);
+    assert_eq!(wire.creations().len(), 1);
 }
 
 /// The connection can go while the window is open. Then another one creates the session.
