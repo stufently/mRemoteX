@@ -10,7 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, SharedString, Window, px};
 
 use super::Notice;
-use crate::double_click::Shown;
+use crate::double_click::Typing;
 use crate::readable;
 use crate::strings;
 
@@ -30,7 +30,7 @@ pub fn open(
         agree,
     } = content(notice);
     let answer = Rc::new(answer);
-    let shown = Shown::now();
+    let typing = Typing::watch(cx);
 
     // The dialog gives the focus to its first control: the refusal.
     window.open_alert_dialog(cx, move |alert, _, cx| {
@@ -60,8 +60,9 @@ pub fn open(
                             .on_click(move |_, window, cx| refused(false, window, cx)),
                     )
                     .children(agree.map(|(id, label)| {
+                        let typing = typing.clone();
                         Button::new(id).label(label).on_click(move |_, window, cx| {
-                            if !shown.is_too_fresh() {
+                            if !typing.is_too_fresh() {
                                 trusted(true, window, cx);
                             }
                         })

@@ -10,7 +10,7 @@ use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, SharedString, Window, px};
 
-use crate::double_click::Shown;
+use crate::double_click::Typing;
 use crate::strings;
 
 /// The texts are safe to show.
@@ -47,12 +47,13 @@ pub fn ask(
             answer(agreed, window, cx);
         }
     });
-    let shown = Shown::now();
+    let typing = Typing::watch(cx);
     let id = window.open_alert_dialog(cx, move |alert, _, _| {
         let (closed, refused, agreed) = (give.clone(), give.clone(), give.clone());
         let text = question.text.iter().enumerate();
         let names = question.names.iter().enumerate();
         let (agree, label) = question.agree;
+        let typing = typing.clone();
         alert
             .width(px(480.))
             .title(question.title.clone())
@@ -82,7 +83,7 @@ pub fn ask(
                         Button::new(agree)
                             .label(label)
                             .on_click(move |_, window, cx| {
-                                if !shown.is_too_fresh() {
+                                if !typing.is_too_fresh() {
                                     agreed(true, window, cx);
                                 }
                             }),

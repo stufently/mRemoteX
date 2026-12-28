@@ -1,5 +1,7 @@
 //! Questions of a tab that connects by itself, while the user works in another one.
 
+use gpui_kit::component::ActiveTheme as _;
+
 use super::super::asking::{is_waiting, password};
 use super::again::SECOND;
 use super::*;
@@ -23,6 +25,32 @@ async fn working(cx: &mut TestAppContext) -> (Fixture, NodeId, TcpListener, Wire
 }
 
 impl Fixture {
+    /// The second tab asks about the key of its server, or before its session can end.
+    fn asks_to_agree(
+        &self,
+        what: &str,
+        cx: &mut TestAppContext,
+    ) -> Option<oneshot::Receiver<bool>> {
+        if what == "new key" {
+            return Some(self.update(cx, |main, _, _| {
+                let tab = main.tabs.iter().nth(1).unwrap().id;
+                main.prompt.of_tab(tab).ask(HostKeyQuestion {
+                    host: HostId::new("web-01", 22),
+                    algorithm: "ssh-ed25519".into(),
+                    fingerprint: "SHA256:A".into(),
+                })
+            }));
+        }
+        let wire = self.wire(1, cx);
+        self.event(1, SessionEvent::LoggedIn, cx);
+        let asks = Tmux {
+            destroy_unattached: "on",
+            ..Tmux::new(&[(3, "billing")])
+        };
+        wire.find(&asks, cx);
+        None
+    }
+
     fn go_to(&self, index: usize, cx: &mut TestAppContext) {
         self.update(cx, |main, window, cx| main.select_tab(index, window, cx));
         self.frame(cx);
@@ -33,28 +61,10 @@ impl Fixture {
 async fn a_question_leaves_the_keyboard_to_the_other_tab(cx: &mut TestAppContext) {
     for what in ["password", "new key", "consent", "changed key"] {
         let (fixture, _, _server, shell) = working(cx).await;
-        let wire = fixture.wire(1, cx);
         let (mut answer, mut trust) = (None, None);
         match what {
             "password" => answer = Some(fixture.login_asks(1, password(false), cx)),
-            "new key" => {
-                trust = Some(fixture.update(cx, |main, _, _| {
-                    let tab = main.tabs.iter().nth(1).unwrap().id;
-                    main.prompt.of_tab(tab).ask(HostKeyQuestion {
-                        host: HostId::new("web-01", 22),
-                        algorithm: "ssh-ed25519".into(),
-                        fingerprint: "SHA256:A".into(),
-                    })
-                }));
-            }
-            "consent" => {
-                fixture.event(1, SessionEvent::LoggedIn, cx);
-                let asks = Tmux {
-                    destroy_unattached: "on",
-                    ..Tmux::new(&[(3, "billing")])
-                };
-                wire.find(&asks, cx);
-            }
+            "new key" | "consent" => trust = fixture.asks_to_agree(what, cx),
             _ => {
                 let (old, new) = ("SHA256:A".into(), "SHA256:B".into());
                 let error = SshError::HostKeyChanged { old, new };
@@ -67,6 +77,11 @@ async fn a_question_leaves_the_keyboard_to_the_other_tab(cx: &mut TestAppContext
         assert_eq!(shell.sent(), "x", "{what}");
         if what != "changed key" {
             assert_eq!(fixture.says(1, cx), WAITS, "{what}");
+            // All that the bar shows of a tab that is not on the screen.
+            fixture.update(cx, |main, _, cx| {
+                let tab = main.tabs.iter().nth(1).unwrap();
+                assert_eq!(main.state_color(tab, cx), cx.theme().info, "{what}");
+            });
         }
         fixture.go_to(1, cx);
         assert!(fixture.has_dialog(cx), "{what}");
@@ -89,6 +104,26 @@ async fn a_hidden_question_does_not_hold_the_next_one(cx: &mut TestAppContext) {
     assert!(fixture.texts(cx).contains("Tab 3: web-02"));
     fixture.press("escape", cx);
     assert!(!fixture.has_dialog(cx));
+}
+
+/// Tab for the rest of a name goes to the other button, and Enter would press it.
+#[gpui_kit::test]
+async fn half_a_command_does_not_agree(cx: &mut TestAppContext) {
+    for what in ["new key", "consent"] {
+        let (fixture, _, _server, _shell) = working(cx).await;
+        fixture.go_to(1, cx);
+        let _answer = fixture.asks_to_agree(what, cx);
+        fixture.wait(QUESTION_TICK, cx);
+        assert!(fixture.has_dialog(cx), "{what}");
+        for key in ["l", "s", "tab", "enter"] {
+            fixture.press(key, cx);
+            let_pass(Duration::from_millis(400));
+        }
+        assert!(fixture.has_dialog(cx), "{what}");
+        let_time_pass();
+        fixture.press("enter", cx);
+        assert!(!fixture.has_dialog(cx), "{what}: a person has agreed");
+    }
 }
 
 /// The user types into the tab that is coming back, and goes on when the question appears.

@@ -85,7 +85,7 @@ pub(super) fn state_line(color: Hsla) -> Div {
 }
 
 impl MainWindow {
-    pub(super) fn state_color(&self, tab: &SessionTab, cx: &Context<Self>) -> Hsla {
+    pub(in crate::main_window) fn state_color(&self, tab: &SessionTab, cx: &Context<Self>) -> Hsla {
         let theme = cx.theme();
         match tab.state {
             _ if self.waits_for_answer(tab) => theme.info,

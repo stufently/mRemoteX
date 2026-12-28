@@ -84,7 +84,8 @@ A new module or rule adds its line here.
   login writes its refusal there through its `Verdict`, without the window, and reads it just
   before it sends one. Take the `Verdict` first and ask `Refusals::may_send_saved` after that.
   `main_window/questions.rs` decides when a question may appear (`may_ask`): one of a connection
-  without a person (`Begins::Alone`) only while its tab is on the screen.
+  without a person (`Begins::Alone`) only while its tab is on the screen. `double_click.rs` keeps
+  what is typed for the terminal from answering it.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause

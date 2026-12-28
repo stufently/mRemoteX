@@ -1,7 +1,11 @@
 //! The second click of a double click must not agree to something that has just appeared under
 //! the pointer.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
+
+use gpui_kit::{App, Subscription};
 
 const TOO_FAST: Duration = Duration::from_millis(500);
 
@@ -19,6 +23,31 @@ impl Shown {
     }
 }
 
+/// The same for a question that can come while somebody types for the terminal: each key without a
+/// pause before it begins the time anew. Tab and Enter could press any button.
+pub struct Typing {
+    last: Rc<Cell<Shown>>,
+    _keys: Subscription,
+}
+
+impl Typing {
+    /// Call it when the question appears.
+    pub fn watch(cx: &mut App) -> Rc<Self> {
+        let last = Rc::new(Cell::new(Shown::now()));
+        let keys = last.clone();
+        let _keys = cx.intercept_keystrokes(move |_, _, _| {
+            if keys.get().is_too_fresh() {
+                keys.set(Shown::now());
+            }
+        });
+        Rc::new(Self { last, _keys })
+    }
+
+    pub fn is_too_fresh(&self) -> bool {
+        self.last.get().is_too_fresh()
+    }
+}
+
 #[cfg(not(test))]
 fn now() -> Instant {
     Instant::now()
@@ -32,8 +61,6 @@ pub use tests::{let_pass, let_time_pass};
 /// In a test this time stands still, so a slow computer changes nothing.
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-
     use super::*;
 
     thread_local! {
