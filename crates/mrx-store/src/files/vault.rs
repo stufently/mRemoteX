@@ -83,12 +83,16 @@ pub fn vault_from_json(json: &[u8]) -> Result<(Document, Sums), FileError> {
     Ok((document, sums.ok_or(FileError::Damaged(Place::OpenFiles))?))
 }
 
-/// The version of the connections in a vault that was read, if it is not the newest one.
-/// The other parts have only one version.
-pub(crate) fn older_connections(json: &[u8]) -> Option<u32> {
+/// The number for the copy of a vault that was read, if a part of it has an older version. Each
+/// update that changed a part counts one more, so a copy does not take the name of an earlier one:
+/// in 1 the connections had version 1, in 2 only the session.
+pub(crate) fn older_vault(json: &[u8]) -> Option<u32> {
     let parts: Versions = serde_json::from_slice(json).ok()?;
-    let version = parts.connections.version;
-    (version < DataFile::Connections.version()).then_some(version)
+    match (parts.connections.version, parts.session.version) {
+        (1, _) => Some(1),
+        (_, 1) => Some(2),
+        _ => None,
+    }
 }
 
 /// A part from a newer program must not look like a damaged one.

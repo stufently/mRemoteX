@@ -16,6 +16,7 @@ fn document() -> Document {
             tabs: vec![SavedTab::Local("pwsh".to_owned())],
             active: Some(0),
             expanded: vec![node_id(1)],
+            ..SessionState::default()
         },
     }
 }

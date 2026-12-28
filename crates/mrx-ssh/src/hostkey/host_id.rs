@@ -1,10 +1,10 @@
 //! Which server a key belongs to.
 
 use std::fmt;
-use std::net::Ipv6Addr;
 
-/// Server address in one spelling: lower case, IPv6 without brackets and in its
-/// short form.
+use mrx_core::normal_host;
+
+/// Server address in one spelling, see `normal_host`.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HostId {
     host: String,
@@ -13,11 +13,7 @@ pub struct HostId {
 
 impl HostId {
     pub fn new(host: &str, port: u16) -> Self {
-        let bare = host.trim_start_matches('[').trim_end_matches(']');
-        let host = match bare.parse::<Ipv6Addr>() {
-            Ok(address) => address.to_string(),
-            Err(_) => bare.to_lowercase(),
-        };
+        let host = normal_host(host);
         Self { host, port }
     }
 

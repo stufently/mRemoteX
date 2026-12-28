@@ -14,13 +14,16 @@ pub fn is_vault(name: &&str) -> bool {
 #[test]
 fn master_password_leaves_no_old_copy() {
     // Turned on.
-    let (files, document) = open_files();
-    for saved_before in [false, true] {
-        let disk = share(FailingDisk::new(files.clone()));
+    for (version, saved_before) in [(1, false), (1, true), (2, false), (2, true)] {
+        let (files, document) = open_files(version);
+        let disk = share(FailingDisk::new(files));
         let mut store = store(&disk);
         if saved_before {
-            store.save(Part::Session(document.session.clone())).unwrap();
-            assert!(files_of(&disk).contains_key(&copy_of(TREE)));
+            let known_hosts = document.known_hosts.clone();
+            store.save(Part::KnownHosts(known_hosts)).unwrap();
+            let after = files_of(&disk);
+            assert!(after.contains_key("session.json.v1"));
+            assert_eq!(after.contains_key("connections.json.v1"), version == 1);
         }
         assert_eq!(turn_on(&mut store, &[]).unwrap(), []);
         assert_eq!(names(&files_of(&disk)), [VAULT]);
@@ -31,29 +34,35 @@ fn master_password_leaves_no_old_copy() {
     }
 
     // Changed: nobody is asked about a copy that is not there.
-    let (files, document) = vault_files();
-    let disk = share(FailingDisk::new(files));
-    let mut store = store(&disk);
-    assert_eq!(change(&mut store, &[]).unwrap(), []);
-    save_all(&mut store, &changed(&document));
-    let after = files_of(&disk);
-    assert_eq!(names(&after), [VAULT, "vault.mrx.bak"]);
-    assert!(
-        after
-            .values()
-            .all(|file| opens(file, NEW) && !opens(file, MASTER))
-    );
+    for version in [1, 2] {
+        let (files, document) = vault_files(version);
+        let disk = share(FailingDisk::new(files));
+        let mut store = store(&disk);
+        assert_eq!(change(&mut store, &[]).unwrap(), []);
+        save_all(&mut store, &changed(&document));
+        let after = files_of(&disk);
+        assert_eq!(names(&after), [VAULT, "vault.mrx.bak"]);
+        assert!(
+            after
+                .values()
+                .all(|file| opens(file, NEW) && !opens(file, MASTER))
+        );
+    }
 }
 
 /// The rule of the vaults under former passwords: it goes when a person has agreed.
 #[test]
-fn a_change_asks_about_an_old_vault() {
-    let (files, document) = vault_files();
+fn a_change_asks_about_old_vaults() {
+    let (mut files, document) = vault_files(2);
+    files.insert(copy_of_vault(1).to_owned(), files[VAULT].clone());
     let disk = share(FailingDisk::new(files));
     let mut store = store(&disk);
     save_all(&mut store, &document);
-    let older = store.extra_files().unwrap().older_password;
-    assert_eq!(names_of(&older), [copy_of(VAULT)]);
+    let extra = store.extra_files().unwrap();
+    let older = extra.older_password;
+    assert_eq!(names_of(&older), [1, 2].map(copy_of_vault));
+    // The window says of these that they are from before an update.
+    assert!(extra.older_version == older && extra.readable.is_empty());
     let error = change(&mut store, &[]).unwrap_err();
     assert!(matches!(error, MasterError::FilesLeft(names) if names == names_of(&older)));
     assert_eq!(change(&mut store, &older).unwrap(), []);
@@ -63,9 +72,10 @@ fn a_change_asks_about_an_old_vault() {
 /// The copy went for a change that has failed. The vault is still the old one.
 #[test]
 fn a_failed_change_does_not_lose_the_old_vault() {
-    let (files, document) = vault_files();
+    let old = copy_of_vault(2);
+    let (files, document) = vault_files(2);
     let mut before = files.clone();
-    before.insert(copy_of(VAULT), files[VAULT].clone());
+    before.insert(old.to_owned(), files[VAULT].clone());
     for failed in 1..=3 {
         let disk = FailingDisk::new(before.clone());
         let first = {
@@ -75,33 +85,31 @@ fn a_failed_change_does_not_lose_the_old_vault() {
         };
         let disk = share(disk.fail([first + failed]));
         let mut store = store(&disk);
-        let agreed = shown(&store, &[&copy_of(VAULT)]);
+        let agreed = shown(&store, &[old]);
         if change(&mut store, &agreed).is_ok() {
             continue;
         }
         store.save(connections(&changed(&document))).unwrap();
-        assert!(
-            files_of(&disk)[&copy_of(VAULT)] == files[VAULT],
-            "failed {failed}"
-        );
+        assert!(files_of(&disk)[old] == files[VAULT], "failed {failed}");
     }
 }
 
 /// `first_write`: nothing was saved since the upgrade.
-fn turned_off(first_write: bool) -> (Files, Document) {
-    let (files, document) = vault_files();
+fn before_turning_off(version: u32, first_write: bool) -> (Files, Document) {
+    let (files, document) = vault_files(version);
     let disk = share(FailingDisk::new(files));
     if !first_write {
         save_all(&mut store(&disk), &document);
-        assert!(files_of(&disk).contains_key(&copy_of(VAULT)));
+        assert!(files_of(&disk).contains_key(copy_of_vault(version)));
     }
     (files_of(&disk), document)
 }
 
 #[test]
 fn turning_off_leaves_no_old_vault() {
-    for first_write in [true, false] {
-        let (files, document) = turned_off(first_write);
+    for (version, first_write) in [(1, false), (2, true)] {
+        let (files, document) = before_turning_off(version, first_write);
+        let case = format!("version {version}, first {first_write}");
         let count = |disk: &Shared| disk.lock().unwrap().operations();
         let disk = share(FailingDisk::new(files.clone()));
         let mut first_store = store(&disk);
@@ -113,14 +121,15 @@ fn turning_off_leaves_no_old_vault() {
         // An error at every step, and another try.
         let mut kept = 0;
         for failed in first..end {
-            let context = format!("first {first_write}, failed {failed}");
+            let context = format!("{case}, failed {failed}");
             let disk = share(FailingDisk::new(files.clone()).fail([failed]));
             let mut store = store(&disk);
             if let Err(error) = off(&mut store) {
                 assert!(store.has_master_password(), "{context}");
                 let now = files_of(&disk);
                 let is_new = now[VAULT] != files[VAULT];
-                kept += usize::from(is_new && now.get(&copy_of(VAULT)) == Some(&files[VAULT]));
+                kept +=
+                    usize::from(is_new && now.get(copy_of_vault(version)) == Some(&files[VAULT]));
                 assert!(read(&disk).1 == document, "{context}: {error}");
                 off(&mut store).expect(&context);
             }
@@ -139,7 +148,7 @@ fn turning_off_leaves_no_old_vault() {
         // A stop at every step, with every lost name, on a system that promises nothing.
         for stop in first..=end {
             for lost in first..=stop {
-                let context = format!("first {first_write}, stop {stop}, lost {lost}");
+                let context = format!("{case}, stop {stop}, lost {lost}");
                 let disk = FailingDisk::new(files.clone())
                     .stop_after(stop)
                     .lose([lost])

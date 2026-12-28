@@ -51,7 +51,7 @@ impl MainWindow {
     }
 }
 
-/// None: the server is not in the tree any more.
+/// None: the server is not in the tree any more, or nothing opens this kind of tab yet.
 fn origin(document: &Document, saved: &SavedTab) -> Option<Origin> {
     match saved {
         SavedTab::Server(id) => server_origin(document, *id),
@@ -60,6 +60,6 @@ fn origin(document: &Document, saved: &SavedTab) -> Option<Origin> {
             name: visible_text(host),
             host: Some(HostId::new(host, *port)),
         }),
-        SavedTab::Local(_) => None,
+        SavedTab::Local(_) | SavedTab::Tmux { .. } => None,
     }
 }

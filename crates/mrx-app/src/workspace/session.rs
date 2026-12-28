@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gpui_kit::{Context, Task};
-use mrx_core::{NodeId, SavedTab, SessionState};
+use mrx_core::{Agent, NodeId, SavedTab, SessionState};
 
 use super::Workspace;
 
@@ -34,9 +34,35 @@ impl Workspace {
         cx.notify();
     }
 
-    pub fn set_tabs(&mut self, tabs: Vec<SavedTab>, active: Option<usize>, cx: &mut Context<Self>) {
+    /// The tabs of the window. It cannot open those of tmux yet, so they stay as they were, after
+    /// the others.
+    pub fn set_tabs(
+        &mut self,
+        mut tabs: Vec<SavedTab>,
+        active: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
         let session = &mut self.document.session;
+        let is_closed = |tab: &SavedTab| matches!(tab, SavedTab::Tmux { .. });
+        tabs.extend(session.tabs.drain(..).filter(is_closed));
         (session.tabs, session.active) = (tabs, active);
+        self.save_session_soon(cx);
+    }
+
+    /// A session was created in this folder of the server.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing creates a session yet"))]
+    pub fn remember_folder(&mut self, server: NodeId, path: String, cx: &mut Context<Self>) {
+        self.document.session.remember_folder(server, path);
+        self.save_session_soon(cx);
+    }
+
+    /// None: the default command again.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the settings do not have it yet")
+    )]
+    pub fn set_launch(&mut self, agent: Agent, command: Option<String>, cx: &mut Context<Self>) {
+        self.document.session.set_launch(agent, command);
         self.save_session_soon(cx);
     }
 
@@ -72,11 +98,12 @@ impl Workspace {
         .detach();
     }
 
-    /// Without the folders that somebody has deleted.
+    /// Without the folders and servers that somebody has deleted.
     pub(super) fn session(&self) -> SessionState {
         let mut session = self.document.session.clone();
         let tree = &self.document.tree;
         session.expanded.retain(|id| tree.get(*id).is_some());
+        session.folders.retain(|id, _| tree.get(*id).is_some());
         session
     }
 }

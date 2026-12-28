@@ -19,7 +19,7 @@ pub fn address(host: &str, port: u16) -> SavedTab {
 }
 
 /// Two servers on this computer in a folder, and what `session` makes of them.
-fn folder_with(port: u16, session: impl FnOnce(&[NodeId; 3]) -> SessionState) -> TempDir {
+pub fn folder_with(port: u16, session: impl FnOnce(&[NodeId; 3]) -> SessionState) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     let (mut store, mut document) = ready(dir.path());
     let mut run = |command| document.apply(command, LoginChange::Allow).unwrap();
@@ -80,7 +80,7 @@ async fn restored_ssh_tabs_wait_for_a_click(cx: &mut TestAppContext) {
             SavedTab::Server(*second),
         ],
         active: Some(2),
-        expanded: Vec::new(),
+        ..SessionState::default()
     });
     let fixture = Fixture::with_folder(dir, cx).await;
     assert_eq!(fixture.titles(cx), ["web-01", "127.0.0.1", "web-02"]);
@@ -121,6 +121,7 @@ async fn tab_of_a_deleted_server_is_not_restored(cx: &mut TestAppContext) {
         tabs: [first, second].map(|id| SavedTab::Server(*id)).into(),
         active: Some(1),
         expanded: vec![*folder],
+        ..SessionState::default()
     });
     let (mut store, mut document) = ready(dir.path());
     let id = document.tree.find("web-02")[0];
@@ -153,7 +154,7 @@ async fn a_local_tab_keeps_its_place(cx: &mut TestAppContext) {
         SessionState {
             tabs: tabs(*first, *second),
             active: Some(1),
-            expanded: Vec::new(),
+            ..SessionState::default()
         }
     });
     let (first, second) = ids.unwrap();
@@ -173,7 +174,7 @@ async fn a_tab_can_be_moved_with_the_mouse(cx: &mut TestAppContext) {
     let dir = folder_with(port, |[_, first, second]| SessionState {
         tabs: [first, second].map(|id| SavedTab::Server(*id)).into(),
         active: Some(0),
-        expanded: Vec::new(),
+        ..SessionState::default()
     });
     let fixture = Fixture::with_folder(dir, cx).await;
     let from = fixture.tab_at(0, 0.5, cx);

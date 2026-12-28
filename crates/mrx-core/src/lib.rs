@@ -12,16 +12,17 @@ mod import;
 mod login;
 mod origin;
 mod props;
+mod session;
 mod tree;
 
 pub use address::{
     Address, AddressError, clean_description, clean_host, clean_line, clean_name,
-    is_control_or_break, parse_address,
+    is_control_or_break, normal_host, parse_address,
 };
 pub use command::{
     Before, Command, CommandError, LoginChange, SecretKind, Undecided, can_be_saved,
 };
-pub use document::{Document, HostRecord, SavedTab, Secrets, SessionState};
+pub use document::{Document, HostRecord, Secrets};
 pub use import::{
     Expect, ExpectedLogin, ExpectedPassword, Import, ImportNode, ImportOptions, ImportPlan,
     MAX_IMPORT_NODES, MAX_IMPORT_TEXT_BYTES, MAX_IMPORT_VALUE_BYTES,
@@ -31,4 +32,5 @@ pub use props::{
     AuthKind, DEFAULT_KEEPALIVE_SECS, Props, Resolved, Secret, SecretId, SecretSource, Source,
     Sourced,
 };
+pub use session::{Account, Agent, SavedSession, SavedTab, SessionState};
 pub use tree::{BadNode, MAX_DEPTH, Node, NodeId, NodeKind, Protocol, Tree};

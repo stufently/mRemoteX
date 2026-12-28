@@ -6,15 +6,17 @@ A new module or rule adds its line here.
 - `mrx-core/src`: `command.rs` alone changes connections (`Document::apply`, `take_back`), `login.rs`
   decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
-  `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
+  `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `session.rs` the
+  tabs and what is remembered of sessions, with the limits (`SessionState::tidy`), `debug.rs` hides names.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;
   those in `tests/data/saved` are from mRemoteNG itself and stay byte for byte (`.gitattributes`).
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
-  `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
-  way to write must call `Store::keep_old_file` first; `disk.rs` has the rules of writing
+  `files/upgrade.rs` the copies `<name>.v<number>` of all older files that the first save after an
+  upgrade makes, `older_vault` in `files/vault.rs` the number for `vault.mrx`: every new way to write
+  must call `Store::keep_old_files` first; `disk.rs` has the rules of writing
   (`replace`, `finish`), `disk/real.rs` the folder and `disk/failing.rs` a disk for tests that
   stops, fails and loses renames. Never write a data file in another way. `store.rs` is the way in
   for the window: `open` and `Store::save`, with

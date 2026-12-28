@@ -101,6 +101,16 @@ fn is_gap(c: char) -> bool {
     c.is_whitespace() || c.is_control()
 }
 
+/// The host in one spelling, only to compare: lower case, IPv6 without brackets and in its
+/// short form.
+pub fn normal_host(host: &str) -> String {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    match bare.parse::<Ipv6Addr>() {
+        Ok(address) => address.to_string(),
+        Err(_) => bare.to_lowercase(),
+    }
+}
+
 /// The name as it is kept: control characters, such as the line break of a paste,
 /// become spaces. None: nothing is left.
 pub fn clean_name(text: &str) -> Option<String> {

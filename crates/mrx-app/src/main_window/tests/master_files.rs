@@ -81,7 +81,7 @@ async fn turning_on_names_extra_files(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn turning_on_names_a_vault_from_before_an_update(cx: &mut TestAppContext) {
     let fixture = Fixture::with_folder(folder(), cx).await;
-    let (old, encrypted) = ("vault.mrx.v1", "vault.mrx.outside-1");
+    let (old, encrypted) = ("vault.mrx.v2", "vault.mrx.outside-1");
     fixture.put(old);
     fixture.put(encrypted);
     fixture.master(Kind::TurnOn, cx);

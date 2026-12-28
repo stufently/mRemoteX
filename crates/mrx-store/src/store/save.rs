@@ -14,7 +14,11 @@ use crate::files::{
 impl Store {
     /// Writes nothing if one of the files was changed by somebody else, or if one would be
     /// too large. After `Io` it is safe to try again.
-    pub fn save(&mut self, part: Part) -> Result<Vec<Warning>, StoreError> {
+    pub fn save(&mut self, mut part: Part) -> Result<Vec<Warning>, StoreError> {
+        if let Part::Session(session) = &mut part {
+            // As it is read back.
+            session.tidy();
+        }
         self.check(DataFile::Vault)?;
         if self.vault.is_some() {
             return self.save_to_vault(part);
@@ -91,19 +95,18 @@ impl Store {
         Ok(())
     }
 
-    /// Before the first write after an upgrade, whatever it is: a copy of the file that an
+    /// Before the first write after an upgrade, whatever it is: copies of the files that an
     /// older program can read. Turning the master password on or changing it makes none, and
     /// deletes what is there: no other password may open anything.
-    pub(crate) fn keep_old_file(&mut self) -> Result<(), StoreError> {
-        let file = match self.vault {
-            Some(_) => DataFile::Vault,
-            None => DataFile::Connections,
-        };
-        let (Some(version), Some(bytes)) = (self.older, self.files.get(&file)) else {
-            return Ok(());
-        };
-        keep_old_version(self.folder.disk.as_mut(), file, version, bytes)
-            .map_err(|error| StoreError::Io(file, error))
+    pub(crate) fn keep_old_files(&mut self) -> Result<(), StoreError> {
+        for (&file, &version) in &self.older {
+            let Some(bytes) = self.files.get(&file) else {
+                continue;
+            };
+            keep_old_version(self.folder.disk.as_mut(), file, version, bytes)
+                .map_err(|error| StoreError::Io(file, error))?;
+        }
+        Ok(())
     }
 
     pub(crate) fn write(
@@ -113,7 +116,7 @@ impl Store {
         value: Value,
         warnings: &mut Vec<Warning>,
     ) -> Result<(), StoreError> {
-        self.keep_old_file()?;
+        self.keep_old_files()?;
         let failed = |error| StoreError::Io(file, error);
         let disk = self.folder.disk.as_mut();
         // A rename puts a file in the place of a link.
@@ -137,9 +140,7 @@ impl Store {
             return;
         };
         self.files.insert(file, bytes);
-        if matches!(value, Value::Tree(_) | Value::All(_)) {
-            self.older = None;
-        }
+        self.older.remove(&file);
         match value {
             Value::Tree(tree) => self.written.tree = tree,
             Value::Secrets(secrets) => self.written.secrets = secrets,

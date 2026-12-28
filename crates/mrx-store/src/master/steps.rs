@@ -87,7 +87,7 @@ impl Store {
                 }
                 // A save that failed before this was sealed with the old key or list.
                 self.attempts.clear();
-                self.older = None;
+                self.older.clear();
                 Ok(())
             }
             Ok(now) if now.as_ref() == before => {

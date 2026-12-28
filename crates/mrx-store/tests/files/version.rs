@@ -89,22 +89,22 @@ fn new_fields_are_read_as_they_were_written() {
 }
 
 #[test]
-fn only_connections_have_version_2() {
+fn each_file_has_its_own_version() {
     let newer = |version| Some(FileError::Newer { version });
     let file = |version: u32| json!({"version": version, "future": []}).to_string();
     let two = file(2);
-    assert_eq!(session_from_json(two.as_bytes()).err(), newer(2));
     assert_eq!(known_hosts_from_json(two.as_bytes()).err(), newer(2));
     assert_eq!(secrets_from_json(two.as_bytes()).err(), newer(2));
     assert_eq!(vault_from_json(two.as_bytes()).err(), newer(2));
     assert_eq!(connections_from_json(file(3).as_bytes()).err(), newer(3));
+    assert_eq!(session_from_json(file(3).as_bytes()).err(), newer(3));
     assert!(tree(json!([])).is_ok());
 
     let json = vault_to_json(&Document::default(), &Sums::new()).unwrap();
     let good: Value = serde_json::from_slice(&json).unwrap();
     for (part, version) in [
         ("connections", 3),
-        ("session", 2),
+        ("session", 3),
         ("known_hosts", 2),
         ("secrets", 2),
     ] {

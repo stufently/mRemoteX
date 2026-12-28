@@ -49,7 +49,7 @@ impl Store {
         self.check(DataFile::Vault)?;
         self.erase_own_open_files()?;
         // After an error the master password is on, and the vault is a new one.
-        self.keep_old_file()?;
+        self.keep_old_files()?;
         self.write_vault(&bytes, old, |read, sums| *read == document && *sums == list)?;
         self.put_vault_in_place(&bytes, &mut warnings)?;
         self.files.insert(DataFile::Vault, bytes);

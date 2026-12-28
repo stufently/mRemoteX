@@ -40,6 +40,10 @@ pub(crate) use save::ready;
 pub(crate) use seal::{new_key, seal_failed};
 pub(crate) use used::{missing_secrets, used};
 
+#[expect(
+    clippy::large_enum_variant,
+    reason = "there is one of them, for a moment"
+)]
 pub enum Opened {
     Ready(Box<Store>, Document, Vec<Warning>),
     /// There is a master password, or there was one: `vault.mrx` can also be damaged or
@@ -135,9 +139,9 @@ pub struct Store {
     pub(crate) secrets_key: SecretsKey,
     /// Some: there is a master password, and `vault.mrx` is the only file.
     pub(crate) vault: Option<Vault>,
-    /// The version of the connections in `files`, if it is an older one: the first write keeps
-    /// that file.
-    pub(crate) older: Option<u32>,
+    /// Those of `files` that an earlier program has written, with the number for the copy: the
+    /// first write keeps them all.
+    pub(crate) older: BTreeMap<DataFile, u32>,
     /// The next start can find a vault that this store does not go on with.
     pub(crate) restart_needed: bool,
 }

@@ -29,13 +29,12 @@ fn a_vault_that_appears_is_not_passed_by() {
 #[test]
 fn a_newer_file_that_appears_stops_the_answer() {
     let sealed = b"MRXSTORE\x02\0\0\0 only a newer version knows".as_slice();
-    let tree = br#"{"version": 3, "future": []}"#.as_slice();
-    let tabs = br#"{"version": 2, "future": []}"#.as_slice();
+    let json = br#"{"version": 3, "future": []}"#.as_slice();
     for (file, content, newer) in [
         (DataFile::Vault, sealed, 2),
         (DataFile::Secrets, sealed, 2),
-        (DataFile::Connections, tree, 3),
-        (DataFile::Session, tabs, 2),
+        (DataFile::Connections, json, 3),
+        (DataFile::Session, json, 3),
     ] {
         for answer in ANSWERS {
             let (dir, _) = folder();

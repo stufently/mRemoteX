@@ -177,7 +177,7 @@ async fn a_tab_of_a_foreign_connection_is_not_restored(cx: &mut TestAppContext) 
     let session = SessionState {
         tabs: [win, web].map(SavedTab::Server).into(),
         active: Some(0),
-        expanded: Vec::new(),
+        ..SessionState::default()
     };
     store.save(Part::Session(session)).unwrap();
     drop(store);

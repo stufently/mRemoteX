@@ -26,7 +26,7 @@ pub(super) struct Verified {
     pub(super) vault: Vault,
     pub(super) document: Document,
     pub(super) bytes: Vec<u8>,
-    /// The version of the connections, if it is not the newest one.
+    /// For the copy, if it is from before an update. See `older_vault`.
     pub(super) older: Option<u32>,
 }
 
@@ -39,7 +39,11 @@ impl Verified {
             attempts: BTreeMap::new(),
             secrets_key: SecretsKey::None,
             vault: Some(self.vault),
-            older: self.older,
+            older: self
+                .older
+                .map(|version| (DataFile::Vault, version))
+                .into_iter()
+                .collect(),
             restart_needed: false,
         }
     }

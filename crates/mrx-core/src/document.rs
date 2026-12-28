@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::props::SecretId;
-use crate::tree::{NodeId, Tree};
+use crate::session::SessionState;
+use crate::tree::Tree;
 
 #[derive(Clone, PartialEq, Default)]
 pub struct Document {
@@ -61,26 +62,4 @@ pub struct HostRecord {
     pub host: String,
     pub port: u16,
     pub key: String,
-}
-
-/// What the window opens again at the next start.
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct SessionState {
-    pub tabs: Vec<SavedTab>,
-    pub active: Option<usize>,
-    /// Folders that are open in the tree.
-    pub expanded: Vec<NodeId>,
-}
-
-#[derive(Clone, PartialEq, Eq)]
-pub enum SavedTab {
-    Server(NodeId),
-    /// A quick connection that is not in the tree.
-    Address {
-        host: String,
-        port: u16,
-        user: String,
-    },
-    /// The id of a local shell.
-    Local(String),
 }

@@ -1,6 +1,7 @@
 //! The JSON files: what is written is read back, and nothing strange is.
 
 mod secrets;
+mod session;
 mod tree;
 mod vault;
 mod version;
@@ -158,25 +159,4 @@ fn known_hosts_of_the_prototype_is_read() {
     assert_eq!(records[1], web);
     let written = known_hosts_to_json(&records).unwrap();
     assert_eq!(str::from_utf8(&written).unwrap(), file);
-}
-
-#[test]
-fn a_session_is_read_as_it_was_written() {
-    let session = SessionState {
-        tabs: vec![
-            SavedTab::Server(node_id(1)),
-            SavedTab::Address {
-                host: "2001:db8::1".to_owned(),
-                port: 2222,
-                user: "admin".to_owned(),
-            },
-            SavedTab::Local("pwsh".to_owned()),
-        ],
-        active: Some(1),
-        expanded: vec![node_id(2), node_id(3)],
-    };
-    for session in [session, SessionState::default()] {
-        let json = session_to_json(&session).unwrap();
-        assert_eq!(session_from_json(&json).unwrap(), session);
-    }
 }

@@ -54,12 +54,12 @@ async fn a_change_removes_the_warnings_that_it_makes_untrue(cx: &mut TestAppCont
         still_open(),
         old_password("vault.mrx.bak"),
         old_password("vault.mrx.v1"),
-        old_password("vault.mrx.v1.new"),
+        old_password("vault.mrx.v2.new"),
         old_password(OTHER_VAULT),
         not_deleted("secrets.mrx.new"),
         not_deleted("vault.mrx.new"),
         not_deleted("vault.mrx.bak.new"),
-        not_deleted("vault.mrx.v1.new"),
+        not_deleted("vault.mrx.v2.new"),
     ];
     let new = Warning::LinkRemoved("vault.mrx".into());
     for (was_on, is_on, stay) in [

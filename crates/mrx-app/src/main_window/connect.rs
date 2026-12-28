@@ -137,7 +137,8 @@ impl MainWindow {
             SavedTab::Address { host, port, user } => {
                 self.ask_quick(Place::Tab(id), (host, port, user), key_file, window, cx);
             }
-            SavedTab::Local(_) => {}
+            // No tab has a session of tmux yet.
+            SavedTab::Local(_) | SavedTab::Tmux { .. } => {}
         }
         cx.notify();
     }

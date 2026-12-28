@@ -3,7 +3,10 @@
 mod common;
 
 use common::server;
-use mrx_core::{Document, HostRecord, NodeKind, Protocol, SavedTab, SessionState, parse_address};
+use mrx_core::{
+    Account, Agent, Document, HostRecord, NodeKind, Protocol, SavedSession, SavedTab, SessionState,
+    parse_address,
+};
 
 #[test]
 fn debug_texts_name_only_the_kind() {
@@ -29,8 +32,36 @@ fn debug_texts_name_only_the_kind() {
         port: 22,
         user: text(),
     };
+    let account = Account {
+        host: text(),
+        port: 22,
+        user: text(),
+    };
+    let of_tmux = SavedSession {
+        pid: 1,
+        start: 2,
+        id: 3,
+        created: 4,
+        name: text(),
+        host: text(),
+        port: 22,
+        user: text(),
+    };
+    let tmux = SavedTab::Tmux {
+        server: id,
+        session: of_tmux.clone(),
+    };
+    let tabs = vec![
+        tab.clone(),
+        SavedTab::Local(text()),
+        SavedTab::Server(id),
+        tmux.clone(),
+    ];
     let session = SessionState {
-        tabs: vec![tab.clone(), SavedTab::Local(text()), SavedTab::Server(id)],
+        tabs,
+        folders: [(id, vec![text()])].into(),
+        launch: [(Agent::Claude, text())].into(),
+        clipboard: vec![(account.clone(), true)],
         ..SessionState::default()
     };
     for (shown, kind) in [
@@ -40,7 +71,10 @@ fn debug_texts_name_only_the_kind() {
         (format!("{record:?}"), "HostRecord"),
         (format!("{tab:?}"), "Address"),
         (format!("{:?}", SavedTab::Server(id)), "Server"),
-        (format!("{session:?}"), "SessionState"),
+        (format!("{tmux:?}"), "Tmux"),
+        (format!("{of_tmux:?}"), "SavedSession"),
+        (format!("{account:?}"), "Account"),
+        (format!("{session:#?}"), "SessionState"),
         (
             format!("{:?}", parse_address("secret@secret.example").unwrap()),
             "Address",

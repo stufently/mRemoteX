@@ -136,18 +136,13 @@ fn is_still_true(warning: &Warning, was_on: bool, is_on: bool) -> bool {
         Warning::OpenFileLeft(_) | Warning::StillOpen(_) => is_other_password,
         Warning::OldPasswordLeft(name) => {
             // Turning on and off leave only the vaults under other names alone.
-            let own = [
-                "vault.mrx.new",
-                "vault.mrx.bak",
-                "vault.mrx.bak.new",
-                "vault.mrx.v1",
-                "vault.mrx.v1.new",
-            ];
-            !is_other_password && !own.contains(&name.as_str())
+            let own = ["vault.mrx.new", "vault.mrx.bak", "vault.mrx.bak.new"];
+            let is_own = own.contains(&name.as_str()) || is_from_before_an_update(name);
+            !is_other_password && !is_own
         }
         // Written again, or deleted together with what it belongs to.
         Warning::NotDeleted(name) if of_vault(name) => {
-            let is_replaced = ["vault.mrx.new", "vault.mrx.v1.new"].contains(&name.as_str());
+            let is_replaced = name == "vault.mrx.new" || is_from_before_an_update(name);
             !was_on && is_on && !is_replaced
         }
         Warning::NotDeleted(_) => is_other_password,
@@ -157,4 +152,11 @@ fn is_still_true(warning: &Warning, was_on: bool, is_on: bool) -> bool {
         | Warning::SettingsNewer
         | Warning::SettingsUnreadable(_) => true,
     }
+}
+
+/// "vault.mrx.v1", "vault.mrx.v2.new" and so on.
+fn is_from_before_an_update(name: &str) -> bool {
+    let number = name.strip_prefix("vault.mrx.v").unwrap_or_default();
+    let number = number.strip_suffix(".new").unwrap_or(number);
+    !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
 }

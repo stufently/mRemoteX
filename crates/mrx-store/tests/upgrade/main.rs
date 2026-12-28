@@ -1,4 +1,4 @@
-//! The first save after a program of version 1: its file stays under another name.
+//! The first save after an earlier program: its files stay under other names.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -8,6 +8,7 @@ mod errors;
 mod link;
 mod links;
 mod master;
+mod old;
 mod turning_on;
 mod unfinished;
 
@@ -15,42 +16,14 @@ use std::sync::{Arc, Mutex};
 
 use mrx_core::Document;
 use mrx_store::{
-    DataFile, Disk, FailingDisk, Opened, Part, Store, connections_from_json, open_on, vault_to_json,
+    DataFile, Disk, FailingDisk, Opened, Part, Store, connections_from_json, open_on,
+    session_from_json,
 };
 
 use common::*;
+use old::*;
 
 type Shared = Arc<Mutex<FailingDisk>>;
-
-const TREE: &str = "connections.json";
-const VAULT: &str = "vault.mrx";
-
-/// The same content as version 1 has written it. In a vault only the tree has version 2.
-fn as_version_1(json: &[u8]) -> Vec<u8> {
-    let json = str::from_utf8(json).unwrap();
-    assert_eq!(json.matches("\"version\": 2").count(), 1);
-    json.replace("\"version\": 2", "\"version\": 1")
-        .into_bytes()
-}
-
-/// What a program of version 1 has left, without a master password.
-fn open_files() -> (Files, Document) {
-    let (document, _) = example();
-    let disk = share(FailingDisk::new::<String>([]));
-    save_all(&mut store(&disk), &document);
-    let mut files = files_of(&disk);
-    let json = as_version_1(&files[TREE]);
-    files.insert(TREE.to_owned(), json);
-    (files, document)
-}
-
-/// The same with a master password.
-fn vault_files() -> (Files, Document) {
-    let (document, _) = example();
-    let json = vault_to_json(&document, &[].into()).unwrap();
-    let vault = vault_with(&as_version_1(&json));
-    ([(VAULT.to_owned(), vault)].into(), document)
-}
 
 fn share(disk: FailingDisk) -> Shared {
     Arc::new(Mutex::new(disk))
@@ -93,16 +66,14 @@ fn names(files: &Files) -> Vec<&str> {
     files.map(|(name, _)| name.as_str()).collect()
 }
 
-fn copy_of(name: &str) -> String {
-    format!("{name}.v1")
-}
-
 /// One change of every part.
 fn changed(document: &Document) -> Document {
     let mut document = document.clone();
     server(&mut document, "b.example");
     document.known_hosts.push(host_key("b.example"));
     document.session.active = Some(0);
+    let id = document.tree.children(None)[0];
+    document.session.remember_folder(id, "~/billing".to_owned());
     document
 }
 
@@ -116,18 +87,18 @@ fn parts(document: &Document) -> [Part; 3] {
 
 /// Also if the first save is one of the tabs or of a key of a server.
 #[test]
-fn old_file_is_kept_before_the_first_save() {
-    for ((files, document), name) in [(open_files(), TREE), (vault_files(), VAULT)] {
-        let old = &files[name];
-        let copy = copy_of(name);
+fn old_files_are_kept_before_the_first_save() {
+    for old in Old::all() {
+        let Old { files, name, .. } = &old;
         for first in 0..3 {
+            let context = format!("{}, part {first}", old.copy);
             let disk = share(FailingDisk::new(files.clone()));
             let (mut store, read_document) = read(&disk);
-            assert!(read_document == document);
-            assert!(files_of(&disk) == files, "opening writes nothing");
+            assert!(read_document == old.document);
+            assert!(files_of(&disk) == *files, "opening writes nothing");
 
-            let mut expected = document.clone();
-            let changed = changed(&document);
+            let mut expected = old.document.clone();
+            let changed = changed(&old.document);
             match first {
                 0 => {
                     (expected.tree, expected.secrets) =
@@ -138,33 +109,32 @@ fn old_file_is_kept_before_the_first_save() {
             }
             let part = parts(&changed).into_iter().nth(first).unwrap();
             assert_eq!(store.save(part).unwrap(), []);
-            assert!(files_of(&disk)[&copy] == *old, "{name}, part {first}");
+            old.assert_kept(&files_of(&disk), &context);
 
             // Neither another start nor another save touches it.
             drop(store);
             let (mut store, read_document) = read(&disk);
             assert!(read_document == expected);
-            for document in [&changed, &document, &changed] {
+            for document in [&changed, &old.document, &changed] {
                 save_all(&mut store, document);
             }
             let after = files_of(&disk);
-            assert!(after[&copy] == *old, "{name}, part {first}");
-            assert!(after[name] != *old);
-            let others = after
-                .keys()
-                .filter(|name| name.contains(".v") || name.ends_with(".new"));
-            assert_eq!(others.collect::<Vec<_>>(), [&copy]);
-            if name == TREE {
+            old.assert_kept(&after, &context);
+            assert!(after[*name] != files[*name]);
+            if *name != VAULT {
                 assert!(connections_from_json(&after[TREE]).unwrap() == changed.tree);
-                assert!(after[TREE].starts_with(b"{\n  \"version\": 2,"));
+                assert!(session_from_json(&after[TABS]).unwrap() == changed.session);
+                for name in [TREE, TABS] {
+                    assert!(after[name].starts_with(b"{\n  \"version\": 2,"));
+                }
             }
         }
     }
 }
 
 #[test]
-fn a_real_folder_keeps_the_old_file() {
-    let (old, document) = open_files();
+fn a_real_folder_keeps_the_old_files() {
+    let (old, document) = open_files(1);
     let dir = tempfile::tempdir().unwrap();
     for (name, content) in &old {
         std::fs::write(dir.path().join(name), content).unwrap();
@@ -173,5 +143,8 @@ fn a_real_folder_keeps_the_old_file() {
     assert!(read == document);
     store.save(connections(&changed(&document))).unwrap();
     let after = files(dir.path());
-    assert!(after[&copy_of(TREE)] == old[TREE] && after["connections.json.bak"] == old[TREE]);
+    for name in ["connections.json.v1", "connections.json.bak"] {
+        assert!(after[name] == old[TREE], "{name}");
+    }
+    assert!(after["session.json.v1"] == old[TABS] && after[TABS] == old[TABS]);
 }

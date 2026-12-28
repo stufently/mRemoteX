@@ -21,7 +21,7 @@ pub use session::{session_from_json, session_to_json};
 pub(crate) use upgrade::{
     is_old_version, is_unfinished_version, keep_old_version, old_versions, unfinished_versions,
 };
-pub(crate) use vault::older_connections;
+pub(crate) use vault::older_vault;
 pub use vault::{Sums, vault_from_json, vault_to_json};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -48,8 +48,8 @@ impl DataFile {
     /// encrypted files it is the version of what is inside.
     pub(crate) fn version(self) -> u32 {
         match self {
-            Self::Connections => 2,
-            Self::Session | Self::KnownHosts | Self::Secrets | Self::Vault => 1,
+            Self::Connections | Self::Session => 2,
+            Self::KnownHosts | Self::Secrets | Self::Vault => 1,
         }
     }
 

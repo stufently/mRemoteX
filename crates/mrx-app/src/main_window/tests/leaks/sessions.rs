@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
+use mrx_core::{Account, Agent, NodeId, SavedSession, SavedTab, SessionState};
 use mrx_ssh::{
     AuthMethod, Begin, ConnectRequest, ExecLimits, ExecOutput, HostId, HostKeyPrompt,
     HostKeyQuestion, HostKeyStore, LoginPrompt, LoginQuestion, Program, PtySize, Refused,
@@ -134,6 +135,41 @@ pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStor
     events.recv_timeout(PATIENCE).expect("not connected");
     wait_for_the_end(&events);
     tell("panic", "the session is gone");
+}
+
+/// What is remembered of sessions of tmux: a name or a command can have a password in it.
+pub fn remembered(server: NodeId) {
+    let text = || SECRET.to_owned();
+    let session = SavedSession {
+        pid: 1,
+        start: 2,
+        id: 3,
+        created: 4,
+        name: text(),
+        host: text(),
+        port: 22,
+        user: text(),
+    };
+    let account = Account {
+        host: text(),
+        port: 22,
+        user: text(),
+    };
+    tell("event", format!("{session:?} {account:?}"));
+    let state = SessionState {
+        tabs: vec![SavedTab::Tmux { server, session }],
+        folders: [(server, vec![text()])].into(),
+        launch: [(Agent::Claude, text())].into(),
+        clipboard: vec![(account, true)],
+        ..SessionState::default()
+    };
+    tell("event", format!("{state:?}"));
+    let json = mrx_store::session_to_json(&state).unwrap();
+    let json = String::from_utf8(json.to_vec()).unwrap();
+    let damaged = json.replace("\"port\": 22", &format!("\"port\": \"{SECRET}\""));
+    let error = mrx_store::session_from_json(damaged.as_bytes());
+    let error = error.expect_err("a port that is no number");
+    tell("event", format!("{error} {error:?}"));
 }
 
 /// The sink is dropped with the session.

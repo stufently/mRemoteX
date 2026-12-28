@@ -7,16 +7,17 @@ use super::*;
 
 #[test]
 fn a_link_is_no_copy() {
-    for ((old, document), name) in [(open_files(), TREE), (vault_files(), VAULT)] {
+    for case in Old::all() {
+        let (old, document, name) = (&case.files, &case.document, case.name);
         for kind in ["soft", "hard", "outside", "to nothing"] {
             let dir = tempfile::tempdir().unwrap();
             let outside = tempfile::tempdir().unwrap();
             let theirs = outside.path().join("theirs");
             fs::write(&theirs, &old[name]).unwrap();
-            for (name, content) in &old {
+            for (name, content) in old {
                 fs::write(dir.path().join(name), content).unwrap();
             }
-            let (file, copy) = (dir.path().join(name), dir.path().join(copy_of(name)));
+            let (file, copy) = (dir.path().join(name), dir.path().join(case.copy));
             match kind {
                 "soft" => link(&file, &copy),
                 "hard" => fs::hard_link(&file, &copy).unwrap(),
@@ -24,15 +25,13 @@ fn a_link_is_no_copy() {
                 _ => link(&outside.path().join("gone"), &copy),
             }
 
-            let context = format!("{name}, {kind}");
+            let context = format!("{}, {kind}", case.copy);
             let mut store = match mrx_store::open(dir.path(), home()).unwrap() {
                 Opened::Ready(store, ..) => store,
                 opened => unlock(opened).unwrap().0,
             };
-            store
-                .save(connections(&changed(&document)))
-                .expect(&context);
-            store.save(connections(&document)).expect(&context);
+            store.save(case.part(&changed(document))).expect(&context);
+            store.save(case.part(document)).expect(&context);
             assert!(!copy.is_symlink(), "{context}");
             assert!(fs::read(&copy).unwrap() == old[name], "{context}");
             assert!(fs::read(&file).unwrap() != old[name], "{context}");

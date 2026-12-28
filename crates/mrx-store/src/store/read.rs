@@ -14,8 +14,8 @@ pub(crate) struct Read {
     pub(crate) written: Document,
     pub(crate) files: BTreeMap<DataFile, Vec<u8>>,
     pub(crate) secrets_key: SecretsKey,
-    /// The version of the connections, if it is not the newest one.
-    pub(crate) older: Option<u32>,
+    /// The versions of those that do not have the newest one.
+    pub(crate) older: BTreeMap<DataFile, u32>,
 }
 
 /// A newer file comes before every problem: then nothing may be written at all.
@@ -43,10 +43,11 @@ pub(crate) fn read_files(folder: &Folder) -> Result<Result<Read, Problem>, OpenE
                 SecretsKey::Open(slot, key)
             }
         };
-        let tree = files.get(&DataFile::Connections);
-        let older = tree.and_then(|json| older_version(DataFile::Connections, json));
+        let older = [DataFile::Connections, DataFile::Session]
+            .into_iter()
+            .filter_map(|file| Some((file, older_version(file, files.get(&file)?)?)));
         Ok(Read {
-            older,
+            older: older.collect(),
             written,
             files,
             secrets_key,

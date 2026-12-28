@@ -69,7 +69,7 @@ impl Fixture {
         let session = SessionState {
             active: Some(0),
             tabs,
-            expanded: Vec::new(),
+            ..SessionState::default()
         };
         store.save(Part::Session(session)).unwrap();
         drop(store);

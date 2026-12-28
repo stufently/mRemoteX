@@ -42,6 +42,8 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     texts("settings", &fixture, cx);
     let runtime = fixture.main.read_with(cx, |main, _| main.runtime.clone());
     sessions::run(&good, &bad, &runtime, &fixture.keys(cx));
+    let server = fixture.document(cx, |all| all.tree.find("web-01")[0]);
+    sessions::remembered(server);
     texts("panic", &fixture, cx);
 
     let dir = fixture.quit(cx);

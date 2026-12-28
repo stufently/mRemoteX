@@ -255,6 +255,15 @@
   former ones. `vault.mrx.v1` has everything, also the passwords of that time: the old program
   uses them again, even those that were changed or removed since, and the tabs and trusted
   server keys are the old ones, too.
+- 2026-12-28: `session.json` has version 2, also inside `vault.mrx`. It can keep tabs of tmux
+  sessions, up to ten last folders for each server, changed start commands and up to 1000 answers
+  about the clipboard. The window does not use these yet. Files of version 1 are read. The first
+  save of anything after the update keeps the old file as `session.json.v1`, next to
+  `connections.json.v1` if that has version 1, too. With a master password the copy is
+  `vault.mrx.v2`; a `vault.mrx.v1` of the update before stays. Data of the first versions gets one
+  copy with everything, `vault.mrx.v1`. For a change of the master password and for going back the
+  new copies are the same as those with `.v1`: an older mRemoteX does not open version 2 and
+  changes nothing, and gets its data back with the old names.
 - 2026-12-26: mRemoteX needs Windows 10 version 1809 or newer, for the shells of this computer.
 - 2026-12-26: "Load test" and "Copy report" are there only after a start with `--load-test`.
 - 2026-12-26: The host key store in `mrx-ssh` no longer reads or writes files. It alone

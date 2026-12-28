@@ -8,7 +8,8 @@ async fn changing_tells_a_copy_from_before_an_update_apart(cx: &mut TestAppConte
     let fixture = Fixture::with_folder(vault(), cx).await;
     fixture.enter(MASTER, cx);
     fixture.wait_for_an_answer(cx);
-    let (old, locked) = ("vault.mrx.v1", "vault.mrx.locked-1");
+    let (old, older) = ("vault.mrx.v2", "vault.mrx.v1");
+    let locked = "vault.mrx.locked-1";
     let vault = fs::read(fixture.dir.path().join("vault.mrx")).unwrap();
     let copy = |name| fs::write(fixture.dir.path().join(name), &vault).unwrap();
     let ask = |cx: &mut TestAppContext| {
@@ -19,14 +20,17 @@ async fn changing_tells_a_copy_from_before_an_update_apart(cx: &mut TestAppConte
         with the master password of that time.";
     let of_others = "encrypted with the current master password or an older one.";
     copy(old);
+    copy(older);
     let texts = ask(cx);
-    assert!(texts.contains(old) && texts.contains(of_update), "{texts}");
+    for expected in [old, older, of_update] {
+        assert!(texts.contains(expected), "{expected}: {texts}");
+    }
     assert!(!texts.contains(of_others), "{texts}");
     fixture.press("enter", cx);
 
     copy(locked);
     let texts = ask(cx);
-    for expected in [old, of_update, locked, of_others] {
+    for expected in [old, older, of_update, locked, of_others] {
         assert!(texts.contains(expected), "{expected}: {texts}");
     }
     // The agreement is for both lists.
@@ -37,5 +41,5 @@ async fn changing_tells_a_copy_from_before_an_update_apart(cx: &mut TestAppConte
     fixture.press("enter", cx);
     fixture.wait_for_the_change(cx);
     assert!(!fixture.has("master-submit", cx));
-    assert!(!fixture.there(old) && !fixture.there(locked));
+    assert!(![old, older, locked].iter().any(|name| fixture.there(name)));
 }

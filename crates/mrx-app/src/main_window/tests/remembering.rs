@@ -1,8 +1,8 @@
 //! When `session.json` is written.
 
-use mrx_core::{Command, SavedTab, SessionState};
+use mrx_core::{Agent, Command, SavedSession, SavedTab, SessionState};
 
-use super::restoring::{address, saved};
+use super::restoring::{address, folder_with, saved};
 use super::*;
 
 #[gpui_kit::test]
@@ -29,6 +29,7 @@ async fn the_session_is_saved_a_second_after_a_change(cx: &mut TestAppContext) {
         tabs: vec![SavedTab::Server(id)],
         active: Some(0),
         expanded: vec![folder],
+        ..SessionState::default()
     };
     assert_eq!(saved(fixture.dir.path()), expected);
     // At the end without the second, and without folders that are gone.
@@ -64,4 +65,69 @@ async fn a_session_that_cannot_be_saved_stops_nothing(cx: &mut TestAppContext) {
     assert!(fixture.close(cx));
     let (sent, _answer) = jobs.session().unwrap();
     assert_eq!(sent.tabs, tabs);
+}
+
+/// The window cannot open it yet. It must not cost the tab.
+#[gpui_kit::test]
+async fn a_tab_of_a_tmux_session_stays_in_the_file(cx: &mut TestAppContext) {
+    let (_server, port) = silent_server();
+    let mut tabs = Vec::new();
+    let dir = folder_with(port, |[_, first, second]| {
+        let session = SavedSession {
+            pid: 812,
+            start: 1_798_300_000,
+            id: 3,
+            created: 1_798_300_100,
+            name: "billing".into(),
+            host: "127.0.0.1".into(),
+            port,
+            user: "admin".into(),
+        };
+        let server = *first;
+        tabs = vec![
+            SavedTab::Tmux { server, session },
+            SavedTab::Server(*first),
+            SavedTab::Server(*second),
+        ];
+        SessionState {
+            tabs: tabs.clone(),
+            active: Some(1),
+            ..SessionState::default()
+        }
+    });
+    let fixture = Fixture::with_folder(dir, cx).await;
+    assert_eq!(fixture.titles(cx), ["web-01", "web-02"]);
+    assert_eq!(fixture.active(cx), Some(0));
+    fixture.press("ctrl-tab", cx);
+    let dir = fixture.quit(cx);
+    let session = saved(dir.path());
+    // After the tabs of the window, so the number of the active one is right.
+    tabs.rotate_left(1);
+    assert_eq!(session.active, Some(1));
+    assert!(session.tabs == tabs);
+}
+
+#[gpui_kit::test]
+async fn folders_and_commands_of_sessions_are_saved(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    let [kept, deleted] = ["web-01", "web-02"].map(|name| fixture.here(None, name, port, cx));
+    let workspace = fixture.workspace(cx).unwrap();
+    workspace.update(cx, |workspace, cx| {
+        for path in ["~/billing", "/srv"] {
+            workspace.remember_folder(kept, path.into(), cx);
+        }
+        workspace.remember_folder(deleted, "~/old".into(), cx);
+        workspace.set_launch(Agent::Claude, Some("claude --continue".into()), cx);
+        workspace.set_launch(Agent::Codex, Some("codex -a".into()), cx);
+        workspace.set_launch(Agent::Codex, None, cx);
+    });
+    fixture.run(Command::Remove { id: deleted }, cx);
+    fixture.wait_until_saved(cx);
+    let dir = fixture.quit(cx);
+    let session = saved(dir.path());
+    let folders = ["/srv", "~/billing"].map(String::from).into();
+    assert!(session.folders == [(kept, folders)].into());
+    let launch = (Agent::Claude, "claude --continue".to_owned());
+    assert!(session.launch == [launch].into());
 }

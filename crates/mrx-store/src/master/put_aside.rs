@@ -96,7 +96,7 @@ impl Store {
         let vault = self.vault.as_ref().ok_or_else(no_master_password)?;
         let document = self.written.clone();
         let bytes = vault.seal_with(&document, &list)?;
-        self.keep_old_file()?;
+        self.keep_old_files()?;
         self.write_vault(&bytes, password, |read, sums| {
             *read == document && *sums == list
         })?;

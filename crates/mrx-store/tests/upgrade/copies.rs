@@ -6,13 +6,13 @@ use mrx_store::{Keep, connections_to_json};
 /// Somebody went back to version 1 and changed something: both files stay.
 #[test]
 fn another_old_copy_is_not_replaced() {
-    for ((mut files, document), name) in [(open_files(), TREE), (vault_files(), VAULT)] {
-        let copy = copy_of(name);
-        files.insert(copy.clone(), b"from an earlier upgrade".to_vec());
+    for old in Old::all() {
+        let (mut files, name) = (old.files, old.name);
+        files.insert(old.copy.to_owned(), b"from an earlier upgrade".to_vec());
         let disk = share(FailingDisk::new(files.clone()));
-        save_all(&mut store(&disk), &changed(&document));
+        save_all(&mut store(&disk), &changed(&old.document));
         let after = files_of(&disk);
-        assert!(after[&copy] == files[name]);
+        assert!(after[old.copy] == files[name]);
         let aside = named(&after, &format!("{name}.outside-"));
         assert_eq!(aside, [b"from an earlier upgrade"]);
     }
@@ -30,36 +30,77 @@ fn a_file_of_this_version_gets_no_copy() {
         save_all(&mut first, &document);
         drop(first);
         save_all(&mut store(&disk), &changed(&document));
-        assert!(files_of(&disk).keys().all(|name| !name.contains(".v1")));
+        assert!(files_of(&disk).keys().all(|name| !name.contains(".v")));
     }
+}
+
+/// Of the update before this one. Going back to that program needs it.
+#[test]
+fn the_copy_of_an_earlier_update_stays() {
+    let (first, _) = vault_files(1);
+    let (mut files, document) = vault_files(2);
+    files.insert(copy_of_vault(1).to_owned(), first[VAULT].clone());
+    let disk = share(FailingDisk::new(files.clone()));
+    save_all(&mut store(&disk), &changed(&document));
+    let after = files_of(&disk);
+    assert!(after[copy_of_vault(1)] == first[VAULT]);
+    assert!(after[copy_of_vault(2)] == files[VAULT]);
+    assert_eq!(after.len(), 4, "{:?}", names(&after));
+}
+
+/// The master password compares what it reads back with what was saved.
+#[test]
+fn what_is_over_a_limit_does_not_stop_a_change() {
+    let (mut document, id) = example();
+    let session = &mut document.session;
+    session.folders = [(id, vec!["x".repeat(5000), "~/billing".to_owned()])].into();
+    session.launch = [(mrx_core::Agent::Claude, "x".repeat(5000))].into();
+    let disk = share(FailingDisk::new::<String>([]));
+    let mut store = store(&disk);
+    save_all(&mut store, &document);
+    document.session.tidy();
+    assert_eq!(turn_on(&mut store, &[]).unwrap(), []);
+    assert!(read(&disk).1 == document);
+    let mut session = document.session.clone();
+    session.launch = [(mrx_core::Agent::Claude, "x".repeat(5000))].into();
+    store.save(Part::Session(session)).unwrap();
+    assert_eq!(super::master::off(&mut store).unwrap(), []);
+    assert!(read(&disk).1 == document);
 }
 
 /// The answer to a conflict writes the vault, too.
 #[test]
 fn keeping_the_vault_keeps_its_old_file() {
-    let (mut files, document) = vault_files();
-    let theirs = connections_to_json(&changed(&document).tree).unwrap();
-    files.insert(TREE.to_owned(), theirs.to_vec());
-    let disk = share(FailingDisk::new(files.clone()));
-    let opened = conflict(start(&disk)).resolve(&MASTER.into(), Keep::Vault);
-    let (_, kept, _) = ready(opened.ok().unwrap());
-    assert!(kept == document);
-    let after = files_of(&disk);
-    assert!(after[&copy_of(VAULT)] == files[VAULT] && after[VAULT] != files[VAULT]);
-    assert_eq!(
-        named(&after, "connections.json.outside-"),
-        [theirs.to_vec()]
-    );
+    for version in [1, 2] {
+        let (mut files, document) = vault_files(version);
+        let theirs = connections_to_json(&changed(&document).tree).unwrap();
+        files.insert(TREE.to_owned(), theirs.to_vec());
+        let disk = share(FailingDisk::new(files.clone()));
+        let opened = conflict(start(&disk)).resolve(&MASTER.into(), Keep::Vault);
+        let (_, kept, _) = ready(opened.ok().unwrap());
+        assert!(kept == document);
+        let after = files_of(&disk);
+        assert!(after[copy_of_vault(version)] == files[VAULT] && after[VAULT] != files[VAULT]);
+        assert_eq!(
+            named(&after, "connections.json.outside-"),
+            [theirs.to_vec()]
+        );
+    }
 }
 
 /// `Store::keep_mine` writes the old bytes, so they are still to be kept.
 #[test]
 fn a_file_that_was_put_back_is_still_an_old_one() {
-    let (files, document) = open_files();
-    let disk = share(FailingDisk::new(files.clone()));
-    let mut store = store(&disk);
-    put(&disk, TREE, b"theirs");
-    store.keep_mine(DataFile::Connections).unwrap();
-    store.save(connections(&changed(&document))).unwrap();
-    assert!(files_of(&disk)[&copy_of(TREE)] == files[TREE]);
+    for old in Old::all().into_iter().filter(|old| old.name != VAULT) {
+        let disk = share(FailingDisk::new(old.files.clone()));
+        let mut store = store(&disk);
+        put(&disk, old.name, b"theirs");
+        let file = match old.name {
+            TABS => DataFile::Session,
+            _ => DataFile::Connections,
+        };
+        store.keep_mine(file).unwrap();
+        store.save(old.part(&changed(&old.document))).unwrap();
+        assert!(files_of(&disk)[old.copy] == old.files[old.name]);
+    }
 }

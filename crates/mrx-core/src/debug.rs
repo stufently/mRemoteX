@@ -4,7 +4,8 @@
 use std::fmt::{Debug, Formatter, Result};
 
 use crate::address::Address;
-use crate::document::{HostRecord, SavedTab};
+use crate::document::HostRecord;
+use crate::session::{Account, SavedSession, SavedTab, SessionState};
 use crate::tree::NodeKind;
 
 impl Debug for NodeKind {
@@ -35,6 +36,33 @@ impl Debug for SavedTab {
             Self::Server(id) => write!(f, "Server({id})"),
             Self::Address { .. } => f.write_str("Address"),
             Self::Local(_) => f.write_str("Local"),
+            Self::Tmux { server, .. } => write!(f, "Tmux({server})"),
         }
+    }
+}
+
+impl Debug for SavedSession {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        f.write_str("SavedSession")
+    }
+}
+
+impl Debug for Account {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        f.write_str("Account")
+    }
+}
+
+/// Of folders and commands only how many there are.
+impl Debug for SessionState {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        f.debug_struct("SessionState")
+            .field("tabs", &self.tabs)
+            .field("active", &self.active)
+            .field("expanded", &self.expanded)
+            .field("folders", &self.folders.len())
+            .field("launch", &self.launch.len())
+            .field("clipboard", &self.clipboard.len())
+            .finish()
     }
 }

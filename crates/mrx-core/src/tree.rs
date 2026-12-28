@@ -16,7 +16,7 @@ pub use load::BadNode;
 /// Nested JSON takes two levels for each, and serde_json reads at most 127.
 pub const MAX_DEPTH: usize = 32;
 
-/// Of a description and of each text of a foreign connection.
+/// Of a description, of each text of a foreign connection, and of a folder or command of a session.
 pub(crate) const MAX_TEXT_BYTES: usize = 4096;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
