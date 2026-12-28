@@ -21,10 +21,11 @@ impl Progress {
         (Self { news, told }, receiver)
     }
 
-    /// Most of the numbers are left out: they come faster than anybody can read.
+    /// Most of the numbers are left out: they come faster than anybody can read. The last one
+    /// is always told.
     pub(super) fn tell(&self, done: usize, all: usize, now: Instant) {
         if let Ok(mut told) = self.told.lock()
-            && now.saturating_duration_since(*told) >= STEP
+            && (done == all || now.saturating_duration_since(*told) >= STEP)
         {
             *told = now;
             self.news.send_replace((done, all));
@@ -49,5 +50,15 @@ mod tests {
         }
         let expected: Vec<_> = (1..=10).map(|step| step * 100).collect();
         assert_eq!(heard, expected);
+    }
+
+    #[test]
+    fn the_window_always_hears_the_end() {
+        let start = Instant::now();
+        let (progress, news) = Progress::new(3, start);
+        for done in 1..=3 {
+            progress.tell(done, 3, start);
+        }
+        assert_eq!(*news.borrow(), (3, 3));
     }
 }

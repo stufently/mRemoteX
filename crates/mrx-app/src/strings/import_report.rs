@@ -69,12 +69,11 @@ pub fn other_folder_password(number: usize) -> String {
     format!("{who} for a password: the folder in the tree has another password or user now.")
 }
 
-/// Without one no connection begins.
+/// Without one no connection begins. The server can say itself that it has none, and then a user
+/// of its folder does not help.
 pub fn import_no_user(number: usize) -> String {
     let who = count(number, "server comes", "servers come");
-    format!(
-        "{who} without a user. To connect, set one in the properties of the server or its folder."
-    )
+    format!("{who} without a user. To connect, set one in the properties of the server itself.")
 }
 
 #[cfg(test)]

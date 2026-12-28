@@ -63,7 +63,7 @@ A new module or rule adds its line here.
   `workspace/session.rs` saves them in silence. A change by a person goes through `changes.rs`,
   which asks before a saved password gets another login. `import.rs` imports: it reads on a thread
   of its own, `import/keys.rs` gives folders a key, `workspace/take_back.rs` undoes an unsaved one.
-  `import/progress.rs` tells the window how far the passwords are, ten times in a second at most.
+  `import/progress.rs` tells the window how far the passwords are, about ten times in a second.
   A question goes through `question.rs`: its first button changes nothing. `password_clipboard.rs`
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
   only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings

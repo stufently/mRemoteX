@@ -264,8 +264,9 @@
 - 2026-12-28: Reading the saved passwords of mRemoteNG leaves one processor free, if there is more
   than one. On Windows 11 the window stood still for up to a second during the reading, and a
   request of UI Automation waited for its end. All processors at work are the likely cause, which is
-  not yet measured again there. With eight processors reading takes about a tenth longer, with four a third, with two
-  twice as long. The number of passwords that are done changes at most ten times in a second.
+  not yet measured again there. With eight processors reading takes about a tenth longer, with four
+  a third, with two twice as long. The number of passwords that are done changes about ten times in
+  a second.
 - 2026-12-28: The scrollbar of the tree no longer covers the end of the grey "RDP" or "VNC".
 - 2026-12-28: The question before a change of the master password names a copy from before an update,
   such as `vault.mrx.v1`, as what it is: a copy of the server list and the passwords that opens with

@@ -3,7 +3,7 @@
 use super::*;
 
 const NO_USER: &str = "1 server comes without a user. To connect, set one in the properties of \
-    the server or its folder.";
+    the server itself.";
 const COMMANDS_STAY: &str = "An import does not add or change the commands of servers and folders \
     that are already here.";
 
