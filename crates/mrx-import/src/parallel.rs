@@ -1,4 +1,4 @@
-//! Long work on all processors, which can be stopped.
+//! Long work on all processors but one, which can be stopped.
 
 use std::num::NonZero;
 use std::panic::resume_unwind;
@@ -14,6 +14,12 @@ struct Progress {
     begun: usize,
     done: usize,
     is_cancelled: bool,
+}
+
+/// One processor stays free for the window and for the programs that talk to it, such as a screen
+/// reader. If there is only one, a single thread shares it with them.
+fn threads(processors: usize) -> usize {
+    processors.saturating_sub(1).max(1)
 }
 
 /// The results of `work` for 0 to `count`, in this order. `go_on` hears how many are done,
@@ -56,7 +62,7 @@ pub(crate) fn in_parallel<T: Send>(
         }
         results
     };
-    let threads = thread::available_parallelism().map_or(1, NonZero::get);
+    let threads = threads(thread::available_parallelism().map_or(1, NonZero::get));
     let mut results = thread::scope(|scope| {
         // This thread works, too, also if the system gives no others.
         let others = (1..threads.min(count))
@@ -73,4 +79,15 @@ pub(crate) fn in_parallel<T: Send>(
     }
     results.sort_unstable_by_key(|(number, _)| *number);
     Ok(results.into_iter().map(|(_, result)| result).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_processor_stays_free_if_there_are_more() {
+        let of = [1, 2, 3, 4, 8].map(threads);
+        assert_eq!(of, [1, 1, 2, 3, 7]);
+    }
 }

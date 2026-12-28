@@ -1,6 +1,9 @@
 //! Reading the passwords can take hours, and it stops when it is told to.
 
+use std::collections::HashSet;
+use std::num::NonZero;
 use std::sync::Mutex;
+use std::thread;
 use std::time::Instant;
 
 use mrx_import::{Cancelled, ConfCons, Contents, FileKey};
@@ -34,6 +37,21 @@ fn every_step_is_told_in_order() {
     assert_eq!(saved(&contents), 40);
     let expected: Vec<_> = (0..=40).map(|done| (done, 40)).collect();
     assert_eq!(told.into_inner().unwrap(), expected);
+}
+
+/// With all of them at work the window stands still, and a screen reader gets no answer.
+#[test]
+fn one_processor_stays_free() {
+    let processors = thread::available_parallelism().map_or(1, NonZero::get);
+    let (mut contents, key) = read(1000, &seal("Test-Pass-1", DEFAULT), 2000);
+    let threads = Mutex::new(HashSet::new());
+    let go_on = |_, _| {
+        threads.lock().unwrap().insert(thread::current().id());
+        true
+    };
+    contents.read_passwords(&key, &go_on).unwrap();
+    let threads = threads.into_inner().unwrap().len();
+    assert!(threads <= processors.saturating_sub(1).max(1), "{threads}");
 }
 
 #[test]

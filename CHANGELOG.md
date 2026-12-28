@@ -261,6 +261,10 @@
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.
+- 2026-12-28: Reading the saved passwords of mRemoteNG leaves one processor free, if there is more
+  than one. With all of them at work the window stood still for up to a second, and a screen reader
+  waited. With eight processors reading takes about a tenth longer, with four a third, with two
+  twice as long.
 - 2026-12-28: The scrollbar of the tree no longer covers the end of the grey "RDP" or "VNC".
 - 2026-12-28: The question before a change of the master password names a copy from before an update,
   such as `vault.mrx.v1`, as what it is: a copy of the server list and the passwords that opens with
