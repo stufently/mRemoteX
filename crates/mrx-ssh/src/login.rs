@@ -91,7 +91,8 @@ impl LoginPrompt for NoLogin {
 }
 
 /// Waits for exactly `count` answers. `gone` ends when nobody needs them any more
-/// because the server has left.
+/// because the server has left. What is already said counts first: a refusal must not look like
+/// a lost connection, and an answer finds out when it is sent.
 pub(crate) async fn ask(
     prompt: &dyn LoginPrompt,
     question: LoginQuestion,
@@ -101,8 +102,8 @@ pub(crate) async fn ask(
     let receiver = prompt.ask(question);
     let answers = tokio::select! {
         biased;
-        () = gone => return Err(SshError::ConnectionLost),
         answers = receiver => answers,
+        () = gone => return Err(SshError::ConnectionLost),
     };
     match answers {
         Ok(Some(answers)) if answers.len() == count => Ok(answers),
@@ -126,7 +127,51 @@ pub(crate) fn one(answers: Vec<SecretString>) -> Result<SecretString, SshError> 
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+
+    /// Says this at once, or nothing.
+    struct Says(Mutex<Option<oneshot::Receiver<Option<Vec<SecretString>>>>>);
+
+    impl LoginPrompt for Says {
+        fn ask(&self, _: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
+            self.0.lock().unwrap().take().unwrap()
+        }
+    }
+
+    /// A server can ask and hang up at once. If a refusal were lost then, the login would look
+    /// like a broken connection and begin again.
+    #[tokio::test]
+    async fn an_answer_counts_also_when_the_server_has_left() {
+        type Answer = oneshot::Sender<Option<Vec<SecretString>>>;
+        type Say = fn(Answer) -> Option<Answer>;
+        let cancels: Say = |answer| answer.send(None).err().and(None);
+        let goes: Say = |_| None;
+        let types: Say = |answer| answer.send(Some(vec!["typed".into()])).err().and(None);
+        let waits: Say = Some;
+        for (what, say, expected) in [
+            ("cancels", cancels, "cancelled"),
+            ("goes", goes, "cancelled"),
+            ("types", types, "answer"),
+            ("waits", waits, "lost"),
+        ] {
+            let (answer, receiver) = oneshot::channel();
+            let _open = say(answer);
+            let prompt = Says(Mutex::new(Some(receiver)));
+            let question = LoginQuestion::Passphrase {
+                path: "key".into(),
+                retry: false,
+            };
+            let end = match ask(&prompt, question, 1, std::future::ready(())).await {
+                Ok(_) => "answer",
+                Err(SshError::LoginCancelled) => "cancelled",
+                Err(SshError::ConnectionLost) => "lost",
+                Err(_) => "another error",
+            };
+            assert_eq!(end, expected, "{what}");
+        }
+    }
 
     #[test]
     fn debug_shows_no_text_of_the_server() {

@@ -36,8 +36,8 @@ pub struct TabPrompt {
 }
 
 impl TabPrompt {
-    /// The user has not answered the last question yet, or did not want to. The end of the
-    /// connection can hide that from the session.
+    /// The last question is still open. A refusal of the user does not change that: the session can
+    /// have lost its connection just before it.
     pub fn has_no_answer(&self) -> bool {
         self.has_no_answer.load(Ordering::Relaxed)
     }
