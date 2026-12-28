@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use tokio::time::{sleep, timeout};
 
 use super::common::{PATIENCE, TestSession, request};
-use super::{exec, no_longer_than, start};
+use super::{PLENTY, exec, no_longer_than, start};
 
 const LIMIT: Duration = Duration::from_millis(300);
 
@@ -106,9 +106,12 @@ async fn a_channel_is_closed_after_the_time_is_over() {
 /// sshd with one place refuses a channel that comes right behind the end of another one.
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_second_refusal_counts() {
-    for (refusals, error) in [(1, ExecError::Timeout), (2, ExecError::NoChannel)] {
+    for (refusals, limits, error) in [
+        (1, no_longer_than(LIMIT), ExecError::Timeout),
+        (2, PLENTY, ExecError::NoChannel),
+    ] {
         let (session, _closes) = log_in(Duration::ZERO, refusals).await;
-        let result = exec(&session.handle, "true", no_longer_than(LIMIT)).await;
+        let result = exec(&session.handle, "true", limits).await;
         assert_eq!(result.unwrap_err(), error, "{refusals} refusals");
     }
 }

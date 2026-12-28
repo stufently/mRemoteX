@@ -5,10 +5,9 @@ use russh::client::{Handle, Msg};
 
 use crate::transport::ServerCheck;
 
-/// Opens a session channel, at the second try if need be. sshd frees the place of a closed
-/// channel only after all packets that it has read at once: with MaxSessions 1 it refuses a
-/// channel that is asked for right behind the end of the last one. Its refusal comes after
-/// that, so a second one is meant.
+/// Opens a session channel, at the second try if need be. sshd with MaxSessions 1 now and then
+/// refuses a channel that is asked for right behind the end of the last one: it seems to free
+/// the place only after all packets that came together. One round trip later it is free.
 pub(crate) async fn open(server: &Handle<ServerCheck>) -> Result<Channel<Msg>, russh::Error> {
     match server.channel_open_session().await {
         Err(russh::Error::ChannelOpenFailure(_)) => server.channel_open_session().await,
