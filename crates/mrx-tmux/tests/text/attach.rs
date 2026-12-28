@@ -56,7 +56,9 @@ fn without_the_line_all_output_is_given_back() {
     // The line comes one byte too late.
     let late = "x".repeat(4096 - N.len() - 5) + N + "4711\r\n";
     let flood = "y".repeat(20_000);
-    for output in [late, flood] {
+    // tmux has dropped the line.
+    let lost = "Welcome!\r\n\x1b[?1049h\x1b[H$ ".to_owned();
+    for output in [late, flood, lost] {
         for size in [1, 1000, output.len()] {
             let (pid, rest) = feed(output.as_bytes(), size).unwrap();
             assert_eq!(pid, None);

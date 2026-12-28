@@ -6,11 +6,15 @@ use crate::{Mark, SessionKey, Version};
 
 /// The most that a login shell may write before our line.
 const MAX_BEFORE: usize = 4096;
+/// tmux begins with another screen. Nothing of ours comes after that.
+const SCREEN: &[u8] = b"\x1b[?1049h";
 
 /// A line for the login shell in a PTY. It has nothing but constants and numbers, so it means
 /// the same in every shell. `attach-session` alone would start tmux and could take another
 /// session; `if-shell` does neither. When the session is gone, the command ends at once
 /// with 0: only a poll tells that from a client that was detached.
+///
+/// tmux drops what the terminal has not sent yet, so the first line needs a moment before it.
 pub fn command(key: &SessionKey, version: &Version, mark: &Mark) -> String {
     let n = mark.as_str();
     let colors = if version.takes_features() {
@@ -20,7 +24,7 @@ pub fn command(key: &SessionKey, version: &Version, mark: &Mark) -> String {
     };
     let (target, condition) = (key.target(), key.condition());
     format!(
-        "exec /bin/sh -c '{PATH}; printf \"{n}%s\\n\" \"$$\"; \
+        "exec /bin/sh -c '{PATH}; printf \"{n}%s\\n\" \"$$\"; sleep 0.1; \
          exec tmux -u{colors} if-shell -F -t \"$1\" \"$2\" \"$3\" \"$4\"' \
          mrx '{target}' '{condition}' 'attach-session -t {target}' 'display-message -p \"\"'"
     )
@@ -41,17 +45,21 @@ impl FirstLine {
     }
 
     /// None: more output is needed. Then, once, the process of our client and the output after
-    /// the line; the greeting of a login shell before it is dropped. If the line does not come
-    /// in the first 4 KB, the process is not known and all output is given back.
+    /// the line; the greeting of a login shell before it is dropped. If tmux begins without the
+    /// line, or it is not in the first 4 KB, the process is not known and all output is given
+    /// back.
     pub fn feed(&mut self, output: &[u8]) -> Option<(Option<u32>, Vec<u8>)> {
         self.held.extend_from_slice(output);
         let first = &self.held[..self.held.len().min(MAX_BEFORE)];
+        let screen = first.windows(SCREEN.len()).position(|part| part == SCREEN);
+        let first = &first[..screen.unwrap_or(first.len())];
         if let Some((pid, end)) = find(first, self.mark.as_bytes()) {
             let rest = self.held.split_off(end);
             self.held.clear();
             return Some((Some(pid), rest));
         }
-        (self.held.len() >= MAX_BEFORE).then(|| (None, std::mem::take(&mut self.held)))
+        (screen.is_some() || self.held.len() >= MAX_BEFORE)
+            .then(|| (None, std::mem::take(&mut self.held)))
     }
 
     /// What was held back, for a command that has ended without the line: it says why.
