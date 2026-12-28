@@ -45,6 +45,9 @@ pub enum CreateProblem {
     /// Also for a folder with a NUL, which cannot be. That is found before anything runs.
     NoFolder,
     NoTmux,
+    /// The server of tmux ended while it was asked, so the session is not there. The next
+    /// call starts a new server.
+    TmuxEnded,
     /// Nothing was created. The words of the server, not cleaned for the screen: they can
     /// repeat the name.
     Refused(String),
@@ -66,6 +69,7 @@ impl fmt::Debug for CreateProblem {
             Self::NameTaken => "NameTaken",
             Self::NoFolder => "NoFolder",
             Self::NoTmux => "NoTmux",
+            Self::TmuxEnded => "TmuxEnded",
             Self::Refused(_) => "Refused",
             Self::Unknown => "Unknown",
         })
@@ -176,10 +180,11 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Created, Create
         return Err(CreateProblem::Unknown);
     };
     let reason = reason(errors).unwrap_or_default();
-    Err(if reason.starts_with("duplicate session: ") {
-        CreateProblem::NameTaken
-    } else {
-        CreateProblem::Refused(reason)
+    Err(match reason.as_str() {
+        text if text.starts_with("duplicate session: ") => CreateProblem::NameTaken,
+        // A session that it has still created is gone with it.
+        "server exited unexpectedly" => CreateProblem::TmuxEnded,
+        _ => CreateProblem::Refused(reason),
     })
 }
 

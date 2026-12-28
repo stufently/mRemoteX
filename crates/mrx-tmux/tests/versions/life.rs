@@ -71,6 +71,35 @@ async fn the_only_session_ends_every_time() {
         for _ in 0..20 {
             let key = stand.created("one", "").await;
             assert_eq!(stand.end(&key).await, Ok(()), "{:?}", server.version);
+            // A session created meanwhile can be lost: that is the next test.
+            let pid = key.server_pid;
+            stand
+                .sh(&format!(
+                    "while kill -0 {pid} 2>/dev/null; do sleep 0.01; done"
+                ))
+                .await;
         }
+    }
+}
+
+/// tmux 3.4 and 3.8a do it by themselves, once in some thousand times: the call comes while the
+/// server of tmux ends with its last session. Here it stands still until the call waits for it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn a_session_is_lost_with_the_tmux_that_ends() {
+    for server in &SERVERS {
+        let stand = Stand::new(server).await;
+        let pid = stand.created("old", "").await.server_pid;
+        stand.sh(&format!("kill -STOP {pid}")).await;
+        let end = format!(
+            "i=0; until [ \"$(grep -c /tmux- /proc/net/unix)\" -ge 2 ]\n\
+             do i=$((i+1)); [ $i -lt 400 ]; sleep 0.05; done; kill -KILL {pid}"
+        );
+        let (created, _) = tokio::join!(stand.create("new", "", ""), stand.sh(&end));
+        let version = server.version;
+        assert_eq!(created, Err(CreateProblem::TmuxEnded), "{version:?}");
+        assert!(stand.poll().await.sessions.is_empty(), "{version:?}");
+        // Nothing is left that would be in the way.
+        stand.created("new", "").await;
     }
 }

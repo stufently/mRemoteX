@@ -136,6 +136,12 @@ fn why_nothing_was_created() {
             "~R\nbad session name: x\n~END\nlogout\n",
             refused("bad session name: x"),
         ),
+        // Its last session has just ended, and tmux with it.
+        (
+            "~BEGIN\n~R1\n~END\n",
+            "~R\nserver exited unexpectedly\n~END\n",
+            CreateProblem::TmuxEnded,
+        ),
         // Nobody knows where the errors of tmux end.
         (
             "~BEGIN\n~R1\n~END\n",
