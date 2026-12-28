@@ -44,13 +44,16 @@ impl SessionTab {
         let pid = self.client_pid().filter(|_| self.is_connected());
         let mut clients = found.clients.iter().flatten();
         let shown = clients.find(|(client, _)| Some(*client) == pid);
-        let id = shown.map_or(old.id, |(_, session)| *session);
         let now = found.sessions.iter().find(|session| {
             let key = &session.key;
             let is_same_tmux =
                 (key.server_pid, key.server_start) == (old.server_pid, old.server_start);
-            // A number means something only to its own tmux, and it is given only once there.
-            is_same_tmux && key.id == id
+            match shown {
+                // A number means something only to its own tmux.
+                Some((_, id)) => is_same_tmux && key.id == *id,
+                // Nobody knows what the client shows. Only the name can be new.
+                None => *key == old,
+            }
         });
         now.is_some_and(|now| {
             let is_other = now.key != old;
@@ -75,17 +78,32 @@ impl SessionTab {
 
     /// Without a client: asks tmux for its sessions.
     pub fn look_for_session(&mut self, cx: &mut App) -> Option<(Mark, Answer)> {
-        let remote = self.remote().cloned()?;
+        self.remote()?;
         let tmux = self.tmux.as_mut()?;
         tmux.step = match tmux.step {
             Step::Login => Step::Looking,
             Step::Shown => Step::Checking,
             Step::Looking | Step::Asking(..) | Step::Checking => return None,
         };
-        let Some(mark) = new_mark() else {
+        let sent = self.send_poll();
+        if sent.is_none() {
             self.end(strings::SESSION_BROKE.into(), strings::CLOSED_LINE, cx);
-            return None;
-        };
+        }
+        sent
+    }
+
+    /// After the end of the client. None: the tab does not wait for this any more.
+    pub fn look_again(&self) -> Option<(Mark, Answer)> {
+        self.is_checking().then(|| self.send_poll())?
+    }
+
+    pub fn is_checking(&self) -> bool {
+        let tmux = self.tmux.as_ref();
+        tmux.is_some_and(|tmux| matches!(tmux.step, Step::Checking))
+    }
+
+    fn send_poll(&self) -> Option<(Mark, Answer)> {
+        let (remote, mark) = self.remote().zip(new_mark())?;
         let script = poll::script(&mark);
         let answer = remote.exec(script.command, script.stdin, POLL_LIMITS);
         Some((mark, answer))

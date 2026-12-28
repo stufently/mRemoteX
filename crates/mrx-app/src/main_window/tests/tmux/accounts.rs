@@ -4,6 +4,7 @@
 use mrx_core::Command;
 
 use super::super::line::has_connection;
+use super::listed::{PAUSE, listed};
 use super::*;
 
 const CHANGED: &str = "The address or the user of this server has changed.";
@@ -98,6 +99,43 @@ async fn a_deleted_server_is_told(cx: &mut TestAppContext) {
     fixture.press_enter_later(cx);
     assert_eq!(fixture.reasons(cx), [strings::SERVER_IS_GONE]);
     assert!(!has_connection(&server));
+}
+
+/// The keys of tmux can bring one session into two tabs.
+#[gpui_kit::test]
+async fn the_tab_that_shows_the_session_is_the_one(cx: &mut TestAppContext) {
+    let two = [(3, "billing"), (7, "invoices")];
+    let (fixture, id, server, wire) = listed(&Tmux::new(&two), cx).await;
+    fixture.client("billing", 4711, &Tmux::new(&two), cx);
+    fixture.client("invoices", 4712, &Tmux::new(&two), cx);
+    fixture.wait(PAUSE, cx);
+    let both = Tmux {
+        clients: vec![(4711, 7), (4712, 7)],
+        ..Tmux::new(&two)
+    };
+    wire.find(&both, cx);
+    assert_eq!(fixture.titles(cx), ["web-01", "invoices", "invoices"]);
+    let invoices = SavedSession {
+        id: 7,
+        name: "invoices".into(),
+        ..billing(server.local_addr().unwrap().port())
+    };
+    let lose = |index, cx: &mut TestAppContext| {
+        fixture.event(index, SessionEvent::Failed(SshError::ConnectionLost), cx);
+    };
+    let open = |cx: &mut TestAppContext| {
+        fixture.update(cx, |main, _, _| main.tabs.activate(0));
+        fixture.open_session(id, invoices.clone(), cx);
+        let states = [1, 2].map(|index| fixture.state(index, cx));
+        (fixture.active(cx), states)
+    };
+    lose(1, cx);
+    assert_eq!(open(cx), (Some(2), ["ended", "connected"]));
+    lose(2, cx);
+    fixture.press_enter_later(cx);
+    assert_eq!(open(cx), (Some(2), ["ended", "connecting"]));
+    lose(2, cx);
+    assert_eq!(open(cx), (Some(1), ["connecting", "ended"]));
 }
 
 /// Only the login has checked the key. What another tab has seen after that stays.

@@ -1,26 +1,21 @@
 //! Tabs with sessions of tmux: opening them, and what the window does between the steps.
 
 mod ending;
+mod looking;
 mod monitor;
 mod own;
 
-use std::time::Duration;
-
 use gpui_kit::{Context, Window};
 use mrx_core::{NodeId, SavedSession, SavedTab};
-use mrx_ssh::{Begin, ExecError, HostId};
+use mrx_ssh::{Begin, HostId};
 use mrx_tmux::SessionKey;
-use mrx_tmux::poll::Found;
 
 use super::MainWindow;
 use crate::login_target::Target;
-use crate::session_tab::{Origin, SessionTab};
+use crate::session_tab::{Origin, SessionTab, TabState};
 use crate::strings;
-use crate::tmux::{self, Unknown, account, key};
+use crate::tmux::{account, key};
 use crate::visible::visible_text;
-
-/// A command is lost a moment before its connection says why.
-const REASON_LIMIT: Duration = Duration::from_secs(2);
 
 impl MainWindow {
     /// A double click on a session of the tree.
@@ -38,7 +33,7 @@ impl MainWindow {
         }
     }
 
-    /// It has one tab at most, which connects again if it is over.
+    /// It has one tab, which connects again if it is over.
     pub(super) fn open_session(
         &mut self,
         server: NodeId,
@@ -60,10 +55,16 @@ impl MainWindow {
         if self.finish_typing_for(server, again, window, cx) {
             return;
         }
-        let mut tabs = self.tabs.iter().enumerate();
-        let shown = tabs.find(|(_, tab)| shows(tab, server, &session));
-        let shown = shown.map(|(index, tab)| (index, tab.id));
-        drop(tabs);
+        // The keys of tmux can have brought it into a second one.
+        let tabs = self.tabs.iter().enumerate();
+        let shown = tabs
+            .filter(|(_, tab)| shows(tab, server, &session))
+            .min_by_key(|(_, tab)| match tab.state {
+                TabState::Connected => 0,
+                TabState::Connecting => 1,
+                TabState::Waiting | TabState::Ended(_) => 2,
+            })
+            .map(|(index, tab)| (index, tab.id));
         let id = match shown {
             Some((index, id)) => {
                 self.tabs.activate(index);
@@ -111,53 +112,6 @@ impl MainWindow {
         };
         if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
             tab.stop(reason, cx);
-        }
-    }
-
-    /// The connection has no program: finds out what has become of the session.
-    pub(super) fn look_for_session(
-        &mut self,
-        id: u64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
-            return;
-        };
-        let attempt = tab.attempt;
-        let Some((mark, answer)) = tab.look_for_session(cx) else {
-            return;
-        };
-        let looking = cx.spawn_in(window, async move |main, cx| {
-            let answer = answer.await.unwrap_or(Err(ExecError::Lost));
-            if matches!(answer, Err(ExecError::Lost)) {
-                cx.background_executor().timer(REASON_LIMIT).await;
-            }
-            let found = tmux::read(&mark, answer);
-            let _ = main.update_in(cx, |main, window, cx| {
-                main.on_sessions(id, attempt, found, window, cx);
-            });
-        });
-        if let Some(tmux) = &mut tab.tmux {
-            tmux.looking = Some(looking);
-        }
-    }
-
-    fn on_sessions(
-        &mut self,
-        id: u64,
-        attempt: u64,
-        found: Result<Found, Unknown>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(tab) = self.tab_in(id, attempt) {
-            tab.on_sessions(found, cx);
-            // The name can be another one.
-            self.remember_tabs(cx);
-            self.sync_sessions(cx);
-            self.show_questions(window, cx);
-            cx.notify();
         }
     }
 

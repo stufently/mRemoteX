@@ -88,6 +88,27 @@ async fn a_tab_follows_its_client(cx: &mut TestAppContext) {
     assert_eq!(saved(cx), (7, "invoices".into()));
 }
 
+/// Without the process of the client nobody knows that it shows another session.
+#[gpui_kit::test]
+async fn only_a_known_client_brings_another_session(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = shown(cx).await;
+    let renamed = Tmux::new(&[(3, "invoices")]);
+    let other = Tmux {
+        created: renamed.created + 1,
+        ..renamed.clone()
+    };
+    for (answer, name) in [(other, "billing"), (renamed, "invoices")] {
+        fixture.wait(PAUSE, cx);
+        wire.find(&answer, cx);
+        assert_eq!(fixture.titles(cx), [name]);
+        let created = fixture.document(cx, |all| match &all.session.tabs[0] {
+            SavedTab::Tmux { session, .. } => session.created,
+            _ => panic!("no session"),
+        });
+        assert_eq!(created, 1_798_300_100, "{name}");
+    }
+}
+
 /// The numbers of the sessions mean nothing at another address or for another user.
 #[gpui_kit::test]
 async fn another_account_takes_the_rows_away(cx: &mut TestAppContext) {

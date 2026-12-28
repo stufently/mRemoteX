@@ -1,6 +1,7 @@
 //! Tabs with sessions of tmux, without a server: the test answers for tmux.
 
 mod accounts;
+mod checking;
 mod ending;
 mod ends;
 mod listed;
@@ -40,6 +41,8 @@ pub struct Tmux {
     clients: Vec<(u32, u32)>,
     /// Of each session.
     windows: u32,
+    /// When each session was.
+    created: u64,
 }
 
 impl Tmux {
@@ -52,11 +55,13 @@ impl Tmux {
             exit_unattached: "off",
             clients: Vec::new(),
             windows: 1,
+            created: 1_798_300_100,
         }
     }
 
     pub fn output(&self, n: &str) -> ExecOutput {
         let (start, destroy) = (self.start, self.destroy_unattached);
+        let created = self.created;
         let windows = self.sessions.iter().flat_map(|session| {
             let windows = 0..self.windows;
             windows.map(move |window| (session, session.0 * 100 + window))
@@ -64,7 +69,7 @@ impl Tmux {
         let panes = windows.map(|((id, name), pane)| {
             let attached = self.clients.iter().filter(|(_, shown)| shown == id).count();
             format!(
-                "{n}<812{n}{start}{n}${id}{n}1798300100{n}{attached}{n}@{pane}{n}%{pane}{n}{destroy}{n}{name}{n}>\n"
+                "{n}<812{n}{start}{n}${id}{n}{created}{n}{attached}{n}@{pane}{n}%{pane}{n}{destroy}{n}{name}{n}>\n"
             )
         });
         let panes: String = panes.collect();
