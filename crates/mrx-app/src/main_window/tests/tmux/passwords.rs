@@ -1,6 +1,5 @@
 //! A saved password that is wrong goes out once, however many tabs and connections have it.
 
-use mrx_core::Command;
 use mrx_ssh::LoginPrompt as _;
 
 use super::super::asking::password;
@@ -75,15 +74,6 @@ async fn a_silent_login_waits_for_the_other(cx: &mut TestAppContext) {
         let (fixture, first, server, tab) = with_password(Some("s3cret"), cx).await;
         let port = server.local_addr().unwrap().port();
         let second = fixture.here(None, "web-02", port, cx);
-        let host = "LOCALHOST".to_owned();
-        fixture.run(
-            Command::SetHost {
-                id: first,
-                host: host.to_lowercase(),
-            },
-            cx,
-        );
-        fixture.run(Command::SetHost { id: second, host }, cx);
         fixture.save_password(second, "s3cret", cx);
         drop(tab);
         fixture.close_tab(0, cx);
