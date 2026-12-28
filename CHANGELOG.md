@@ -223,6 +223,10 @@
   limit for the time and the output, and can start a command in the terminal instead of the shell.
   A connection can wait after the login and outlive its programs. At most eight commands run at a
   time on one connection. The window does not use this yet.
+- 2026-12-28: The import names new servers that have neither a user of their own nor one from a
+  folder. They came without a word, and the first connection said that no user is set.
+- 2026-12-28: The import is tested with six files that mRemoteNG 1.76.20 and 1.78.2 have saved:
+  plain, with a password and encrypted as a whole. Everything in them is made up.
 
 ### Changed
 
@@ -254,6 +258,14 @@
 
 ### Fixed
 
+- 2026-12-28: The import offers commands that run after login only if a new server or folder has
+  one. For those that are already in the tree it says that their commands do not change. The box
+  was there also when it could do nothing.
+- 2026-12-28: The scrollbar of the tree no longer covers the end of the grey "RDP" or "VNC".
+- 2026-12-28: The question before a change of the master password names a copy from before an update,
+  such as `vault.mrx.v1`, as what it is: a copy of the server list and the passwords that opens with
+  the master password of that time. It said that an older password opens it, but before the first
+  change that is the password of now. What is deleted, and when, is the same.
 - 2026-12-27: A new folder that comes with a password at a later import keeps the user of the file,
   also if somebody has changed the user of the folder above. A server made in it later would have
   sent the password under another name, without a question.

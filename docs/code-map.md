@@ -9,7 +9,8 @@ A new module or rule adds its line here.
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
-  refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`.
+  refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;
+  those in `tests/data/saved` are from mRemoteNG itself and stay byte for byte (`.gitattributes`).
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
   `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
