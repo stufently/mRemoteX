@@ -112,3 +112,24 @@ async fn the_window_waits_until_a_field_is_left(cx: &mut TestAppContext) {
         assert_eq!(fixture.value_of("session-name", cx), "billing", "{field}");
     }
 }
+
+/// Then it is not on the screen any more, and nobody can type there.
+#[gpui_kit::test]
+async fn a_field_that_has_gone_does_not_hold_the_window(cx: &mut TestAppContext) {
+    for field in ["prop-password", "prop-port"] {
+        let (fixture, _, _server, wire) = creating(cx).await;
+        fixture.make_tall(cx);
+        fixture.select("web-01", cx);
+        match field {
+            "prop-port" => fixture.replace_text(field, "", cx),
+            _ => {
+                fixture.click("prop-password-saved", cx);
+                fixture.type_into(field, "s3cret", cx);
+            }
+        }
+        wire.say(&said("~NOFOLDER\n", ""), cx);
+        fixture.press("enter", cx);
+        fixture.wait(Duration::from_secs(1), cx);
+        assert_eq!(fixture.value_of("session-name", cx), "billing", "{field}");
+    }
+}
