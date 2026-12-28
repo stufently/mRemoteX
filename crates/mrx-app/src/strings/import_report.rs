@@ -69,6 +69,14 @@ pub fn other_folder_password(number: usize) -> String {
     format!("{who} for a password: the folder in the tree has another password or user now.")
 }
 
+/// Without one no connection begins.
+pub fn import_no_user(number: usize) -> String {
+    let who = count(number, "server comes", "servers come");
+    format!(
+        "{who} without a user. To connect, set one in the properties of the server or its folder."
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
