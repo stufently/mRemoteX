@@ -16,10 +16,12 @@ pub enum EndProblem {
 pub fn script(key: &SessionKey, mark: &Mark) -> Script {
     let n = mark.as_str();
     let (target, condition) = (key.target(), key.condition());
+    let errors_begin = mark.errors_begin("R");
     Script::new(
         mark,
         &format!(
-            "tmux -u if-shell -F -t '{target}' '{condition}' \
+            "{errors_begin}\n\
+             tmux -u if-shell -F -t '{target}' '{condition}' \
              'kill-session -t {target}' 'display-message -p {n}GONE' </dev/null\n\
              echo \"{n}R$?\""
         ),
@@ -35,7 +37,8 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<(), EndProblem>
         }
         status = status.or(line(part, "R"));
     }
-    match (status, trouble(stderr)) {
+    let errors = String::from_utf8_lossy(stderr);
+    match (status, mark.errors(&errors, "R").and_then(trouble)) {
         (Some("0"), _) => Ok(()),
         (Some(_), Some(Trouble::Nothing)) => Err(EndProblem::Gone),
         _ => Err(EndProblem::Failed),

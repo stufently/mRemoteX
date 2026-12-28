@@ -7,10 +7,9 @@ pub(crate) enum Trouble {
     NotAllowed,
 }
 
-/// The first line that tmux is known for. A login shell may have written others.
-pub(crate) fn trouble(stderr: &[u8]) -> Option<Trouble> {
-    let text = String::from_utf8_lossy(stderr);
-    text.lines().find_map(|line| {
+/// The first line that tmux is known for, in the errors of one call.
+pub(crate) fn trouble(errors: &str) -> Option<Trouble> {
+    errors.lines().find_map(|line| {
         let line = line.trim_end();
         let connecting = line.starts_with("error connecting to ");
         if line.starts_with("no server running on ")

@@ -7,7 +7,7 @@ use super::poll::{answer, found, pane};
 use super::{N, mark, marked};
 
 fn problem(stdout: &[u8], stderr: &str) -> PollProblem {
-    match read(&mark(), stdout, stderr.as_bytes()) {
+    match read(&mark(), stdout, &marked(stderr)) {
         Ok(found) => panic!("{} sessions", found.sessions.len()),
         Err(problem) => problem,
     }
@@ -32,7 +32,8 @@ fn no_server_and_no_sessions_are_no_problem() {
         ("no current target", "off", Some(false)),
         ("no current target", "on", Some(true)),
     ] {
-        let stderr = format!("rc: Permission denied\n{stderr}\n{stderr}\n");
+        let denied = "error connecting to /tmp/tmux-1002/default (Permission denied)";
+        let stderr = format!("{denied}\n~P\n{stderr}\n~C\n{denied}\n~X\n{denied}\n");
         let found = found(&nothing(exit_unattached), &stderr);
         assert!(found.sessions.is_empty());
         assert_eq!(found.version, Version { major: 3, minor: 6 });
@@ -59,7 +60,52 @@ fn errors_of_tmux() {
         ("server exited unexpectedly", PollProblem::Garbled),
         ("", PollProblem::Garbled),
     ] {
-        assert_eq!(problem(&nothing(""), stderr), expected, "{stderr}");
+        // A login shell and the other calls say something else.
+        let other = "no server running on /tmp/tmux-1002/default";
+        let stderr = format!("{other}\n~P\n{stderr}\n~C\n{other}\n~X\n{other}\n");
+        assert_eq!(problem(&nothing(""), &stderr), expected, "{stderr}");
+    }
+    // Nobody knows who has written this.
+    let stderr = "no server running on /tmp/tmux-1002/default\n";
+    assert_eq!(problem(&nothing(""), stderr), PollProblem::Garbled);
+}
+
+#[test]
+fn a_part_that_comes_twice_spoils_the_answer() {
+    let whole = String::from_utf8(answer(&pane("x"), "")).unwrap();
+    for part in ["Vtmux 3.4", "P0", "C0", "Xoff"] {
+        let part = format!("{N}{part}\n");
+        let twice = whole.replace(&part, &part.repeat(2));
+        assert_ne!(twice, whole);
+        assert_eq!(
+            problem(twice.as_bytes(), ""),
+            PollProblem::Garbled,
+            "{part}"
+        );
+    }
+}
+
+#[test]
+fn a_version_that_makes_no_sense_spoils_the_answer() {
+    let whole = String::from_utf8(answer(&pane("x"), "")).unwrap();
+    for version in [
+        "",
+        " ",
+        "3",
+        "3.",
+        ".4",
+        "3.x",
+        "+3.4",
+        "next-",
+        "next-3",
+        "99999999999.1",
+        "3.4 ?",
+        "?",
+        "\u{fffd}",
+    ] {
+        let stdout = whole.replace("tmux 3.4", &format!("tmux {version}"));
+        let problem = problem(stdout.as_bytes(), "");
+        assert_eq!(problem, PollProblem::Garbled, "{version:?}");
     }
 }
 

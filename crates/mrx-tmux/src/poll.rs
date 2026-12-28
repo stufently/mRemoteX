@@ -78,14 +78,19 @@ pub fn script(mark: &Mark) -> Script {
         fields.join(n)
     };
     let (session, client) = (format(&session), format(&client));
+    let [panes_errors, clients_errors, exit_errors] =
+        ["P", "C", "X"].map(|kind| mark.errors_begin(kind));
     Script::new(
         mark,
         &format!(
             "echo \"{n}V$(tmux -V </dev/null)\"\n\
+             {panes_errors}\n\
              tmux -u list-panes -a -F '{n}<{session}{n}>' </dev/null\n\
              echo \"{n}P$?\"\n\
+             {clients_errors}\n\
              tmux -u list-clients -F '{n}[{client}{n}]' </dev/null\n\
              echo \"{n}C$?\"\n\
+             {exit_errors}\n\
              echo \"{n}X$(tmux -u show-options -s -v exit-unattached </dev/null)\""
         ),
     )

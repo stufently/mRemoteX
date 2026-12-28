@@ -1,8 +1,8 @@
 //! Text of a person inside of a script.
 
-/// One word for `/bin/sh`, whatever is in it. A script cannot have a NUL.
+/// One word for `/bin/sh`, whatever is in it but a NUL: whoever calls this refuses that.
 pub(crate) fn sh(text: &str) -> String {
-    let text = text.replace('\0', "").replace('\'', r"'\''");
+    let text = text.replace('\'', r"'\''");
     format!("'{text}'")
 }
 

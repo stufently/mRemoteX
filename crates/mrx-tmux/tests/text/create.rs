@@ -69,9 +69,18 @@ fn bad_names() {
         ("a${b", BadName::Character('$')),
         (&"щ".repeat(101), BadName::TooLong),
     ] {
-        assert_eq!(script(&new(name, "", ""), &mark()), Err(problem));
+        assert_eq!(
+            script(&new(name, "", ""), &mark()),
+            Err(CreateProblem::BadName(problem))
+        );
     }
     script_of(&"щ".repeat(100), "$HOME", "");
+}
+
+/// Without the NUL it would be another folder, which may be there.
+#[test]
+fn a_folder_with_a_nul_is_refused() {
+    assert!(script(&new("x", "~/a\0b", ""), &mark()) == Err(CreateProblem::NoFolder));
 }
 
 #[test]
@@ -102,22 +111,37 @@ fn why_nothing_was_created() {
         ("~BEGIN\n~NOFOLDER\n", "", CreateProblem::NoFolder),
         (
             "~BEGIN\n~R1\n~END\n",
-            "rc: noise\nduplicate session: work\n",
+            "rc: noise\n~R\nduplicate session: work\n",
             CreateProblem::NameTaken,
+        ),
+        // Written by the login shell.
+        (
+            "~BEGIN\n~R1\n~END\n",
+            "duplicate session: work\n~R\n",
+            refused(""),
         ),
         (
             "~BEGIN\n~R1\n~END\n",
-            "rc: noise\nbad session name: x\n\n",
+            "duplicate session: work\n",
+            CreateProblem::Unknown,
+        ),
+        (
+            "~BEGIN\n~R1\n~END\n",
+            "rc: noise\n~R\nbad session name: x\n\n",
             refused("bad session name: x"),
         ),
         ("~BEGIN\n", "", CreateProblem::Unknown),
+        // Nothing at all, or only the errors of a script that ran.
+        ("", "", CreateProblem::Unknown),
+        ("\n", " \n", CreateProblem::Unknown),
+        ("", "~R\nduplicate session: work\n", CreateProblem::Unknown),
         (
             "This account is currently not available.\n",
             "",
             refused("This account is currently not available."),
         ),
     ] {
-        let created = read(&mark(), &marked(stdout), stderr.as_bytes());
+        let created = read(&mark(), &marked(stdout), &marked(stderr));
         assert!(created == Err(problem), "{stdout} {stderr}: {created:?}");
     }
     let long = "щ".repeat(10_000);

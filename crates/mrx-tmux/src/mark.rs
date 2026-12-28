@@ -20,6 +20,18 @@ impl Mark {
         parts.find(|part| *part == "BEGIN\n")?;
         Some(parts)
     }
+
+    /// Prints the mark also between the errors. `kind` names what follows.
+    pub(crate) fn errors_begin(&self, kind: &str) -> String {
+        format!("echo {}{kind} >&2", self.0)
+    }
+
+    /// The errors after that, up to the next mark. None: nobody knows whose errors these are. A
+    /// login shell can write what looks like an error of tmux.
+    pub(crate) fn errors<'a>(&self, text: &'a str, kind: &str) -> Option<&'a str> {
+        let mut parts = text.split(self.as_str()).skip(1);
+        parts.find_map(|part| part.strip_prefix(kind)?.strip_prefix('\n'))
+    }
 }
 
 /// The text of a part that begins with `kind` and is one line.

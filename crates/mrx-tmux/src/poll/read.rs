@@ -54,7 +54,8 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Found, PollProb
             return Err(PollProblem::TooOld);
         }
     }
-    answer.found(stderr)
+    let errors = String::from_utf8_lossy(stderr);
+    answer.found(mark.errors(&errors, "P").and_then(trouble))
 }
 
 impl<'a> Answer<'a> {
@@ -64,18 +65,19 @@ impl<'a> Answer<'a> {
         } else if let Some(first) = part.strip_prefix('[') {
             self.clients.push(client(first, parts)?);
         } else if let Some(text) = line(part, "V") {
-            self.version = Some(Version::read(text)?);
+            once(&mut self.version, Version::read(text)?)?;
         } else if let Some(text) = line(part, "P") {
-            self.panes_status = Some(number(text)?);
+            once(&mut self.panes_status, number(text)?)?;
         } else if let Some(text) = line(part, "C") {
-            self.clients_status = Some(number(text)?);
+            once(&mut self.clients_status, number(text)?)?;
         } else {
-            self.exit_unattached = Some(line(part, "X")?);
+            once(&mut self.exit_unattached, line(part, "X")?)?;
         }
         Some(())
     }
 
-    fn found(self, stderr: &[u8]) -> Result<Found, PollProblem> {
+    /// `trouble` is that of the call for the panes.
+    fn found(self, trouble: Option<Trouble>) -> Result<Found, PollProblem> {
         let garbled = PollProblem::Garbled;
         let version = self.version.ok_or(garbled)?;
         let exit_unattached = match self.exit_unattached.ok_or(garbled)? {
@@ -83,7 +85,7 @@ impl<'a> Answer<'a> {
             value => Some(is_on(value)),
         };
         if self.panes_status.ok_or(garbled)? != 0 {
-            match trouble(stderr) {
+            match trouble {
                 Some(Trouble::Nothing) if self.panes.is_empty() => {}
                 Some(Trouble::NotAllowed) => return Err(PollProblem::NotAllowed),
                 _ => return Err(garbled),
@@ -102,6 +104,11 @@ impl<'a> Answer<'a> {
             exit_unattached,
         })
     }
+}
+
+/// None: it has come before.
+fn once<T>(place: &mut Option<T>, value: T) -> Option<()> {
+    place.replace(value).is_none().then_some(())
 }
 
 fn pane<'a>(first: &str, parts: &mut impl Iterator<Item = &'a str>) -> Option<Pane<'a>> {

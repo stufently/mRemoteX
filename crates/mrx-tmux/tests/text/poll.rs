@@ -24,7 +24,7 @@ pub fn answer(panes: &str, clients: &str) -> Vec<u8> {
 }
 
 pub fn found(stdout: &[u8], stderr: &str) -> Found {
-    read(&mark(), stdout, stderr.as_bytes()).unwrap()
+    read(&mark(), stdout, &super::marked(stderr)).unwrap()
 }
 
 fn only(found: Found) -> Session {

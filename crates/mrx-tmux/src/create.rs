@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::mark::line;
+use crate::mark::{line, number};
 use crate::poll::key;
 use crate::quote::{argument, no_format, sh};
 use crate::{Mark, Script, SessionKey};
@@ -39,13 +39,16 @@ pub struct Created {
 
 #[derive(Clone, PartialEq, Eq)]
 pub enum CreateProblem {
+    /// Found before anything runs.
+    BadName(BadName),
     NameTaken,
+    /// Also for a folder with a NUL, which cannot be. That is found before anything runs.
     NoFolder,
     NoTmux,
     /// Nothing was created. The words of the server, not cleaned for the screen: they can
     /// repeat the name.
     Refused(String),
-    /// The answer ends too early: the session may be there.
+    /// The answer ends too early or says too little: the session may be there.
     Unknown,
 }
 
@@ -59,6 +62,7 @@ impl fmt::Debug for NewSession {
 impl fmt::Debug for CreateProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::BadName(_) => "BadName",
             Self::NameTaken => "NameTaken",
             Self::NoFolder => "NoFolder",
             Self::NoTmux => "NoTmux",
@@ -95,8 +99,12 @@ pub fn check_name(name: &str) -> Result<(), BadName> {
 /// client would end at once. Nothing there has a `-t`: a name like "$0" would mean another
 /// session. The folder is not given to tmux, which would take the home folder in silence if
 /// it is missing.
-pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, BadName> {
-    check_name(&new.name)?;
+pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, CreateProblem> {
+    check_name(&new.name).map_err(CreateProblem::BadName)?;
+    // A script cannot have it, and without it this would be another folder.
+    if new.folder.contains('\0') {
+        return Err(CreateProblem::NoFolder);
+    }
     let n = mark.as_str();
     let name = sh(&argument(&no_format(&new.name)));
     let folder = sh(&new.folder);
@@ -108,6 +116,7 @@ pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, BadName> {
             sh(&argument(text))
         ),
     };
+    let errors_begin = mark.errors_begin("R");
     let body = format!(
         "if [ -z \"$LANG$LC_ALL$LC_CTYPE\" ] &&\n\
          [ \"$(LC_ALL=C.UTF-8 locale charmap 2>/dev/null </dev/null)\" = UTF-8 ]\n\
@@ -120,6 +129,7 @@ pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, BadName> {
          *) d=$HOME/$d;;\n\
          esac\n\
          cd -- \"$d\" 2>/dev/null || {{ echo {n}NOFOLDER; exit 0; }}\n\
+         {errors_begin}\n\
          tmux -u new-session -d -P \
          -F '{n}<#{{pid}}{n}#{{start_time}}{n}#{{session_id}}{n}#{{session_created}}{n}>' \
          -s {name} \\; set-option destroy-unattached off{typing} </dev/null\n\
@@ -131,9 +141,15 @@ pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, BadName> {
 /// A printed session is there, whatever else went wrong.
 pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Created, CreateProblem> {
     let text = String::from_utf8_lossy(stdout);
+    let errors = String::from_utf8_lossy(stderr);
+    let own_errors = mark.errors(&errors, "R");
     let Some(mut parts) = mark.parts(&text) else {
         // The account may have no shell. Then the reason is not an error for the server.
-        return Err(CreateProblem::Refused(reason(&[stderr, stdout])));
+        let reason = reason(&errors).or_else(|| reason(&text));
+        return Err(match reason {
+            Some(reason) if own_errors.is_none() => CreateProblem::Refused(reason),
+            _ => CreateProblem::Unknown,
+        });
     };
     let (mut session, mut status) = (None, None);
     while let Some(part) = parts.next() {
@@ -152,10 +168,10 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Created, Create
         let incomplete = status != Some("0");
         return Ok(Created { key, incomplete });
     }
-    if matches!(status, None | Some("0")) {
+    let (Some(own_errors), Some(1..)) = (own_errors, status.and_then(number::<u32>)) else {
         return Err(CreateProblem::Unknown);
-    }
-    let reason = reason(&[stderr]);
+    };
+    let reason = reason(own_errors).unwrap_or_default();
     Err(if reason.starts_with("duplicate session: ") {
         CreateProblem::NameTaken
     } else {
@@ -163,12 +179,8 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<Created, Create
     })
 }
 
-/// The last line: a login shell writes before tmux.
-fn reason(texts: &[&[u8]]) -> String {
-    let last = |text: &&[u8]| {
-        let text = String::from_utf8_lossy(text);
-        let line = text.lines().rfind(|line| !line.trim().is_empty())?;
-        Some(line.trim().chars().take(MAX_REASON).collect())
-    };
-    texts.iter().find_map(last).unwrap_or_default()
+/// The last line that says something.
+fn reason(text: &str) -> Option<String> {
+    let line = text.lines().rfind(|line| !line.trim().is_empty())?;
+    Some(line.trim().chars().take(MAX_REASON).collect())
 }
