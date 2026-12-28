@@ -42,7 +42,8 @@ impl fmt::Debug for ExecOutput {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, thiserror::Error)]
 pub enum ExecError {
-    /// The connection has no room for another channel, or the server runs no commands.
+    /// The server has no room for another channel or runs no commands, or eight commands of
+    /// this connection have not given their places back.
     #[error("the server gives no channel for a command")]
     NoChannel,
     #[error("the command did not end in time")]

@@ -78,8 +78,9 @@ impl SessionHandle {
     }
 
     /// With `Begin::Wait`, runs a program in the terminal: `Connected` follows, or the session
-    /// fails. Before the login it waits. While a program runs, until `Exited`, and with
-    /// `Begin::Shell` it does nothing.
+    /// fails. Before the login it waits. With `Begin::Shell` and while a program runs it does
+    /// nothing. Call it again only after `Exited`: a call before that event can be dropped,
+    /// also when the program has already ended.
     pub fn start(&self, program: Program) {
         let _ = self.commands.send(Command::Start(program));
     }
@@ -87,6 +88,11 @@ impl SessionHandle {
     /// Runs a command next to the terminal, on the same connection. Several run side by side.
     /// Before the login, or before the shell of `Begin::Shell`, it waits, and its time does not
     /// count yet. There is always an answer, after the end of the session `Lost`.
+    ///
+    /// One connection has room for eight commands at a time; one more gets `NoChannel` at once.
+    /// A command gives its place back when the server closes its channel or refuses to open
+    /// it. If the server leaves the channel open after the end of the command, the place is
+    /// lost until the connection ends, and so is that of a channel that it never opens.
     pub fn exec(
         &self,
         command: &'static str,

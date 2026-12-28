@@ -124,4 +124,20 @@ impl Handler for Connection {
         session.channel_success(channel)?;
         session.data(channel, &b"welcome"[..])
     }
+
+    /// Only the secret is a program here: it shows itself and ends. Others get no answer.
+    async fn exec_request(
+        &mut self,
+        channel: ChannelId,
+        command: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        if command != SECRET.as_bytes() {
+            return Ok(());
+        }
+        session.channel_success(channel)?;
+        session.data(channel, command.to_vec())?;
+        session.exit_status_request(channel, 3)?;
+        session.close(channel)
+    }
 }

@@ -3,7 +3,9 @@
 mod commands;
 #[path = "../common/mod.rs"]
 mod common;
+mod cut;
 mod max_sessions;
+mod server;
 mod silent;
 mod waiting;
 

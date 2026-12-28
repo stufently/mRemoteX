@@ -77,7 +77,7 @@ pub(super) async fn serve(
         sink.on_event(SessionEvent::Connected);
         // Not before: a server with room for one channel must give it to the shell.
         execs.spawn(serve_execs);
-        return shell.run(&commands, sink).await;
+        return Ok(shell.run(&commands, sink).await?.status);
     }
 
     deadline.clear();
@@ -93,9 +93,14 @@ pub(super) async fn serve(
         let mut running = shell::start(&server, program, &commands).await?;
         deadline.clear();
         sink.on_event(SessionEvent::Connected);
-        let exit_status = running.run(&commands, sink).await?;
+        let ended = running.run(&commands, sink).await?;
+        if ended.lost {
+            return Err(SshError::ConnectionLost);
+        }
         running.close().await;
         commands.lock().await.forget();
-        sink.on_event(SessionEvent::Exited { exit_status });
+        sink.on_event(SessionEvent::Exited {
+            exit_status: ended.status,
+        });
     }
 }

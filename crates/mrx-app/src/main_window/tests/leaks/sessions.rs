@@ -44,7 +44,7 @@ impl LoginPrompt for User {
 
 struct Sink {
     breaks: bool,
-    connected: Sender<()>,
+    steps: Sender<()>,
 }
 
 impl SessionSink for Sink {
@@ -57,16 +57,18 @@ impl SessionSink for Sink {
         tell("event", format!("{event:?}"));
         match event {
             SessionEvent::Failed(error) => tell("event", error),
-            SessionEvent::Connected => self.connected.send(()).unwrap(),
-            SessionEvent::LoggedIn | SessionEvent::Exited { .. } | SessionEvent::Closed { .. } => {}
+            SessionEvent::LoggedIn | SessionEvent::Connected | SessionEvent::Exited { .. } => {
+                self.steps.send(()).unwrap();
+            }
+            SessionEvent::Closed { .. } => {}
         }
     }
 }
 
-/// Goes through a login that works, one that is refused, a server that repeats the password in
-/// its question, and a panic on the thread of a session.
+/// Goes through a login that works, a program and its end, a login that is refused, a server that
+/// repeats the password in its question, and a panic on the thread of a session.
 pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStore>) {
-    let start = |server: &Server, breaks| {
+    let start = |server: &Server, breaks, begin| {
         let request = ConnectRequest {
             host: "127.0.0.1".to_owned(),
             port: server.port,
@@ -75,15 +77,15 @@ pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStor
             size: PtySize { cols: 80, rows: 24 },
             timeouts: Timeouts::default(),
             keepalive: None,
-            begin: Begin::Shell,
+            begin,
         };
-        let (connected, events) = channel();
-        let sink = Box::new(Sink { breaks, connected });
+        let (steps, events) = channel();
+        let sink = Box::new(Sink { breaks, steps });
         let (key, login) = (Arc::new(User), Arc::new(User));
         let session = spawn_session(runtime, request, keys.clone(), key, login, sink);
         (session, events)
     };
-    let (session, events) = start(good, false);
+    let (session, events) = start(good, false, Begin::Shell);
     events.recv_timeout(PATIENCE).expect("not connected");
     let limits = ExecLimits {
         time: PATIENCE,
@@ -103,7 +105,17 @@ pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStor
     let program = Program::Command(SECRET.to_owned());
     tell("exec", format!("{output:?} {program:?}"));
 
-    let (_session, events) = start(bad, false);
+    // A connection that outlives its program.
+    let (session, events) = start(good, false, Begin::Wait);
+    events.recv_timeout(PATIENCE).expect("not logged in");
+    session.start(program);
+    events.recv_timeout(PATIENCE).expect("not connected");
+    events.recv_timeout(PATIENCE).expect("no exit");
+    session.close();
+    wait_for_the_end(&events);
+    assert_eq!(good.received(), 1);
+
+    let (_session, events) = start(bad, false, Begin::Shell);
     wait_for_the_end(&events);
     assert!(bad.received() > 1, "nobody was asked again");
 
@@ -118,7 +130,7 @@ pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStor
     };
     tell("question", format!("{question:?}"));
 
-    let (_session, events) = start(good, true);
+    let (_session, events) = start(good, true, Begin::Shell);
     events.recv_timeout(PATIENCE).expect("not connected");
     wait_for_the_end(&events);
     tell("panic", "the session is gone");

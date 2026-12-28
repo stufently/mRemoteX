@@ -32,7 +32,8 @@ async fn programs_and_commands_take_turns() {
     let command = "stty size; read -t 1 line; echo \"got <$line>\"; exit 3";
     session.handle.start(Program::Command(command.to_owned()));
     // One program at a time: this one never runs.
-    session.handle.start(Program::Shell);
+    let second = "echo second program";
+    session.handle.start(Program::Command(second.to_owned()));
     session.connected().await;
     let event = session.event().await;
     assert!(
@@ -53,9 +54,11 @@ async fn programs_and_commands_take_turns() {
     session.handle.start(Program::Shell);
     session.connected().await;
     session.run("echo o''k", "ok").await;
-    assert!(!session.output().contains("between"));
     session.handle.close();
     let event = session.end().await;
+    let output = session.output();
+    assert!(!output.contains("between"), "{output}");
+    assert!(!output.contains("second program"), "{output}");
     assert!(
         matches!(event, SessionEvent::Closed { exit_status: None }),
         "{event:?}"

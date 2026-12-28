@@ -4,7 +4,7 @@ use russh::client::Msg;
 use russh::{ChannelMsg, ChannelReadHalf, ChannelWriteHalf};
 
 use super::{ExecError, ExecOutput, ExecResult};
-use crate::exit::Exit;
+use crate::exit::{Exit, Next};
 
 /// Runs the command to its end. `closed`: the server has closed the channel.
 pub(super) async fn talk(
@@ -38,16 +38,30 @@ pub(super) async fn talk(
 async fn read(reader: &mut ChannelReadHalf, bytes: usize, closed: &mut bool) -> ExecResult {
     let mut output = ExecOutput::default();
     let mut exit = Exit::default();
-    while let Some(message) = exit.next(reader).await {
+    let mut started = false;
+    loop {
+        let message = match exit.next(reader).await {
+            Next::Message(message) => message,
+            Next::Silence => break,
+            // Even after the exit status: more output could have come.
+            Next::Gone => return Err(ExecError::Lost),
+        };
         let room = bytes - output.stdout.len() - output.stderr.len();
         let (part, data) = match message {
             ChannelMsg::Data { data } => (&mut output.stdout, data),
             ChannelMsg::ExtendedData { data, .. } => (&mut output.stderr, data),
             ChannelMsg::Failure => return Err(ExecError::NoChannel),
+            ChannelMsg::Success => {
+                started = true;
+                continue;
+            }
             ChannelMsg::Close => {
                 *closed = true;
-                output.status = exit.status;
-                return Ok(output);
+                let empty = output.stdout.is_empty() && output.stderr.is_empty();
+                if !started && empty && !exit.has_come() {
+                    return Err(ExecError::Lost);
+                }
+                break;
             }
             other => {
                 exit.note(&other);
@@ -59,9 +73,6 @@ async fn read(reader: &mut ChannelReadHalf, bytes: usize, closed: &mut bool) -> 
         }
         part.extend_from_slice(&data);
         exit.output_came();
-    }
-    if !exit.has_come() {
-        return Err(ExecError::Lost);
     }
     output.status = exit.status;
     Ok(output)

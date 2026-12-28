@@ -17,6 +17,14 @@ pub(crate) struct Exit {
     quiet_since: Option<Instant>,
 }
 
+pub(crate) enum Next {
+    Message(ChannelMsg),
+    /// The program has ended, and no more output comes.
+    Silence,
+    /// The channel went without a close: the connection is lost.
+    Gone,
+}
+
 impl Exit {
     pub(crate) fn note(&mut self, message: &ChannelMsg) {
         match message {
@@ -37,13 +45,14 @@ impl Exit {
         self.quiet_since.is_some()
     }
 
-    /// The next message, or nothing if the channel is gone or quiet for too long.
-    pub(crate) async fn next(&self, reader: &mut ChannelReadHalf) -> Option<ChannelMsg> {
-        match self.quiet_since {
-            Some(since) => timeout_at(since + EXIT_SILENCE, reader.wait())
-                .await
-                .unwrap_or(None),
+    pub(crate) async fn next(&self, reader: &mut ChannelReadHalf) -> Next {
+        let message = match self.quiet_since {
+            Some(since) => match timeout_at(since + EXIT_SILENCE, reader.wait()).await {
+                Ok(message) => message,
+                Err(_) => return Next::Silence,
+            },
             None => reader.wait().await,
-        }
+        };
+        message.map_or(Next::Gone, Next::Message)
     }
 }

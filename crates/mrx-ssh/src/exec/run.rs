@@ -4,77 +4,90 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use russh::client::{Handle, Msg};
-use russh::{Channel, ChannelReadHalf, ChannelWriteHalf, Sig};
-use tokio::sync::mpsc;
+use russh::{ChannelReadHalf, ChannelWriteHalf, Sig};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio::task::JoinSet;
-use tokio::time::{sleep, timeout};
+use tokio::time::{Instant, sleep, timeout};
 
 use super::talk::talk;
-use super::{ExecError, Job};
+use super::{Answer, ExecError, ExecResult, Job};
 use crate::channel;
 use crate::transport::ServerCheck;
 
 /// How long the server may take to end a command that has reached a limit.
 const GRACE: Duration = Duration::from_secs(1);
 
+/// How many commands may have a channel. russh forgets a channel only after the close of the
+/// server, so with a server that never answers they would pile up.
+const PLACES: usize = 8;
+
 /// Runs the commands side by side. Dropping the future ends them all.
 pub(crate) async fn serve(
     server: Arc<Handle<ServerCheck>>,
     mut jobs: mpsc::UnboundedReceiver<Job>,
 ) {
+    let places = Arc::new(Semaphore::new(PLACES));
     let mut running = JoinSet::new();
     loop {
         tokio::select! {
-            Some(job) = jobs.recv() => {
-                running.spawn(run(server.clone(), job));
-            }
+            Some(job) = jobs.recv() => match places.clone().try_acquire_owned() {
+                Ok(place) => {
+                    running.spawn(run(server.clone(), job, place));
+                }
+                Err(_) => job.answer.give(Err(ExecError::NoChannel)),
+            },
             Some(_) = running.join_next() => {}
             else => return,
         }
     }
 }
 
-async fn run(server: Arc<Handle<ServerCheck>>, job: Job) {
-    let limit = sleep(job.limits.time);
+async fn run(server: Arc<Handle<ServerCheck>>, job: Job, place: OwnedSemaphorePermit) {
+    let Job {
+        command,
+        stdin,
+        limits,
+        mut answer,
+    } = job;
+    let limit = sleep(limits.time);
     let opening = channel::open(&server);
     tokio::pin!(limit, opening);
-    let channel = tokio::select! {
+    let opened = tokio::select! {
         biased;
-        opened = &mut opening => match opened {
-            Ok(channel) => channel,
-            Err(error) => return job.answer.give(Err(refusal(&error))),
-        },
+        opened = &mut opening => opened,
         () = &mut limit => {
-            job.answer.give(Err(ExecError::Timeout));
+            answer.send(Err(ExecError::Timeout));
             // The server can still open it, and then it would stay.
-            if let Ok(channel) = opening.await {
-                close(channel).await;
-            }
-            return;
+            opening.await
+        }
+    };
+    let channel = match opened {
+        Ok(channel) => channel,
+        Err(error) => {
+            drop(place);
+            return answer.give(Err(refusal(&error)));
         }
     };
 
     let (mut reader, writer) = channel.split();
     let mut closed = false;
-    let bytes = job.limits.bytes;
-    let result = tokio::select! {
-        biased;
-        result = talk(&mut reader, &writer, job.command, job.stdin, bytes, &mut closed) => result,
-        () = &mut limit => Err(ExecError::Timeout),
+    let result = if limit.deadline() <= Instant::now() {
+        Err(ExecError::Timeout)
+    } else {
+        tokio::select! {
+            biased;
+            result = talk(&mut reader, &writer, command, stdin, limits.bytes, &mut closed) => result,
+            () = &mut limit => Err(ExecError::Timeout),
+        }
     };
     // The answer comes after the end of the channel: a server with room for one can then open
     // the next.
     if closed || timeout(GRACE, stop(&mut reader, &writer)).await.is_ok() {
-        return job.answer.give(result);
+        drop(place);
+        return answer.give(result);
     }
-    let closing = writer.close();
-    tokio::pin!(closing);
-    let sent = timeout(GRACE, &mut closing).await.is_ok();
-    job.answer.give(result);
-    if !sent {
-        let _ = closing.await;
-    }
-    drain(&mut reader).await;
+    place.forget();
+    leave(reader, writer, answer, result).await;
 }
 
 /// sshd with MaxSessions 1 and an open terminal: `ChannelOpenFailure(ConnectFailed)`.
@@ -93,9 +106,20 @@ async fn stop(reader: &mut ChannelReadHalf, writer: &ChannelWriteHalf<Msg>) {
     while reader.wait().await.is_some() {}
 }
 
-async fn close(channel: Channel<Msg>) {
-    let (mut reader, writer) = channel.split();
-    let _ = writer.close().await;
+/// Closes a channel that the server does not close.
+async fn leave(
+    mut reader: ChannelReadHalf,
+    writer: ChannelWriteHalf<Msg>,
+    answer: Answer,
+    result: ExecResult,
+) {
+    let closing = writer.close();
+    tokio::pin!(closing);
+    let sent = timeout(GRACE, &mut closing).await.is_ok();
+    answer.give(result);
+    if !sent {
+        let _ = closing.await;
+    }
     drain(&mut reader).await;
 }
 

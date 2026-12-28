@@ -12,7 +12,7 @@ use tokio::task::{JoinSet, yield_now};
 
 use crate::channel;
 use crate::error::SshError;
-use crate::exit::Exit;
+use crate::exit::{Exit, Next};
 use crate::request::{Program, PtySize};
 use crate::session::SessionSink;
 use crate::transport::ServerCheck;
@@ -77,15 +77,22 @@ pub(crate) async fn start(
     })
 }
 
+/// How a program has ended.
+pub(crate) struct Ended {
+    pub(crate) status: Option<u32>,
+    /// The connection went right after the exit.
+    pub(crate) lost: bool,
+}
+
 impl Running {
     /// Shows the output until the server closes the channel, or until no more comes after
-    /// the exit of the program. Gives the exit status.
+    /// the exit of the program.
     /// Dropping the future stops the writing task too.
     pub(crate) async fn run(
         &mut self,
         commands: &Arc<Mutex<Commands>>,
         sink: &mut dyn SessionSink,
-    ) -> Result<Option<u32>, SshError> {
+    ) -> Result<Ended, SshError> {
         let (replies, waiting) = reply_queue();
         let mut tasks = JoinSet::new();
         let writing = write::write(self.writer.clone(), commands.clone(), waiting);
@@ -94,20 +101,24 @@ impl Running {
         let exit = &mut self.exit;
         show(&std::mem::take(&mut self.early), sink, &replies).await;
         exit.output_came();
-        while let Some(message) = exit.next(&mut self.reader).await {
-            match message {
-                ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
+        let lost = loop {
+            match exit.next(&mut self.reader).await {
+                Next::Message(
+                    ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. },
+                ) => {
                     show(&data, sink, &replies).await;
                     exit.output_came();
                 }
-                ChannelMsg::Close => return Ok(exit.status),
-                other => exit.note(&other),
+                Next::Message(ChannelMsg::Close) | Next::Silence => break false,
+                Next::Message(other) => exit.note(&other),
+                Next::Gone if exit.has_come() => break true,
+                Next::Gone => return Err(SshError::ConnectionLost),
             }
-        }
-        match exit.has_come() {
-            true => Ok(exit.status),
-            false => Err(SshError::ConnectionLost),
-        }
+        };
+        Ok(Ended {
+            status: exit.status,
+            lost,
+        })
     }
 
     /// Gives the channel back. Does nothing if the server has closed it.
