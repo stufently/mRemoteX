@@ -45,6 +45,7 @@ impl Edit<'_> {
             match place {
                 Place::Known(id) => {
                     plan.known += 1;
+                    plan.known_commands += usize::from(has_command(row));
                     if options.fill_passwords && self.fill(id, row) {
                         plan.filled += 1;
                     }
@@ -59,6 +60,9 @@ impl Edit<'_> {
                     let is_for_other = row.password_from.is_some_and(|it| has_other_user[it]);
                     if self.match_login(id, row, password_from, is_for_other, options) {
                         plan.foreign_password.push(row.node.origin.clone());
+                    }
+                    if self.has_no_user(id) {
+                        plan.no_user.push(row.node.origin.clone());
                     }
                     count(row, &mut plan);
                 }
@@ -108,6 +112,14 @@ impl Edit<'_> {
         id
     }
 
+    /// A server that has got none, neither from the file nor from its folders in the tree.
+    fn has_no_user(&self, id: NodeId) -> bool {
+        let node = self.tree.get(id);
+        let is_server = node.is_some_and(|node| matches!(node.kind, NodeKind::Server { .. }));
+        let now = self.tree.resolve(id).filter(|_| is_server);
+        now.is_some_and(|now| now.user.value.is_none())
+    }
+
     /// The password of the node in the file under a new id.
     fn new_password(&mut self, row: &Row) -> Option<SecretSource> {
         let value = row.node.password.clone()?;
@@ -117,7 +129,20 @@ impl Edit<'_> {
     }
 }
 
+/// Its own one, or for a server also one that it inherits in the file.
+fn has_command(row: &Row) -> bool {
+    let expected = row.node.expects.as_ref();
+    let commands = [
+        Some(&row.node.own.login_command),
+        expected.map(|expects| &expects.command),
+    ];
+    let mut commands = commands.into_iter().flatten();
+    !matches!(row.kind, NodeKind::Foreign { .. })
+        && commands.any(|command| login::not_empty(command).is_some())
+}
+
 fn count(row: &Row, plan: &mut ImportPlan) {
+    plan.commands += usize::from(has_command(row));
     plan.passwords += usize::from(row.node.password.is_some());
     match &row.kind {
         NodeKind::Folder => plan.folders += 1,

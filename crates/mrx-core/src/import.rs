@@ -103,6 +103,12 @@ pub struct ImportPlan {
     /// New nodes that would have got the password of another folder than in the file, or the
     /// one of a folder that has another user now. They ask for one.
     pub foreign_password: Vec<Origin>,
+    /// New servers without a user, of their own or from a folder: nobody can log in to them yet.
+    pub no_user: Vec<Origin>,
+    /// New nodes that have a command in the file, whether the options take it or not.
+    pub commands: usize,
+    /// The same of known nodes, which keep what they have.
+    pub known_commands: usize,
 }
 
 impl ImportPlan {
