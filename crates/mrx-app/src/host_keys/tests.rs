@@ -1,3 +1,6 @@
+use mrx_ssh::HostKeyPrompt as _;
+use tokio::sync::mpsc;
+
 use super::*;
 
 type Answer = oneshot::Receiver<bool>;
@@ -19,12 +22,22 @@ impl Fixture {
     }
 
     fn ask(&mut self, port: u16, algorithm: &str, fingerprint: &str) -> Answer {
+        self.ask_from(None, port, algorithm, fingerprint)
+    }
+
+    fn ask_from(
+        &mut self,
+        from: Option<u64>,
+        port: u16,
+        algorithm: &str,
+        fingerprint: &str,
+    ) -> Answer {
         let answer = self.prompt.ask(HostKeyQuestion {
             host: HostId::new("web-01", port),
             algorithm: algorithm.into(),
             fingerprint: fingerprint.into(),
         });
-        self.notices.ask(self.asked.try_recv().unwrap(), None);
+        self.notices.ask(self.asked.try_recv().unwrap(), from);
         answer
     }
 
@@ -82,6 +95,18 @@ fn a_question_without_sessions_disappears() {
     let id = fixture.first();
     fixture.notices.resolve(id, false);
     assert!(fixture.notices.next(None).is_none());
+}
+
+/// The login of the person has ended, so the question belongs to the other tab alone.
+#[test]
+fn a_question_is_shown_only_for_a_session_that_waits() {
+    let mut fixture = Fixture::new();
+    let by_person = fixture.ask(22, "ed25519", "A");
+    let _alone = fixture.ask_from(Some(1), 22, "ed25519", "A");
+    drop(by_person);
+    fixture.notices.drop_abandoned();
+    assert!(fixture.notices.next(None).is_none());
+    assert!(fixture.notices.next(Some(1)).is_some());
 }
 
 /// It would take the keyboard from the tab that is left.

@@ -13,7 +13,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, SharedString, Subscription, Window, px};
 use secrecy::SecretString;
 
-use crate::double_click::Shown;
+use crate::double_click::Typing;
 
 /// What the dialog shows. The texts are safe to show.
 pub struct Form {
@@ -62,7 +62,7 @@ pub struct LoginDialog {
     form: Form,
     inputs: Vec<Entity<InputState>>,
     save: bool,
-    shown: Shown,
+    typing: Rc<Typing>,
     /// Gone after the first answer.
     answer: Option<Answer>,
     /// The login is over, and the dialog has no fields.
@@ -126,10 +126,13 @@ impl LoginDialog {
         });
         Self {
             _enter: enter.collect(),
+            typing: match form.is_unexpected {
+                true => Typing::watch(cx),
+                false => Typing::expected(),
+            },
             form,
             inputs,
             save: false,
-            shown: Shown::now(),
             answer: Some(answer),
             ended: false,
             focus: cx.focus_handle(),
@@ -137,16 +140,15 @@ impl LoginDialog {
     }
 
     /// What goes on without a pause since before the question was meant for the terminal.
-    fn typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.form.is_unexpected && self.shown.is_too_fresh() {
-            self.shown = Shown::now();
+    fn typed(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.typing.text() {
             self.clear(window, cx);
         }
     }
 
     /// Goes to the next field, and from the last one to the server.
     fn enter(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown.is_too_fresh() {
+        if self.typing.is_too_fresh() {
             return;
         }
         match self.inputs.get(index + 1).cloned() {
@@ -157,7 +159,7 @@ impl LoginDialog {
 
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The dialog can come while the user types something else.
-        if self.shown.is_too_fresh() {
+        if self.typing.is_too_fresh() {
             return;
         }
         let is_empty = |field: &&Entity<InputState>| field.read(cx).text().len() == 0;

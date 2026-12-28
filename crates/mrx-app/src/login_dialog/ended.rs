@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Window};
 
 use super::{LoginDialog, Opened};
-use crate::double_click::Shown;
+use crate::double_click::Typing;
 use crate::strings;
 
 impl Opened {
@@ -34,7 +34,7 @@ impl LoginDialog {
             return;
         }
         self.ended = true;
-        self.shown = Shown::now();
+        self.typing = Typing::expected();
         self.clear(window, cx);
         // Not to the button: a password can have a space.
         self.focus.focus(window, cx);
@@ -42,7 +42,7 @@ impl LoginDialog {
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.shown.is_too_fresh() {
+        if !self.typing.is_too_fresh() {
             self.cancel(window, cx);
         }
     }

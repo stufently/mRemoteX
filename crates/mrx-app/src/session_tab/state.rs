@@ -40,6 +40,11 @@ impl SessionTab {
         tmux.map_or(Begins::ByPerson, |tmux| tmux.begins)
     }
 
+    /// The id, if nobody has wanted its last connection.
+    pub fn comes_alone(&self) -> Option<u64> {
+        (self.begins() == Begins::Alone).then_some(self.id)
+    }
+
     /// The line over the terminal.
     pub fn state_text(&self, now: Instant) -> SharedString {
         let (is_local, tmux) = (self.is_local(), self.tmux.as_ref());

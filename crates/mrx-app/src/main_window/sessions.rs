@@ -106,7 +106,7 @@ impl MainWindow {
             }
         };
         tab.update_title();
-        let host = tab.origin.host.clone();
+        let (host, from) = (tab.origin.host.clone(), tab.comes_alone());
         if is_login && !tab.can_connect() {
             self.logins.refusals.queue.logged_in(Who::Tab(id));
             if let Some(tmux) = &mut tab.tmux {
@@ -129,7 +129,6 @@ impl MainWindow {
             }
         }
         if let (Some((old, new)), Some(host)) = (changed, host) {
-            let from = self.comes_alone(id);
             self.notices.changed(host, old, new, from);
         }
         if is_idle {

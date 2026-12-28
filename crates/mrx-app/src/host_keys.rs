@@ -1,59 +1,15 @@
 //! Questions about host keys: from the sessions to the window.
 
 mod dialog;
+mod prompt;
 
 use std::collections::VecDeque;
 
-use mrx_ssh::{HostId, HostKeyPrompt, HostKeyQuestion};
-use tokio::sync::{mpsc, oneshot};
+use mrx_ssh::{HostId, HostKeyQuestion};
+use tokio::sync::oneshot;
 
 pub use dialog::open as open_dialog;
-
-/// A question and the way back to the session.
-pub struct Asked {
-    /// Whose session asks.
-    pub tab: Option<u64>,
-    pub question: HostKeyQuestion,
-    pub answer: oneshot::Sender<bool>,
-}
-
-/// Passes the questions of the sessions to the window.
-pub struct WindowPrompt {
-    questions: mpsc::UnboundedSender<Asked>,
-    tab: Option<u64>,
-}
-
-impl WindowPrompt {
-    /// The receiver works on the GUI thread: it needs no runtime.
-    pub fn new() -> (Self, mpsc::UnboundedReceiver<Asked>) {
-        let (questions, receiver) = mpsc::unbounded_channel();
-        let prompt = Self {
-            questions,
-            tab: None,
-        };
-        (prompt, receiver)
-    }
-
-    pub fn of_tab(&self, tab: u64) -> Self {
-        Self {
-            questions: self.questions.clone(),
-            tab: Some(tab),
-        }
-    }
-}
-
-impl HostKeyPrompt for WindowPrompt {
-    fn ask(&self, question: HostKeyQuestion) -> oneshot::Receiver<bool> {
-        let (answer, receiver) = oneshot::channel();
-        // Without a window the sender is dropped here, which means "no".
-        let _ = self.questions.send(Asked {
-            tab: self.tab,
-            question,
-            answer,
-        });
-        receiver
-    }
-}
+pub use prompt::{Asked, WindowPrompt};
 
 /// What the user has to see about the key of a server.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -79,11 +35,17 @@ pub enum Notice {
 struct Entry {
     id: u64,
     notice: Notice,
-    /// The sessions that wait for the answer. Only a question of a session has them.
-    answers: Vec<oneshot::Sender<bool>>,
-    /// The tabs that have brought it by connecting without a person: it waits until one of them is
-    /// on the screen. None: a person has.
-    from: Vec<Option<u64>>,
+    /// Never empty.
+    sources: Vec<Source>,
+}
+
+/// Who has brought a notice.
+struct Source {
+    /// A tab that connects without a person: the notice waits until it is on the screen. None: a
+    /// person has.
+    from: Option<u64>,
+    /// The session that waits. Only a question of a session has one.
+    answer: Option<oneshot::Sender<bool>>,
 }
 
 /// Notices in the order of their arrival. The window shows one of them.
@@ -95,7 +57,7 @@ pub struct Notices {
 
 impl Notices {
     /// Sessions that ask about the same key of the same server share a notice. For `from` see
-    /// `Entry`.
+    /// `Source`.
     pub fn ask(&mut self, asked: Asked, from: Option<u64>) {
         let HostKeyQuestion {
             host,
@@ -107,15 +69,15 @@ impl Notices {
             algorithm,
             fingerprint,
         };
-        self.entry(notice, from).answers.push(asked.answer);
+        self.add(notice, from, Some(asked.answer));
     }
 
     pub fn changed(&mut self, host: HostId, old: String, new: String, from: Option<u64>) {
-        self.entry(Notice::Changed { host, old, new }, from);
+        self.add(Notice::Changed { host, old, new }, from, None);
     }
 
     pub fn replace(&mut self, host: HostId, old: String, new: String) {
-        self.entry(Notice::Replace { host, old, new }, None);
+        self.add(Notice::Replace { host, old, new }, None, None);
     }
 
     /// The server has shown its trusted key again, so there is nothing to replace.
@@ -127,34 +89,36 @@ impl Notices {
 
     /// The tab is closed.
     pub fn forget(&mut self, tab: u64) {
+        self.keep(|source| source.from != Some(tab));
+    }
+
+    /// Removes the other sources, and the notices that have none left.
+    fn keep(&mut self, is_kept: impl Fn(&Source) -> bool) {
         self.entries.retain_mut(|entry| {
-            entry.from.retain(|from| *from != Some(tab));
-            !entry.from.is_empty()
+            entry.sources.retain(&is_kept);
+            !entry.sources.is_empty()
         });
     }
 
-    fn entry(&mut self, notice: Notice, from: Option<u64>) -> &mut Entry {
-        let same = self.entries.iter().position(|entry| entry.notice == notice);
-        let index = same.unwrap_or_else(|| {
-            self.next_id += 1;
-            self.entries.push_back(Entry {
-                id: self.next_id,
-                notice,
-                answers: Vec::new(),
-                from: Vec::new(),
-            });
-            self.entries.len() - 1
+    fn add(&mut self, notice: Notice, from: Option<u64>, answer: Option<oneshot::Sender<bool>>) {
+        let source = Source { from, answer };
+        let mut entries = self.entries.iter_mut();
+        if let Some(same) = entries.find(|entry| entry.notice == notice) {
+            return same.sources.push(source);
+        }
+        self.next_id += 1;
+        self.entries.push_back(Entry {
+            id: self.next_id,
+            notice,
+            sources: vec![source],
         });
-        let entry = &mut self.entries[index];
-        entry.from.push(from);
-        entry
     }
 
     /// Answers the sessions of this notice, and only them, and removes it.
     pub fn resolve(&mut self, id: u64, agreed: bool) -> Option<Notice> {
         let index = self.entries.iter().position(|entry| entry.id == id)?;
         let entry = self.entries.remove(index)?;
-        for answer in entry.answers {
+        for answer in entry.sources.into_iter().filter_map(|source| source.answer) {
             // The session may be gone by now.
             let _ = answer.send(agreed);
         }
@@ -163,20 +127,24 @@ impl Notices {
 
     /// Removes the questions that no session waits for any more.
     pub fn drop_abandoned(&mut self) {
-        self.entries.retain_mut(|entry| {
-            entry.answers.retain(|answer| !answer.is_closed());
-            !entry.answers.is_empty() || !matches!(entry.notice, Notice::Unknown { .. })
+        self.keep(|source| {
+            let answer = source.answer.as_ref();
+            answer.is_none_or(|answer| !answer.is_closed())
         });
     }
 
     pub fn has_questions(&self) -> bool {
-        self.entries.iter().any(|entry| !entry.answers.is_empty())
+        self.sources().any(|source| source.answer.is_some())
+    }
+
+    fn sources(&self) -> impl Iterator<Item = &Source> {
+        self.entries.iter().flat_map(|entry| &entry.sources)
     }
 
     /// Whether a session of this tab waits for an answer without a person.
     pub fn asks(&self, tab: u64) -> bool {
-        let mut entries = self.entries.iter();
-        entries.any(|entry| !entry.answers.is_empty() && entry.from.contains(&Some(tab)))
+        self.sources()
+            .any(|source| source.answer.is_some() && source.from == Some(tab))
     }
 
     pub fn has(&self, id: u64) -> bool {
@@ -185,9 +153,9 @@ impl Notices {
 
     /// The first one that may be shown while this tab is on the screen.
     pub fn next(&self, on_screen: Option<u64>) -> Option<(u64, &Notice)> {
-        let may_show = |from: &Option<u64>| from.is_none() || *from == on_screen;
+        let may_show = |source: &Source| source.from.is_none() || source.from == on_screen;
         let mut entries = self.entries.iter();
-        let next = entries.find(|entry| entry.from.iter().any(may_show))?;
+        let next = entries.find(|entry| entry.sources.iter().any(may_show))?;
         Some((next.id, &next.notice))
     }
 }

@@ -34,16 +34,13 @@ pub(super) fn listen<T: 'static>(
 
 impl MainWindow {
     pub(super) fn ask(&mut self, asked: Asked, window: &mut Window, cx: &mut Context<Self>) {
-        let from = asked.tab.and_then(|tab| self.comes_alone(tab));
-        self.notices.ask(asked, from);
-        self.show_questions(window, cx);
-    }
-
-    /// The tab, if nobody has wanted its last connection.
-    pub(super) fn comes_alone(&self, id: u64) -> Option<u64> {
-        let mut tabs = self.tabs.iter();
-        let tab = tabs.find(|tab| tab.id == id)?;
-        (tab.begins() == Begins::Alone).then_some(id)
+        let tab = self.tabs.iter().find(|tab| Some(tab.id) == asked.tab);
+        // Otherwise the tab is closed, and nobody waits.
+        if asked.tab.is_none() || tab.is_some() {
+            let from = tab.and_then(SessionTab::comes_alone);
+            self.notices.ask(asked, from);
+            self.show_questions(window, cx);
+        }
     }
 
     fn on_screen(&self) -> Option<u64> {

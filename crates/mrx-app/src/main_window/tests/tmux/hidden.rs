@@ -93,6 +93,26 @@ async fn a_question_leaves_the_keyboard_to_the_other_tab(cx: &mut TestAppContext
     }
 }
 
+/// The question was already on its way to the window.
+#[gpui_kit::test]
+async fn a_closed_tab_asks_nothing(cx: &mut TestAppContext) {
+    let (fixture, _, _server, shell) = working(cx).await;
+    let mut answer = fixture.update(cx, |main, window, cx| {
+        let prompt = main.prompt.of_tab(main.tabs.iter().nth(1).unwrap().id);
+        main.close_tab(1, window, cx);
+        prompt.ask(HostKeyQuestion {
+            host: HostId::new("web-01", 22),
+            algorithm: "ssh-ed25519".into(),
+            fingerprint: "SHA256:A".into(),
+        })
+    });
+    fixture.frame(cx);
+    assert!(!fixture.has_dialog(cx));
+    assert!(!no_answer(&mut answer), "the session need not wait");
+    fixture.press("x", cx);
+    assert_eq!(shell.sent(), "x");
+}
+
 #[gpui_kit::test]
 async fn a_hidden_question_does_not_hold_the_next_one(cx: &mut TestAppContext) {
     let (fixture, _, _server, _shell) = working(cx).await;
@@ -129,20 +149,27 @@ async fn half_a_command_does_not_agree(cx: &mut TestAppContext) {
 /// The user types into the tab that is coming back, and goes on when the question appears.
 #[gpui_kit::test]
 async fn half_a_command_is_no_password(cx: &mut TestAppContext) {
-    let (fixture, _, _server, _shell) = working(cx).await;
-    fixture.go_to(1, cx);
-    let mut answer = fixture.login_asks(1, password(false), cx);
-    for text in ["rm ", "-r ", "old"] {
-        fixture.window(cx, |window, cx| window.input(text, cx));
-        let_pass(Duration::from_millis(400));
+    // Keys can come before the rest of the text.
+    for (keys, texts) in [(0, &["rm ", "-r ", "old"][..]), (3, &["old"])] {
+        let (fixture, _, _server, _shell) = working(cx).await;
+        fixture.go_to(1, cx);
+        let mut answer = fixture.login_asks(1, password(false), cx);
+        for _ in 0..keys {
+            fixture.press("left", cx);
+            let_pass(Duration::from_millis(300));
+        }
+        for text in texts {
+            fixture.window(cx, |window, cx| window.input(text, cx));
+            let_pass(Duration::from_millis(400));
+        }
+        fixture.press("enter", cx);
+        assert!(is_waiting(&mut answer), "after {keys} keys");
+        let_time_pass();
+        fixture.press("enter", cx);
+        assert!(is_waiting(&mut answer), "nothing of it is left");
+        fixture.type_into("login-answer", "s3cret", cx);
+        fixture.press("enter", cx);
+        let answers = super::super::asking::answer_of(&mut answer);
+        assert_eq!(answers, Some(vec!["s3cret".to_owned()]));
     }
-    fixture.press("enter", cx);
-    assert!(is_waiting(&mut answer));
-    let_time_pass();
-    fixture.press("enter", cx);
-    assert!(is_waiting(&mut answer), "nothing of it is left");
-    fixture.type_into("login-answer", "s3cret", cx);
-    fixture.press("enter", cx);
-    let answers = super::super::asking::answer_of(&mut answer);
-    assert_eq!(answers, Some(vec!["s3cret".to_owned()]));
 }

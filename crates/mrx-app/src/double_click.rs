@@ -27,25 +27,47 @@ impl Shown {
 /// pause before it begins the time anew. Tab and Enter could press any button.
 pub struct Typing {
     last: Rc<Cell<Shown>>,
-    _keys: Subscription,
+    /// None: the user has just asked for the question, so only its first moment counts.
+    keys: Option<Subscription>,
 }
 
 impl Typing {
     /// Call it when the question appears.
     pub fn watch(cx: &mut App) -> Rc<Self> {
         let last = Rc::new(Cell::new(Shown::now()));
-        let keys = last.clone();
-        let _keys = cx.intercept_keystrokes(move |_, _, _| {
-            if keys.get().is_too_fresh() {
-                keys.set(Shown::now());
-            }
+        let time = last.clone();
+        let keys = cx.intercept_keystrokes(move |_, _, _| {
+            go_on(&time);
         });
-        Rc::new(Self { last, _keys })
+        Rc::new(Self {
+            last,
+            keys: Some(keys),
+        })
+    }
+
+    /// For a question that the user expects.
+    pub fn expected() -> Rc<Self> {
+        let last = Rc::new(Cell::new(Shown::now()));
+        Rc::new(Self { last, keys: None })
+    }
+
+    /// Text can come without a key, from an input method. Gives whether it was meant for something
+    /// else.
+    pub fn text(&self) -> bool {
+        self.keys.is_some() && go_on(&self.last)
     }
 
     pub fn is_too_fresh(&self) -> bool {
         self.last.get().is_too_fresh()
     }
+}
+
+fn go_on(last: &Cell<Shown>) -> bool {
+    let goes_on = last.get().is_too_fresh();
+    if goes_on {
+        last.set(Shown::now());
+    }
+    goes_on
 }
 
 #[cfg(not(test))]
