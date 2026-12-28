@@ -106,6 +106,33 @@ fn a_refused_password_is_sent_once() {
     assert!(queue.may_send_saved(&"a"));
 }
 
+/// The login that is on its way still has the old password.
+#[test]
+fn a_late_refusal_does_not_forbid_the_new_password() {
+    let mut queue = queue(&[(1, "a"), (2, "a"), (3, "b"), (4, "b")]);
+    assert_eq!(queue.start(), [1, 3]);
+    queue.saved_changed("a");
+    assert!(queue.saved_refused(1).is_empty());
+    assert!(queue.may_send_saved(&"a"));
+    // Another server has its old password.
+    assert_eq!(queue.saved_refused(3), [4]);
+    assert!(!queue.may_send_saved(&"b"));
+
+    // The next tries have the new one, by themselves or by a person.
+    queue.failed(1, Network);
+    assert_eq!(queue.start(), [2]);
+    queue.logged_in(2);
+    queue.want(1, "a");
+    queue.want(5, "a");
+    assert_eq!(queue.start(), [1]);
+    assert_eq!(queue.saved_refused(1), [5]);
+    assert!(!queue.may_send_saved(&"a"));
+    queue.saved_changed("a");
+    queue.started(1, "a");
+    queue.saved_refused(1);
+    assert!(!queue.may_send_saved(&"a"));
+}
+
 #[test]
 fn a_person_does_not_wait_but_takes_a_place() {
     let mut queue = queue(&[(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "d")]);

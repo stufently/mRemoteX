@@ -1,13 +1,15 @@
 //! The connections to one server that can run commands.
 
+use std::time::Instant;
+
 pub(super) struct Connections<C>(Vec<Connection<C>>);
 
 pub(super) struct Connection<C> {
     id: C,
     /// One after another.
     pub(super) failures: u32,
-    /// The server gave no channel. That stays so until the connection ends.
-    pub(super) refused: bool,
+    /// When the server gave no channel the last time. None: it gives them.
+    pub(super) refused: Option<Instant>,
 }
 
 /// The connection that is only for polls.
@@ -35,7 +37,7 @@ impl<C: PartialEq> Connections<C> {
         self.0.push(Connection {
             id,
             failures: 0,
-            refused: false,
+            refused: None,
         });
     }
 
@@ -49,8 +51,18 @@ impl<C: PartialEq> Connections<C> {
 
     /// The one to ask. One that hangs must not keep the others from being asked.
     pub(super) fn best(&self) -> Option<&C> {
-        let open = self.0.iter().filter(|connection| !connection.refused);
+        let open = self
+            .0
+            .iter()
+            .filter(|connection| connection.refused.is_none());
         let best = open.min_by_key(|connection| connection.failures)?;
         Some(&best.id)
+    }
+
+    /// Without a `best`: the one that was refused first, and when the last one was.
+    pub(super) fn busy(&self) -> Option<(&C, Instant)> {
+        let refused = |connection: &Connection<C>| connection.refused;
+        let first = self.0.iter().min_by_key(|connection| connection.refused)?;
+        Some((&first.id, self.0.iter().filter_map(refused).max()?))
     }
 }

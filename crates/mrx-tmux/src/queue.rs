@@ -12,6 +12,9 @@ const MAX_CONNECTING: usize = 4;
 ///
 /// `T` is a tab and `S` the account it logs in to. Every tab that `start` returns must come back
 /// with `logged_in`, `failed` or `drop`. Words about an unknown tab change nothing.
+///
+/// Whoever calls this passes on only what comes from the present try of a tab, and drops what
+/// former connections say. A tab closed during its login is no refusal: the next one starts.
 pub struct Queue<T, S> {
     /// Those that wait are in their order.
     tabs: Vec<Tab<T, S>>,
@@ -28,13 +31,22 @@ struct Tab<T, S> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Step {
     Waiting,
-    /// `stopped`: another login has failed meanwhile, so this one is the last.
     Connecting {
+        /// Another login has failed meanwhile, so this one is the last.
         stopped: bool,
+        /// Another password was saved meanwhile. This login has the one before.
+        outdated: bool,
     },
     LoggedIn,
     /// The network failed. The tab will want again.
     Resting,
+}
+
+impl Step {
+    const BEGUN: Self = Self::Connecting {
+        stopped: false,
+        outdated: false,
+    };
 }
 
 impl<T, S> Default for Queue<T, S> {
@@ -59,7 +71,7 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
 
     /// A person has made the tab connect at once, whatever the queue says. It takes a place.
     pub fn started(&mut self, id: T, server: S) {
-        self.put(id, server, Step::Connecting { stopped: false });
+        self.put(id, server, Step::BEGUN);
     }
 
     pub fn logged_in(&mut self, id: T) {
@@ -77,7 +89,7 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
         };
         match (kind, tab.step) {
             (Failure::Network, Step::Waiting) => Vec::new(),
-            (Failure::Network, Step::Connecting { stopped: true }) => {
+            (Failure::Network, Step::Connecting { stopped: true, .. }) => {
                 self.drop(id.clone());
                 vec![id]
             }
@@ -96,12 +108,16 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
     }
 
     /// The server did not take the saved password. The login goes on with a question, so the
-    /// tab keeps its place. Returns the same as `failed`.
+    /// tab keeps its place. Returns the same as `failed`. Says nothing about a password that was
+    /// saved during this login.
     pub fn saved_refused(&mut self, id: T) -> Vec<T> {
         let Some(tab) = self.find(&id) else {
             return Vec::new();
         };
         let (server, step) = (tab.server.clone(), tab.step);
+        if matches!(step, Step::Connecting { outdated: true, .. }) {
+            return Vec::new();
+        }
         if self.may_send_saved(&server) {
             self.refused.push(server.clone());
         }
@@ -116,6 +132,11 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
     /// There is another saved password, or none.
     pub fn saved_changed(&mut self, server: S) {
         self.refused.retain(|refused| *refused != server);
+        for tab in self.tabs.iter_mut().filter(|tab| tab.server == server) {
+            if let Step::Connecting { outdated, .. } = &mut tab.step {
+                *outdated = true;
+            }
+        }
     }
 
     pub fn may_send_saved(&self, server: &S) -> bool {
@@ -139,7 +160,7 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
                 break;
             }
             if tab.step == Step::Waiting && !servers.contains(&tab.server) {
-                tab.step = Step::Connecting { stopped: false };
+                tab.step = Step::BEGUN;
                 places -= 1;
                 servers.push(tab.server.clone());
                 started.push(tab.id.clone());
@@ -168,7 +189,7 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
                         stopped.push(tab.id);
                         continue;
                     }
-                    Step::Connecting { stopped } => *stopped = true,
+                    Step::Connecting { stopped, .. } => *stopped = true,
                     Step::LoggedIn => {}
                 }
             }

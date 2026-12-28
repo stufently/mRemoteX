@@ -228,9 +228,10 @@
   another one that gets the same number or name is left alone. Tested with tmux 3.0a, 3.4, 3.6a and
   3.8a. The window does not use this yet.
 - 2026-12-28: `mrx-tmux` decides when to ask a server for its sessions (every 3 seconds, after three
-  failures every 30), when a tab connects again (after 1, 2, 5, 10 and then 30 seconds) and which
-  tab is next: at most four at a time and one for each server. A failed login or a refused saved
-  password stops the waiting tabs of that server. The window does not use this yet.
+  failures or without a free channel every 30), when a tab connects again (after 1, 2, 5, 10 and
+  then 30 seconds) and which tab is next: at most four at a time and one for each server. A failed
+  login or a refused saved password stops the waiting tabs of that server. The window does not use
+  this yet.
 
 ### Changed
 

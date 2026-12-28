@@ -53,7 +53,7 @@ pub enum Next<C> {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PollFailure {
-    /// The connection has no room for a command and will not have any.
+    /// The connection has no room for a command. It is asked again only without a better one.
     NoChannel,
     Problem(PollProblem),
     /// No answer in time, too long a one, or none at all.
@@ -82,10 +82,8 @@ impl<C: Clone + PartialEq> Watch<C> {
             return;
         }
         self.connections.add(id);
-        self.own.set(match self.own.get() {
-            Own::Asked => Own::Used,
-            Own::Allowed | Own::Used => Own::Allowed,
-        });
+        let asked = self.own.get() == Own::Asked;
+        self.own.set(if asked { Own::Used } else { Own::Allowed });
         if self.slow {
             self.due = None;
         }
@@ -122,9 +120,10 @@ impl<C: Clone + PartialEq> Watch<C> {
         let Some(connection) = self.connections.find(&id) else {
             return;
         };
+        connection.refused = None;
         match answer {
             Err(PollFailure::NoChannel) => {
-                connection.refused = true;
+                connection.refused = Some(now);
                 self.due = None;
                 self.give_up_if_refused();
                 return;
@@ -157,7 +156,7 @@ impl<C: Clone + PartialEq> Watch<C> {
     }
 
     /// The connection only for polls was not opened, or is not wanted any more. There is no
-    /// other try before a person connects again.
+    /// other one before a person connects again.
     pub fn own_failed(&mut self) {
         self.own.set(Own::Used);
         self.give_up_if_refused();
@@ -168,14 +167,21 @@ impl<C: Clone + PartialEq> Watch<C> {
         if self.asking.is_some() || self.connections.is_empty() {
             return Next::Idle;
         }
-        match (self.connections.best(), self.due) {
-            (Some(_), Some(due)) if due > now => Next::At(due),
-            (Some(id), _) => Next::Poll(id.clone()),
-            (None, _) if self.own.get() == Own::Allowed => {
+        let (id, due) = match (self.connections.best(), self.own.get()) {
+            (Some(id), _) => (id, self.due),
+            (None, Own::Allowed) => {
                 self.own.set(Own::Asked);
-                Next::OpenOwn
+                return Next::OpenOwn;
             }
-            (None, _) => Next::Idle,
+            (None, Own::Asked) => return Next::Idle,
+            (None, Own::Used) => match self.connections.busy() {
+                Some((id, last)) => (id, Some(last + LONG_PAUSE)),
+                None => return Next::Idle,
+            },
+        };
+        match due {
+            Some(due) if due > now => Next::At(due),
+            _ => Next::Poll(id.clone()),
         }
     }
 
@@ -184,7 +190,7 @@ impl<C: Clone + PartialEq> Watch<C> {
         self.rows.clone()
     }
 
-    /// Nobody is left to ask, and nobody will come without a person.
+    /// All are busy, and no other connection will come without a person.
     fn give_up_if_refused(&mut self) {
         let busy = !self.connections.is_empty() && self.connections.best().is_none();
         if busy && self.own.get() == Own::Used {

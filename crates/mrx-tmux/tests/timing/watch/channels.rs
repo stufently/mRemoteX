@@ -17,18 +17,40 @@ fn a_busy_connection_gets_one_more_of_our_own() {
     server.find('o', &[1], 8);
     // It is refused, too. Another one would not be better.
     server.fail('o', PollFailure::NoChannel, 11);
-    assert_eq!(server.next(11), Next::Idle);
+    assert_eq!(server.next(11), server.at(41));
+    assert_eq!(server.watch.state(), Rows::NoData(vec![session(1)]));
+}
+
+/// A program in a tab may have ended and given its place back.
+#[test]
+fn busy_connections_are_tried_again_in_turn() {
+    let mut server = Server::new("ab");
+    server.fail('a', PollFailure::NoChannel, 0);
+    server.fail('b', PollFailure::NoChannel, 1);
+    assert_eq!(server.next(1), Next::OpenOwn);
+    server.watch.own_failed();
+    for (connection, now) in [('a', 31), ('b', 61), ('a', 91)] {
+        assert_eq!(server.next(now - 1), server.at(now));
+        server.fail(connection, PollFailure::NoChannel, now);
+        assert_eq!(server.watch.state(), Rows::NoData(vec![]));
+    }
+    server.find('b', &[1], 121);
+    assert_eq!(server.watch.state(), Rows::Live(vec![session(1)]));
+    assert_eq!(server.next(121), server.at(124));
+    // Again no channel, and still no other login.
+    server.fail('b', PollFailure::NoChannel, 124);
+    assert_eq!(server.next(124), server.at(154));
     assert_eq!(server.watch.state(), Rows::NoData(vec![session(1)]));
 }
 
 #[test]
-fn without_our_own_connection_only_a_new_tab_helps() {
+fn only_a_new_tab_allows_another_connection_of_our_own() {
     let mut server = Server::new("a");
     server.fail('a', PollFailure::NoChannel, 0);
     assert_eq!(server.next(0), Next::OpenOwn);
     server.watch.own_failed();
     assert_eq!(server.watch.state(), Rows::NoData(vec![]));
-    assert_eq!(server.next(1000), Next::Idle);
+    assert_eq!(server.next(1000), Next::Poll('a'));
     server.watch.connected('b');
     server.fail('b', PollFailure::NoChannel, 1000);
     assert_eq!(server.next(1000), Next::OpenOwn);
@@ -43,7 +65,7 @@ fn without_the_last_free_connection_there_is_no_data() {
     server.find('o', &[1], 0);
     server.watch.gone('o');
     assert_eq!(server.watch.state(), Rows::NoData(vec![session(1)]));
-    assert_eq!(server.next(100), Next::Idle);
+    assert_eq!(server.next(0), server.at(30));
 }
 
 #[test]
@@ -59,9 +81,9 @@ fn a_free_connection_comes_before_one_of_our_own() {
 #[test]
 fn a_server_that_hangs_is_not_asked_without_end() {
     let mut server = Server::new("a");
-    let (mut now, mut polls, mut own) = (0, 0, 0);
+    let (mut now, mut polls, mut own, mut busy) = (0, 0, 0, 0);
     let mut hung = [('a', 0), ('o', 0)];
-    loop {
+    while polls < 28 {
         match server.next(now) {
             Next::Poll(connection) => {
                 server.watch.begun(connection, server.clock.at(now));
@@ -77,16 +99,19 @@ fn a_server_that_hangs_is_not_asked_without_end() {
                     .watch
                     .answered(connection, Err(failure), server.clock.at(now));
                 polls += 1;
+                if polls == 18 {
+                    busy = now;
+                }
             }
             Next::At(moment) => now = (moment - server.clock.at(0)).as_secs(),
             Next::OpenOwn => {
                 own += 1;
                 server.watch.connected('o');
             }
-            Next::Idle => break,
+            Next::Idle => panic!("{polls} polls"),
         }
-        assert!(polls < 100);
     }
-    assert_eq!((polls, own), (18, 1));
+    // Then only one try in half a minute.
+    assert_eq!((now - busy, own), (300, 1));
     assert_eq!(server.watch.state(), Rows::NoData(vec![]));
 }
