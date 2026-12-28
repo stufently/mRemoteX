@@ -86,6 +86,7 @@ impl MainWindow {
             event,
             Some(SessionEvent::LoggedIn | SessionEvent::Exited { .. })
         );
+        let is_login = tab.is_login(event.as_ref());
         let changed = match event {
             Some(event) => tab.on_event(event, cx),
             None => {
@@ -95,7 +96,7 @@ impl MainWindow {
         };
         tab.update_title();
         let host = tab.origin.host.clone();
-        if tab.is_connected() || is_idle && !tab.can_connect() {
+        if is_login && !tab.can_connect() {
             self.logged_in(id, cx);
             if let Some(host) = &host {
                 self.key_is_trusted(host);

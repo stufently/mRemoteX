@@ -24,6 +24,16 @@ impl SessionTab {
         self.attach(None, cx);
     }
 
+    /// Whether this ends a login, which has also checked the key of the server. It comes once for
+    /// each connection; what a tab of tmux hears later says nothing about the key.
+    pub fn is_login(&self, event: Option<&SessionEvent>) -> bool {
+        match event {
+            Some(SessionEvent::LoggedIn) => true,
+            Some(SessionEvent::Connected) => self.tmux.is_none(),
+            _ => false,
+        }
+    }
+
     /// Notes what has happened. Gives the old and the new fingerprint if the
     /// server has another key than before.
     pub fn on_event(&mut self, event: SessionEvent, cx: &mut App) -> Option<(String, String)> {
