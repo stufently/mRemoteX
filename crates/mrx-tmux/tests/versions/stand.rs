@@ -19,24 +19,27 @@ pub const WITHOUT_PAM: u16 = 2227;
 pub struct Server {
     host: &'static str,
     pub version: Version,
+    /// With the letter, which `tmux -V` of Ubuntu can leave out.
+    release: &'static str,
     /// All tests are the same user and so have the same tmux.
     turn: Mutex<()>,
 }
 
-const fn server(host: &'static str, minor: u32) -> Server {
+const fn server(host: &'static str, minor: u32, release: &'static str) -> Server {
     Server {
         host,
         version: Version { major: 3, minor },
+        release,
         turn: Mutex::const_new(()),
     }
 }
 
 /// The services of tests/fixture/compose.yml.
 pub static SERVERS: [Server; 4] = [
-    server("tmux-3-0", 0),
-    server("tmux-3-4", 4),
-    server("sshd", 6),
-    server("tmux-3-8", 8),
+    server("tmux-3-0", 0, "3.0a"),
+    server("tmux-3-4", 4, "3.4"),
+    server("sshd", 6, "3.6a"),
+    server("tmux-3-8", 8, "3.8a"),
 ];
 
 pub struct Stand {
@@ -74,6 +77,7 @@ impl Stand {
             session: log_in(server.host, port, user).await,
             server,
         };
+        stand.check_release().await;
         stand.stop_tmux().await;
         stand
             .sh("rm -rf ~/.tmux.conf ~/t /tmp/pwn; mkdir ~/t")
@@ -103,6 +107,19 @@ impl Stand {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status, Some(0), "{}: {stderr}", self.server.host);
         String::from_utf8(output.stdout).unwrap()
+    }
+
+    /// Another package of Ubuntu must not change what is tested without a word.
+    async fn check_release(&self) {
+        let release = self
+            .sh(
+                "package=$(dpkg-query -W -f '${Version}' tmux 2>/dev/null) || true\n\
+                 echo \"${package:-$(tmux -V)}\"",
+            )
+            .await;
+        let release = release.trim().trim_start_matches("tmux ");
+        let release = release.split('-').next().unwrap();
+        assert_eq!(release, self.server.release, "{}", self.server.host);
     }
 
     /// Ends the server of tmux by the process that it names itself.
