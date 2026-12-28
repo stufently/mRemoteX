@@ -9,6 +9,7 @@ mod lines;
 mod password;
 mod passwords;
 mod preview;
+mod progress;
 mod reading;
 mod report;
 mod saving;

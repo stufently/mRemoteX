@@ -232,6 +232,10 @@
   then 30 seconds) and which tab is next: at most four at a time and one for each server. A failed
   login or a refused saved password stops the waiting tabs of that server. The window does not use
   this yet.
+- 2026-12-28: The import names new servers that have neither a user of their own nor one from a
+  folder. They came without a word, and the first connection said that no user is set.
+- 2026-12-28: The import is tested with six files that mRemoteNG 1.76.20 and 1.78.2 have saved:
+  plain, with a password and encrypted as a whole. Everything in them is made up.
 
 ### Changed
 
@@ -263,6 +267,20 @@
 
 ### Fixed
 
+- 2026-12-28: The import offers commands that run after login only if a new server or folder has
+  one. For those that are already in the tree it says that their commands do not change. The box
+  was there also when it could do nothing.
+- 2026-12-28: Reading the saved passwords of mRemoteNG leaves one processor free, if there is more
+  than one. On Windows 11 the window stood still for up to a second during the reading, and a
+  request of UI Automation waited for its end. All processors at work are the likely cause, which is
+  not yet measured again there. With eight processors reading takes about a tenth longer, with four
+  a third, with two twice as long. The number of passwords that are done changes about ten times in
+  a second.
+- 2026-12-28: The scrollbar of the tree no longer covers the end of the grey "RDP" or "VNC".
+- 2026-12-28: The question before a change of the master password names a copy from before an update,
+  such as `vault.mrx.v1`, as what it is: a copy of the server list and the passwords that opens with
+  the master password of that time. It said that an older password opens it, but before the first
+  change that is the password of now. What is deleted, and when, is the same.
 - 2026-12-27: A new folder that comes with a password at a later import keeps the user of the file,
   also if somebody has changed the user of the folder above. A server made in it later would have
   sent the password under another name, without a question.

@@ -1,5 +1,6 @@
 //! Lists as they come out of a file, and an import with all the checks that always hold.
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use mrx_core::{
@@ -136,6 +137,8 @@ pub fn import(doc: &mut Document, options: ImportOptions, import: Import) -> Imp
         known: plan.known,
         too_deep: plan.too_deep.clone(),
         foreign_password: plan.foreign_password.clone(),
+        commands: plan.commands,
+        known_commands: plan.known_commands,
         ..ImportPlan::default()
     };
     for node in nodes(&doc.tree, None) {
@@ -159,10 +162,19 @@ pub fn import(doc: &mut Document, options: ImportOptions, import: Import) -> Imp
         done.passwords += usize::from(has_password);
         match node.kind {
             NodeKind::Folder => done.folders += 1,
-            NodeKind::Server { .. } => done.servers += 1,
+            NodeKind::Server { .. } => {
+                done.servers += 1;
+                if doc.tree.resolve(node.id).unwrap().user.value.is_none() {
+                    done.no_user.extend(node.origin);
+                }
+            }
             NodeKind::Foreign { protocol, .. } => *done.foreign.entry(protocol).or_default() += 1,
         }
     }
+    // The list has another order than the tree.
+    let sorted = |origins: &[Origin]| BTreeSet::from_iter(origins.iter().cloned());
+    assert!(sorted(&plan.no_user) == sorted(&done.no_user));
+    done.no_user.clone_from(&plan.no_user);
     assert!(plan == done, "the plan is not what the command did");
     assert_eq!(plan.changes_anything(), before != *doc);
     plan

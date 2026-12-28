@@ -1,5 +1,7 @@
 //! Files that a change of the master password would leave behind.
 
+mod update;
+
 use std::fs;
 
 use super::files::{MASTER, files, folder, vault};

@@ -3,6 +3,7 @@
 mod dragged;
 
 use gpui_kit::component::input::{Escape, Input};
+use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::tree::TreeEntry;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
@@ -56,7 +57,8 @@ impl TreeView {
             .h(px(26.))
             .gap_1()
             .pl(px(4. + STEP * entry.depth() as f32))
-            .pr_2()
+            // The scrollbar lies over the rows.
+            .pr(Scrollbar::width())
             .text_sm()
             .child(self.chevron(index, id, entry, cx))
             .child(

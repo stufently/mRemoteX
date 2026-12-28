@@ -15,13 +15,23 @@ use crate::strings;
 
 impl MasterDialog {
     /// The files that go if the user agrees, and what to say about them.
-    fn to_delete<'a>(&self, extra: &'a ExtraInfo) -> Vec<(&'static str, &'a [AskedFile])> {
-        let mut lists = match self.kind {
+    fn to_delete<'a>(&self, extra: &'a ExtraInfo) -> Vec<(&'static str, Vec<&'a AskedFile>)> {
+        let mut lists: Vec<(_, Vec<_>)> = match self.kind {
             Kind::TurnOn => vec![
-                (strings::READABLE_FILES, &extra.readable[..]),
-                (strings::OLD_VAULTS, &extra.older_version[..]),
+                (strings::READABLE_FILES, extra.readable.iter().collect()),
+                (strings::OLD_VAULTS, extra.older_version.iter().collect()),
             ],
-            Kind::Change => vec![(strings::OLDER_PASSWORD_FILES, &extra.older_password[..])],
+            // Every one of them in one of the lists: the change needs an answer about all.
+            Kind::Change => {
+                let copies = &extra.older_version;
+                let is_copy = |file: &&AskedFile| copies.iter().any(|it| it.shown == file.shown);
+                let all = extra.older_password.iter();
+                let (copies, others) = all.partition(is_copy);
+                vec![
+                    (strings::OLDER_PASSWORD_FILES, others),
+                    (strings::OLD_VAULTS, copies),
+                ]
+            }
             Kind::TurnOff => Vec::new(),
         };
         lists.retain(|(_, files)| !files.is_empty());
@@ -52,7 +62,7 @@ impl MasterDialog {
         let deleted = delete.into_iter().enumerate().map(|(list, (text, files))| {
             // Once, after all of them.
             let advice = (list == last).then_some(strings::MOVE_THEM_FIRST);
-            let files: Vec<_> = files.iter().map(strings::asked_line).collect();
+            let files: Vec<_> = files.into_iter().map(strings::asked_line).collect();
             (text, files, advice)
         });
         let lists = deleted.chain(encrypted).enumerate();

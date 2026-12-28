@@ -86,7 +86,7 @@ async fn passwords_that_cannot_be_protected_leave_nothing_behind(cx: &mut TestAp
     fixture.wait_until_saved(cx);
 }
 
-/// So many passwords that all processors together need long for them.
+/// So many passwords that all threads together need long for them.
 fn slow_file() -> String {
     let start = SLOW.find("<Node Name=\"web-02\"").unwrap();
     let end = start + SLOW[start..].find("</Node>").unwrap() + "</Node>".len();

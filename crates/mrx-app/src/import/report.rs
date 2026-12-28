@@ -59,6 +59,11 @@ pub fn report(contents: &Contents, plan: &ImportPlan, is_done: bool) -> Vec<Line
         let origins = plan.foreign_password.iter();
         lines.extend(origins.map(|origin| item(names.get(origin))));
     }
+    if !plan.no_user.is_empty() {
+        lines.push(title(strings::import_no_user(plan.no_user.len())));
+        let origins = plan.no_user.iter();
+        lines.extend(origins.map(|origin| item(names.get(origin))));
+    }
     for note in &contents.notes {
         if why_skipped(note).is_none() {
             lines.push(title(strings::import_note(note)));
@@ -117,7 +122,8 @@ struct Names<'a>(BTreeMap<&'a Origin, &'a str>);
 
 impl<'a> Names<'a> {
     fn of(contents: &'a Contents, plan: &ImportPlan) -> Self {
-        if plan.too_deep.is_empty() && plan.foreign_password.is_empty() {
+        let named = [&plan.too_deep, &plan.foreign_password, &plan.no_user];
+        if named.iter().all(|origins| origins.is_empty()) {
             return Self(BTreeMap::new());
         }
         let nodes = contents.import.nodes.iter();

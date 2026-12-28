@@ -9,7 +9,8 @@ A new module or rule adds its line here.
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `debug.rs` hides names.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
-  refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`.
+  refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;
+  those in `tests/data/saved` are from mRemoteNG itself and stay byte for byte (`.gitattributes`).
 - `mrx-store/src`: `container.rs` is the encrypted file, with `container/key.rs` (master password)
   and `container/header.rs`; `files.rs` has the names, versions and JSON of the data files, and
   `files/upgrade.rs` the copy `<name>.v1` that the first save after an upgrade makes: every new
@@ -72,6 +73,7 @@ A new module or rule adds its line here.
   `workspace/session.rs` saves them in silence. A change by a person goes through `changes.rs`,
   which asks before a saved password gets another login. `import.rs` imports: it reads on a thread
   of its own, `import/keys.rs` gives folders a key, `workspace/take_back.rs` undoes an unsaved one.
+  `import/progress.rs` tells the window how far the passwords are, about ten times in a second.
   A question goes through `question.rs`: its first button changes nothing. `password_clipboard.rs`
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
   only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings

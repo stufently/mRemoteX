@@ -60,7 +60,7 @@ impl Contents {
     /// This can take hours: 15,000 passwords with a second of work for each. `go_on` hears
     /// how many are done out of how many, in this order and never twice at a time, but from
     /// any thread. After a false only the passwords in work are finished, one for each
-    /// processor, and nothing has changed here.
+    /// thread, and nothing has changed here.
     pub fn read_passwords(
         &mut self,
         key: &FileKey,

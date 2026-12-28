@@ -2,6 +2,7 @@
 
 mod applying;
 mod choosing;
+mod incomplete;
 mod keyboard;
 mod keys;
 mod master;
