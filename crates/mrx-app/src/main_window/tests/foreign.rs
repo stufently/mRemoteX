@@ -1,5 +1,6 @@
 //! Connections of another program: grey rows that nothing here opens.
 
+mod caption;
 mod changes;
 
 use gpui_kit::component::ActiveTheme as _;
