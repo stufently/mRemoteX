@@ -3,8 +3,7 @@
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::sync::Arc;
 
-use mrx_ssh::{Begin, ExecLimits, ExecOutput, Program, SessionEvent};
-use mrx_tmux::attach::{self, FirstLine};
+use mrx_ssh::{Begin, ExecLimits, ExecOutput, SessionEvent};
 use mrx_tmux::create::{self, CreateProblem, Created, NewSession};
 use mrx_tmux::end::{self, EndProblem};
 use mrx_tmux::poll::{self, Found};
@@ -58,7 +57,7 @@ async fn log_in(host: &str, port: u16, user: &str) -> TestSession {
     session
 }
 
-fn mark() -> Mark {
+pub fn mark() -> Mark {
     Mark::new(RandomState::new().build_hasher().finish().to_be_bytes())
 }
 
@@ -164,45 +163,5 @@ impl Stand {
         let mark = mark();
         let output = self.exec(end::script(key, &mark)).await;
         end::read(&mark, &output.stdout, &output.stderr)
-    }
-
-    /// Starts a client in the terminal. Gives its process.
-    pub async fn attach(&mut self, key: &SessionKey) -> u32 {
-        let mark = mark();
-        let command = attach::command(key, &self.server.version, &mark);
-        self.session.handle.start(Program::Command(command));
-        self.session.connected().await;
-        let mut line = FirstLine::new(&mark);
-        loop {
-            if let Some((pid, _)) = line.feed(&self.session.some_output().await) {
-                return pid.expect("the first line");
-            }
-        }
-    }
-
-    /// Waits until the client is in the session, or fails.
-    pub async fn attached(&mut self, key: &SessionKey) -> u32 {
-        let pid = self.attach(key).await;
-        for _ in 0..100 {
-            let clients = self.poll().await.clients;
-            if clients.is_some_and(|clients| clients.contains(&(pid, key.id))) {
-                return pid;
-            }
-        }
-        panic!("{}: no client", self.server.host);
-    }
-
-    /// Waits for the end of the client.
-    pub async fn exited(&mut self) -> Option<u32> {
-        match self.session.event().await {
-            SessionEvent::Exited { exit_status } => exit_status,
-            event => panic!("{event:?}"),
-        }
-    }
-
-    /// Ctrl+B and d, the keys of tmux.
-    pub async fn detach(&mut self) {
-        self.session.handle.send(b"\x02d".to_vec());
-        assert_eq!(self.exited().await, Some(0));
     }
 }
