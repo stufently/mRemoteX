@@ -16,7 +16,7 @@ use crate::strings;
 impl MasterDialog {
     /// The files that go if the user agrees, and what to say about them.
     fn to_delete<'a>(&self, extra: &'a ExtraInfo) -> Vec<(&'static str, Vec<&'a AskedFile>)> {
-        let mut lists = match self.kind {
+        let mut lists: Vec<(_, Vec<_>)> = match self.kind {
             Kind::TurnOn => vec![
                 (strings::READABLE_FILES, extra.readable.iter().collect()),
                 (strings::OLD_VAULTS, extra.older_version.iter().collect()),
