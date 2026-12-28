@@ -1,21 +1,32 @@
 //! Tabs with sessions of tmux: opening them, and what the window does between the steps.
 
+mod again;
 mod ending;
 mod looking;
 mod monitor;
 mod own;
 
+pub(super) use again::failure;
 use gpui_kit::{Context, Window};
 use mrx_core::{NodeId, SavedSession, SavedTab};
-use mrx_ssh::{Begin, HostId};
+use mrx_ssh::{AuthMethod, Begin, ConnectRequest, HostId};
+use mrx_term::GridSize;
 use mrx_tmux::SessionKey;
 
 use super::MainWindow;
 use crate::login_target::Target;
-use crate::session_tab::{Origin, SessionTab, TabState};
+use crate::logins::Who;
+use crate::session_tab::{Login, Origin, SessionTab, TabState};
 use crate::strings;
-use crate::tmux::{account, key};
+use crate::tmux::{self, account, key};
 use crate::visible::visible_text;
+
+/// Who wants the connection.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Begins {
+    ByPerson,
+    Alone,
+}
 
 impl MainWindow {
     /// A double click on a session of the tree.
@@ -72,7 +83,7 @@ impl MainWindow {
             }
             None => self.add_tab(session_origin(server, session.clone()), window, cx),
         };
-        self.connect_tmux(id, server, &session, window, cx);
+        self.connect_tmux(id, server, &session, Begins::ByPerson, window, cx);
         self.show_new_tab(window, cx);
     }
 
@@ -84,6 +95,7 @@ impl MainWindow {
         id: u64,
         server: NodeId,
         session: &SavedSession,
+        begins: Begins,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -92,27 +104,51 @@ impl MainWindow {
             return;
         };
         let size = tab.measure().1;
-        let workspace = self.stage.workspace();
-        let target = workspace
-            .and_then(|workspace| Target::of(&workspace.read(cx).document, server))
-            .map(|now| now.account());
-        let reason = match target {
-            None => strings::SERVER_IS_GONE,
-            Some(now) if now != account(session) => strings::ACCOUNT_CHANGED,
-            Some(_) => match self.prepare(server, size, cx) {
-                Ok((_, mut request, mut login)) => {
-                    request.begin = Begin::Wait;
-                    // It is for the shell of a server. Here it would go into a running program.
-                    login.command = None;
-                    self.start_session(id, request, login, window, cx);
-                    return;
+        self.note_refusals(cx);
+        match self.session_request(server, session, size, begins, cx) {
+            Ok((request, login)) => self.start_session(id, request, login, window, cx),
+            Err(reason) => {
+                self.logins.refusals.queue.drop(Who::Tab(id));
+                if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
+                    tab.stop(reason, cx);
                 }
-                Err(problem) => strings::connect_problem(problem),
-            },
-        };
-        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
-            tab.stop(reason, cx);
+            }
         }
+    }
+
+    /// An error: why not, as a sentence.
+    fn session_request(
+        &mut self,
+        server: NodeId,
+        session: &SavedSession,
+        size: GridSize,
+        begins: Begins,
+        cx: &Context<Self>,
+    ) -> Result<(ConnectRequest, Login), &'static str> {
+        let workspace = self.stage.workspace().ok_or(strings::SERVER_IS_GONE)?;
+        let document = &workspace.read(cx).document;
+        let now = Target::of(document, server).ok_or(strings::SERVER_IS_GONE)?;
+        let account = now.account();
+        if account != tmux::account(session) {
+            return Err(strings::ACCOUNT_CHANGED);
+        }
+        let may_send_saved = self.logins.refusals.may_send_saved(&account, document);
+        let (_, mut request, mut login) = self
+            .prepare(server, size, cx)
+            .map_err(strings::connect_problem)?;
+        if let AuthMethod::Password(saved) = &mut request.auth
+            && !may_send_saved
+        {
+            if begins == Begins::Alone {
+                return Err(strings::SAVED_PASSWORD_REFUSED);
+            }
+            // The user is asked at once.
+            *saved = None;
+        }
+        request.begin = Begin::Wait;
+        // It is for the shell of a server. Here it would go into a running program.
+        login.command = None;
+        Ok((request, login))
     }
 
     /// None: it is closed, or has another connection.

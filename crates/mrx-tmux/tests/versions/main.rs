@@ -1,5 +1,6 @@
 //! The commands against real servers with four versions of tmux.
 
+mod again;
 mod client;
 #[path = "../../../mrx-ssh/tests/common/mod.rs"]
 mod common;

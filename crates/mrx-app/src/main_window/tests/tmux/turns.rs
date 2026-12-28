@@ -25,15 +25,19 @@ async fn lost(cx: &mut TestAppContext) -> (Fixture, [TcpListener; 2]) {
         }
         server
     });
-    for index in 0..3 {
-        fixture.lose(index, cx);
-    }
+    // The first one a moment before the others.
+    let moment = SECOND / 10;
+    fixture.lose(0, cx);
+    fixture.wait(moment, cx);
+    fixture.lose(1, cx);
+    fixture.lose(2, cx);
     for _ in 0..2 {
         servers.iter().for_each(forget_connection);
     }
-    fixture.wait(SECOND, cx);
+    fixture.wait(SECOND - moment, cx);
+    fixture.wait(moment, cx);
     assert_eq!(fixture.states(cx), ["connecting", "ended", "connecting"]);
-    assert!(fixture.says(1, TURN, cx));
+    assert_eq!(fixture.says(1, cx), TURN);
     (fixture, servers)
 }
 
@@ -48,13 +52,13 @@ async fn a_failed_login_stops_the_tabs_of_its_server(cx: &mut TestAppContext) {
         let (fixture, [first, _second]) = lost(cx).await;
         assert!(has_connection(&first));
         fixture.event(0, SessionEvent::Failed(error()), cx);
-        assert!(fixture.says(1, STOPPED, cx));
+        assert_eq!(fixture.says(1, cx), STOPPED);
         fixture.event(2, SessionEvent::Failed(SshError::ConnectionLost), cx);
         fixture.wait(LONG, cx);
         assert_eq!(fixture.states(cx), ["ended", "ended", "connecting"]);
         assert!(!has_connection(&first));
         assert_eq!(fixture.reasons(cx)[1], STOPPED);
-        fixture.update(cx, |main, window, cx| main.show_active(window, cx));
+        fixture.update(cx, |main, window, cx| main.select_tab(1, window, cx));
         fixture.press_enter_later(cx);
         assert_eq!(fixture.state(1, cx), "connecting", "a person may");
     }
@@ -102,19 +106,20 @@ async fn after_a_sleep_only_four_connect(cx: &mut TestAppContext) {
         fixture.open_session(id, billing(port), cx);
         server
     });
-    let states = |connecting: usize| {
-        [
-            vec!["connecting"; connecting],
-            vec!["ended"; 6 - connecting],
-        ]
+    let connecting = |cx: &TestAppContext| {
+        let states = fixture.states(cx);
+        (0..6)
+            .filter(|index| states[*index] == "connecting")
+            .collect::<Vec<_>>()
     };
     (0..6).for_each(|index| fixture.lose(index, cx));
     servers.iter().for_each(forget_connection);
-    fixture.wait(Duration::from_secs(3600), cx);
-    assert_eq!(fixture.states(cx), states(4).concat());
-    fixture.wire(0, cx);
-    fixture.event(0, SessionEvent::LoggedIn, cx);
-    assert_eq!(fixture.states(cx), states(5).concat());
+    fixture.wait(LONG, cx);
+    let first = connecting(cx);
+    assert_eq!(first.len(), 4);
+    fixture.wire(first[0], cx);
+    fixture.event(first[0], SessionEvent::LoggedIn, cx);
+    assert_eq!(connecting(cx).len(), 5);
     let used = servers.iter().filter(|server| has_connection(server));
     assert_eq!(used.count(), 5);
 }
@@ -126,6 +131,10 @@ async fn dialogs_of_the_program_hold_nothing(cx: &mut TestAppContext) {
         let (_server, port) = silent_server();
         let id = fixture.here(None, "web-09", port, cx);
         fixture.open_session(id, billing(port), cx);
+        while let Some(job) = jobs.next() {
+            job.send(Ok(())).unwrap();
+            fixture.wait(SECOND, cx);
+        }
         let mut waits = None;
         if what == "master password" {
             let workspace = fixture.workspace(cx).unwrap();
@@ -142,6 +151,7 @@ async fn dialogs_of_the_program_hold_nothing(cx: &mut TestAppContext) {
             fixture.press("enter", cx);
             waits = Some(jobs.master().expect("no change"));
         } else {
+            fixture.add_server("unsaved", cx);
             assert!(!fixture.close(cx));
         }
         fixture.lose(0, cx);

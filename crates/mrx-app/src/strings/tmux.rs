@@ -30,6 +30,23 @@ pub const SESSION_UNKNOWN: &str =
 pub const SESSION_LEFT_ALONE: &str = "Not connected: the session was left alone.";
 pub const ACCOUNT_CHANGED: &str = "The address or the user of this server has changed.";
 
+// Without a person.
+pub const LOST: &str = "Connection lost";
+pub const WAITING_FOR_TURN: &str = "Waiting for another login.";
+pub const SAVED_PASSWORD_REFUSED: &str =
+    "Not connected: the server has refused the saved password.";
+pub const ANOTHER_LOGIN_FAILED: &str = "Not connected: another login to this server has failed.";
+
+/// `why` is a sentence without its full stop.
+pub fn trying_again(why: &str, seconds: u128) -> String {
+    format!("{why}. Trying again in {seconds} s")
+}
+
+/// `why` is a sentence without its full stop.
+pub fn turn_after(why: &str) -> String {
+    format!("{why}. {WAITING_FOR_TURN}")
+}
+
 // In the tree.
 pub const SESSION_OPEN: &str = "open";
 pub const SESSION_IN_USE: &str = "in use";

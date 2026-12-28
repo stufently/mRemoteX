@@ -4,6 +4,7 @@
 mod events;
 mod kinds;
 mod local;
+mod state;
 #[cfg(test)]
 mod test_screen;
 
@@ -144,24 +145,6 @@ impl SessionTab {
 
     pub fn remote(&self) -> Option<&Rc<dyn Remote>> {
         self.session.as_ref()
-    }
-
-    pub fn is_connected(&self) -> bool {
-        matches!(self.state, TabState::Connected)
-    }
-
-    /// Commands of the load test go only to a shell: in a session of tmux an agent can read them.
-    pub fn has_shell(&self) -> bool {
-        self.is_connected() && self.tmux.is_none()
-    }
-
-    pub fn is_over(&self) -> bool {
-        matches!(self.state, TabState::Ended(_))
-    }
-
-    /// There is no session, so a new one can start.
-    pub fn can_connect(&self) -> bool {
-        matches!(self.state, TabState::Waiting | TabState::Ended(_))
     }
 
     /// Types a command. Before there is a shell nothing goes out.

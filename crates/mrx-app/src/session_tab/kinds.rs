@@ -9,7 +9,7 @@ use mrx_ssh::HostId;
 use crate::logins::TabPrompt;
 
 pub enum TabState {
-    /// It was open at the end of the last start. Nothing connects before the user wants it.
+    /// It was open at the end of the last start and has not connected yet.
     Waiting,
     Connecting,
     Connected,

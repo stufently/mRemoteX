@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use mrx_core::{Account, Document, NodeId, Secret};
 use mrx_tmux::queue::Queue;
+use mrx_tmux::retry::Failure;
 use secrecy::{ExposeSecret as _, SecretString};
 
 use crate::login_target::Target;
@@ -20,11 +21,23 @@ pub enum Who {
 /// What the server says to the saved password of one login. The login notes it here, on a thread
 /// of its own, so it is not lost with the tab or the connection.
 #[derive(Clone, Default)]
-pub struct Verdict(Arc<AtomicBool>);
+pub struct Verdict(Arc<Notes>);
+
+#[derive(Default)]
+struct Notes {
+    refused: AtomicBool,
+    /// Another login has been refused with the same password.
+    forbidden: AtomicBool,
+}
 
 impl Verdict {
     pub fn refused(&self) {
-        self.0.store(true, Ordering::Relaxed);
+        self.0.refused.store(true, Ordering::Relaxed);
+    }
+
+    /// The login asks this before it sends the password.
+    pub fn may_send_saved(&self) -> bool {
+        !self.0.forbidden.load(Ordering::Relaxed)
     }
 }
 
@@ -46,6 +59,8 @@ pub struct Refusals {
     refused: Vec<(Account, SecretString)>,
     own: BTreeMap<NodeId, u64>,
     last_own: u64,
+    /// They must not connect without a person any more, and do not know it yet.
+    stopped: Vec<Who>,
 }
 
 impl Refusals {
@@ -66,12 +81,34 @@ impl Refusals {
         }
     }
 
-    /// The number of a new connection only for the sessions.
-    pub fn start_own(&mut self, server: NodeId, document: &Document, verdict: Verdict) -> u64 {
+    /// A login has failed, or a connection is lost.
+    pub fn failed(&mut self, who: Who, kind: Failure) {
+        self.stopped.extend(self.queue.failed(who, kind));
+    }
+
+    pub fn is_stopped(&self, who: Who) -> bool {
+        self.stopped.contains(&who)
+    }
+
+    /// Tell each of them.
+    pub fn take_stopped(&mut self) -> Vec<Who> {
+        std::mem::take(&mut self.stopped)
+    }
+
+    /// The number of a new connection only for the sessions. It waits for its turn.
+    pub fn want_own(&mut self, server: NodeId, account: Account) -> u64 {
         self.last_own += 1;
-        self.own.insert(server, self.last_own);
-        self.started(Who::Own(self.last_own), server, document, verdict);
+        if let Some(former) = self.own.insert(server, self.last_own) {
+            self.queue.drop(Who::Own(former));
+        }
+        self.queue.want(Who::Own(self.last_own), account);
         self.last_own
+    }
+
+    pub fn server_of_own(&self, number: u64) -> Option<NodeId> {
+        let mut own = self.own.iter();
+        own.find(|(_, own)| **own == number)
+            .map(|(server, _)| *server)
     }
 
     /// Call it when they can have gone: `now` gives the present one of a server.
@@ -93,15 +130,20 @@ impl Refusals {
         self.sent.retain_mut(|sent| {
             // First: nobody can note anything after that.
             let is_over = Arc::get_mut(&mut sent.verdict.0).is_some();
-            if sent.verdict.0.swap(false, Ordering::Relaxed) {
+            if sent.verdict.0.refused.swap(false, Ordering::Relaxed) {
                 refused.push((sent.who, sent.account.clone(), sent.password.clone()));
             }
             !is_over
         });
         for (who, account, password) in refused {
+            let same = self
+                .sent
+                .iter()
+                .filter(|sent| sent.account == account && is_same(&sent.password, &password));
+            same.for_each(|sent| sent.verdict.0.forbidden.store(true, Ordering::Relaxed));
             // Otherwise another one was saved during the login.
             if is_saved(document, &account, &password) {
-                self.queue.saved_refused(who);
+                self.stopped.extend(self.queue.saved_refused(who));
             }
             let mut known = self.refused.iter();
             if !known.any(|(of, old)| *of == account && is_same(old, &password)) {

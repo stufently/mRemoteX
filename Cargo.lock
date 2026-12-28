@@ -4945,6 +4945,7 @@ version = "0.1.0"
 dependencies = [
  "mrx-core",
  "mrx-ssh",
+ "mrx-store",
  "secrecy",
  "tempfile",
  "tokio",

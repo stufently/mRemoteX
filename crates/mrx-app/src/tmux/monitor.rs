@@ -3,12 +3,11 @@
 
 mod asking;
 mod ending;
+mod own;
 mod server;
 mod shown;
 
 use std::collections::BTreeMap;
-#[cfg(test)]
-use std::rc::Rc;
 
 use gpui_kit::{Context, EventEmitter};
 use mrx_core::{Account, NodeId, SavedSession};
@@ -17,9 +16,6 @@ use mrx_tmux::poll::{Found, Session};
 use mrx_tmux::watch::{Next, Rows};
 
 use super::Unknown;
-use super::own::OwnLine;
-#[cfg(test)]
-use crate::terminal_view::Remote;
 pub use ending::Ending;
 use server::Server;
 pub use server::{Conn, Line, Now};
@@ -27,7 +23,7 @@ pub use shown::State;
 
 /// What the window has to do.
 pub enum SessionsEvent {
-    /// All tabs of the server are busy. Answer with `put_own` or `own_over`.
+    /// All tabs of the server are busy. Answer with `own_waits` and `put_own`, or `own_over`.
     OpenOwn(NodeId),
     /// The server has answered.
     Found(NodeId, Found),
@@ -112,45 +108,6 @@ impl Sessions {
             server.sync(now.tabs, now.open);
             self.go_on(id, cx);
         }
-    }
-
-    /// The connection that was asked for. It is closed if nobody needs it any more.
-    pub fn put_own(&mut self, server: NodeId, line: OwnLine) {
-        if let Some(server) = self.servers.get_mut(&server) {
-            server.put_own(line);
-        }
-    }
-
-    /// The login of the server's own connection has worked.
-    pub fn own_ready(&mut self, id: NodeId, number: u64, cx: &mut Context<Self>) {
-        if let Some(server) = self.servers.get_mut(&id) {
-            server.own_ready(number);
-            self.go_on(id, cx);
-        }
-    }
-
-    /// It was not opened (None), or has ended.
-    pub fn own_over(&mut self, id: NodeId, number: Option<u64>, cx: &mut Context<Self>) {
-        if let Some(server) = self.servers.get_mut(&id)
-            && server.own_number() == number
-        {
-            server.leave_own();
-            self.go_on(id, cx);
-        }
-    }
-
-    /// Another end for the connection of a test.
-    #[cfg(test)]
-    pub fn replace_own(&mut self, server: NodeId, remote: Rc<dyn Remote>) {
-        let server = self.servers.get_mut(&server).expect("no server");
-        let line = server.own_line().expect("no connection of its own");
-        // What the real one still says does not count.
-        line._events = gpui_kit::Task::ready(());
-        std::mem::replace(&mut line.remote, remote).close();
-    }
-
-    pub fn own_number(&self, server: NodeId) -> Option<u64> {
-        self.servers.get(&server)?.own_number()
     }
 
     /// Does what this server needs next, and tells if it looks different now.

@@ -17,7 +17,8 @@ impl MainWindow {
         self.tabs.activate(index);
         self.show_active(window, cx);
         let active = self.tabs.active_tab();
-        let waiting = active.filter(|tab| matches!(tab.state, TabState::Waiting));
+        let waiting =
+            active.filter(|tab| matches!(tab.state, TabState::Waiting) && !tab.comes_back());
         if let Some(id) = waiting.map(|tab| tab.id) {
             self.reconnect(id, window, cx);
         }

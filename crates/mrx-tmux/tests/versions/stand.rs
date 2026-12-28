@@ -49,7 +49,7 @@ pub struct Stand {
 }
 
 /// A connection that waits for a program.
-async fn log_in(host: &str, port: u16, user: &str) -> TestSession {
+pub async fn log_in(host: &str, port: u16, user: &str) -> TestSession {
     let (_file, keys) = new_store();
     let mut request = request(host, port, password());
     request.user = user.to_owned();

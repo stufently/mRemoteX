@@ -85,6 +85,12 @@ A new module or rule adds its line here.
   `may_send_saved` there says whether one may go out in silence.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.
+  `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause
+  (`tmux/again.rs`), the saved tabs after the start and the connection only for the list. Each of them
+  waits in the queue of `Refusals`, and only `start_waiting` begins it; `sync_sessions` calls that after
+  each change. Tell the queue about every other login too. Tabs that must not connect by themselves
+  any more come from `Refusals::take_stopped`. `session_tab/state.rs` says what a tab is doing, also in
+  words.
   Each connection of a tab has a number (`SessionTab::attempt`): check it with `tab_in` when an
   answer comes later. The name of a session goes to the screen only through `visible.rs`.
   A change by a person goes through `changes.rs`, which asks before a saved password gets another

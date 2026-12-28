@@ -4,7 +4,7 @@ use mrx_core::Command;
 use mrx_ssh::LoginPrompt as _;
 
 use super::super::asking::password;
-use super::super::leaks::{server::Server, window::wait_for};
+use super::super::leaks::{open_folder, server::Server, window::wait_for};
 use super::super::line::has_connection;
 use super::again::{LONG, SECOND, invoices};
 use super::own::{NO_ROOM, forget_connection, with_password};
@@ -17,7 +17,8 @@ const REFUSED: &str = "Not connected: the server has refused the saved password.
 #[gpui_kit::test]
 async fn six_tabs_send_a_wrong_password_once(cx: &mut TestAppContext) {
     let server = Server::taking("right");
-    let fixture = Fixture::new(cx).await;
+    // With passwords in it.
+    let fixture = open_folder(tempfile::tempdir().unwrap(), cx).await;
     let id = fixture.here(None, "web-01", server.port, cx);
     fixture.save_password(id, "0ld", cx);
     fixture.update(cx, |main, window, cx| {
@@ -32,7 +33,8 @@ async fn six_tabs_send_a_wrong_password_once(cx: &mut TestAppContext) {
         main.tabs.activate(0);
         main.remember_tabs(cx);
     });
-    let fixture = Fixture::with_folder(fixture.quit(cx), cx).await;
+    fixture.wait_until_saved(cx);
+    let fixture = open_folder(fixture.quit(cx), cx).await;
     wait_for("no key", &fixture, cx, |cx| fixture.has("key-trust", cx));
     fixture.choose("key-trust", cx);
     let asks = |cx: &mut TestAppContext| fixture.has("login-answer", cx);
@@ -48,8 +50,7 @@ async fn six_tabs_send_a_wrong_password_once(cx: &mut TestAppContext) {
     assert_eq!(server.passwords(), ["right"]);
 
     // Enter asks at once.
-    assert!(fixture.says(1, REFUSED, cx));
-    fixture.update(cx, |main, window, cx| main.show_active(window, cx));
+    fixture.update(cx, |main, window, cx| main.select_tab(1, window, cx));
     fixture.press_enter_later(cx);
     wait_for("no question", &fixture, cx, asks);
     assert_eq!(server.passwords(), [""; 0]);

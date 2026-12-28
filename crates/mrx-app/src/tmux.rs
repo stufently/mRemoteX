@@ -1,6 +1,7 @@
 //! Tabs that show a session of tmux. First one command over the connection finds the session, and
 //! only its answer starts the client: a server may allow no more than one at a time.
 
+mod again;
 mod losing;
 mod monitor;
 mod own;

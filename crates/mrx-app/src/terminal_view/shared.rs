@@ -25,6 +25,8 @@ pub struct SharedTerminal {
     pub model: Mutex<TerminalModel>,
     /// The model has changed since the window last looked at it.
     pub dirty: AtomicBool,
+    /// A session has written since the last `new_screen`.
+    written: AtomicBool,
 }
 
 impl SharedTerminal {
@@ -32,7 +34,17 @@ impl SharedTerminal {
         Arc::new(Self {
             model: Mutex::new(model),
             dirty: AtomicBool::new(false),
+            written: AtomicBool::new(false),
         })
+    }
+
+    /// What a session writes. Gives the answer of the terminal.
+    pub fn feed(&self, bytes: &[u8]) -> Vec<u8> {
+        let mut model = self.model.lock();
+        let reply = model.feed(bytes);
+        self.written.store(true, Ordering::Relaxed);
+        self.dirty.store(true, Ordering::Release);
+        reply
     }
 
     /// A line of the window itself, under everything that the session has written. Whatever
@@ -47,12 +59,19 @@ impl SharedTerminal {
     }
 
     /// Before a program that believes that the screen is empty and writes to places on it: the
-    /// console of a local shell, or tmux. What is there goes into the scrollback.
+    /// console of a local shell, or tmux. What is there goes into the scrollback, but not when
+    /// only the window has written: a tab can try to connect all night.
     pub fn new_screen(&self) {
         let mut model = self.model.lock();
         model.feed(PROGRAM_IS_GONE);
-        model.feed(b"\x1b[2J\x1b[H");
-        begin(&mut model);
+        if self.written.swap(false, Ordering::Relaxed) {
+            model.feed(b"\x1b[2J\x1b[H");
+            begin(&mut model);
+        } else {
+            // Somebody can be reading what was there before.
+            model.feed(b"\x1b[H\x1b[J");
+            model.forget_title();
+        }
         drop(model);
         self.dirty.store(true, Ordering::Release);
     }
@@ -94,18 +113,11 @@ impl<E> ViewSink<E> {
         let (events, receiver) = mpsc::unbounded_channel();
         (Self { shared, events }, receiver)
     }
-
-    fn feed(&self, bytes: &[u8]) -> Vec<u8> {
-        let mut model = self.shared.model.lock();
-        let reply = model.feed(bytes);
-        self.shared.dirty.store(true, Ordering::Release);
-        reply
-    }
 }
 
 impl LocalSink for ViewSink<LocalEnd> {
     fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
-        self.feed(bytes)
+        self.shared.feed(bytes)
     }
 
     fn on_end(&mut self, end: LocalEnd) {
@@ -115,7 +127,7 @@ impl LocalSink for ViewSink<LocalEnd> {
 
 impl SessionSink for ViewSink<SessionEvent> {
     fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
-        self.feed(bytes)
+        self.shared.feed(bytes)
     }
 
     fn on_event(&mut self, event: SessionEvent) {

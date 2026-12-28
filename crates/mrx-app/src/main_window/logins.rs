@@ -158,6 +158,9 @@ impl MainWindow {
             let tab = self.asking(asked.login);
             let login = tab.and_then(|(_, tab)| tab.login.as_ref());
             // First: the login can end as soon as the session has the answer.
+            if let Some(login) = login {
+                login.prompt.answered();
+            }
             if let (Some(login), Some(answers)) = (login, &answers)
                 && let Some(kind) = login.prompt.offer(&asked.question)
             {

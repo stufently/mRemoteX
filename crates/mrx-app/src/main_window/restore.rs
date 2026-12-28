@@ -1,4 +1,5 @@
-//! The tabs of the last time. They connect only when the user wants it.
+//! The tabs of the last time. Those with a session of tmux connect by themselves after that, the
+//! others only when the user wants it.
 
 use gpui_kit::{Context, Window};
 use mrx_core::{Document, SavedTab};

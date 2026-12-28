@@ -11,6 +11,7 @@ mod opening;
 mod own;
 mod passwords;
 mod polls;
+mod quiet;
 mod refused;
 mod rows;
 mod saved;

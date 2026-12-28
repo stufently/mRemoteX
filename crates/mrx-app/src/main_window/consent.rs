@@ -63,7 +63,7 @@ impl MainWindow {
         if tab.is_some_and(|tab| tab.on_consent(agreed, cx)) {
             self.look_for_session(id, window, cx);
         }
-        self.sync_sessions(cx);
+        self.sync_sessions(window, cx);
         self.show_questions(window, cx);
         cx.notify();
     }

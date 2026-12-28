@@ -12,9 +12,9 @@ use mrx_tmux::SessionKey;
 use mrx_tmux::poll::Found;
 use mrx_tmux::watch::{PollFailure, Watch};
 
-use super::super::own::OwnLine;
 use super::super::{Client, Unknown};
 use super::ending::Job;
+use super::own::Own;
 use super::shown::{Shown, others};
 use crate::terminal_view::Remote;
 
@@ -41,21 +41,11 @@ pub struct Now {
     pub open: Vec<(SessionKey, Arc<Client>)>,
 }
 
-#[derive(Default)]
-enum Own {
-    #[default]
-    None,
-    /// The window has not answered yet.
-    Asked,
-    LoggingIn(OwnLine),
-    Ready(OwnLine),
-}
-
 pub struct Server {
     pub account: Account,
     pub watch: Watch<Conn>,
-    tabs: Vec<Line>,
-    own: Own,
+    pub(super) tabs: Vec<Line>,
+    pub(super) own: Own,
     pub(super) open: Vec<(SessionKey, Arc<Client>)>,
     pub asked: Option<(Conn, Task<()>)>,
     pub timer: Option<Task<()>>,
@@ -104,7 +94,7 @@ impl Server {
         }
     }
 
-    fn gone(&mut self, conn: Conn) {
+    pub(super) fn gone(&mut self, conn: Conn) {
         self.watch.gone(conn);
         self.asked.take_if(|(asked, _)| *asked == conn);
     }
@@ -123,56 +113,6 @@ impl Server {
     pub fn best_remote(&self) -> Option<Rc<dyn Remote>> {
         let good = self.good.and_then(|conn| self.remote(conn));
         good.or_else(|| self.tabs.first().map(|line| line.remote.clone()))
-    }
-
-    /// `false`: there is one already, and it has no room either.
-    pub fn may_have_own(&mut self) -> bool {
-        let is_free = matches!(self.own, Own::None);
-        match is_free {
-            true => self.own = Own::Asked,
-            false => self.watch.own_failed(),
-        }
-        is_free
-    }
-
-    pub fn put_own(&mut self, line: OwnLine) {
-        if matches!(self.own, Own::Asked) {
-            self.own = Own::LoggingIn(line);
-        }
-    }
-
-    #[cfg(test)]
-    pub fn own_line(&mut self) -> Option<&mut OwnLine> {
-        match &mut self.own {
-            Own::None | Own::Asked => None,
-            Own::LoggingIn(line) | Own::Ready(line) => Some(line),
-        }
-    }
-
-    pub fn own_number(&self) -> Option<u64> {
-        match &self.own {
-            Own::None | Own::Asked => None,
-            Own::LoggingIn(line) | Own::Ready(line) => Some(line.number),
-        }
-    }
-
-    pub fn own_ready(&mut self, number: u64) {
-        self.own = match std::mem::take(&mut self.own) {
-            Own::LoggingIn(line) if line.number == number => {
-                self.watch.connected(Conn::Own(number));
-                Own::Ready(line)
-            }
-            other => other,
-        };
-    }
-
-    /// Closes it.
-    pub fn leave_own(&mut self) {
-        match std::mem::take(&mut self.own) {
-            Own::None => {}
-            Own::Asked | Own::LoggingIn(_) => self.watch.own_failed(),
-            Own::Ready(line) => self.gone(Conn::Own(line.number)),
-        }
     }
 
     pub fn answered(&mut self, conn: Conn, found: Result<Found, Unknown>, now: Instant) {

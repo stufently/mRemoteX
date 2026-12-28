@@ -62,6 +62,9 @@ impl SessionTab {
             SessionEvent::Closed {
                 exit_status: Some(status),
             } => (strings::shell_exited(*status), strings::CLOSED_LINE),
+            SessionEvent::Failed(SshError::ConnectionLost) if self.tmux.is_some() => {
+                (strings::LOST.to_owned(), strings::LOST_LINE)
+            }
             SessionEvent::Failed(error @ SshError::ConnectionLost) => {
                 (strings::session_failed(error), strings::LOST_LINE)
             }

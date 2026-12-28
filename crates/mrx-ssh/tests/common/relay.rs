@@ -17,6 +17,7 @@ pub struct Relay {
     pub port: u16,
     far_port: oneshot::Receiver<u16>,
     mute: Arc<Notify>,
+    cut: Arc<Notify>,
 }
 
 impl Relay {
@@ -27,6 +28,8 @@ impl Relay {
         let (sender, far_port) = oneshot::channel();
         let mute = Arc::new(Notify::new());
         let muted = mute.clone();
+        let cut = Arc::new(Notify::new());
+        let is_cut = cut.clone();
         tokio::spawn(async move {
             let (mut near, _) = listener.accept().await.unwrap();
             let mut far = TcpStream::connect((server, server_port)).await.unwrap();
@@ -34,12 +37,14 @@ impl Relay {
             tokio::select! {
                 _ = copy_bidirectional(&mut near, &mut far) => {}
                 () = muted.notified() => std::future::pending().await,
+                () = is_cut.notified() => {}
             }
         });
         Self {
             port,
             far_port,
             mute,
+            cut,
         }
     }
 
@@ -51,6 +56,11 @@ impl Relay {
     /// From now on no byte gets through, and both connections stay open.
     pub fn go_mute(&self) {
         self.mute.notify_one();
+    }
+
+    /// Both connections break.
+    pub fn cut(&self) {
+        self.cut.notify_one();
     }
 
     pub async fn log(self, server_port: u16) -> ServerLog {

@@ -138,7 +138,7 @@ async fn a_lost_answer_waits_for_the_reason(cx: &mut TestAppContext) {
         assert_eq!(fixture.state(0, cx), "connecting");
         if connection_goes {
             fixture.lose(0, cx);
-            assert!(fixture.says(0, "Connection lost.", cx));
+            assert!(fixture.says(0, cx).contains("Trying again"));
             continue;
         }
         fixture.wait(Duration::from_secs(3), cx);

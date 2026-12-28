@@ -248,7 +248,14 @@
   looks for the session first and then shows it on an empty screen, asks before that if the
   settings of tmux end the session with its last window, and says how it has ended: detached, the
   session is gone, or nobody knows. If the server has another address or user than when the
-  session was found, nothing connects. The tab comes back at the next start and waits for Enter.
+  session was found, nothing connects. The tab comes back at the next start.
+- 2026-12-28: A tab with a session of tmux connects again by itself after the connection is lost,
+  after 1, 2, 5, 10 and then every 30 seconds, and says when; Enter does it at once. The saved
+  tabs do it after the start, the one on the screen first. At most four of these logins run at
+  once and one for each server, also counting the one only for the list of the sessions. After a
+  login that fails, a refused key of the server or a question that nobody answers, all lost tabs
+  of that server wait for Enter. A saved password that the server has refused is not sent again:
+  Enter asks for another one. Tabs without tmux connect only when the user wants it, as before.
 
 ### Changed
 

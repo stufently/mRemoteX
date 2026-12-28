@@ -29,18 +29,25 @@ impl MainWindow {
     ) {
         match event {
             SessionsEvent::OpenOwn(server) => self.open_own(*server, window, cx),
-            SessionsEvent::Found(server, found) => self.follow_sessions(*server, found, cx),
+            SessionsEvent::Found(server, found) => {
+                self.follow_sessions(*server, found, window, cx);
+            }
         }
     }
 
-    /// Call it after each change of the tabs and of the document.
-    pub(in crate::main_window) fn sync_sessions(&mut self, cx: &mut Context<Self>) {
+    /// Call it after each change of the tabs and of the document. What waits for the end of a
+    /// login goes on here.
+    pub(in crate::main_window) fn sync_sessions(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.note_refusals(cx);
         let (Some(workspace), Some(sessions)) = (self.stage.workspace(), self.stage.sessions())
         else {
             return;
         };
         let document = &workspace.read(cx).document;
-        self.logins.refusals.follow(document);
         let with_tab = self.tabs.iter().filter(|tab| tab.is_connected());
         let servers: BTreeSet<_> = with_tab
             .filter_map(server_of)
@@ -54,6 +61,7 @@ impl MainWindow {
         let sessions = sessions.read(cx);
         let own = |server| sessions.own_number(server);
         self.logins.refusals.drop_own(own);
+        self.start_waiting(window, cx);
     }
 
     /// None: the server is not in the tree any more.
@@ -84,7 +92,13 @@ impl MainWindow {
     }
 
     /// The names of now, and the sessions that other keys of tmux have brought into the tabs.
-    fn follow_sessions(&mut self, server: NodeId, found: &Found, cx: &mut Context<Self>) {
+    fn follow_sessions(
+        &mut self,
+        server: NodeId,
+        found: &Found,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let sessions = self.stage.sessions();
         let now = sessions.and_then(|sessions| sessions.read(cx).account(server).cloned());
         let mut has_changed = false;
@@ -95,7 +109,7 @@ impl MainWindow {
         }
         if has_changed {
             self.remember_tabs(cx);
-            self.sync_sessions(cx);
+            self.sync_sessions(window, cx);
             cx.notify();
         }
     }
@@ -106,19 +120,23 @@ impl MainWindow {
         let server = tab.and_then(server_of);
         let login = tab.and_then(|tab| tab.login.as_ref());
         let workspace = self.stage.workspace();
+        let refusals = &mut self.logins.refusals;
         if let (Some(server), Some(login), Some(workspace)) = (server, login, workspace) {
             let document = &workspace.read(cx).document;
-            let refusals = &mut self.logins.refusals;
             let verdict = login.prompt.verdict.clone();
             refusals.started(Who::Tab(id), server, document, verdict);
+        } else if let Some(account) = tab.and_then(|tab| tab.account.clone()) {
+            // A quick connection. The same server of the tree waits for its end.
+            refusals.queue.started(Who::Tab(id), account);
         }
     }
 
     /// Call it before a login is dropped and before anything that counts on the refusals.
-    pub(in crate::main_window) fn note_refusals(&mut self, cx: &Context<Self>) {
+    pub(in crate::main_window) fn note_refusals(&mut self, cx: &mut Context<Self>) {
         if let Some(workspace) = self.stage.workspace() {
             let document = &workspace.read(cx).document;
             self.logins.refusals.follow(document);
         }
+        self.tell_stopped(cx);
     }
 }

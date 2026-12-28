@@ -119,7 +119,7 @@ impl MainWindow {
         });
         cx.observe_in(&workspace, window, |main, _, window, cx| {
             main.saves_have_changed(window, cx);
-            main.sync_sessions(cx);
+            main.sync_sessions(window, cx);
             cx.notify();
         })
         .detach();
@@ -135,5 +135,7 @@ impl MainWindow {
         };
         self.restore_tabs(window, cx);
         self.show_active(window, cx);
+        self.return_to_sessions();
+        self.sync_sessions(window, cx);
     }
 }

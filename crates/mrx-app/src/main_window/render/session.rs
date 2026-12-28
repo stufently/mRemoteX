@@ -4,26 +4,18 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, div, px};
+use gpui_kit::{AnyElement, Context, Div, Hsla, div, px};
 
 use super::super::MainWindow;
 use crate::session_tab::{SessionTab, TabState};
 use crate::strings;
-use crate::tmux::TmuxTab;
 
 /// The terminal under a line that says how the session is doing.
 pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
     let is_local = tab.is_local();
     let tmux = tab.tmux.as_ref();
-    let state: SharedString = match &tab.state {
-        TabState::Waiting if is_local => strings::SHELL_NOT_STARTED_YET.into(),
-        TabState::Connecting if is_local => strings::LOOKING_FOR_SHELL.into(),
-        TabState::Connected if is_local => strings::SHELL_RUNS.into(),
-        TabState::Waiting => strings::NOT_CONNECTED_YET.into(),
-        TabState::Connecting => tmux.map_or(strings::CONNECTING, TmuxTab::progress).into(),
-        TabState::Connected => strings::CONNECTED.into(),
-        TabState::Ended(reason) => reason.clone(),
-    };
+    // It is drawn anew every second, which is enough for a countdown.
+    let state = tab.state_text(cx.background_executor().now());
     let place = match &tab.origin.host {
         Some(host) => strings::address(host),
         None => tab.origin.name.clone(),
@@ -93,6 +85,7 @@ pub(super) fn state_line(color: Hsla) -> Div {
 pub(super) fn state_color(tab: &SessionTab, cx: &Context<MainWindow>) -> Hsla {
     let theme = cx.theme();
     match tab.state {
+        _ if tab.comes_back() => theme.warning,
         TabState::Waiting => theme.muted_foreground,
         TabState::Connecting => theme.warning,
         TabState::Connected => theme.success,

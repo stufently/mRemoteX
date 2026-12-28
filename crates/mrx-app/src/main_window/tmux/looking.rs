@@ -5,6 +5,7 @@ use std::time::Duration;
 use gpui_kit::{Context, Window};
 use mrx_ssh::ExecError;
 use mrx_tmux::poll::Found;
+use mrx_tmux::retry::Failure;
 
 use crate::main_window::MainWindow;
 use crate::tmux::{self, Unknown};
@@ -62,11 +63,19 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(tab) = self.tab_in(id, attempt) {
+        // Nobody can tell a dead connection from a slow server. After the end of the client the
+        // user can have left the session, so there a person decides.
+        let is_slow = matches!(found, Err(Unknown::Command(ExecError::Timeout)));
+        let tab = self.tab_in(id, attempt);
+        if let Some(tab) = tab.filter(|tab| !tab.can_connect()) {
+            let failure = (is_slow && !tab.is_checking()).then_some(Failure::Network);
             tab.on_sessions(found, cx);
+            if tab.is_over() {
+                self.tab_is_over(id, failure, window, cx);
+            }
             // The name can be another one.
             self.remember_tabs(cx);
-            self.sync_sessions(cx);
+            self.sync_sessions(window, cx);
             self.show_questions(window, cx);
             cx.notify();
         }

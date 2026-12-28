@@ -3,25 +3,29 @@
 use std::time::Instant;
 
 use mrx_ssh::{Program, SessionEvent};
-use mrx_tmux::SessionKey;
 use mrx_tmux::attach::{self, FirstLine};
+use mrx_tmux::{SessionKey, Version};
 
-use super::common::PATIENCE;
+use super::common::{PATIENCE, TestSession};
 use super::stand::{Stand, mark};
 
-impl Stand {
-    /// Starts a client in the terminal. Gives its process.
-    pub async fn attach(&mut self, key: &SessionKey) -> u32 {
-        let mark = mark();
-        let command = attach::command(key, &self.server.version, &mark);
-        self.session.handle.start(Program::Command(command));
-        self.session.connected().await;
-        let mut line = FirstLine::new(&mark);
-        loop {
-            if let Some((pid, _)) = line.feed(&self.session.some_output().await) {
-                return pid.expect("the first line");
-            }
+/// Starts a client in the terminal of this connection. Gives its process.
+pub async fn attach(session: &mut TestSession, key: &SessionKey, version: &Version) -> u32 {
+    let mark = mark();
+    let command = attach::command(key, version, &mark);
+    session.handle.start(Program::Command(command));
+    session.connected().await;
+    let mut line = FirstLine::new(&mark);
+    loop {
+        if let Some((pid, _)) = line.feed(&session.some_output().await) {
+            return pid.expect("the first line");
         }
+    }
+}
+
+impl Stand {
+    pub async fn attach(&mut self, key: &SessionKey) -> u32 {
+        attach(&mut self.session, key, &self.server.version).await
     }
 
     /// Waits until the client is in the session, or fails.

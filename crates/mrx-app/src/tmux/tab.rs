@@ -6,6 +6,7 @@ use gpui_kit::Task;
 use mrx_core::SavedTab;
 
 use super::Client;
+use super::again::Again;
 use super::losing::Losing;
 use crate::strings;
 
@@ -38,6 +39,8 @@ pub struct TmuxTab {
     pub incomplete: bool,
     /// There was no such session when the tab wanted to show it.
     pub is_gone: bool,
+    /// When it connects again by itself.
+    pub again: Again,
 }
 
 impl TmuxTab {
@@ -49,15 +52,17 @@ impl TmuxTab {
     /// For a new connection.
     pub fn begin(&mut self) -> Arc<Client> {
         (self.step, self.is_gone) = (Step::Login, false);
+        self.again.leave_to_a_person();
         self.client = Arc::default();
         self.client.clone()
     }
 
-    /// The connection is over.
+    /// The connection is over. Whether another one comes by itself is decided after that.
     pub fn end(&mut self) {
         self.client.leave();
         (self.step, self.looking) = (Step::Login, None);
         (self.incomplete, self.is_gone) = (false, false);
+        self.again.leave_to_a_person();
     }
 
     /// What the tab waits for.

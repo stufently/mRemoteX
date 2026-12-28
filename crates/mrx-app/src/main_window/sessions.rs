@@ -9,6 +9,7 @@ use mrx_ssh::{ConnectRequest, SessionEvent};
 
 use super::MainWindow;
 use super::listen::listen;
+use super::tmux::failure;
 use crate::logins::Who;
 use crate::session_tab::{Login, Origin, SessionTab};
 use crate::terminal_view::{GridChanged, Reconnect};
@@ -92,6 +93,9 @@ impl MainWindow {
             Some(SessionEvent::LoggedIn | SessionEvent::Exited { .. })
         );
         let is_login = tab.is_login(event.as_ref());
+        // What comes after the end says nothing new.
+        let was_over = tab.can_connect();
+        let failure = failure(event.as_ref(), tab.login.as_ref());
         let changed = match event {
             Some(event) => tab.on_event(event, cx),
             None => {
@@ -103,6 +107,10 @@ impl MainWindow {
         let host = tab.origin.host.clone();
         if is_login && !tab.can_connect() {
             self.logins.refusals.queue.logged_in(Who::Tab(id));
+            if let Some(tmux) = &mut tab.tmux {
+                let now = cx.background_executor().now();
+                tmux.again.retry.connected(now);
+            }
             self.logged_in(id, cx);
             if let Some(host) = &host {
                 self.key_is_trusted(host);
@@ -114,7 +122,9 @@ impl MainWindow {
             if let Some(login) = login {
                 self.logins.end(login);
             }
-            self.logins.refusals.queue.drop(Who::Tab(id));
+            if !was_over {
+                self.tab_is_over(id, failure, window, cx);
+            }
         }
         if let (Some((old, new)), Some(host)) = (changed, host) {
             self.notices.changed(host, old, new);
@@ -122,7 +132,7 @@ impl MainWindow {
         if is_idle {
             self.look_for_session(id, window, cx);
         }
-        self.sync_sessions(cx);
+        self.sync_sessions(window, cx);
         self.show_questions(window, cx);
         cx.notify();
     }
@@ -138,7 +148,7 @@ impl MainWindow {
                 self.logins.end(login.prompt.login);
             }
         }
-        self.sync_sessions(cx);
+        self.sync_sessions(window, cx);
         self.show_active(window, cx);
         self.scroll_to_active_tab();
         self.show_questions(window, cx);

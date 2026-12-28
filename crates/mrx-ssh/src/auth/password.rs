@@ -33,11 +33,14 @@ impl<H: Handler> Login<'_, H> {
         self.account.prompt.refused(Refused::Password { saved });
     }
 
-    /// The saved password if it has not been sent yet. Otherwise the user is asked.
+    /// The saved password if it has not been sent yet and still may go out. Otherwise the user is
+    /// asked.
     pub(super) async fn next_password(&mut self, russh: Russh) -> Result<SecretString, SshError> {
         self.count_password()?;
-        self.saved_was_last = self.password.is_some();
-        match self.password.take() {
+        let saved = self.password.take();
+        let saved = saved.filter(|_| self.account.prompt.may_send_saved());
+        self.saved_was_last = saved.is_some();
+        match saved {
             Some(password) => Ok(password),
             None => {
                 let question = LoginQuestion::Password {

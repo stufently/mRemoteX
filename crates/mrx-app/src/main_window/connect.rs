@@ -10,6 +10,7 @@ use mrx_term::GridSize;
 
 use super::MainWindow;
 use super::quick::Place;
+use super::tmux::Begins;
 use crate::login_target::Target;
 use crate::session_tab::{Login, Origin, TabState};
 use crate::visible::visible_text;
@@ -138,7 +139,7 @@ impl MainWindow {
                 self.ask_quick(Place::Tab(id), (host, port, user), key_file, window, cx);
             }
             SavedTab::Tmux { server, session } => {
-                self.connect_tmux(id, server, &session, window, cx);
+                self.connect_tmux(id, server, &session, Begins::ByPerson, window, cx);
             }
             SavedTab::Local(_) => {}
         }

@@ -5,7 +5,7 @@ use super::SessionTab;
 impl SessionTab {
     /// As if the server had sent this.
     pub fn show(&self, text: &str) {
-        self.shared.model.lock().feed(text.as_bytes());
+        self.shared.feed(text.as_bytes());
     }
 
     /// As the wheel does it.

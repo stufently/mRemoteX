@@ -4,8 +4,9 @@ use super::super::line::has_connection;
 use super::*;
 
 pub const SECOND: Duration = Duration::from_secs(1);
-/// Longer than any pause between two tries.
-pub const LONG: Duration = Duration::from_secs(120);
+/// Longer than each of the first three pauses. The connections are real and give up after 15 real
+/// seconds, and a busy computer needs almost half a second for each one of these.
+pub const LONG: Duration = Duration::from_secs(6);
 
 pub fn invoices(port: u16) -> SavedSession {
     SavedSession {
@@ -20,10 +21,13 @@ impl Fixture {
         self.event(index, SessionEvent::Failed(SshError::ConnectionLost), cx);
     }
 
-    /// The line over the terminal of this tab, among all other texts.
-    pub fn says(&self, index: usize, text: &str, cx: &mut TestAppContext) -> bool {
-        self.update(cx, |main, _, _| main.tabs.activate(index));
-        self.texts(cx).contains(text)
+    /// The line over the terminal of this tab.
+    pub fn says(&self, index: usize, cx: &TestAppContext) -> String {
+        self.main.read_with(cx, |main, cx| {
+            let tab = main.tabs.iter().nth(index).unwrap();
+            let now = cx.background_executor().now();
+            tab.state_text(now).to_string()
+        })
     }
 
     pub fn states(&self, cx: &TestAppContext) -> Vec<&'static str> {
@@ -37,7 +41,7 @@ async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
     let (fixture, _, server, _) = shown(cx).await;
     has_connection(&server);
     fixture.lose(0, cx);
-    assert!(fixture.says(0, "Connection lost. Trying again in 1 s", cx));
+    assert_eq!(fixture.says(0, cx), "Connection lost. Trying again in 1 s");
     assert!(!has_connection(&server));
     fixture.wait(SECOND, cx);
     assert!(has_connection(&server));
@@ -46,9 +50,10 @@ async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
         let refused = SshError::Network("refused".into());
         fixture.event(0, SessionEvent::Failed(refused), cx);
         let text = format!("Not connected: refused. Trying again in {seconds} s");
-        assert!(fixture.says(0, &text, cx), "{seconds}");
+        assert_eq!(fixture.says(0, cx), text);
         fixture.wait(SECOND * (seconds - 1), cx);
-        assert!(fixture.says(0, "Trying again in 1 s", cx), "{seconds}");
+        let text = "Not connected: refused. Trying again in 1 s";
+        assert_eq!(fixture.says(0, cx), text, "{seconds}");
         assert_eq!(fixture.state(0, cx), "ended");
         fixture.wait(SECOND, cx);
         assert_eq!(fixture.state(0, cx), "connecting");
@@ -68,7 +73,7 @@ async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
         fixture.wait(SECOND * lived, cx);
         fixture.lose(0, cx);
         let text = format!("Connection lost. Trying again in {pause} s");
-        assert!(fixture.says(0, &text, cx), "{lived}");
+        assert_eq!(fixture.says(0, cx), text, "{lived}");
         fixture.wait(SECOND * pause, cx);
     }
 }
@@ -108,44 +113,12 @@ async fn a_loss_counts_at_every_step(cx: &mut TestAppContext) {
             }
         }
         let text = format!("{reason}. Trying again in 1 s");
-        assert!(fixture.says(0, &text, cx), "{step}");
+        assert_eq!(fixture.says(0, cx), text, "{step}");
         assert!(!fixture.has_dialog(cx) && wire.closed.get(), "{step}");
         has_connection(&server);
         fixture.wait(SECOND, cx);
         assert!(has_connection(&server), "{step}");
     }
-}
-
-/// Another tab is in use meanwhile.
-#[gpui_kit::test]
-async fn a_countdown_disturbs_nobody(cx: &mut TestAppContext) {
-    let dir = tempfile::tempdir().unwrap();
-    let (fixture, jobs, _news) = Fixture::with_jobs(dir, cx).await;
-    let (_server, port) = silent_server();
-    let id = fixture.here(None, "web-01", port, cx);
-    let shell = fixture.shell(id, cx);
-    fixture.open_session(id, billing(port), cx);
-    fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
-    for _ in 0..5 {
-        fixture.lose(1, cx);
-        fixture.wait(SECOND * 30, cx);
-        assert_eq!(fixture.state(1, cx), "connecting");
-    }
-    while let Some(job) = jobs.next() {
-        job.send(Ok(())).unwrap();
-        fixture.wait(SECOND, cx);
-    }
-    fixture.lose(1, cx);
-    for _ in 0..30 {
-        assert_eq!(fixture.state(1, cx), "ended");
-        fixture.wait(SECOND, cx);
-    }
-    assert_eq!(fixture.state(1, cx), "connecting");
-    assert!(jobs.next().is_none(), "nothing to save");
-    assert_eq!(fixture.active(cx), Some(0));
-    assert!(!fixture.has_dialog(cx));
-    fixture.press("x", cx);
-    assert_eq!(shell.sent(), "x", "the keyboard stays where it is");
 }
 
 #[gpui_kit::test]

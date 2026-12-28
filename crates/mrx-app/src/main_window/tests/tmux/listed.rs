@@ -59,8 +59,8 @@ impl Fixture {
     pub fn own_event(&self, id: NodeId, event: SessionEvent, cx: &mut TestAppContext) {
         let sessions = self.sessions(cx);
         let number = sessions.read_with(cx, |sessions, _| sessions.own_number(id));
-        self.update(cx, |main, _, cx| {
-            main.on_own_event(id, number.unwrap(), Some(event), cx);
+        self.update(cx, |main, window, cx| {
+            main.on_own_event(id, number.unwrap(), Some(event), window, cx);
         });
     }
 

@@ -3,6 +3,7 @@
 mod refusals;
 
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mrx_core::{AuthKind, SecretKind};
@@ -30,10 +31,21 @@ pub struct TabPrompt {
     /// To be saved when the server has let the user in.
     typed: Mutex<Option<(SecretKind, SecretString)>>,
     pub verdict: Verdict,
+    is_asking: AtomicBool,
     questions: mpsc::UnboundedSender<Asked>,
 }
 
 impl TabPrompt {
+    /// The user has not answered the last question yet.
+    pub fn is_asking(&self) -> bool {
+        self.is_asking.load(Ordering::Relaxed)
+    }
+
+    /// Call it before the answer goes to the session.
+    pub fn answered(&self) {
+        self.is_asking.store(false, Ordering::Relaxed);
+    }
+
     pub fn target(&self) -> Option<&Target> {
         self.target.as_ref()
     }
@@ -71,6 +83,7 @@ impl TabPrompt {
 impl LoginPrompt for TabPrompt {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
         let (answer, receiver) = oneshot::channel();
+        self.is_asking.store(true, Ordering::Relaxed);
         // Without a window the sender is dropped here, which cancels the login.
         let _ = self.questions.send(Asked {
             login: self.login,
@@ -93,6 +106,10 @@ impl LoginPrompt for TabPrompt {
             Refused::Passphrase(_) => return,
         };
         self.typed().take_if(|(kind, _)| *kind == wrong);
+    }
+
+    fn may_send_saved(&self) -> bool {
+        self.verdict.may_send_saved()
     }
 }
 
@@ -128,6 +145,7 @@ impl Logins {
             target,
             typed: Mutex::default(),
             verdict: Verdict::default(),
+            is_asking: AtomicBool::new(false),
             questions: self.questions.clone(),
         }
     }

@@ -2,8 +2,9 @@
 //! saved.
 
 use gpui_kit::{Context, Window};
-use mrx_core::NodeId;
-use mrx_ssh::{AuthMethod, Begin, ConnectRequest, SessionEvent, spawn_session};
+use mrx_core::{Account, NodeId};
+use mrx_ssh::{AuthMethod, Begin, ConnectRequest, SessionEvent, SshError, spawn_session};
+use mrx_tmux::retry::Failure;
 use std::rc::Rc;
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -19,37 +20,61 @@ use crate::tmux::{OwnLine, Silent};
 impl MainWindow {
     pub(super) fn open_own(&mut self, server: NodeId, window: &mut Window, cx: &mut Context<Self>) {
         self.note_refusals(cx);
-        let line = self.own_line(server, window, cx);
+        let wanted = self.own_request(server, cx);
+        let refusals = &mut self.logins.refusals;
+        let number = wanted.map(|(account, _)| refusals.want_own(server, account));
         let Some(sessions) = self.stage.sessions().cloned() else {
             return;
         };
-        sessions.update(cx, |sessions, cx| match line {
-            Some(line) => sessions.put_own(server, line),
+        sessions.update(cx, |sessions, cx| match number {
+            Some(number) => sessions.own_waits(server, number),
             None => sessions.own_over(server, None, cx),
         });
-        self.sync_sessions(cx);
+        self.sync_sessions(window, cx);
+    }
+
+    /// Its turn has come. `false`: by now there is no way in, or nobody needs it.
+    pub(super) fn start_own(
+        &mut self,
+        number: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let server = self.logins.refusals.server_of_own(number);
+        let Some((server, sessions)) = server.zip(self.stage.sessions().cloned()) else {
+            return false;
+        };
+        let line = self.own_line(server, number, window, cx);
+        let has_begun = line.is_some();
+        sessions.update(cx, |sessions, cx| match line {
+            Some(line) => sessions.put_own(server, line),
+            None => sessions.own_over(server, Some(number), cx),
+        });
+        has_begun
     }
 
     fn own_line(
         &mut self,
         server: NodeId,
+        number: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<OwnLine> {
-        let request = self.own_request(server, cx)?;
+        let (_, request) = self.own_request(server, cx)?;
         let keys = self.stage.keys()?.clone();
         let document = &self.stage.workspace()?.read(cx).document;
         let verdict = Verdict::default();
         let refusals = &mut self.logins.refusals;
-        let number = refusals.start_own(server, document, verdict.clone());
+        refusals.started(Who::Own(number), server, document, verdict.clone());
         let (events, said) = mpsc::unbounded_channel();
         let silent = Silent { events, verdict };
         let prompt = Arc::new(silent.clone());
         let sink = Box::new(silent);
         let session = spawn_session(&self.runtime, request, keys, prompt.clone(), prompt, sink);
-        let tell = move |main: &mut Self, number, event, _: &mut Window, cx: &mut Context<Self>| {
-            main.on_own_event(server, number, event, cx);
-        };
+        let tell =
+            move |main: &mut Self, number, event, window: &mut Window, cx: &mut Context<Self>| {
+                main.on_own_event(server, number, event, window, cx);
+            };
         Some(OwnLine {
             number,
             remote: Rc::new(session),
@@ -58,7 +83,7 @@ impl MainWindow {
     }
 
     /// None: without a person there is no way in.
-    fn own_request(&self, server: NodeId, cx: &Context<Self>) -> Option<ConnectRequest> {
+    fn own_request(&self, server: NodeId, cx: &Context<Self>) -> Option<(Account, ConnectRequest)> {
         let document = &self.stage.workspace()?.read(cx).document;
         let account = Target::of(document, server)?.account();
         let mut request = request_for(document, server, pty_size(self.grid)).ok()?;
@@ -71,7 +96,7 @@ impl MainWindow {
         };
         request.begin = Begin::Wait;
         request.timeouts.tcp = settings::connect_limit(cx);
-        is_known.then_some(request)
+        is_known.then_some((account, request))
     }
 
     pub(in crate::main_window) fn on_own_event(
@@ -79,11 +104,20 @@ impl MainWindow {
         server: NodeId,
         number: u64,
         event: Option<SessionEvent>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.note_refusals(cx);
+        let refusals = &mut self.logins.refusals;
+        // What needs an answer is no failure for the tabs: they can ask.
+        if let Some(SessionEvent::Failed(SshError::AuthFailed | SshError::HostKeyChanged { .. })) =
+            event
+        {
+            refusals.failed(Who::Own(number), Failure::Login);
+        }
         let is_ready = match event {
             Some(SessionEvent::LoggedIn) => {
-                self.logins.refusals.queue.logged_in(Who::Own(number));
+                refusals.queue.logged_in(Who::Own(number));
                 true
             }
             Some(SessionEvent::Failed(_) | SessionEvent::Closed { .. }) | None => false,
@@ -94,7 +128,7 @@ impl MainWindow {
                 true => sessions.own_ready(server, number, cx),
                 false => sessions.own_over(server, Some(number), cx),
             });
-            self.sync_sessions(cx);
+            self.sync_sessions(window, cx);
         }
     }
 }

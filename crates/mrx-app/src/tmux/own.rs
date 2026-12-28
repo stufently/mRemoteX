@@ -31,6 +31,10 @@ impl LoginPrompt for Silent {
             self.verdict.refused();
         }
     }
+
+    fn may_send_saved(&self) -> bool {
+        self.verdict.may_send_saved()
+    }
 }
 
 impl HostKeyPrompt for Silent {
