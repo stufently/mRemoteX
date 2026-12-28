@@ -36,8 +36,16 @@ pub(crate) struct Connector {
     pub(crate) end: CancellationToken,
 }
 
+pub(crate) struct Connection {
+    pub(crate) server: Handle<ServerCheck>,
+    pub(crate) incoming: Incoming,
+    /// Cancelled once russh has given the connection up. Nothing else tells it while no
+    /// channel is open.
+    pub(crate) gone: CancellationToken,
+}
+
 impl Connector {
-    pub(crate) async fn connect(self) -> Result<(Handle<ServerCheck>, Incoming), SshError> {
+    pub(crate) async fn connect(self) -> Result<Connection, SshError> {
         self.deadline.set(self.timeouts.tcp);
         let stream = TcpStream::connect((self.host.host(), self.host.port()))
             .await
@@ -47,7 +55,7 @@ impl Connector {
 
         self.deadline.set(self.timeouts.handshake);
         let stream = EndingStream::new(stream, &self.end);
-        let incoming = stream.incoming();
+        let (incoming, gone) = (stream.incoming(), stream.gone());
         let mut config = Config::default();
         // Zero would ask all the time.
         config.keepalive_interval = self.keepalive.filter(|interval| !interval.is_zero());
@@ -60,7 +68,11 @@ impl Connector {
         let server = connect_stream(Arc::new(config), stream, check)
             .await
             .map_err(|error| refusal.take().unwrap_or(SshError::protocol(&error)))?;
-        Ok((server, incoming))
+        Ok(Connection {
+            server,
+            incoming,
+            gone,
+        })
     }
 }
 

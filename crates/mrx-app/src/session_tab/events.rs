@@ -34,6 +34,8 @@ impl SessionTab {
                 self.view.update(cx, |view, _| view.take_input());
                 return None;
             }
+            // Only with `Begin::Wait`, which no tab uses yet.
+            SessionEvent::LoggedIn | SessionEvent::Exited { .. } => return None,
             SessionEvent::Closed {
                 exit_status: None | Some(0),
             } => (strings::CONNECTION_CLOSED.to_owned(), strings::CLOSED_LINE),

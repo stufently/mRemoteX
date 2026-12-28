@@ -9,7 +9,7 @@ use std::task::{Context, Poll, ready};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
-use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
+use tokio_util::sync::{CancellationToken, DropGuard, WaitForCancellationFutureOwned};
 
 /// How much may wait here while russh does not read. No honest server sends that much
 /// before the login.
@@ -22,11 +22,15 @@ pub(super) struct EndingStream {
     outgoing: OwnedWriteHalf,
     token: CancellationToken,
     end: Pin<Box<WaitForCancellationFutureOwned>>,
+    /// russh drops the stream when it is done with the connection for any reason.
+    gone: CancellationToken,
+    _gone: DropGuard,
 }
 
 impl EndingStream {
     pub(super) fn new(stream: TcpStream, end: &CancellationToken) -> Self {
         let (half, outgoing) = stream.into_split();
+        let gone = CancellationToken::new();
         Self {
             incoming: Incoming(Arc::new(Mutex::new(Reader {
                 half,
@@ -35,7 +39,14 @@ impl EndingStream {
             outgoing,
             token: end.clone(),
             end: Box::pin(end.clone().cancelled_owned()),
+            _gone: gone.clone().drop_guard(),
+            gone,
         }
+    }
+
+    /// Cancelled once the connection is over.
+    pub(super) fn gone(&self) -> CancellationToken {
+        self.gone.clone()
     }
 
     pub(super) fn incoming(&self) -> Incoming {

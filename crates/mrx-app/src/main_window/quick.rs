@@ -9,7 +9,7 @@ use mrx_core::{
     AuthKind, Command, CommandError, DEFAULT_KEEPALIVE_SECS, LoginChange, Props, SavedTab,
     parse_address,
 };
-use mrx_ssh::{ConnectRequest, HostId, Timeouts};
+use mrx_ssh::{Begin, ConnectRequest, HostId, Timeouts};
 
 use super::MainWindow;
 use super::connect::{pty_size, server_origin};
@@ -117,6 +117,7 @@ impl MainWindow {
                     ..Timeouts::default()
                 },
                 keepalive: Some(KEEPALIVE),
+                begin: Begin::Shell,
             };
             let login = Login {
                 prompt: Arc::new(self.logins.prompt(chosen.user.clone(), None)),

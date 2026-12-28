@@ -1,23 +1,32 @@
 //! A session from the first packet to the last event.
 
+mod run;
+
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
-use crate::auth::{Account, Credentials, log_in};
 use crate::error::SshError;
+use crate::exec::{ExecError, ExecLimits, ExecOutput, Job};
 use crate::hostkey::{HostId, HostKeyStore};
 use crate::login::LoginPrompt;
-use crate::request::{ConnectRequest, PtySize};
-use crate::shell::{self, Commands};
-use crate::transport::{Connector, Deadline};
+use crate::request::{ConnectRequest, Program, PtySize};
+use crate::shell::{Command, Commands};
+use crate::transport::Deadline;
+use run::{Orders, Prompts, serve};
 
 #[derive(Debug)]
 pub enum SessionEvent {
-    /// The shell has started.
+    /// Only with `Begin::Wait`: the login is over, and no program runs yet.
+    LoggedIn,
+    /// The shell or another program has started.
     Connected,
+    /// Only with `Begin::Wait`: the program has ended, and the connection is still there.
+    Exited {
+        exit_status: Option<u32>,
+    },
     /// The shell has ended, or `close()` was called: then there is no status.
     Closed {
         exit_status: Option<u32>,
@@ -54,16 +63,40 @@ pub trait HostKeyPrompt: Send + Sync + 'static {
 /// session: call `close()`.
 #[derive(Clone)]
 pub struct SessionHandle {
-    input: mpsc::UnboundedSender<Vec<u8>>,
+    commands: mpsc::UnboundedSender<Command>,
+    jobs: mpsc::UnboundedSender<Job>,
     size: watch::Sender<PtySize>,
     close: CancellationToken,
 }
 
 impl SessionHandle {
-    /// Sends keyboard input. Input that comes before the shell starts waits for it.
+    /// Sends keyboard input. Input that comes before the shell starts waits for it. With
+    /// `Begin::Wait` it waits only after `start`: without a program it is dropped.
     pub fn send(&self, bytes: Vec<u8>) {
         // After the end of the session nobody needs the input.
-        let _ = self.input.send(bytes);
+        let _ = self.commands.send(Command::Input(bytes));
+    }
+
+    /// With `Begin::Wait`, runs a program in the terminal: `Connected` follows, or the session
+    /// fails. Before the login it waits. While a program runs, until `Exited`, and with
+    /// `Begin::Shell` it does nothing.
+    pub fn start(&self, program: Program) {
+        let _ = self.commands.send(Command::Start(program));
+    }
+
+    /// Runs a command next to the terminal, on the same connection. Several run side by side.
+    /// Before the login, or before the shell of `Begin::Shell`, it waits, and its time does not
+    /// count yet. There is always an answer, after the end of the session `Lost`.
+    pub fn exec(
+        &self,
+        command: &'static str,
+        stdin: Vec<u8>,
+        limits: ExecLimits,
+    ) -> oneshot::Receiver<Result<ExecOutput, ExecError>> {
+        let (job, answer) = Job::new(command, stdin, limits);
+        // A job that nobody takes answers by itself.
+        let _ = self.jobs.send(job);
+        answer
     }
 
     pub fn resize(&self, size: PtySize) {
@@ -85,17 +118,22 @@ pub fn spawn_session(
     login: Arc<dyn LoginPrompt>,
     mut sink: Box<dyn SessionSink>,
 ) -> SessionHandle {
-    let (input, input_receiver) = mpsc::unbounded_channel();
+    let (commands, queue) = mpsc::unbounded_channel();
+    let (jobs, jobs_receiver) = mpsc::unbounded_channel();
     let (size, size_receiver) = watch::channel(request.size);
     let close = CancellationToken::new();
     let handle = SessionHandle {
-        input,
+        commands,
+        jobs,
         size,
         close: close.clone(),
     };
-    let commands = Commands {
-        input: input_receiver,
-        size: size_receiver,
+    let orders = Orders {
+        commands: Commands {
+            queue,
+            size: size_receiver,
+        },
+        jobs: jobs_receiver,
     };
     rt.spawn(async move {
         let deadline = Deadline::none();
@@ -110,7 +148,7 @@ pub fn spawn_session(
             biased;
             () = close.cancelled() => Ok(None),
             () = deadline.passed() => Err(SshError::ConnectTimeout),
-            result = serve(request, keys, prompts, commands, &deadline, end, &mut *sink) => result,
+            result = serve(request, keys, prompts, orders, &deadline, end, &mut *sink) => result,
         };
         sink.on_event(match result {
             Ok(exit_status) => SessionEvent::Closed { exit_status },
@@ -118,49 +156,4 @@ pub fn spawn_session(
         });
     });
     handle
-}
-
-/// Who answers the questions.
-struct Prompts {
-    host_key: Arc<dyn HostKeyPrompt>,
-    login: Arc<dyn LoginPrompt>,
-}
-
-async fn serve(
-    request: ConnectRequest,
-    keys: Arc<HostKeyStore>,
-    prompts: Prompts,
-    commands: Commands,
-    deadline: &Deadline,
-    end: CancellationToken,
-    sink: &mut dyn SessionSink,
-) -> Result<Option<u32>, SshError> {
-    // Before the connection: a wrong passphrase needs no server.
-    let read_limit = request.timeouts.save;
-    let credentials = Credentials::load(request.auth, &*prompts.login, read_limit).await?;
-    let host = HostId::new(&request.host, request.port);
-    let connector = Connector {
-        host: host.clone(),
-        keys,
-        prompt: prompts.host_key,
-        timeouts: request.timeouts,
-        keepalive: request.keepalive,
-        deadline: deadline.clone(),
-        end,
-    };
-    let (mut server, incoming) = connector.connect().await?;
-
-    let account = Account {
-        host,
-        user: request.user,
-        prompt: &*prompts.login,
-        deadline,
-        limit: request.timeouts.auth,
-    };
-    log_in(&mut server, incoming, account, credentials).await?;
-    let channel = server
-        .channel_open_session()
-        .await
-        .map_err(|error| SshError::protocol(&error))?;
-    shell::run(channel, commands, deadline, sink).await
 }

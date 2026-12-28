@@ -14,8 +14,8 @@ use super::keyboard::is_password_prompt;
 use super::*;
 use crate::test_store::new_store;
 use crate::{
-    ConnectRequest, HostKeyPrompt, HostKeyQuestion, HostKeyStore, NoLogin, PtySize, SessionEvent,
-    SessionHandle, SessionSink, Timeouts, spawn_session,
+    Begin, ConnectRequest, HostKeyPrompt, HostKeyQuestion, HostKeyStore, NoLogin, PtySize,
+    SessionEvent, SessionHandle, SessionSink, Timeouts, spawn_session,
 };
 
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -107,6 +107,7 @@ fn open_tab(
             auth: limit,
         },
         keepalive: None,
+        begin: Begin::Shell,
     };
     let (sender, events) = mpsc::unbounded_channel();
     let sink = Box::new(Events(sender));

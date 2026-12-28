@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gpui_kit::{Context, Window};
 use mrx_core::{AuthKind, Document, NodeId, NodeKind, SavedTab, Secret};
-use mrx_ssh::{AuthMethod, ConnectRequest, HostId, PtySize, Timeouts};
+use mrx_ssh::{AuthMethod, Begin, ConnectRequest, HostId, PtySize, Timeouts};
 use mrx_term::GridSize;
 
 use super::MainWindow;
@@ -58,6 +58,7 @@ pub fn request_for(
         size,
         timeouts: Timeouts::default(),
         keepalive: (silence > 0).then(|| Duration::from_secs(silence.into())),
+        begin: Begin::Shell,
     })
 }
 

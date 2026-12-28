@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mrx_ssh::{
-    AuthMethod, ConnectRequest, HostKeyPrompt, HostKeyStore, LoginPrompt, NoLogin, PtySize,
+    AuthMethod, Begin, ConnectRequest, HostKeyPrompt, HostKeyStore, LoginPrompt, NoLogin, PtySize,
     SessionEvent, SessionHandle, SessionSink, Timeouts, spawn_session,
 };
 use tokio::runtime::Handle;
@@ -58,6 +58,7 @@ pub fn request(host: &str, port: u16, auth: AuthMethod) -> ConnectRequest {
         size: PtySize { cols: 80, rows: 24 },
         timeouts: Timeouts::default(),
         keepalive: None,
+        begin: Begin::Shell,
     }
 }
 
@@ -132,6 +133,17 @@ impl TestSession {
             Some(Seen::Event(event)) => panic!("not connected: {event:?}"),
             Some(Seen::Output(_)) => panic!("output before Connected"),
             None => panic!("no event at all"),
+        }
+    }
+
+    /// The next event. Keeps the output before it.
+    pub async fn event(&mut self) -> SessionEvent {
+        loop {
+            match self.next().await {
+                Some(Seen::Output(bytes)) => self.output += &String::from_utf8_lossy(&bytes),
+                Some(Seen::Event(event)) => return event,
+                None => panic!("no event any more"),
+            }
         }
     }
 

@@ -29,7 +29,9 @@ A new module or rule adds its line here.
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
-  the server) and `shell.rs` (PTY); `login.rs` asks the user, `error.rs` has the texts that are safe
+  the server) and `shell.rs` (a program in the PTY); `session/run.rs` has the order of the steps.
+  `exec.rs` runs commands next to the terminal, never in the task that calls the sink, and closes
+  their channels; every channel is opened by `channel.rs`. `login.rs` asks the user, `error.rs` has the texts that are safe
   to show, and `visible.rs` cleans what the server writes. While the server waits for an answer
   russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.

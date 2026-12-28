@@ -1,7 +1,10 @@
 //! SSH connections and PTY sessions. This crate knows nothing about the GUI.
 
 mod auth;
+mod channel;
 mod error;
+mod exec;
+mod exit;
 mod hostkey;
 mod login;
 mod request;
@@ -19,11 +22,12 @@ mod test_store;
 
 pub use auth::AuthMethod;
 pub use error::SshError;
+pub use exec::{ExecError, ExecLimits, ExecOutput};
 pub use hostkey::{
     HostId, HostKeyError, HostKeyStatus, HostKeyStore, KnownHostsFile, SaveKeysError, fingerprint,
 };
 pub use login::{LoginPrompt, LoginQuestion, NoLogin, Refused, ServerPrompt};
-pub use request::{ConnectRequest, PtySize, Timeouts};
+pub use request::{Begin, ConnectRequest, Program, PtySize, Timeouts};
 pub use session::{
     HostKeyPrompt, HostKeyQuestion, SessionEvent, SessionHandle, SessionSink, spawn_session,
 };

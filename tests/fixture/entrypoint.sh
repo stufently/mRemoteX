@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Starts four servers: 2222 takes keys and passwords, 2223 only
+# Starts five servers: 2222 takes keys and passwords, 2223 only
 # keyboard-interactive, 2224 passwords both ways, 2225 wants a password and then a
-# one-time code. Each has its own log.
+# one-time code, 2226 has room for one channel. Each has its own log.
 set -euo pipefail
 
 printf 'mrx:%s\n' "$MRX_FIXTURE_PASSWORD" | chpasswd
@@ -33,6 +33,7 @@ serve 2223 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=yes -o P
 serve 2224 -o PasswordAuthentication=yes -o KbdInteractiveAuthentication=yes
 serve 2225 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=yes -o PubkeyAuthentication=no \
     -o PAMServiceName=sshd-code
+serve 2226 -o PasswordAuthentication=yes -o KbdInteractiveAuthentication=no -o MaxSessions=1
 
 # One server down is a broken fixture.
 wait -n

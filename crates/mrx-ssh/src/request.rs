@@ -1,5 +1,6 @@
 //! What to connect to and how.
 
+use std::fmt;
 use std::time::Duration;
 
 use crate::auth::AuthMethod;
@@ -18,7 +19,8 @@ impl PtySize {
     }
 }
 
-/// How long each phase may take. `auth` includes the start of the shell. The time a
+/// How long each phase may take. `auth` includes the start of the shell, and is the limit for
+/// the start of every later program. The time a
 /// human needs for a question does not count.
 #[derive(Clone, Copy, Debug)]
 pub struct Timeouts {
@@ -52,4 +54,33 @@ pub struct ConnectRequest {
     /// After this silence the server is asked for a sign of life. It is given up after
     /// four of these times without a byte from it. `None`: never.
     pub keepalive: Option<Duration>,
+    pub begin: Begin,
+}
+
+/// What follows the login.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Begin {
+    /// A shell in the terminal. The session ends with it.
+    Shell,
+    /// Nothing until `SessionHandle::start`. The connection outlives its programs.
+    Wait,
+}
+
+/// What runs in the terminal.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Program {
+    /// The login shell of the user.
+    Shell,
+    /// The login shell runs this line.
+    Command(String),
+}
+
+/// Without the command: it can have names that are nobody's business.
+impl fmt::Debug for Program {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Shell => "Shell",
+            Self::Command(_) => "Command",
+        })
+    }
 }

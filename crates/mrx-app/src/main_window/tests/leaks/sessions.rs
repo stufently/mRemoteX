@@ -5,9 +5,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
 use mrx_ssh::{
-    AuthMethod, ConnectRequest, HostId, HostKeyPrompt, HostKeyQuestion, HostKeyStore, LoginPrompt,
-    LoginQuestion, PtySize, Refused, ServerPrompt, SessionEvent, SessionSink, Timeouts,
-    spawn_session,
+    AuthMethod, Begin, ConnectRequest, ExecLimits, ExecOutput, HostId, HostKeyPrompt,
+    HostKeyQuestion, HostKeyStore, LoginPrompt, LoginQuestion, Program, PtySize, Refused,
+    ServerPrompt, SessionEvent, SessionSink, Timeouts, spawn_session,
 };
 use secrecy::SecretString;
 use tokio::runtime::Handle;
@@ -58,7 +58,7 @@ impl SessionSink for Sink {
         match event {
             SessionEvent::Failed(error) => tell("event", error),
             SessionEvent::Connected => self.connected.send(()).unwrap(),
-            SessionEvent::Closed { .. } => {}
+            SessionEvent::LoggedIn | SessionEvent::Exited { .. } | SessionEvent::Closed { .. } => {}
         }
     }
 }
@@ -75,6 +75,7 @@ pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStor
             size: PtySize { cols: 80, rows: 24 },
             timeouts: Timeouts::default(),
             keepalive: None,
+            begin: Begin::Shell,
         };
         let (connected, events) = channel();
         let sink = Box::new(Sink { breaks, connected });
@@ -84,9 +85,23 @@ pub fn run(good: &Server, bad: &Server, runtime: &Handle, keys: &Arc<HostKeyStor
     };
     let (session, events) = start(good, false);
     events.recv_timeout(PATIENCE).expect("not connected");
+    let limits = ExecLimits {
+        time: PATIENCE,
+        bytes: 1024,
+    };
+    let answer = session.exec("true", SECRET.into(), limits);
     session.close();
     wait_for_the_end(&events);
     assert_eq!(good.received(), 1);
+    let error = answer.blocking_recv().unwrap().unwrap_err();
+    tell("exec", format!("{error} {error:?}"));
+    let output = ExecOutput {
+        stdout: SECRET.into(),
+        stderr: SECRET.into(),
+        status: None,
+    };
+    let program = Program::Command(SECRET.to_owned());
+    tell("exec", format!("{output:?} {program:?}"));
 
     let (_session, events) = start(bad, false);
     wait_for_the_end(&events);

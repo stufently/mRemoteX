@@ -219,6 +219,9 @@
   that fails.
 - 2026-12-27: Checklist for stage 2, the import, on a real Windows: `docs/stage2-check.md`. The text
   of a test release names the import.
+- 2026-12-28: Sessions in `mrx-ssh` run commands next to the terminal on the same connection, with a
+  limit for the time and the output, and can start a command in the terminal instead of the shell.
+  A connection can wait after the login and outlive its programs. The window does not use this yet.
 
 ### Changed
 
