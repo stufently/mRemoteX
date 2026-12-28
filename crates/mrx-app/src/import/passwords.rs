@@ -1,12 +1,13 @@
 //! The saved passwords in a file of mRemoteNG.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui_kit::{Context, Window};
 use mrx_import::Contents;
-use tokio::sync::watch;
 
 use super::ImportWindow;
+use super::progress::Progress;
 use super::reading::on_thread;
 use super::state::{Busy, Step};
 use super::work::{Stop, Work};
@@ -87,11 +88,11 @@ impl ImportWindow {
         let all = contents.passwords.len();
         let stop = Stop::default();
         let is_stopped = stop.is_wanted();
-        let (progress, mut news) = watch::channel((0, all));
+        let (progress, mut news) = Progress::new(all, Instant::now());
         let read = on_thread(move || {
             let key = key.or_else(|| file.key(None).ok().map(Arc::new));
             let go_on = |done, all| {
-                progress.send_replace((done, all));
+                progress.tell(done, all, Instant::now());
                 !is_stopped()
             };
             let is_whole = key
