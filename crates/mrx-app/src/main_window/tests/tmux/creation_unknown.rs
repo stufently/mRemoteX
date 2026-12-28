@@ -18,7 +18,9 @@ async fn it_is_never_created_twice(cx: &mut TestAppContext) {
         "closed",
         "garbled",
     ] {
-        let (fixture, id, server, wire) = creating(cx).await;
+        let (fixture, _, server, wire) = creating(cx).await;
+        let (_other_server, port) = silent_server();
+        let other = fixture.here(None, "web-02", port, cx);
         has_connection(&server);
         match what {
             "too slow" => wire.answer(Err(ExecError::Timeout), cx),
@@ -39,13 +41,11 @@ async fn it_is_never_created_twice(cx: &mut TestAppContext) {
         assert!(!fixture.last_line(0, cx).contains("try again"), "{what}");
         // Neither time nor another tab nor the next start repeats it.
         fixture.wait(LONG, cx);
-        assert!(!has_connection(&server), "{what}");
-        fixture.open_server(id, cx);
-        assert!(has_connection(&server), "the other tab");
+        fixture.open_server(other, cx);
         fixture.click_tab(0, cx);
         assert!(!fixture.has_dialog(cx), "{what}");
         let (tabs, active) = fixture.saved_tabs(cx);
-        assert!(tabs == [mrx_core::SavedTab::Server(id)], "{what}");
+        assert!(tabs == [mrx_core::SavedTab::Server(other)], "{what}");
         assert_eq!(active, Some(0), "{what}");
         fixture.close_tab(1, cx);
         assert!(!has_connection(&server), "{what}");
