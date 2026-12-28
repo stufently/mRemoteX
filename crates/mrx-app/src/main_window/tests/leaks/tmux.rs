@@ -3,6 +3,7 @@
 
 use mrx_ssh::{ExecError, ExecOutput};
 use mrx_tmux::poll::PollProblem;
+use mrx_tmux::watch::Rows;
 
 use super::super::tmux::{Tmux, billing, mark_in};
 use super::super::*;
@@ -14,14 +15,46 @@ use crate::tmux::{Unknown, new_mark, read};
 /// The process of the client on the server of the test.
 pub const CLIENT: u32 = 4711;
 
-/// What `/bin/sh` answers to this script.
+/// What `/bin/sh` answers to this script. The tree shows the names, so the secret is not one of
+/// them here.
 pub fn answer(script: &str) -> ExecOutput {
-    let tmux = Tmux::new(&[(3, "billing"), (7, SECRET)]);
-    let mut output = tmux.output(&mark_in(script));
+    let n = mark_in(script);
+    let mut output = match script.contains("kill-session") {
+        true => ExecOutput {
+            stdout: format!("{n}BEGIN\n{n}R0\n{n}END\n").into(),
+            stderr: format!("{n}R\n{n}END\n").into(),
+            status: Some(0),
+        },
+        false => Tmux::new(&[(3, "billing"), (7, "invoices")]).output(&n),
+    };
     // What a login shell can write before it.
     output.stdout.splice(0..0, SECRET.bytes());
     output.stderr.splice(0..0, SECRET.bytes());
     output
+}
+
+/// The rows under the first server, and the end of a session from there.
+pub fn list(fixture: &Fixture, cx: &mut TestAppContext) {
+    wait_for("no sessions", fixture, cx, |cx| {
+        fixture.has_row("invoices", cx)
+    });
+    texts("tree", fixture, cx);
+    fixture.choose_in_menu("invoices", strings::END_SESSION, cx);
+    assert!(texts("ending", fixture, cx).contains("End the session \"invoices\"?"));
+    fixture.choose("end-agree", cx);
+    wait_for("no end", fixture, cx, |cx| {
+        fixture
+            .accessibility_tree(cx)
+            .contains("invoices\\\" has ended")
+    });
+    texts("ending", fixture, cx);
+    // The next steps count theirs.
+    fixture.window(cx, |window, cx| window.clear_notifications(cx));
+    let id = fixture.document(cx, |all| all.tree.find("web-01")[0]);
+    let sessions = fixture.sessions(cx);
+    sessions.read_with(cx, |sessions, _| {
+        tell("tree", format!("{:?}", sessions.rows(id)));
+    });
 }
 
 /// Shows a session of the first server until the client is detached.
@@ -61,6 +94,7 @@ pub fn run(fixture: &Fixture, server: &Server, cx: &mut TestAppContext) {
     });
     let found = read(&mark, Ok(output)).unwrap();
     tell("tmux", format!("{found:?} {:?}", found.sessions));
+    tell("tree", format!("{:?}", Rows::NoData(found.sessions)));
     let garbled = ExecOutput {
         stdout: SECRET.into(),
         stderr: SECRET.into(),

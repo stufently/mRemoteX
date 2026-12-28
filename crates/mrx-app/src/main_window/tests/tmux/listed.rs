@@ -2,7 +2,7 @@
 
 use super::super::super::stage::Stage;
 use super::*;
-use crate::tmux::Sessions;
+use crate::tmux::{OwnEvent, Sessions};
 
 /// From one poll to the next.
 pub const PAUSE: Duration = Duration::from_secs(3);
@@ -52,6 +52,25 @@ impl Fixture {
             Stage::Open { side, .. } => side.sessions.clone(),
             Stage::Starting(_) => panic!("the data is not open"),
         })
+    }
+
+    /// What the connection only for the sessions says.
+    pub fn own_event(&self, id: NodeId, event: OwnEvent, cx: &mut TestAppContext) {
+        let sessions = self.sessions(cx);
+        let number = sessions.read_with(cx, |sessions, _| sessions.own_number(id));
+        self.update(cx, |main, _, cx| {
+            main.on_own_event(id, number.unwrap(), Some(event), cx);
+        });
+    }
+
+    /// Takes the place of that connection.
+    pub fn own_wire(&self, id: NodeId, cx: &mut TestAppContext) -> Wire {
+        let wire = Wire::default();
+        let sessions = self.sessions(cx);
+        sessions.update(cx, |sessions, _| {
+            sessions.replace_own(id, Rc::new(wire.clone()));
+        });
+        wire
     }
 }
 

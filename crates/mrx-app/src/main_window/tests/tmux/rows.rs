@@ -143,11 +143,19 @@ async fn a_session_is_no_node(cx: &mut TestAppContext) {
     assert_eq!(top, [id, other]);
 }
 
+impl Fixture {
+    /// Clicks on the arrow before the name.
+    fn fold(&self, name: &str, cx: &mut TestAppContext) {
+        let at = gpui_kit::point(px(12.), self.row_at(name, 0.5, cx).y);
+        self.click_at(at, gpui_kit::MouseButton::Left, cx);
+    }
+}
+
 #[gpui_kit::test]
 async fn a_server_is_folded_until_the_program_ends(cx: &mut TestAppContext) {
     let (fixture, id, _server, wire) = listed(&Tmux::new(&TWO), cx).await;
     fixture.select("billing", cx);
-    fixture.window(cx, |window, cx| window.click(("chevron", 0usize), cx));
+    fixture.fold("web-01", cx);
     assert_eq!(fixture.rows(cx), ["web-01"]);
     // Enter is for the server now, and does not unfold it.
     fixture.press("enter", cx);
@@ -156,7 +164,15 @@ async fn a_server_is_folded_until_the_program_ends(cx: &mut TestAppContext) {
     wire.find(&Tmux::new(&[(9, "new")]), cx);
     assert_eq!(fixture.rows(cx), ["web-01"]);
     assert!(fixture.document(cx, |all| all.session.expanded.is_empty()));
-    fixture.window(cx, |window, cx| window.click(("chevron", 0usize), cx));
+    fixture.fold("web-01", cx);
+    assert_eq!(fixture.rows(cx), ["web-01", "new"]);
+    fixture.select("web-01", cx);
+    for (key, rows) in [("left", &["web-01"][..]), ("right", &["web-01", "new"])] {
+        fixture.press(key, cx);
+        assert_eq!(fixture.rows(cx), rows, "{key}");
+    }
+    fixture.press("enter", cx);
+    assert_eq!(fixture.tabs(cx), 3);
     assert_eq!(fixture.rows(cx), ["web-01", "new"]);
     fixture.run(Command::Remove { id }, cx);
     assert!(fixture.rows(cx).is_empty());

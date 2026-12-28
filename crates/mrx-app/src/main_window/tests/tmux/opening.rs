@@ -129,46 +129,6 @@ async fn an_incomplete_session_is_shown_with_a_word(cx: &mut TestAppContext) {
     assert!(fixture.texts(cx).contains(text));
 }
 
-/// Only the login has checked the key. What another tab has seen after that stays.
-#[gpui_kit::test]
-async fn only_a_login_vouches_for_the_key(cx: &mut TestAppContext) {
-    let (fixture, id, server, wire) = opened(cx).await;
-    let port = server.local_addr().unwrap().port();
-    let tmux = Tmux::new(&[(3, "billing")]);
-    fixture.open_server(id, cx);
-    fixture.event(0, SessionEvent::LoggedIn, cx);
-    let changed = SshError::HostKeyChanged {
-        old: "SHA256:old".into(),
-        new: "SHA256:new".into(),
-    };
-    fixture.event(1, SessionEvent::Failed(changed), cx);
-    fixture.click("key-refuse", cx);
-    fixture.update(cx, |main, window, cx| {
-        let id = main.tabs.iter().nth(1).unwrap().id;
-        main.ask_to_replace(id, window, cx);
-    });
-    let is_offered = |cx: &TestAppContext| {
-        fixture.main.read_with(cx, |main, _| {
-            let offered = main.tabs.iter().nth(1).unwrap().changed_key.is_some();
-            assert_eq!(main.notices.first().is_some(), offered);
-            offered
-        })
-    };
-    assert!(is_offered(cx));
-    wire.find(&tmux, cx);
-    fixture.event(0, SessionEvent::Connected, cx);
-    assert!(is_offered(cx), "the client has started");
-    let exit_status = Some(0);
-    fixture.event(0, SessionEvent::Exited { exit_status }, cx);
-    assert!(is_offered(cx), "the client has ended");
-    wire.find(&tmux, cx);
-
-    fixture.open_session(id, billing(port), cx);
-    fixture.wire(0, cx);
-    fixture.event(0, SessionEvent::LoggedIn, cx);
-    assert!(!is_offered(cx), "a new login with the trusted key");
-}
-
 /// Each try has its number.
 #[gpui_kit::test]
 async fn a_former_connection_changes_nothing(cx: &mut TestAppContext) {

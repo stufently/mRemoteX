@@ -34,6 +34,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     let fixture = open_folder(kept_folder(OPEN), cx).await;
     fixture.make_tall(cx);
     log_in(&fixture, &good, cx);
+    tmux::list(&fixture, cx);
     be_refused(&fixture, &bad, cx);
     tmux::run(&fixture, &good, cx);
     copy(&fixture, &clipboard, cx);

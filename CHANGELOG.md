@@ -226,17 +226,24 @@
 - 2026-12-28: The new crate `mrx-tmux` lists, shows, creates and ends the sessions of tmux 3.0 and
   newer on a server. A session is known by its number, its creation and the process of tmux, so
   another one that gets the same number or name is left alone. Tested with tmux 3.0a, 3.4, 3.6a and
-  3.8a. The window only shows a session yet.
+  3.8a. The window does not create sessions yet.
 - 2026-12-28: `mrx-tmux` decides when to ask a server for its sessions (every 3 seconds, after three
   failures or without a free channel every 30), when a tab connects again (after 1, 2, 5, 10 and
   then 30 seconds) and which tab is next: at most four at a time and one for each server. A failed
-  login or a refused saved password stops the waiting tabs of that server. The window does not use
-  this yet.
+  login or a refused saved password stops the waiting tabs of that server. The window uses only
+  the first of the three yet.
 - 2026-12-28: The import names new servers that have neither a user of their own nor one from a
   folder. They came without a word, and the first connection said that no user is set.
 - 2026-12-28: The import is tested with six files that mRemoteNG 1.76.20 and 1.78.2 have saved:
   plain, with a password and encrypted as a whole. Everything in them is made up.
-- 2026-12-28: A tab can show a session of tmux; the tree does not list any yet. After the login it
+- 2026-12-28: The tree shows the tmux sessions of a server under it while a tab from the tree is
+  connected: which are open here, which are in use elsewhere, and "no data" if the server does not
+  answer. Double click or Enter opens a session or goes to its tab. "End session…" ends it after a
+  question; if the connection is lost meanwhile, it says that nobody knows. After the last tab the
+  rows stay as "disconnected". If the server has no room for one more channel, mRemoteX logs in once
+  more only for the list, and only without any question: with a trusted server key and a key file
+  or a saved password that was not refused. "New session…" is there, but does nothing yet.
+- 2026-12-28: A tab can show a session of tmux. After the login it
   looks for the session first and then shows it on an empty screen, asks before that if the
   settings of tmux end the session with its last window, and says how it has ended: detached, the
   session is gone, or nobody knows. If the server has another address or user than when the

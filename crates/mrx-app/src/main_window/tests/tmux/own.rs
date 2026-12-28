@@ -31,25 +31,6 @@ async fn with_password(
     (fixture, id, server, wire)
 }
 
-impl Fixture {
-    fn own_event(&self, id: NodeId, event: OwnEvent, cx: &mut TestAppContext) {
-        let sessions = self.sessions(cx);
-        let number = sessions.read_with(cx, |sessions, _| sessions.own_number(id));
-        self.update(cx, |main, _, cx| {
-            main.on_own_event(id, number.unwrap(), Some(event), cx);
-        });
-    }
-
-    fn own_wire(&self, id: NodeId, cx: &mut TestAppContext) -> Wire {
-        let wire = Wire::default();
-        let sessions = self.sessions(cx);
-        sessions.update(cx, |sessions, _| {
-            sessions.replace_own(id, Rc::new(wire.clone()));
-        });
-        wire
-    }
-}
-
 #[gpui_kit::test]
 async fn a_busy_server_gets_one_more_connection(cx: &mut TestAppContext) {
     let (fixture, id, server, tab) = with_password(Some("s3cret"), cx).await;
@@ -82,6 +63,26 @@ async fn a_busy_server_gets_one_more_connection(cx: &mut TestAppContext) {
     fixture.close_tab(0, cx);
     assert!(own.closed.get(), "it is only for the tabs");
     assert_eq!(fixture.rows(cx), ["web-01", "billing, disconnected"]);
+}
+
+/// A server can take the login and still run no command, and a person can connect meanwhile.
+#[gpui_kit::test]
+async fn one_more_connection_is_enough(cx: &mut TestAppContext) {
+    let (fixture, id, server, first) = with_password(Some("s3cret"), cx).await;
+    first.answer(NO_ROOM, cx);
+    assert!(has_connection(&server));
+    let own = fixture.own_wire(id, cx);
+    let second = fixture.shell(id, cx);
+    forget_connection(&server);
+    second.answer(NO_ROOM, cx);
+    fixture.own_event(id, OwnEvent::Session(SessionEvent::LoggedIn), cx);
+    own.answer(NO_ROOM, cx);
+    assert!(!has_connection(&server));
+    assert!(!own.closed.get());
+    assert_eq!(fixture.rows(cx), ["web-01, no data"]);
+    fixture.wait(PAUSE * 10, cx);
+    let polls = [&first, &second, &own].map(|wire| wire.polls());
+    assert_eq!(polls.iter().sum::<usize>(), 1, "they are still asked");
 }
 
 /// It fails without a word to anybody, and is not tried again without a person.

@@ -94,10 +94,6 @@ impl Sessions {
     /// Call it after each change of the tabs and of the document. A server that is not among
     /// them, or has another account now, is forgotten: its sessions were those of another login.
     pub fn sync(&mut self, now: Vec<Now>, cx: &mut Context<Self>) {
-        // Nothing is asked yet.
-        if self.servers.is_empty() {
-            return;
-        }
         let before = self.servers.len();
         self.servers.retain(|id, server| {
             let mut now = now.iter();
@@ -148,6 +144,8 @@ impl Sessions {
     pub fn replace_own(&mut self, server: NodeId, remote: Rc<dyn Remote>) {
         let server = self.servers.get_mut(&server).expect("no server");
         let line = server.own_line().expect("no connection of its own");
+        // What the real one still says does not count.
+        line._events = gpui_kit::Task::ready(());
         std::mem::replace(&mut line.remote, remote).close();
     }
 
@@ -176,10 +174,10 @@ impl Sessions {
                         let _ = this.update(cx, |this, cx| this.go_on(id, cx));
                     }));
                 }
-                Next::OpenOwn => {
-                    server.own_is_asked_for();
+                Next::OpenOwn if server.may_have_own() => {
                     cx.emit(SessionsEvent::OpenOwn(id));
                 }
+                Next::OpenOwn => return self.go_on(id, cx),
                 Next::Idle => {}
             }
         }

@@ -125,8 +125,14 @@ impl Server {
         good.or_else(|| self.tabs.first().map(|line| line.remote.clone()))
     }
 
-    pub fn own_is_asked_for(&mut self) {
-        self.own = Own::Asked;
+    /// `false`: there is one already, and it has no room either.
+    pub fn may_have_own(&mut self) -> bool {
+        let is_free = matches!(self.own, Own::None);
+        match is_free {
+            true => self.own = Own::Asked,
+            false => self.watch.own_failed(),
+        }
+        is_free
     }
 
     pub fn put_own(&mut self, line: OwnLine) {

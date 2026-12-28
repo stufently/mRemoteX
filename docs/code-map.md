@@ -76,6 +76,13 @@ A new module or rule adds its line here.
   client: `main_window/tmux.rs` compares the login with the one that has found the session and asks
   for the sessions, `tmux/steps.rs` says what comes next, `tmux/sink.rs` takes the first line of the
   client out of the output, `main_window/consent.rs` asks when a session can end with its window.
+  `tmux/monitor.rs` (`Sessions`) has the sessions of all servers in the tree and alone polls for
+  them and ends them, one command for a server at a time; `Watch` says when. `main_window/tmux/` gives it
+  the tabs that are logged in to the account of now (`monitor.rs`), opens the connection only for
+  the list (`own.rs`, with `tmux/own.rs`, which refuses every question) and asks before an end
+  (`ending.rs`). `logins/refusals.rs` remembers which saved password was refused.
+  `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
+  `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.
   Each connection of a tab has a number (`SessionTab::attempt`): check it with `tab_in` when an
   answer comes later. The name of a session goes to the screen only through `visible.rs`.
   A change by a person goes through `changes.rs`, which asks before a saved password gets another

@@ -1,7 +1,5 @@
 //! Ending a session from the tree. It cannot be undone, so the command goes to one session, once.
 
-use mrx_core::Command;
-
 use super::listed::{PAUSE, listed};
 use super::*;
 
@@ -138,15 +136,9 @@ async fn without_a_connection_nothing_can_end(cx: &mut TestAppContext) {
 async fn another_login_does_not_get_the_command(cx: &mut TestAppContext) {
     let (fixture, id, _server, wire) = listed(&tmux(), cx).await;
     fixture.choose_in_menu("billing", strings::END_SESSION, cx);
-    let host = "127.0.0.2".to_owned();
-    fixture.run(Command::SetHost { id, host }, cx);
-    let other = {
-        fixture.update(cx, |main, window, cx| main.open_server(id, window, cx));
-        let other = fixture.wire(1, cx);
-        fixture.event(1, SessionEvent::Connected, cx);
-        other.find(&tmux(), cx);
-        other
-    };
+    fixture.set(id, cx, |own| own.user = Some("root".into()));
+    let other = fixture.shell(id, cx);
+    other.find(&tmux(), cx);
     fixture.choose("end-agree", cx);
     assert_eq!((wire.polls(), other.polls()), (0, 0));
     assert!(fixture.accessibility_tree(cx).contains("was not ended"));
