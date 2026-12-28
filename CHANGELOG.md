@@ -254,7 +254,8 @@
   tabs do it after the start, the one on the screen first. At most four of these logins run at
   once and one for each server, also counting the one only for the list of the sessions. After a
   login that fails, a refused key of the server or a question that nobody answers, all lost tabs
-  of that server wait for Enter. A saved password that the server has refused is not sent again:
+  of that server wait for Enter. Its questions appear when the tab is on the screen, so they do
+  not take the keyboard from another one; until then the tab says that it waits. A saved password that the server has refused is not sent again:
   Enter asks for another one. Tabs without tmux connect only when the user wants it, as before.
 
 ### Changed

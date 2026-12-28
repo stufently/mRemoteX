@@ -113,7 +113,7 @@ async fn the_key_is_replaced_only_after_a_clear_yes(cx: &mut TestAppContext) {
                 old: fingerprint(&self::key(OLD)),
                 new: fingerprint(&self::key(NEW)),
             };
-            assert_eq!(*main.notices.first().unwrap().1, expected);
+            assert_eq!(*main.notices.next(None).unwrap().1, expected);
         });
         // The second click of a double click.
         test.fixture.click("key-replace", cx);

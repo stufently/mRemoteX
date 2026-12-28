@@ -35,6 +35,19 @@ fn only_a_minute_of_connection_begins_anew() {
 }
 
 #[test]
+fn a_minute_after_the_end_begins_nothing_anew() {
+    let clock = Clock::new();
+    let mut retry = Retry::default();
+    retry.failed(Failure::Network, clock.at(0));
+    retry.connected(clock.at(10));
+    retry.ended(clock.at(20));
+    // A person has connected again.
+    retry.connected(clock.at(3600));
+    let decision = retry.failed(Failure::Network, clock.at(3601));
+    assert_eq!(decision, Decision::At(clock.at(3603)));
+}
+
+#[test]
 fn a_failed_login_is_not_tried_again() {
     let clock = Clock::new();
     let mut retry = Retry::default();

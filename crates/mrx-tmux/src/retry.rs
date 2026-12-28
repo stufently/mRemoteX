@@ -33,13 +33,12 @@ pub enum Decision {
 
 impl Retry {
     pub fn connected(&mut self, now: Instant) {
-        self.end_connection(now);
         self.connected = Some(now);
     }
 
     /// The connection has ended, or there was none.
     pub fn failed(&mut self, kind: Failure, now: Instant) -> Decision {
-        self.end_connection(now);
+        self.ended(now);
         if kind == Failure::Login {
             return Decision::Stop;
         }
@@ -49,7 +48,9 @@ impl Retry {
         Decision::At(now + Duration::from_secs(delay))
     }
 
-    fn end_connection(&mut self, now: Instant) {
+    /// Call it at every end of a connection, also when no other one follows: the time after it
+    /// does not count.
+    pub fn ended(&mut self, now: Instant) {
         let since = self.connected.take();
         if since.is_some_and(|since| now.saturating_duration_since(since) >= STABLE) {
             self.used = 0;

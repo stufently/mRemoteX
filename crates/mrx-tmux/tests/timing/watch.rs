@@ -3,7 +3,7 @@
 mod channels;
 
 use mrx_tmux::poll::PollProblem;
-use mrx_tmux::watch::{Next, PollFailure, Rows, Watch};
+use mrx_tmux::watch::{Begins, Next, PollFailure, Rows, Watch};
 
 use super::{Clock, found, session};
 
@@ -17,7 +17,9 @@ struct Server {
 impl Server {
     fn new(connections: &str) -> Self {
         let mut watch = Watch::default();
-        connections.chars().for_each(|c| watch.connected(c));
+        connections
+            .chars()
+            .for_each(|c| watch.connected(c, Begins::ByPerson));
         let clock = Clock::new();
         Self { clock, watch }
     }
@@ -53,7 +55,7 @@ impl Server {
 fn a_poll_waits_for_the_one_before() {
     let mut server = Server::new("");
     assert_eq!(server.next(0), Next::Idle);
-    server.watch.connected('a');
+    server.watch.connected('a', Begins::ByPerson);
     server.begin('a', 0);
     assert_eq!(server.next(1), Next::Idle);
     assert_eq!(server.next(9), Next::Idle);
@@ -126,10 +128,10 @@ fn a_new_connection_is_asked_at_once_after_failures() {
     for now in [0, 3, 6] {
         server.fail('a', FAILED, now);
     }
-    server.watch.connected('b');
+    server.watch.connected('b', Begins::ByPerson);
     server.find('b', &[1], 7);
     // But not while all is well.
-    server.watch.connected('c');
+    server.watch.connected('c', Begins::ByPerson);
     assert_eq!(server.next(8), server.at(10));
 }
 
@@ -157,7 +159,7 @@ fn without_a_connection_the_rows_stay() {
     assert_eq!(server.watch.state(), Rows::Disconnected(vec![session(1)]));
     assert_eq!(server.next(1), Next::Idle);
 
-    server.watch.connected('c');
+    server.watch.connected('c', Begins::ByPerson);
     // Nothing is known yet.
     assert_eq!(server.watch.state(), Rows::Disconnected(vec![session(1)]));
     server.find('c', &[], 1);
@@ -166,12 +168,12 @@ fn without_a_connection_the_rows_stay() {
     assert_eq!(server.watch.state(), Rows::None);
 
     // Failures of the connections before do not count.
-    server.watch.connected('d');
+    server.watch.connected('d', Begins::ByPerson);
     server.find('d', &[1], 10);
     server.fail('d', FAILED, 13);
     server.fail('d', FAILED, 16);
     server.watch.gone('d');
-    server.watch.connected('e');
+    server.watch.connected('e', Begins::ByPerson);
     server.fail('e', FAILED, 17);
     assert_eq!(server.watch.state(), Rows::Disconnected(vec![session(1)]));
     assert_eq!(server.next(17), server.at(20));

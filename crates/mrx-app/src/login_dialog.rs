@@ -26,6 +26,8 @@ pub struct Form {
     pub may_be_empty: bool,
     /// None: nobody may save the answer.
     pub offer: Option<Offer>,
+    /// Nobody has just connected: the user can be typing for the terminal.
+    pub is_unexpected: bool,
 }
 
 pub struct Field {
@@ -112,11 +114,15 @@ impl LoginDialog {
             .map(|field| cx.new(|cx| InputState::new(window, cx).masked(!field.echo)))
             .collect();
         let enter = inputs.iter().enumerate().map(|(index, input)| {
-            cx.subscribe_in(input, window, move |view, _, event, window, cx| {
-                if let InputEvent::PressEnter { .. } = event {
-                    view.enter(index, window, cx);
-                }
-            })
+            cx.subscribe_in(
+                input,
+                window,
+                move |view, _, event, window, cx| match event {
+                    InputEvent::PressEnter { .. } => view.enter(index, window, cx),
+                    InputEvent::Change => view.typed(window, cx),
+                    _ => {}
+                },
+            )
         });
         Self {
             _enter: enter.collect(),
@@ -127,6 +133,14 @@ impl LoginDialog {
             answer: Some(answer),
             ended: false,
             focus: cx.focus_handle(),
+        }
+    }
+
+    /// What goes on without a pause since before the question was meant for the terminal.
+    fn typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.form.is_unexpected && self.shown.is_too_fresh() {
+            self.shown = Shown::now();
+            self.clear(window, cx);
         }
     }
 

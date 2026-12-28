@@ -17,6 +17,7 @@ use mrx_tmux::watch::{Next, Rows};
 
 use super::Unknown;
 pub use ending::Ending;
+pub use own::OwnEnd;
 use server::Server;
 pub use server::{Conn, Line, Now};
 pub use shown::State;

@@ -18,7 +18,7 @@ impl SessionTab {
         self.state = TabState::Ended(reason);
         self.login = None;
         if let Some(tmux) = &mut self.tmux {
-            tmux.end();
+            tmux.end(cx.background_executor().now());
         }
         self.shared.write_line(line);
         self.attach(None, cx);

@@ -24,12 +24,12 @@ impl Fixture {
             algorithm: algorithm.into(),
             fingerprint: fingerprint.into(),
         });
-        self.notices.ask(self.asked.try_recv().unwrap());
+        self.notices.ask(self.asked.try_recv().unwrap(), None);
         answer
     }
 
     fn first(&self) -> u64 {
-        self.notices.first().unwrap().0
+        self.notices.next(None).unwrap().0
     }
 }
 
@@ -58,7 +58,7 @@ fn an_answer_counts_for_one_key_of_one_server() {
         fixture.notices.resolve(id, false);
         assert_eq!(other.try_recv(), Ok(false));
     }
-    assert!(fixture.notices.first().is_none());
+    assert!(fixture.notices.next(None).is_none());
 }
 
 #[test]
@@ -73,15 +73,34 @@ fn a_question_without_sessions_disappears() {
     let host = HostId::new("web-01", 22);
     fixture
         .notices
-        .changed(host.clone(), "A".into(), "B".into());
-    fixture.notices.changed(host, "A".into(), "B".into());
+        .changed(host.clone(), "A".into(), "B".into(), None);
+    fixture.notices.changed(host, "A".into(), "B".into(), None);
     fixture.notices.drop_abandoned();
     assert!(!fixture.notices.has_questions());
     // The changed key stays until the user has seen it, once.
     assert_eq!(fixture.notices.entries.len(), 1);
     let id = fixture.first();
     fixture.notices.resolve(id, false);
-    assert!(fixture.notices.first().is_none());
+    assert!(fixture.notices.next(None).is_none());
+}
+
+/// It would take the keyboard from the tab that is left.
+#[test]
+fn a_notice_that_nobody_has_seen_goes_with_its_tab() {
+    let mut notices = Notices::default();
+    let host = HostId::new("web-01", 22);
+    for from in [Some(1), Some(2)] {
+        notices.changed(host.clone(), "A".into(), "B".into(), from);
+    }
+    notices.forget(1);
+    assert!(notices.next(Some(1)).is_none());
+    assert!(notices.next(Some(2)).is_some());
+    notices.forget(2);
+    assert!(notices.entries.is_empty());
+    // Somebody has brought it by a click, so it stays without the tab.
+    notices.changed(host, "A".into(), "B".into(), None);
+    notices.forget(1);
+    assert!(notices.next(None).is_some());
 }
 
 #[test]
@@ -109,7 +128,7 @@ fn a_question_about_replacing_waits_for_the_user() {
     notices.replace(host, "A".into(), "B".into());
     notices.drop_abandoned();
     assert_eq!(notices.entries.len(), 1);
-    let id = notices.first().unwrap().0;
+    let id = notices.next(None).unwrap().0;
     assert_eq!(notices.resolve(id, true), Some(expected));
     assert_eq!(notices.resolve(id, true), None);
 }

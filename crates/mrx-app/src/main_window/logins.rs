@@ -6,6 +6,7 @@ use mrx_core::{SecretKind, Source};
 use mrx_ssh::LoginQuestion;
 
 use super::MainWindow;
+use super::tmux::Begins;
 use crate::login_dialog::{self, Answers, Field, Form, Offer};
 use crate::login_target::Target;
 use crate::logins::Asked;
@@ -31,13 +32,18 @@ impl MainWindow {
         }
     }
 
-    /// Brings the dialog in line with the first question. One that has lost its login stays until
-    /// the user closes it. The next one waits until nothing else is open: what the user types
+    /// The first question that may be shown now.
+    pub(super) fn next_login(&self) -> Option<(u64, &Asked)> {
+        let may_ask = |login| self.asking(login).is_some_and(|(_, tab)| self.may_ask(tab));
+        self.logins.next(may_ask)
+    }
+
+    /// Brings the dialog in line with the questions. One that has lost its login stays until the
+    /// user closes it. The next one waits until nothing else is open: what the user types
     /// there must not go into another field.
     pub(super) fn show_login(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let first = self.logins.first().map(|(id, _)| id);
         if let Some((id, dialog)) = &self.login_dialog {
-            if Some(*id) != first {
+            if !self.logins.has(*id) {
                 dialog.end(window, cx);
             }
             return;
@@ -46,8 +52,7 @@ impl MainWindow {
             return;
         }
         let Some((id, form)) = self
-            .logins
-            .first()
+            .next_login()
             .and_then(|(id, asked)| Some((id, self.login_form(asked, cx)?)))
         else {
             return;
@@ -120,6 +125,7 @@ impl MainWindow {
             fields,
             may_be_empty: matches!(asked.question, LoginQuestion::Server { .. }),
             offer: offer.map(|(kind, target)| self.offer(kind, target, cx)),
+            is_unexpected: tab.begins() == Begins::Alone,
         })
     }
 
@@ -158,14 +164,12 @@ impl MainWindow {
             let tab = self.asking(asked.login);
             let login = tab.and_then(|(_, tab)| tab.login.as_ref());
             // First: the login can end as soon as the session has the answer.
-            if let Some(login) = login {
+            if let (Some(login), Some(answers)) = (login, &answers) {
                 login.prompt.answered();
-            }
-            if let (Some(login), Some(answers)) = (login, &answers)
-                && let Some(kind) = login.prompt.offer(&asked.question)
-            {
-                let typed = answers.values.first().filter(|_| answers.save);
-                login.prompt.keep(typed.map(|value| (kind, value.clone())));
+                if let Some(kind) = login.prompt.offer(&asked.question) {
+                    let typed = answers.values.first().filter(|_| answers.save);
+                    login.prompt.keep(typed.map(|value| (kind, value.clone())));
+                }
             }
             let _ = asked.answer.send(answers.map(|answers| answers.values));
         }

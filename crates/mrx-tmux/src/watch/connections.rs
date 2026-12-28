@@ -12,16 +12,6 @@ pub(super) struct Connection<C> {
     pub(super) refused: Option<Instant>,
 }
 
-/// The connection that is only for polls.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Own {
-    Allowed,
-    /// Being opened.
-    Asked,
-    /// Opened or failed.
-    Used,
-}
-
 impl<C> Default for Connections<C> {
     fn default() -> Self {
         Self(Vec::new())

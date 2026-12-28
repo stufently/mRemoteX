@@ -14,6 +14,7 @@ use mrx_ssh::{Begin, ConnectRequest, HostId, Timeouts};
 use super::MainWindow;
 use super::connect::{pty_size, server_origin};
 use crate::connect_form::Connect;
+use crate::logins::Verdict;
 use crate::quick_connect::{self, Chosen, Known};
 use crate::session_tab::{Login, Origin};
 use crate::visible::visible_text;
@@ -119,8 +120,10 @@ impl MainWindow {
                 keepalive: Some(KEEPALIVE),
                 begin: Begin::Shell,
             };
+            let user = chosen.user.clone();
+            let prompt = self.logins.prompt(user, None, Verdict::default());
             let login = Login {
-                prompt: Arc::new(self.logins.prompt(chosen.user.clone(), None)),
+                prompt: Arc::new(prompt),
                 command: None,
                 // Ten tabs are still one server.
                 to_tree: chosen.to_tree && index == 0,

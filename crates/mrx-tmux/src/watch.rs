@@ -2,13 +2,16 @@
 //! clock and the network.
 
 mod connections;
+mod own;
 mod rows;
 
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use crate::poll::{Found, PollProblem};
-use connections::{Connections, Own};
+use connections::Connections;
+pub use own::Begins;
+use own::Own;
 pub use rows::Rows;
 
 /// From the beginning of a poll to the next one.
@@ -44,8 +47,8 @@ pub enum Next<C> {
     /// Nothing before this moment.
     At(Instant),
     /// All connections are busy: open one that is only for polls and asks nobody anything.
-    /// This is said once, so it must end with `connected` or `own_failed`, also when nobody
-    /// wants the connection any more.
+    /// This is said once, so it must end with `own_connected`, `own_failed` or `own_dropped`,
+    /// also when nobody wants the connection any more.
     OpenOwn,
     /// Nothing until something happens.
     Idle,
@@ -75,20 +78,6 @@ impl<C> Default for Watch<C> {
 }
 
 impl<C: Clone + PartialEq> Watch<C> {
-    /// A connection to the server can run commands now. The first one after `OpenOwn` counts as
-    /// the answer to it, any other one as opened by a person.
-    pub fn connected(&mut self, id: C) {
-        if self.connections.find(&id).is_some() {
-            return;
-        }
-        self.connections.add(id);
-        let asked = self.own.get() == Own::Asked;
-        self.own.set(if asked { Own::Used } else { Own::Allowed });
-        if self.slow {
-            self.due = None;
-        }
-    }
-
     pub fn gone(&mut self, id: C) {
         self.connections.remove(&id);
         if self.asking.as_ref() == Some(&id) {
@@ -155,13 +144,6 @@ impl<C: Clone + PartialEq> Watch<C> {
         }
     }
 
-    /// The connection only for polls was not opened, or is not wanted any more. There is no
-    /// other one before a person connects again.
-    pub fn own_failed(&mut self) {
-        self.own.set(Own::Used);
-        self.give_up_if_refused();
-    }
-
     /// What to do now. Ask again after every change.
     pub fn next(&self, now: Instant) -> Next<C> {
         if self.asking.is_some() || self.connections.is_empty() {
@@ -174,7 +156,7 @@ impl<C: Clone + PartialEq> Watch<C> {
                 return Next::OpenOwn;
             }
             (None, Own::Asked) => return Next::Idle,
-            (None, Own::Used) => match self.connections.busy() {
+            (None, Own::Used | Own::NeedsPerson) => match self.connections.busy() {
                 Some((id, last)) => (id, Some(last + LONG_PAUSE)),
                 None => return Next::Idle,
             },
@@ -193,7 +175,7 @@ impl<C: Clone + PartialEq> Watch<C> {
     /// All are busy, and no other connection will come without a person.
     fn give_up_if_refused(&mut self) {
         let busy = !self.connections.is_empty() && self.connections.best().is_none();
-        if busy && self.own.get() == Own::Used {
+        if busy && matches!(self.own.get(), Own::Used | Own::NeedsPerson) {
             self.rows.lose_data();
         }
     }

@@ -20,7 +20,6 @@ mod sizes;
 mod stage;
 mod tmux;
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::dialog::DialogId;
@@ -70,7 +69,7 @@ pub struct MainWindow {
     keys_in_order: bool,
     stage: Stage,
     closing: Closing,
-    prompt: Arc<WindowPrompt>,
+    prompt: WindowPrompt,
     notices: Notices,
     /// The notice on the screen and its dialog.
     dialog: Option<(u64, DialogId)>,
@@ -158,7 +157,7 @@ impl MainWindow {
             keys_in_order,
             stage,
             closing: Closing::default(),
-            prompt: Arc::new(prompt),
+            prompt,
             notices: Notices::default(),
             dialog: None,
             logins,

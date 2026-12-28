@@ -59,7 +59,7 @@ async fn a_changed_key_can_only_be_refused(cx: &mut TestAppContext) {
     fixture.update(cx, |main, window, cx| {
         let host = HostId::new("web-01", 22);
         main.notices
-            .changed(host, "SHA256:A".into(), "SHA256:B".into());
+            .changed(host, "SHA256:A".into(), "SHA256:B".into(), None);
         main.show_questions(window, cx);
     });
     fixture.frame(cx);
@@ -94,7 +94,7 @@ async fn a_session_with_a_changed_key_opens_the_dialog(cx: &mut TestAppContext) 
             old: "SHA256:old".into(),
             new: "SHA256:new".into(),
         };
-        let (id, notice) = main.notices.first().unwrap();
+        let (id, notice) = main.notices.next(None).unwrap();
         assert_eq!(*notice, expected);
         assert_eq!(main.dialog.unwrap().0, id);
     });

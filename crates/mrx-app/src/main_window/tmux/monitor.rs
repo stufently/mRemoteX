@@ -80,7 +80,12 @@ impl MainWindow {
                 attempt: tab.attempt,
             };
             let remote = tab.remote().cloned();
-            lines.extend(remote.map(|remote| Line { conn, remote }));
+            let begins = tab.begins();
+            lines.extend(remote.map(|remote| Line {
+                conn,
+                remote,
+                begins,
+            }));
             open.extend(tab.shows());
         }
         Some(Now {

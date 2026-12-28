@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mrx_tmux::poll::{Found, PollProblem};
-use mrx_tmux::watch::{Next, PollFailure, Watch};
+use mrx_tmux::watch::{Begins, Next, PollFailure, Watch};
 
 use super::super::{Clock, found, seconds};
 use super::{Random, SEEDS, STEPS};
@@ -25,14 +25,27 @@ fn a_server_is_polled_once_at_a_time_and_never_forgotten() {
         // Connections that live, when they gave no channel, and the poll on its way.
         let (mut live, mut refused, mut asked) = (vec![], BTreeMap::new(), None);
         let (mut last, mut own, mut opened, mut opening) = (0, 0, 0, false);
+        let mut needs_person = false;
         for _ in 0..STEPS {
             match random.below(8) {
                 0 => {
                     last += 1;
-                    opened += 1;
                     live.push(last);
-                    opening = false;
-                    watch.connected(last);
+                    match random.below(3) {
+                        0 if opening => {
+                            opening = false;
+                            watch.own_connected(last);
+                        }
+                        1 => {
+                            opened += 1;
+                            needs_person = false;
+                            watch.connected(last, Begins::ByPerson);
+                        }
+                        _ => {
+                            opened += 1;
+                            watch.connected(last, Begins::Alone);
+                        }
+                    }
                 }
                 1 => {
                     let id = random.below(last + 2);
@@ -41,9 +54,13 @@ fn a_server_is_polled_once_at_a_time_and_never_forgotten() {
                     asked = asked.filter(|c| *c != id);
                     watch.gone(id);
                 }
-                2 => {
+                2 if opening => {
                     opening = false;
-                    watch.own_failed();
+                    needs_person = random.below(2) == 0;
+                    match needs_person {
+                        true => watch.own_failed(),
+                        false => watch.own_dropped(),
+                    }
                 }
                 // An answer nobody waits for.
                 3 => {
@@ -89,6 +106,7 @@ fn a_server_is_polled_once_at_a_time_and_never_forgotten() {
                 Next::OpenOwn => {
                     own += 1;
                     assert!(!usable && !opening && !live.is_empty(), "{seed}");
+                    assert!(!needs_person, "{seed}");
                     opening = true;
                     assert!(own <= opened, "{seed}");
                 }

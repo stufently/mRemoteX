@@ -39,7 +39,7 @@ fn another_spelling_of_the_address_is_the_same_login() {
         let first = server(&mut document, one, "s3cret");
         let second = server(&mut document, other, "s3cret");
         let mut refusals = Refusals::default();
-        let verdict = Verdict::default();
+        let verdict = refusals.verdict_for(first, &document);
         refusals.started(Who::Tab(1), first, &document, verdict.clone());
         verdict.refused();
         refusals.follow(&document);

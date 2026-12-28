@@ -11,16 +11,16 @@ use crate::session_tab::{SessionTab, TabState};
 use crate::strings;
 
 /// The terminal under a line that says how the session is doing.
-pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
+pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
     let is_local = tab.is_local();
     let tmux = tab.tmux.as_ref();
     // It is drawn anew every second, which is enough for a countdown.
-    let state = tab.state_text(cx.background_executor().now());
+    let state = main.state_text(tab, cx.background_executor().now());
     let place = match &tab.origin.host {
         Some(host) => strings::address(host),
         None => tab.origin.name.clone(),
     };
-    let color = state_color(tab, cx);
+    let color = main.state_color(tab, cx);
     let line = state_line(color)
         .child(
             div()
@@ -33,7 +33,9 @@ pub(super) fn session(tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement 
             div()
                 .flex_1()
                 .min_w_0()
-                .when(tab.is_over(), |this| this.text_color(color))
+                .when(tab.is_over() || main.waits_for_answer(tab), |this| {
+                    this.text_color(color)
+                })
                 .child(state),
         )
         .children(
@@ -82,14 +84,17 @@ pub(super) fn state_line(color: Hsla) -> Div {
         .child(dot(color))
 }
 
-pub(super) fn state_color(tab: &SessionTab, cx: &Context<MainWindow>) -> Hsla {
-    let theme = cx.theme();
-    match tab.state {
-        _ if tab.comes_back() => theme.warning,
-        TabState::Waiting => theme.muted_foreground,
-        TabState::Connecting => theme.warning,
-        TabState::Connected => theme.success,
-        TabState::Ended(_) => theme.danger,
+impl MainWindow {
+    pub(super) fn state_color(&self, tab: &SessionTab, cx: &Context<Self>) -> Hsla {
+        let theme = cx.theme();
+        match tab.state {
+            _ if self.waits_for_answer(tab) => theme.info,
+            _ if tab.comes_back() => theme.warning,
+            TabState::Waiting => theme.muted_foreground,
+            TabState::Connecting => theme.warning,
+            TabState::Connected => theme.success,
+            TabState::Ended(_) => theme.danger,
+        }
     }
 }
 

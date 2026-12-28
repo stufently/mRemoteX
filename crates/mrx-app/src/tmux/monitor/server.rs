@@ -10,11 +10,11 @@ use mrx_core::{Account, NodeId};
 use mrx_ssh::ExecError;
 use mrx_tmux::SessionKey;
 use mrx_tmux::poll::Found;
-use mrx_tmux::watch::{PollFailure, Watch};
+use mrx_tmux::watch::{Begins, PollFailure, Watch};
 
 use super::super::{Client, Unknown};
 use super::ending::Job;
-use super::own::Own;
+use super::own::{Own, OwnEnd};
 use super::shown::{Shown, others};
 use crate::terminal_view::Remote;
 
@@ -29,6 +29,7 @@ pub enum Conn {
 pub struct Line {
     pub conn: Conn,
     pub remote: Rc<dyn Remote>,
+    pub begins: Begins,
 }
 
 /// What the window knows of a server.
@@ -79,7 +80,7 @@ impl Server {
 
     pub fn sync(&mut self, tabs: Vec<Line>, open: Vec<(SessionKey, Arc<Client>)>) {
         for line in &tabs {
-            self.watch.connected(line.conn);
+            self.watch.connected(line.conn, line.begins);
         }
         let old = std::mem::replace(&mut self.tabs, tabs);
         for line in old {
@@ -90,7 +91,7 @@ impl Server {
         self.open = open;
         // It is there only for the tabs.
         if self.tabs.is_empty() {
-            self.leave_own();
+            self.leave_own(OwnEnd::Dropped);
         }
     }
 

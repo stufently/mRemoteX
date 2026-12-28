@@ -31,19 +31,20 @@ pub struct TabPrompt {
     /// To be saved when the server has let the user in.
     typed: Mutex<Option<(SecretKind, SecretString)>>,
     pub verdict: Verdict,
-    is_asking: AtomicBool,
+    has_no_answer: AtomicBool,
     questions: mpsc::UnboundedSender<Asked>,
 }
 
 impl TabPrompt {
-    /// The user has not answered the last question yet.
-    pub fn is_asking(&self) -> bool {
-        self.is_asking.load(Ordering::Relaxed)
+    /// The user has not answered the last question yet, or did not want to. The end of the
+    /// connection can hide that from the session.
+    pub fn has_no_answer(&self) -> bool {
+        self.has_no_answer.load(Ordering::Relaxed)
     }
 
-    /// Call it before the answer goes to the session.
+    /// Call it before the answer goes to the session, but not if the user cancels the login.
     pub fn answered(&self) {
-        self.is_asking.store(false, Ordering::Relaxed);
+        self.has_no_answer.store(false, Ordering::Relaxed);
     }
 
     pub fn target(&self) -> Option<&Target> {
@@ -83,7 +84,7 @@ impl TabPrompt {
 impl LoginPrompt for TabPrompt {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
         let (answer, receiver) = oneshot::channel();
-        self.is_asking.store(true, Ordering::Relaxed);
+        self.has_no_answer.store(true, Ordering::Relaxed);
         // Without a window the sender is dropped here, which cancels the login.
         let _ = self.questions.send(Asked {
             login: self.login,
@@ -113,7 +114,7 @@ impl LoginPrompt for TabPrompt {
     }
 }
 
-/// The questions of all logins in the order of their arrival. The window shows the first one.
+/// The questions of all logins in the order of their arrival. The window shows one of them.
 pub struct Logins {
     pub refusals: Refusals,
     entries: VecDeque<(u64, Asked)>,
@@ -137,15 +138,15 @@ impl Logins {
     }
 
     /// For a new login.
-    pub fn prompt(&mut self, user: String, target: Option<Target>) -> TabPrompt {
+    pub fn prompt(&mut self, user: String, target: Option<Target>, verdict: Verdict) -> TabPrompt {
         self.last_login += 1;
         TabPrompt {
             login: self.last_login,
             user,
             target,
             typed: Mutex::default(),
-            verdict: Verdict::default(),
-            is_asking: AtomicBool::new(false),
+            verdict,
+            has_no_answer: AtomicBool::new(false),
             questions: self.questions.clone(),
         }
     }
@@ -155,8 +156,15 @@ impl Logins {
         self.entries.push_back((self.last_id, asked));
     }
 
-    pub fn first(&self) -> Option<(u64, &Asked)> {
-        self.entries.front().map(|(id, asked)| (*id, asked))
+    /// The first one of a login for which this is so.
+    pub fn next(&self, may_show: impl Fn(u64) -> bool) -> Option<(u64, &Asked)> {
+        let mut entries = self.entries.iter();
+        let next = entries.find(|(_, asked)| may_show(asked.login));
+        next.map(|(id, asked)| (*id, asked))
+    }
+
+    pub fn has(&self, id: u64) -> bool {
+        self.entries.iter().any(|(other, _)| *other == id)
     }
 
     /// None: the question is gone already.

@@ -23,6 +23,15 @@ pub(super) enum Own {
     Ready(OwnLine),
 }
 
+/// Why it is over.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum OwnEnd {
+    /// There is no way in without a person: the login has failed, or needs an answer.
+    NeedsPerson,
+    /// It was lost, or nobody needs it any more.
+    Dropped,
+}
+
 impl Sessions {
     /// The connection that was asked for gets this number as soon as its turn comes.
     pub fn own_waits(&mut self, server: NodeId, number: u64) {
@@ -47,11 +56,17 @@ impl Sessions {
     }
 
     /// It was not opened (None), or has ended.
-    pub fn own_over(&mut self, id: NodeId, number: Option<u64>, cx: &mut Context<Self>) {
+    pub fn own_over(
+        &mut self,
+        id: NodeId,
+        number: Option<u64>,
+        end: OwnEnd,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(server) = self.servers.get_mut(&id)
             && server.own_number() == number
         {
-            server.leave_own();
+            server.leave_own(end);
             self.go_on(id, cx);
         }
     }
@@ -77,7 +92,7 @@ impl Server {
         let is_free = matches!(self.own, Own::None);
         match is_free {
             true => self.own = Own::Asked(None),
-            false => self.watch.own_failed(),
+            false => self.watch.own_dropped(),
         }
         is_free
     }
@@ -114,7 +129,7 @@ impl Server {
     pub fn own_ready(&mut self, number: u64) {
         self.own = match std::mem::take(&mut self.own) {
             Own::LoggingIn(line) if line.number == number => {
-                self.watch.connected(Conn::Own(number));
+                self.watch.own_connected(Conn::Own(number));
                 Own::Ready(line)
             }
             other => other,
@@ -122,10 +137,13 @@ impl Server {
     }
 
     /// Closes it.
-    pub fn leave_own(&mut self) {
+    pub fn leave_own(&mut self, end: OwnEnd) {
         match std::mem::take(&mut self.own) {
             Own::None => {}
-            Own::Asked(_) | Own::LoggingIn(_) => self.watch.own_failed(),
+            Own::Asked(_) | Own::LoggingIn(_) => match end {
+                OwnEnd::NeedsPerson => self.watch.own_failed(),
+                OwnEnd::Dropped => self.watch.own_dropped(),
+            },
             Own::Ready(line) => self.gone(Conn::Own(line.number)),
         }
     }

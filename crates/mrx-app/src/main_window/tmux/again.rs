@@ -11,7 +11,7 @@ use crate::logins::Who;
 use crate::main_window::MainWindow;
 use crate::session_tab::{Login, TabState};
 use crate::strings;
-use crate::tmux::account;
+use crate::tmux::{OwnEnd, account};
 
 /// What an event means for the next connection. `login` is the one that is still on its way.
 /// None: a person has ended it, or the same would come again.
@@ -19,15 +19,23 @@ pub(in crate::main_window) fn failure(
     event: Option<&SessionEvent>,
     login: Option<&Login>,
 ) -> Option<Failure> {
-    // Nobody has answered. Without a person the server would hear the same all night.
-    let is_asking = login.is_some_and(|login| login.prompt.is_asking());
+    // Without a person the server would hear the same all night.
+    let has_no_answer = login.is_some_and(|login| login.prompt.has_no_answer());
     match event {
-        Some(SessionEvent::Failed(
-            SshError::ConnectionLost | SshError::ConnectTimeout | SshError::Network(_),
-        )) if !is_asking => Some(Failure::Network),
+        Some(SessionEvent::Failed(error)) if is_loss(error) && !has_no_answer => {
+            Some(Failure::Network)
+        }
         Some(SessionEvent::Failed(_)) | None if login.is_some() => Some(Failure::Login),
         _ => None,
     }
+}
+
+/// The connection has failed, and not the login.
+pub(super) fn is_loss(error: &SshError) -> bool {
+    matches!(
+        error,
+        SshError::ConnectionLost | SshError::ConnectTimeout | SshError::Network(_)
+    )
 }
 
 impl MainWindow {
@@ -140,7 +148,7 @@ impl MainWindow {
                     let sessions = self.stage.sessions().cloned();
                     if let Some((server, sessions)) = server.zip(sessions) {
                         sessions.update(cx, |sessions, cx| {
-                            sessions.own_over(server, Some(number), cx);
+                            sessions.own_over(server, Some(number), OwnEnd::NeedsPerson, cx);
                         });
                     }
                 }

@@ -10,7 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, Context, div, px};
 
 use super::super::MainWindow;
-use super::session::{dot, state_color};
+use super::session::dot;
 use crate::local_shells::{self, Choose};
 use crate::strings;
 
@@ -43,7 +43,7 @@ impl MainWindow {
         let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
             Tab::new()
                 .label(tab.title.clone())
-                .prefix(div().pl_2().child(dot(state_color(tab, cx))))
+                .prefix(div().pl_2().child(dot(self.state_color(tab, cx))))
                 .suffix(
                     div().pr_1().child(
                         Button::new(("close-tab", tab.id))

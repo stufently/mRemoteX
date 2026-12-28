@@ -26,7 +26,7 @@ impl Fixture {
         self.main.read_with(cx, |main, cx| {
             let tab = main.tabs.iter().nth(index).unwrap();
             let now = cx.background_executor().now();
-            tab.state_text(now).to_string()
+            main.state_text(tab, now).to_string()
         })
     }
 
@@ -76,6 +76,35 @@ async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
         assert_eq!(fixture.says(0, cx), text, "{lived}");
         fixture.wait(SECOND * pause, cx);
     }
+}
+
+/// Only the time with a connection makes the pause short again.
+#[gpui_kit::test]
+async fn a_minute_without_a_connection_is_no_good_one(cx: &mut TestAppContext) {
+    let tmux = Tmux::new(&[(3, "billing")]);
+    let (fixture, _, _server, _) = shown(cx).await;
+    for pause in [1, 2] {
+        fixture.lose(0, cx);
+        fixture.wait(SECOND * pause, cx);
+    }
+    let connect = |cx: &mut TestAppContext| {
+        let wire = fixture.wire(0, cx);
+        fixture.event(0, SessionEvent::LoggedIn, cx);
+        wire.find(&tmux, cx);
+        fixture.event(0, SessionEvent::Connected, cx);
+        wire
+    };
+    let wire = connect(cx);
+    wire.find(&tmux, cx);
+    let exit_status = Some(0);
+    fixture.event(0, SessionEvent::Exited { exit_status }, cx);
+    wire.find(&tmux, cx);
+    assert_eq!(fixture.reasons(cx), ["Detached."]);
+    fixture.wait(SECOND * 60, cx);
+    fixture.press_enter_later(cx);
+    connect(cx);
+    fixture.lose(0, cx);
+    assert_eq!(fixture.says(0, cx), "Connection lost. Trying again in 5 s");
 }
 
 #[gpui_kit::test]

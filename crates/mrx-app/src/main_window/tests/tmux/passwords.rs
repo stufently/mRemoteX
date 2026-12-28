@@ -2,12 +2,12 @@
 
 use mrx_ssh::LoginPrompt as _;
 
-use super::super::asking::password;
 use super::super::leaks::{open_folder, server::Server, window::wait_for};
 use super::super::line::has_connection;
 use super::again::{LONG, SECOND, invoices};
 use super::own::{NO_ROOM, forget_connection, with_password};
 use super::*;
+use crate::double_click::let_time_pass;
 use crate::main_window::tmux::session_origin;
 
 const REFUSED: &str = "Not connected: the server has refused the saved password.";
@@ -41,6 +41,7 @@ async fn six_tabs_send_a_wrong_password_once(cx: &mut TestAppContext) {
     wait_for("no question", &fixture, cx, asks);
     assert!(fixture.texts(cx).contains(strings::WRONG_LAST_PASSWORD));
     assert_eq!(server.passwords(), ["0ld"]);
+    let_time_pass();
     fixture.type_into("login-answer", "right", cx);
     fixture.choose("login-submit", cx);
     wait_for("no login", &fixture, cx, |cx| is_connected(0, cx));
@@ -54,6 +55,7 @@ async fn six_tabs_send_a_wrong_password_once(cx: &mut TestAppContext) {
     wait_for("no question", &fixture, cx, asks);
     assert_eq!(server.passwords(), [""; 0]);
     assert!(!fixture.texts(cx).contains(strings::WRONG_LAST_PASSWORD));
+    let_time_pass();
     fixture.type_into("login-answer", "right", cx);
     fixture.choose("login-submit", cx);
     wait_for("no login", &fixture, cx, |cx| is_connected(1, cx));
@@ -130,14 +132,19 @@ async fn a_login_on_its_way_hears_of_the_refusal(cx: &mut TestAppContext) {
     let (fixture, id, _server, _tab) = with_password(Some("s3cret"), cx).await;
     fixture.open_server(id, cx);
     fixture.open_server(id, cx);
-    let may_send = |cx: &TestAppContext| {
+    let may_send = |index, cx: &TestAppContext| {
         fixture.main.read_with(cx, |main, _| {
-            let login = main.tabs.iter().nth(2).unwrap().login.as_ref().unwrap();
+            let login = main.tabs.iter().nth(index).unwrap().login.as_ref().unwrap();
             login.prompt.may_send_saved()
         })
     };
-    assert!(may_send(cx));
+    assert!(may_send(2, cx));
+    // The window has not heard of it yet.
     fixture.tab_verdict(1, cx).refused();
-    let _answer = fixture.login_asks(1, password(true), cx);
-    assert!(!may_send(cx));
+    assert!(!may_send(2, cx));
+    // A person may try it once more, until it is refused again.
+    fixture.open_server(id, cx);
+    assert!(may_send(3, cx));
+    fixture.tab_verdict(2, cx).refused();
+    assert!(!may_send(3, cx));
 }

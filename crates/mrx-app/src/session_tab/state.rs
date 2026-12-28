@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use gpui_kit::SharedString;
+use mrx_tmux::watch::Begins;
 
 use super::{SessionTab, TabState};
 use crate::strings;
@@ -31,6 +32,12 @@ impl SessionTab {
     pub fn comes_back(&self) -> bool {
         let tmux = self.tmux.as_ref();
         self.can_connect() && tmux.is_some_and(|tmux| tmux.again.is_coming())
+    }
+
+    /// Who wanted its last connection.
+    pub fn begins(&self) -> Begins {
+        let tmux = self.tmux.as_ref();
+        tmux.map_or(Begins::ByPerson, |tmux| tmux.begins)
     }
 
     /// The line over the terminal.

@@ -2,6 +2,7 @@
 
 mod showing;
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use gpui_kit::{Context, Window};
@@ -56,7 +57,8 @@ impl MainWindow {
         let (Some(keys), Some(tab)) = (keys, tab.filter(|tab| tab.can_connect())) else {
             return;
         };
-        let events = tab.connect(request, login, &self.runtime, keys, self.prompt.clone(), cx);
+        let prompt = Arc::new(self.prompt.of_tab(id));
+        let events = tab.connect(request, login, &self.runtime, keys, prompt, cx);
         let attempt = tab.attempt;
         let tell =
             move |main: &mut Self, id, event, window: &mut Window, cx: &mut Context<Self>| {
@@ -127,7 +129,8 @@ impl MainWindow {
             }
         }
         if let (Some((old, new)), Some(host)) = (changed, host) {
-            self.notices.changed(host, old, new);
+            let from = self.comes_alone(id);
+            self.notices.changed(host, old, new, from);
         }
         if is_idle {
             self.look_for_session(id, window, cx);
@@ -141,6 +144,7 @@ impl MainWindow {
         self.note_refusals(cx);
         if let Some(tab) = self.tabs.close(index) {
             self.logins.refusals.queue.drop(Who::Tab(tab.id));
+            self.notices.forget(tab.id);
             if let Some(flood) = &mut self.flood {
                 flood.tab_ended(tab.id, Instant::now());
             }

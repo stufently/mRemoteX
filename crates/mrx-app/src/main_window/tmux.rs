@@ -12,6 +12,7 @@ use mrx_core::{NodeId, SavedSession, SavedTab};
 use mrx_ssh::{AuthMethod, Begin, ConnectRequest, HostId};
 use mrx_term::GridSize;
 use mrx_tmux::SessionKey;
+pub(super) use mrx_tmux::watch::Begins;
 
 use super::MainWindow;
 use crate::login_target::Target;
@@ -20,13 +21,6 @@ use crate::session_tab::{Login, Origin, SessionTab, TabState};
 use crate::strings;
 use crate::tmux::{self, account, key};
 use crate::visible::visible_text;
-
-/// Who wants the connection.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Begins {
-    ByPerson,
-    Alone,
-}
 
 impl MainWindow {
     /// A double click on a session of the tree.
@@ -106,7 +100,13 @@ impl MainWindow {
         let size = tab.measure().1;
         self.note_refusals(cx);
         match self.session_request(server, session, size, begins, cx) {
-            Ok((request, login)) => self.start_session(id, request, login, window, cx),
+            Ok((request, login)) => {
+                let tab = self.tabs.iter_mut().find(|tab| tab.id == id);
+                if let Some(tmux) = tab.and_then(|tab| tab.tmux.as_mut()) {
+                    tmux.begins = begins;
+                }
+                self.start_session(id, request, login, window, cx);
+            }
             Err(reason) => {
                 self.logins.refusals.queue.drop(Who::Tab(id));
                 if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
@@ -125,19 +125,19 @@ impl MainWindow {
         begins: Begins,
         cx: &Context<Self>,
     ) -> Result<(ConnectRequest, Login), &'static str> {
-        let workspace = self.stage.workspace().ok_or(strings::SERVER_IS_GONE)?;
+        let workspace = self.stage.workspace().cloned();
+        let workspace = workspace.ok_or(strings::SERVER_IS_GONE)?;
         let document = &workspace.read(cx).document;
         let now = Target::of(document, server).ok_or(strings::SERVER_IS_GONE)?;
         let account = now.account();
         if account != tmux::account(session) {
             return Err(strings::ACCOUNT_CHANGED);
         }
-        let may_send_saved = self.logins.refusals.may_send_saved(&account, document);
         let (_, mut request, mut login) = self
             .prepare(server, size, cx)
             .map_err(strings::connect_problem)?;
         if let AuthMethod::Password(saved) = &mut request.auth
-            && !may_send_saved
+            && !self.logins.refusals.may_send_saved(&account, document)
         {
             if begins == Begins::Alone {
                 return Err(strings::SAVED_PASSWORD_REFUSED);

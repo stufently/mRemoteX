@@ -25,7 +25,7 @@ impl MainWindow {
         if window.has_active_dialog(cx) {
             return;
         }
-        let mut tabs = self.tabs.iter();
+        let mut tabs = self.tabs.iter().filter(|tab| self.may_ask(tab));
         let Some((tab, text)) = tabs.find_map(|tab| Some((tab, tab.asks()?))) else {
             return;
         };

@@ -1,15 +1,17 @@
 //! Saved passwords that a server has refused. Nothing sends them again without a person.
 
+mod verdict;
+
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use mrx_core::{Account, Document, NodeId, Secret};
 use mrx_tmux::queue::Queue;
 use mrx_tmux::retry::Failure;
-use secrecy::{ExposeSecret as _, SecretString};
+use secrecy::SecretString;
 
 use crate::login_target::Target;
+pub use verdict::Verdict;
+use verdict::{Known, is_same};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Who {
@@ -18,45 +20,13 @@ pub enum Who {
     Own(u64),
 }
 
-/// What the server says to the saved password of one login. The login notes it here, on a thread
-/// of its own, so it is not lost with the tab or the connection.
-#[derive(Clone, Default)]
-pub struct Verdict(Arc<Notes>);
-
-#[derive(Default)]
-struct Notes {
-    refused: AtomicBool,
-    /// Another login has been refused with the same password.
-    forbidden: AtomicBool,
-}
-
-impl Verdict {
-    pub fn refused(&self) {
-        self.0.refused.store(true, Ordering::Relaxed);
-    }
-
-    /// The login asks this before it sends the password.
-    pub fn may_send_saved(&self) -> bool {
-        !self.0.forbidden.load(Ordering::Relaxed)
-    }
-}
-
-/// A login that has a saved password. No `Debug`.
-struct Sent {
-    who: Who,
-    account: Account,
-    password: SecretString,
-    verdict: Verdict,
-}
-
 #[derive(Default)]
 pub struct Refusals {
     /// Ask `may_send_saved` here and not there: the queue does not know the passwords.
     pub queue: Queue<Who, Account>,
     /// Until nobody is left who could say something about it.
-    sent: Vec<Sent>,
-    /// Kept until the program ends: somebody can save the same one again. No `Debug`.
-    refused: Vec<(Account, SecretString)>,
+    sent: Vec<(Who, Verdict)>,
+    known: Known,
     own: BTreeMap<NodeId, u64>,
     last_own: u64,
     /// They must not connect without a person any more, and do not know it yet.
@@ -64,20 +34,24 @@ pub struct Refusals {
 }
 
 impl Refusals {
-    /// A login to this server of the tree begins.
+    /// For a login to this server of the tree, with the password that it has now. Whoever may not
+    /// send a refused one asks `may_send_saved` after this: only so no refusal comes in between.
+    pub fn verdict_for(&self, server: NodeId, document: &Document) -> Verdict {
+        let target = Target::of(document, server);
+        let saved = target.zip(saved_password(document, server));
+        saved.map_or_else(Verdict::default, |(target, password)| {
+            self.known.verdict(target.account(), password.clone())
+        })
+    }
+
+    /// The login with this verdict begins.
     pub fn started(&mut self, who: Who, server: NodeId, document: &Document, verdict: Verdict) {
         let Some(target) = Target::of(document, server) else {
             return;
         };
-        let account = target.account();
-        self.queue.started(who, account.clone());
-        if let Some(password) = saved_password(document, server) {
-            self.sent.push(Sent {
-                who,
-                account,
-                password: password.clone(),
-                verdict,
-            });
+        self.queue.started(who, target.account());
+        if verdict.saved().is_some() {
+            self.sent.push((who, verdict));
         }
     }
 
@@ -126,33 +100,26 @@ impl Refusals {
     /// Reads what the logins have noted. Call it before one is dropped, before anything that
     /// counts on the refusals, and after a change of the document.
     pub fn follow(&mut self, document: &Document) {
-        let mut refused = Vec::new();
-        self.sent.retain_mut(|sent| {
+        let mut news = Vec::new();
+        self.sent.retain_mut(|(who, verdict)| {
             // First: nobody can note anything after that.
-            let is_over = Arc::get_mut(&mut sent.verdict.0).is_some();
-            if sent.verdict.0.refused.swap(false, Ordering::Relaxed) {
-                refused.push((sent.who, sent.account.clone(), sent.password.clone()));
+            let is_over = verdict.is_over();
+            if verdict.take_news() {
+                news.push((*who, verdict.clone()));
             }
             !is_over
         });
-        for (who, account, password) in refused {
-            let same = self
-                .sent
-                .iter()
-                .filter(|sent| sent.account == account && is_same(&sent.password, &password));
-            same.for_each(|sent| sent.verdict.0.forbidden.store(true, Ordering::Relaxed));
+        for (who, verdict) in news {
             // Otherwise another one was saved during the login.
-            if is_saved(document, &account, &password) {
+            if let Some((account, password)) = verdict.saved()
+                && is_saved(document, account, password)
+            {
                 self.stopped.extend(self.queue.saved_refused(who));
             }
-            let mut known = self.refused.iter();
-            if !known.any(|(of, old)| *of == account && is_same(old, &password)) {
-                self.refused.push((account, password));
-            }
         }
-        for (account, _) in &self.refused {
-            if !self.queue.may_send_saved(account) && self.may_send_saved(account, document) {
-                self.queue.saved_changed(account.clone());
+        for account in self.known.accounts() {
+            if !self.queue.may_send_saved(&account) && self.may_send_saved(&account, document) {
+                self.queue.saved_changed(account);
             }
         }
     }
@@ -160,19 +127,15 @@ impl Refusals {
     /// Not while any server with this login still has a password that was refused: several can
     /// have the same one, each for itself or from a folder.
     pub fn may_send_saved(&self, account: &Account, document: &Document) -> bool {
-        let mut refused = self.refused.iter().filter(|(of, _)| of == account);
-        !refused.any(|(_, password)| is_saved(document, account, password))
+        let known = &self.known;
+        !known.any(account, |password| is_saved(document, account, password))
     }
 
     #[cfg(test)]
     pub fn verdict(&self, who: Who) -> Verdict {
         let mut sent = self.sent.iter();
-        sent.find(|sent| sent.who == who).unwrap().verdict.clone()
+        sent.find(|(of, _)| *of == who).unwrap().1.clone()
     }
-}
-
-fn is_same(one: &SecretString, other: &SecretString) -> bool {
-    one.expose_secret() == other.expose_secret()
 }
 
 /// Whether a server with this login has this password now.

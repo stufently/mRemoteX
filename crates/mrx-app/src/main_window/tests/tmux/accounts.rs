@@ -159,7 +159,7 @@ async fn only_a_login_vouches_for_the_key(cx: &mut TestAppContext) {
     let is_offered = |cx: &TestAppContext| {
         fixture.main.read_with(cx, |main, _| {
             let offered = main.tabs.iter().nth(1).unwrap().changed_key.is_some();
-            assert_eq!(main.notices.first().is_some(), offered);
+            assert_eq!(main.notices.next(None).is_some(), offered);
             offered
         })
     };

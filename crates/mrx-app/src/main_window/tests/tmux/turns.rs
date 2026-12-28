@@ -7,6 +7,7 @@ use super::super::line::has_connection;
 use super::again::{LONG, SECOND, invoices};
 use super::own::forget_connection;
 use super::*;
+use crate::double_click::let_time_pass;
 use crate::saver::ExtraInfo;
 use crate::settings::{self, Kind};
 
@@ -66,26 +67,34 @@ async fn a_failed_login_stops_the_tabs_of_its_server(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn an_open_question_holds_the_others(cx: &mut TestAppContext) {
-    for is_answered in [true, false] {
+    for what in ["answered", "left open", "cancelled"] {
         let (fixture, [first, _second]) = lost(cx).await;
         assert!(has_connection(&first));
+        fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
         let _answer = fixture.login_asks(0, password(false), cx);
         fixture.wait(LONG, cx);
+        let is_answered = what == "answered";
         assert_eq!(fixture.state(1, cx), "ended");
         assert!(!has_connection(&first));
         if is_answered {
+            let_time_pass();
             fixture.type_into("login-answer", "s3cret", cx);
             fixture.choose("login-submit", cx);
             fixture.wire(0, cx);
             fixture.event(0, SessionEvent::LoggedIn, cx);
             assert_eq!(fixture.state(1, cx), "connecting");
         } else {
-            // Nobody is there. The server would hear the same again and again.
+            if what == "cancelled" {
+                fixture.press("escape", cx);
+                assert!(!fixture.has_dialog(cx));
+            }
+            // Without a person the server would hear the same again and again. The word of the
+            // loss can be quicker than the one of the user.
             fixture.lose(0, cx);
             fixture.wait(LONG, cx);
-            assert_eq!(fixture.states(cx)[..2], ["ended", "ended"]);
+            assert_eq!(fixture.states(cx)[..2], ["ended", "ended"], "{what}");
         }
-        assert_eq!(has_connection(&first), is_answered);
+        assert_eq!(has_connection(&first), is_answered, "{what}");
     }
 }
 

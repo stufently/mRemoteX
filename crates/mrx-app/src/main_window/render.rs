@@ -49,7 +49,7 @@ impl Render for MainWindow {
             )
             .children(self.tabs.active().map(|active| self.tab_bar(active, cx)))
             .child(match self.tabs.active_tab() {
-                Some(tab) => session(tab, cx),
+                Some(tab) => session(self, tab, cx),
                 None => self.start(cx).into_any_element(),
             })
             .child(self.status_bar(cx));

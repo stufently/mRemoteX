@@ -25,9 +25,9 @@ fn now() -> Instant {
 }
 
 #[cfg(test)]
-pub use tests::let_time_pass;
-#[cfg(test)]
 use tests::now;
+#[cfg(test)]
+pub use tests::{let_pass, let_time_pass};
 
 /// In a test this time stands still, so a slow computer changes nothing.
 #[cfg(test)]
@@ -46,6 +46,10 @@ mod tests {
 
     /// Enough for the next click to count.
     pub fn let_time_pass() {
-        NOW.set(now() + TOO_FAST);
+        let_pass(TOO_FAST);
+    }
+
+    pub fn let_pass(time: Duration) {
+        NOW.set(now() + time);
     }
 }

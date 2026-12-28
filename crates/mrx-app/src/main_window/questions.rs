@@ -1,13 +1,16 @@
 //! Questions and messages about host keys, one at a time, and the watch over all questions.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, Context, Task, Window};
+use gpui_kit::{App, Context, SharedString, Task, Window};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::MainWindow;
+use super::tmux::Begins;
 use crate::host_keys::{self, Asked};
+use crate::session_tab::SessionTab;
+use crate::strings;
 
 /// How often to look whether a session still waits for the answer to a question.
 pub(super) const QUESTION_TICK: Duration = Duration::from_millis(200);
@@ -31,11 +34,44 @@ pub(super) fn listen<T: 'static>(
 
 impl MainWindow {
     pub(super) fn ask(&mut self, asked: Asked, window: &mut Window, cx: &mut Context<Self>) {
-        self.notices.ask(asked);
+        let from = asked.tab.and_then(|tab| self.comes_alone(tab));
+        self.notices.ask(asked, from);
         self.show_questions(window, cx);
     }
 
-    /// Call it after each change of the questions.
+    /// The tab, if nobody has wanted its last connection.
+    pub(super) fn comes_alone(&self, id: u64) -> Option<u64> {
+        let mut tabs = self.tabs.iter();
+        let tab = tabs.find(|tab| tab.id == id)?;
+        (tab.begins() == Begins::Alone).then_some(id)
+    }
+
+    fn on_screen(&self) -> Option<u64> {
+        self.tabs.active_tab().map(|tab| tab.id)
+    }
+
+    /// A question of a tab that connects by itself waits until the tab is on the screen: it would
+    /// take the keyboard from another one.
+    pub(super) fn may_ask(&self, tab: &SessionTab) -> bool {
+        tab.begins() == Begins::ByPerson || self.on_screen() == Some(tab.id)
+    }
+
+    /// Whether the tab connects by itself and has a question, shown or not.
+    pub(super) fn waits_for_answer(&self, tab: &SessionTab) -> bool {
+        let login = tab.login.as_ref().map(|login| login.prompt.login);
+        let asks = self.logins.next(|other| Some(other) == login).is_some();
+        tab.begins() == Begins::Alone && (asks || tab.asks().is_some() || self.notices.asks(tab.id))
+    }
+
+    /// The line over the terminal.
+    pub(super) fn state_text(&self, tab: &SessionTab, now: Instant) -> SharedString {
+        match self.waits_for_answer(tab) {
+            true => strings::WAITING_FOR_ANSWER.into(),
+            false => tab.state_text(now),
+        }
+    }
+
+    /// Call it after each change of the questions and of the tab on the screen.
     pub(super) fn show_questions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_notice(window, cx);
         self.show_login(window, cx);
@@ -51,7 +87,7 @@ impl MainWindow {
     }
 
     fn has_questions(&self) -> bool {
-        let is_late = self.dialog.is_none() && self.notices.first().is_some();
+        let is_late = self.dialog.is_none() && self.notices.next(self.on_screen()).is_some();
         let asks = self.tabs.iter().any(|tab| tab.asks().is_some());
         is_late || asks || self.notices.has_questions() || !self.logins.is_empty()
     }
@@ -79,21 +115,22 @@ impl MainWindow {
         }));
     }
 
-    /// Brings the dialog in line with the first notice. It does not come over the question of
-    /// a login: what the user types there would go into it.
+    /// Brings the dialog in line with the notices. It does not come over the question of a
+    /// login: what the user types there would go into it.
     fn show_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let first = self.notices.first();
-        if self.dialog.map(|(id, _)| id) == first.map(|(id, _)| id) {
+        if self.dialog.is_some_and(|(id, _)| self.notices.has(id)) {
             return;
         }
+        let next = self.notices.next(self.on_screen());
         if let Some((_, dialog)) = self.dialog.take() {
             // Nobody has answered it, and a key can be on its way.
             window.close_dialog_by_id(dialog, cx);
-            if first.is_none() && self.logins.is_empty() && !window.has_active_dialog(cx) {
+            let is_last = next.is_none() && self.next_login().is_none();
+            if is_last && !window.has_active_dialog(cx) {
                 window.blur(cx);
             }
         }
-        if let Some((id, notice)) = first
+        if let Some((id, notice)) = next
             && self.login_dialog.is_none()
         {
             let main = cx.weak_entity();

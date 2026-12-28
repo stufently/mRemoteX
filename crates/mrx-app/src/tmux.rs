@@ -16,7 +16,9 @@ use mrx_ssh::{ExecError, ExecLimits, ExecOutput};
 use mrx_tmux::poll::{self, Found, PollProblem};
 use mrx_tmux::{Mark, SessionKey};
 
-pub use monitor::{Conn, Ending, Line, Now, Sessions, SessionsEvent, State, known_sessions};
+pub use monitor::{
+    Conn, Ending, Line, Now, OwnEnd, Sessions, SessionsEvent, State, known_sessions,
+};
 pub use own::{OwnLine, Silent};
 pub use sink::{Client, ClientSink};
 pub use tab::TmuxTab;

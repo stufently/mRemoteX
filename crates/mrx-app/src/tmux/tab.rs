@@ -1,9 +1,11 @@
 //! How far a tab is with its session.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui_kit::Task;
 use mrx_core::SavedTab;
+use mrx_tmux::watch::Begins;
 
 use super::Client;
 use super::again::Again;
@@ -41,6 +43,8 @@ pub struct TmuxTab {
     pub is_gone: bool,
     /// When it connects again by itself.
     pub again: Again,
+    /// Who wanted the last connection.
+    pub begins: Begins,
 }
 
 impl TmuxTab {
@@ -58,7 +62,8 @@ impl TmuxTab {
     }
 
     /// The connection is over. Whether another one comes by itself is decided after that.
-    pub fn end(&mut self) {
+    pub fn end(&mut self, now: Instant) {
+        self.again.retry.ended(now);
         self.client.leave();
         (self.step, self.looking) = (Step::Login, None);
         (self.incomplete, self.is_gone) = (false, false);

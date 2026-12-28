@@ -9,13 +9,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
+use super::again::is_loss;
 use crate::login_target::Target;
-use crate::logins::{Verdict, Who};
+use crate::logins::Who;
 use crate::main_window::MainWindow;
 use crate::main_window::connect::{pty_size, request_for};
 use crate::main_window::listen::listen;
 use crate::settings;
-use crate::tmux::{OwnLine, Silent};
+use crate::tmux::{OwnEnd, OwnLine, Silent};
 
 impl MainWindow {
     pub(super) fn open_own(&mut self, server: NodeId, window: &mut Window, cx: &mut Context<Self>) {
@@ -28,7 +29,7 @@ impl MainWindow {
         };
         sessions.update(cx, |sessions, cx| match number {
             Some(number) => sessions.own_waits(server, number),
-            None => sessions.own_over(server, None, cx),
+            None => sessions.own_over(server, None, OwnEnd::NeedsPerson, cx),
         });
         self.sync_sessions(window, cx);
     }
@@ -48,7 +49,7 @@ impl MainWindow {
         let has_begun = line.is_some();
         sessions.update(cx, |sessions, cx| match line {
             Some(line) => sessions.put_own(server, line),
-            None => sessions.own_over(server, Some(number), cx),
+            None => sessions.own_over(server, Some(number), OwnEnd::NeedsPerson, cx),
         });
         has_begun
     }
@@ -60,10 +61,10 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<OwnLine> {
+        let document = &self.stage.workspace()?.read(cx).document;
+        let verdict = self.logins.refusals.verdict_for(server, document);
         let (_, request) = self.own_request(server, cx)?;
         let keys = self.stage.keys()?.clone();
-        let document = &self.stage.workspace()?.read(cx).document;
-        let verdict = Verdict::default();
         let refusals = &mut self.logins.refusals;
         refusals.started(Who::Own(number), server, document, verdict.clone());
         let (events, said) = mpsc::unbounded_channel();
@@ -111,10 +112,15 @@ impl MainWindow {
         let refusals = &mut self.logins.refusals;
         // What needs an answer is no failure for the tabs: they can ask.
         if let Some(SessionEvent::Failed(SshError::AuthFailed | SshError::HostKeyChanged { .. })) =
-            event
+            &event
         {
             refusals.failed(Who::Own(number), Failure::Login);
         }
+        let end = match &event {
+            Some(SessionEvent::Failed(error)) if !is_loss(error) => OwnEnd::NeedsPerson,
+            None => OwnEnd::NeedsPerson,
+            Some(_) => OwnEnd::Dropped,
+        };
         let is_ready = match event {
             Some(SessionEvent::LoggedIn) => {
                 refusals.queue.logged_in(Who::Own(number));
@@ -126,7 +132,7 @@ impl MainWindow {
         if let Some(sessions) = self.stage.sessions().cloned() {
             sessions.update(cx, |sessions, cx| match is_ready {
                 true => sessions.own_ready(server, number, cx),
-                false => sessions.own_over(server, Some(number), cx),
+                false => sessions.own_over(server, Some(number), end, cx),
             });
             self.sync_sessions(window, cx);
         }
