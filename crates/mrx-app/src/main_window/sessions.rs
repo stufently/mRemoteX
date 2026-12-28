@@ -53,7 +53,12 @@ impl MainWindow {
             return;
         };
         let events = tab.connect(request, login, &self.runtime, keys, self.prompt.clone(), cx);
-        tab.events = Some(listen(events, id, Self::on_session_event, window, cx));
+        let attempt = tab.attempt;
+        let tell =
+            move |main: &mut Self, id, event, window: &mut Window, cx: &mut Context<Self>| {
+                main.on_event_of(id, attempt, event, window, cx);
+            };
+        tab.events = Some(listen(events, id, tell, window, cx));
         self.remember_tabs(cx);
         cx.notify();
     }

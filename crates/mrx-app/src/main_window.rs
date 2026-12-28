@@ -17,6 +17,7 @@ mod sessions;
 mod shells;
 mod sizes;
 mod stage;
+mod tmux;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

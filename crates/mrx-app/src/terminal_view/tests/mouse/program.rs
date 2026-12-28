@@ -77,6 +77,26 @@ async fn a_button_released_outside_is_released(cx: &mut TestAppContext) {
     assert_eq!(fixture.remote.take(), "");
 }
 
+/// The connection of tmux was cut, and nobody has turned anything off.
+#[gpui_kit::test]
+async fn a_new_screen_has_nothing_of_the_last_program(cx: &mut TestAppContext) {
+    let fixture = showing("before", cx).await;
+    fixture.output("\x1b[?1049h\x1b[?2004h\x1b[?1hold tmux\x1b]2;half a tit");
+    fixture.output(DRAG);
+    fixture.shared.new_screen();
+    fixture.output("new");
+    assert_eq!(fixture.frame(cx), "new");
+    fixture.down(MouseButton::Left, (1.5, 0.5), 1, cx);
+    fixture.up(MouseButton::Left, (1.5, 0.5), cx);
+    assert_eq!(fixture.remote.take(), "");
+    cx.write_to_clipboard(ClipboardItem::new_string("pasted".into()));
+    assert_eq!(fixture.press(&["shift-insert", "up"], cx), "pasted\x1b[A");
+    // The other screen of the last program is gone, and the first one is in the scrollback.
+    let model = fixture.shared.model.lock();
+    assert_eq!(model.input_mode(), mrx_term::InputMode::default());
+    assert!(model.history_len() > 0);
+}
+
 /// Windows sends no release if another window has taken the mouse.
 #[gpui_kit::test]
 async fn a_lost_release_is_noticed(cx: &mut TestAppContext) {

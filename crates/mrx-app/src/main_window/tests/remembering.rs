@@ -1,8 +1,8 @@
 //! When `session.json` is written.
 
-use mrx_core::{Agent, Before, Command, SavedSession, SavedTab, SessionState};
+use mrx_core::{Agent, Before, Command, SavedTab, SessionState};
 
-use super::restoring::{address, folder_with, saved};
+use super::restoring::{address, saved};
 use super::*;
 use crate::saver::NotSaved;
 use crate::workspace::Workspace;
@@ -67,46 +67,6 @@ async fn a_session_that_cannot_be_saved_stops_nothing(cx: &mut TestAppContext) {
     assert!(fixture.close(cx));
     let (sent, _answer) = jobs.session().unwrap();
     assert_eq!(sent.tabs, tabs);
-}
-
-/// The window cannot open it yet. It must not cost the tab.
-#[gpui_kit::test]
-async fn a_tab_of_a_tmux_session_stays_in_the_file(cx: &mut TestAppContext) {
-    let (_server, port) = silent_server();
-    let mut tabs = Vec::new();
-    let dir = folder_with(port, |[_, first, second]| {
-        let session = SavedSession {
-            pid: 812,
-            start: 1_798_300_000,
-            id: 3,
-            created: 1_798_300_100,
-            name: "billing".into(),
-            host: "127.0.0.1".into(),
-            port,
-            user: "admin".into(),
-        };
-        let server = *first;
-        tabs = vec![
-            SavedTab::Tmux { server, session },
-            SavedTab::Server(*first),
-            SavedTab::Server(*second),
-        ];
-        SessionState {
-            tabs: tabs.clone(),
-            active: Some(1),
-            ..SessionState::default()
-        }
-    });
-    let fixture = Fixture::with_folder(dir, cx).await;
-    assert_eq!(fixture.titles(cx), ["web-01", "web-02"]);
-    assert_eq!(fixture.active(cx), Some(0));
-    fixture.press("ctrl-tab", cx);
-    let dir = fixture.quit(cx);
-    let session = saved(dir.path());
-    // After the tabs of the window, so the number of the active one is right.
-    tabs.rotate_left(1);
-    assert_eq!(session.active, Some(1));
-    assert!(session.tabs == tabs);
 }
 
 #[gpui_kit::test]

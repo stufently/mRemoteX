@@ -23,6 +23,7 @@ mrx-local = { path = "crates/mrx-local" }
 mrx-ssh = { path = "crates/mrx-ssh" }
 mrx-store = { path = "crates/mrx-store" }
 mrx-term = { path = "crates/mrx-term" }
+mrx-tmux = { path = "crates/mrx-tmux" }
 # The version that GPUI already uses, so that the binary has one copy.
 parking_lot = "=0.12.5"
 # Only for files of mRemoteNG, with SHA-1 as they have it. russh uses both, too.

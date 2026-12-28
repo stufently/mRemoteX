@@ -1,6 +1,7 @@
 //! From a session, on a thread of its own, to the window.
 
 use gpui_kit::{Context, Task, Window};
+use mrx_ssh::SessionEvent;
 use tokio::sync::mpsc;
 
 use super::MainWindow;
@@ -9,7 +10,7 @@ use super::MainWindow;
 pub(super) fn listen<E: 'static>(
     mut events: mpsc::UnboundedReceiver<E>,
     id: u64,
-    tell: fn(&mut MainWindow, u64, Option<E>, &mut Window, &mut Context<MainWindow>),
+    tell: impl Fn(&mut MainWindow, u64, Option<E>, &mut Window, &mut Context<MainWindow>) + 'static,
     window: &Window,
     cx: &Context<MainWindow>,
 ) -> Task<()> {
@@ -23,4 +24,18 @@ pub(super) fn listen<E: 'static>(
             }
         }
     })
+}
+
+impl MainWindow {
+    /// What the connection with this number says.
+    pub(super) fn on_event_of(
+        &mut self,
+        id: u64,
+        _attempt: u64,
+        event: Option<SessionEvent>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.on_session_event(id, event, window, cx);
+    }
 }

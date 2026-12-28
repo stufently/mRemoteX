@@ -2,6 +2,7 @@
 //! session ends, and the next session goes on under its output.
 
 mod events;
+mod kinds;
 mod local;
 #[cfg(test)]
 mod test_screen;
@@ -12,44 +13,18 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, Task};
-use mrx_core::SavedTab;
 use mrx_ssh::{ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, spawn_session};
 use mrx_term::{GridSize, TerminalModel};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 
 use crate::load_test::{CountingSink, Traffic};
-use crate::logins::TabPrompt;
 use crate::tabs::tab_title;
 use crate::terminal_view::{Remote, SharedTerminal, TerminalView, ViewSink};
+use crate::tmux::TmuxTab;
 use crate::{settings, strings};
 
-pub enum TabState {
-    /// It was open at the end of the last start. Nothing connects before the user wants it.
-    Waiting,
-    Connecting,
-    Connected,
-    /// The session is over, for this reason. The last output stays.
-    Ended(SharedString),
-}
-
-/// What a tab is for.
-pub struct Origin {
-    pub saved: SavedTab,
-    /// The name in the tree, the host or the shell.
-    pub name: String,
-    /// None: a local shell.
-    pub host: Option<HostId>,
-}
-
-/// A login that is on its way.
-pub struct Login {
-    pub prompt: Arc<TabPrompt>,
-    /// Typed into the shell when there is one.
-    pub command: Option<String>,
-    /// The user wants a quick connection in the tree.
-    pub to_tree: bool,
-}
+pub use kinds::{Login, Origin, TabState};
 
 pub struct SessionTab {
     pub id: u64,
@@ -66,6 +41,11 @@ pub struct SessionTab {
     pub events: Option<Task<()>>,
     /// Until the shell starts.
     pub login: Option<Login>,
+    /// The number of the last connection. What a former one still says does not count.
+    pub attempt: u64,
+    /// None: this tab is for something else than a session of tmux.
+    #[allow(dead_code)] // The tests come first.
+    pub tmux: Option<TmuxTab>,
     /// The program of a local shell. Windows makes it the title.
     program: Option<String>,
     shared: Arc<SharedTerminal>,
@@ -80,6 +60,7 @@ impl SessionTab {
         Self {
             id,
             title: tab_title(&origin.name).unwrap_or_default().into(),
+            tmux: TmuxTab::of(&origin.saved),
             origin,
             key_file: None,
             state: TabState::Waiting,
@@ -88,6 +69,7 @@ impl SessionTab {
             traffic: Arc::default(),
             events: None,
             login: None,
+            attempt: 0,
             program: None,
             shared,
             session: None,
@@ -114,6 +96,7 @@ impl SessionTab {
     ) -> mpsc::UnboundedReceiver<SessionEvent> {
         // The task of the last session first: its events are not about this one.
         self.events = None;
+        self.attempt += 1;
         self.origin.host = Some(HostId::new(&request.host, request.port));
         self.changed_key = None;
         self.state = TabState::Connecting;

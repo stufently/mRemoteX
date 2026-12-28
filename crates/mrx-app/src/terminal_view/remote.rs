@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::{Context, EventEmitter, KeyDownEvent};
 use mrx_local::LocalHandle;
-use mrx_ssh::{PtySize, SessionHandle};
+use mrx_ssh::{ExecError, ExecLimits, ExecOutput, Program, PtySize, SessionHandle};
+use tokio::sync::oneshot;
 
 use super::TerminalView;
 use super::mouse::Mouse;
@@ -17,6 +18,20 @@ pub trait Remote {
     fn resize(&self, size: PtySize);
     /// Ends the session. Dropping it would leave it running.
     fn close(&self);
+
+    /// Runs a command next to the terminal. Only a connection to a server can do it.
+    fn exec(
+        &self,
+        _command: &'static str,
+        _stdin: Vec<u8>,
+        _limits: ExecLimits,
+    ) -> oneshot::Receiver<Result<ExecOutput, ExecError>> {
+        // Without a sender: nothing has run.
+        oneshot::channel().1
+    }
+
+    /// Runs a program in the terminal of a connection that has none.
+    fn start(&self, _program: Program) {}
 }
 
 impl Remote for SessionHandle {
@@ -30,6 +45,19 @@ impl Remote for SessionHandle {
 
     fn close(&self) {
         self.close();
+    }
+
+    fn exec(
+        &self,
+        command: &'static str,
+        stdin: Vec<u8>,
+        limits: ExecLimits,
+    ) -> oneshot::Receiver<Result<ExecOutput, ExecError>> {
+        self.exec(command, stdin, limits)
+    }
+
+    fn start(&self, program: Program) {
+        self.start(program);
     }
 }
 

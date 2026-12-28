@@ -58,6 +58,7 @@ mod shells;
 mod sizes;
 mod state;
 mod tab_bar;
+mod tmux;
 mod tree;
 mod trusted_again;
 mod under_output;

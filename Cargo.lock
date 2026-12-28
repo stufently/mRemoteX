@@ -4841,6 +4841,7 @@ dependencies = [
 name = "mrx-app"
 version = "0.1.0"
 dependencies = [
+ "getrandom 0.4.4",
  "gpui-kit",
  "mrx-core",
  "mrx-import",
@@ -4848,6 +4849,7 @@ dependencies = [
  "mrx-ssh",
  "mrx-store",
  "mrx-term",
+ "mrx-tmux",
  "parking_lot",
  "raw-window-handle",
  "russh",

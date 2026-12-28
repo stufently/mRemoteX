@@ -9,6 +9,7 @@ mod mouse;
 mod pace;
 mod paint;
 mod paste;
+#[allow(dead_code)] // The tests come first.
 mod remote;
 mod render;
 mod selection;

@@ -12,6 +12,7 @@ name = "mRemoteX"
 path = "src/main.rs"
 
 [dependencies]
+getrandom.workspace = true
 gpui-kit.workspace = true
 mrx-core.workspace = true
 mrx-import.workspace = true
@@ -19,6 +20,7 @@ mrx-local.workspace = true
 mrx-ssh.workspace = true
 mrx-store.workspace = true
 mrx-term.workspace = true
+mrx-tmux.workspace = true
 parking_lot.workspace = true
 secrecy.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }

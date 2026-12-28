@@ -1,0 +1,101 @@
+//! A session belongs to the login that has found it: the same numbers on another server or of
+//! another user are another session, and a password must not go there.
+
+use mrx_core::Command;
+
+use super::super::line::has_connection;
+use super::*;
+
+const CHANGED: &str = "The address or the user of this server has changed.";
+
+#[gpui_kit::test]
+async fn another_login_is_not_even_tried(cx: &mut TestAppContext) {
+    type Change = fn(&Fixture, [NodeId; 2], &mut TestAppContext);
+    let changes: [(&str, Change); 5] = [
+        ("address", |fixture, [_, id], cx| {
+            let host = "127.0.0.2".to_owned();
+            fixture.run(Command::SetHost { id, host }, cx);
+        }),
+        ("port", |fixture, [_, id], cx| {
+            fixture.set(id, cx, |own| own.port = Some(1));
+        }),
+        ("user", |fixture, [_, id], cx| {
+            fixture.set(id, cx, |own| own.user = Some("root".into()));
+        }),
+        ("user of the folder", |fixture, [folder, _], cx| {
+            fixture.set(folder, cx, |own| own.user = Some("root".into()));
+        }),
+        ("no user", |fixture, [folder, _], cx| {
+            fixture.set(folder, cx, |own| own.user = None);
+        }),
+    ];
+    for (what, change) in changes {
+        let fixture = Fixture::new(cx).await;
+        let (server, port) = silent_server();
+        let folder = fixture.folder(None, "EU", cx);
+        fixture.set(folder, cx, |own| own.user = Some("admin".into()));
+        let id = fixture.here(Some(folder), "web-01", port, cx);
+        fixture.set(id, cx, |own| own.user = None);
+        fixture.save_password(id, "s3cret", cx);
+        fixture.open_session(id, billing(port), cx);
+        assert!(has_connection(&server), "{what}");
+        fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
+
+        change(&fixture, [folder, id], cx);
+        let attempt = |cx: &TestAppContext| {
+            fixture
+                .main
+                .read_with(cx, |main, _| main.tabs.active_tab().unwrap().attempt)
+        };
+        let before = attempt(cx);
+        fixture.press_enter_later(cx);
+        assert_eq!(fixture.reasons(cx), [CHANGED], "{what}");
+        assert_eq!(attempt(cx), before, "{what}: nothing was begun");
+        assert!(!has_connection(&server), "{what}");
+        assert!(fixture.last_line(0, cx).starts_with(CHANGED), "{what}");
+        // The same from the tree, with a session that was found before.
+        let mut other = billing(port);
+        other.id = 4;
+        fixture.open_session(id, other, cx);
+        assert_eq!(fixture.reasons(cx), [CHANGED, CHANGED], "{what}");
+        assert!(!has_connection(&server), "{what}");
+    }
+}
+
+#[gpui_kit::test]
+async fn another_spelling_is_the_same_address(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    let id = fixture.here(None, "web-01", port, cx);
+    let host = "LOCALHOST".to_owned();
+    fixture.run(Command::SetHost { id, host }, cx);
+    let mut session = billing(port);
+    session.host = "localhost".into();
+    fixture.open_session(id, session, cx);
+    assert_eq!(fixture.state(0, cx), "connecting");
+}
+
+/// What is typed in the properties counts first.
+#[gpui_kit::test]
+async fn a_typed_address_counts(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (server, port) = silent_server();
+    let id = fixture.here(None, "web-01", port, cx);
+    fixture.select("web-01", cx);
+    fixture.replace_text("prop-port", "2222", cx);
+    fixture.open_session(id, billing(port), cx);
+    assert_eq!(fixture.own(id, cx).port, Some(2222));
+    assert_eq!(fixture.reasons(cx), [CHANGED]);
+    assert!(!has_connection(&server));
+}
+
+#[gpui_kit::test]
+async fn a_deleted_server_is_told(cx: &mut TestAppContext) {
+    let (fixture, id, server, _wire) = opened(cx).await;
+    has_connection(&server);
+    fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
+    fixture.run(Command::Remove { id }, cx);
+    fixture.press_enter_later(cx);
+    assert_eq!(fixture.reasons(cx), [strings::SERVER_IS_GONE]);
+    assert!(!has_connection(&server));
+}
