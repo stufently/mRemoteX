@@ -2,6 +2,7 @@
 //! an event, and not in a file that can be read. A copy of the test program lives through
 //! everything that can go wrong and prints what it shows and hears; this test reads all of it.
 
+mod connection;
 mod damage;
 mod dropped;
 mod import;

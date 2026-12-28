@@ -1,5 +1,7 @@
 //! What the tries of a lost tab leave alone.
 
+use std::cell::Cell;
+
 use super::again::SECOND;
 use super::*;
 use crate::session_tab::SessionTab;
@@ -24,8 +26,12 @@ async fn a_countdown_disturbs_nobody(cx: &mut TestAppContext) {
         fixture.wait(SECOND, cx);
     }
     fixture.lose(1, cx);
-    for _ in 0..30 {
+    let drawn = Rc::new(Cell::new(0));
+    let count = drawn.clone();
+    let _watch = cx.update(|cx| cx.observe(&fixture.main, move |_, _| count.set(count.get() + 1)));
+    for second in 0..30 {
         assert_eq!(fixture.state(1, cx), "ended");
+        assert!(drawn.get() >= second, "the window shows an old number");
         fixture.wait(SECOND, cx);
     }
     assert_eq!(fixture.state(1, cx), "connecting");
