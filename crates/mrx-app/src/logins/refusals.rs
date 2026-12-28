@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use mrx_core::{Account, Document, NodeId, NodeKind, Secret};
+use mrx_core::{Account, Document, NodeId, Secret};
 use mrx_tmux::queue::Queue;
 use secrecy::{ExposeSecret as _, SecretString};
 
@@ -136,8 +136,7 @@ fn is_same(one: &SecretString, other: &SecretString) -> bool {
 /// Whether a server with this login has this password now.
 fn is_saved(document: &Document, account: &Account, password: &SecretString) -> bool {
     document.tree.nodes().any(|node| {
-        matches!(&node.kind, NodeKind::Server { host, .. } if *host == account.host)
-            && saved_password(document, node.id).is_some_and(|saved| is_same(saved, password))
+        saved_password(document, node.id).is_some_and(|saved| is_same(saved, password))
             && Target::of(document, node.id).is_some_and(|target| target.account() == *account)
     })
 }
@@ -149,3 +148,6 @@ fn saved_password(document: &Document, server: NodeId) -> Option<&SecretString> 
         Secret::Ask => None,
     }
 }
+
+#[cfg(test)]
+mod tests;
