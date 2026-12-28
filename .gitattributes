@@ -1,0 +1,2 @@
+# As mRemoteNG has written them, with the line ends of Windows.
+/crates/mrx-import/tests/data/saved/*.xml -text
