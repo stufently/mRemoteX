@@ -75,11 +75,11 @@ impl MainWindow {
         // It can have made room.
         self.show_notice(window, cx);
         self.show_consent(window, cx);
-        self.show_refused(window, cx);
         if self.focus_waits && !window.has_active_dialog(cx) {
             self.focus_active(window, cx);
         }
         if self.question_watch.is_none() && self.has_questions() {
+            self.calm.look(window, cx);
             self.watch_questions(window, cx);
         }
     }
@@ -97,21 +97,27 @@ impl MainWindow {
         self.question_watch = Some(cx.spawn_in(window, async move |main, cx| {
             loop {
                 cx.background_executor().timer(QUESTION_TICK).await;
-                let waiting = main.update_in(cx, |main, window, cx| {
-                    main.notices.drop_abandoned();
-                    main.logins.drop_abandoned();
-                    main.show_questions(window, cx);
-                    let waiting = main.has_questions();
-                    if !waiting {
-                        main.question_watch = None;
-                    }
-                    waiting
-                });
+                let waiting = main.update_in(cx, Self::check_questions);
                 if !waiting.unwrap_or(false) {
                     break;
                 }
             }
         }));
+    }
+
+    /// Only this shows what comes by itself. Whether something still waits.
+    pub(super) fn check_questions(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.notices.drop_abandoned();
+        self.logins.drop_abandoned();
+        self.show_questions(window, cx);
+        if self.calm.look(window, cx) {
+            self.show_refused(window, cx);
+        }
+        let waiting = self.has_questions();
+        if !waiting {
+            self.question_watch = None;
+        }
+        waiting
     }
 
     /// Brings the dialog in line with the notices. It does not come over the question of a

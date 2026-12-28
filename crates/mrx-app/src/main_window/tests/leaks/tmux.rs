@@ -11,6 +11,7 @@ use super::super::*;
 use super::server::Server;
 use super::window::{texts, wait_for};
 use super::{SECRET, tell};
+use crate::main_window::questions::QUESTION_TICK;
 use crate::new_session::Filled;
 use crate::tmux::{Unknown, new_mark, read};
 
@@ -72,6 +73,7 @@ pub fn create(fixture: &Fixture, server: &Server, cx: &mut TestAppContext) {
     fixture.new_session(SECRET, SECRET, cx);
     fixture.choose("session-create", cx);
     wait_for("no answer", fixture, cx, |cx| {
+        fixture.wait(QUESTION_TICK, cx);
         fixture.has("session-problem", cx)
     });
     assert_eq!(server.received(), 1);

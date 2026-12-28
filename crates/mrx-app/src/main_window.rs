@@ -1,6 +1,7 @@
 //! The window: connects the form, the tabs, the host key questions and the load
 //! test.
 
+mod calm;
 mod closing;
 mod connect;
 mod connections;
@@ -41,6 +42,7 @@ use crate::session_tab::SessionTab;
 use crate::settings;
 use crate::start::Start;
 use crate::tabs::TabList;
+use calm::Calm;
 use closing::Closing;
 pub use connect::ConnectProblem;
 use stage::Stage;
@@ -94,6 +96,7 @@ pub struct MainWindow {
     flood: Option<Flood>,
     resizing: Option<Task<()>>,
     question_watch: Option<Task<()>>,
+    calm: Calm,
     _questions: [Task<()>; 2],
     _ticks: Task<()>,
     /// Shows the buttons for testers.
@@ -175,6 +178,7 @@ impl MainWindow {
             flood: None,
             resizing: None,
             question_watch: None,
+            calm: Calm::default(),
             _questions: questions,
             _ticks: ticks,
             load_test,

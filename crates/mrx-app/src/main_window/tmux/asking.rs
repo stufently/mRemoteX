@@ -10,12 +10,6 @@ use crate::new_session::{self, Place};
 use crate::strings;
 use crate::visible::visible_text;
 
-/// Not by the focus alone: a field that has gone from the screen can still have it.
-fn is_in_field(window: &Window) -> bool {
-    let contexts = window.context_stack();
-    contexts.iter().any(|context| context.contains("Input"))
-}
-
 impl MainWindow {
     /// From the tree, or from a tab whose session is gone.
     pub(in crate::main_window) fn new_session(
@@ -28,8 +22,8 @@ impl MainWindow {
     }
 
     /// Nothing was created: the window comes back, with what was typed. It waits until nothing
-    /// else is open, nobody types in a field and its tab is on the screen, or it would take the
-    /// keyboard from there.
+    /// else is open and its tab is on the screen, and the caller sees that nobody types in a
+    /// field, or it would take the keyboard from there.
     pub(in crate::main_window) fn show_refused(
         &mut self,
         window: &mut Window,
@@ -38,7 +32,6 @@ impl MainWindow {
         let tab = self.tabs.active_tab().filter(|tab| tab.wants_window());
         if let Some(tab) = tab
             && !window.has_active_dialog(cx)
-            && !is_in_field(window)
             && let Some(server) = server_of(tab)
         {
             self.ask_for_session(server, Some(tab.id), window, cx);

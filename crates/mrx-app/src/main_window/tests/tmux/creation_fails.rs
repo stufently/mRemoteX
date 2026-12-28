@@ -5,12 +5,14 @@ use gpui_kit::{MouseButton, point};
 use super::creating::creating;
 use super::ending::said;
 use super::*;
+use crate::main_window::questions::QUESTION_TICK;
+use crate::tree_view::RenameNode;
 
 impl Fixture {
     /// With a click on the terminal.
     pub fn leave_fields(&self, cx: &mut TestAppContext) {
         self.click_at(point(px(700.), px(400.)), MouseButton::Left, cx);
-        self.wait(crate::main_window::questions::QUESTION_TICK, cx);
+        self.wait(QUESTION_TICK * 2, cx);
     }
 }
 
@@ -82,6 +84,7 @@ async fn the_window_waits_until_its_tab_is_on_the_screen(cx: &mut TestAppContext
     wire.say(&said("~NOFOLDER\n", ""), cx);
     assert!(!fixture.has_dialog(cx));
     fixture.click_tab(0, cx);
+    fixture.wait(QUESTION_TICK * 2, cx);
     assert!(fixture.has("session-name", cx));
     // What was typed for the terminal must not send it, however long that takes.
     for key in ["l", "s", "enter"] {
@@ -111,6 +114,32 @@ async fn the_window_waits_until_a_field_is_left(cx: &mut TestAppContext) {
         fixture.leave_fields(cx);
         assert_eq!(fixture.value_of("session-name", cx), "billing", "{field}");
     }
+}
+
+/// The keyboard is already in a new field, and the last frame does not have it yet.
+#[gpui_kit::test]
+async fn the_window_does_not_overtake_a_new_field(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = creating(cx).await;
+    fixture.click("tree-search", cx);
+    wire.say(&said("~NOFOLDER\n", ""), cx);
+    fixture.select("web-01", cx);
+    assert!(!fixture.has_dialog(cx));
+    fixture.update(cx, |_, window, cx| {
+        window.dispatch_action(Box::new(RenameNode), cx);
+        cx.defer_in(window, |main, window, cx| {
+            main.show_questions(window, cx);
+            main.check_questions(window, cx);
+        });
+    });
+    assert!(fixture.has("rename", cx));
+    assert!(!fixture.has_dialog(cx));
+    fixture.window(cx, |window, cx| window.input("web-02", cx));
+    fixture.wait(QUESTION_TICK * 5, cx);
+    assert!(!fixture.has_dialog(cx));
+    fixture.press("enter", cx);
+    fixture.wait(QUESTION_TICK * 2, cx);
+    assert!(fixture.has_row("web-02", cx));
+    assert_eq!(fixture.value_of("session-name", cx), "billing");
 }
 
 /// Then it is not on the screen any more, and nobody can type there.

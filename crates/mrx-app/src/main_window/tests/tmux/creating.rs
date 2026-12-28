@@ -6,6 +6,7 @@ use super::super::asking::password;
 use super::ending::said;
 use super::listed::{PAUSE, listed};
 use super::*;
+use crate::main_window::questions::QUESTION_TICK;
 
 /// What tmux says of the session with the number 3. The status is that of the whole call.
 pub fn created(status: u32) -> impl Fn(&str) -> Answer {
@@ -51,6 +52,9 @@ impl Wire {
             .mark
             .clone();
         self.answer(say(&mark), cx);
+        // A window that comes by itself looks first whether somebody types.
+        cx.executor().advance_clock(QUESTION_TICK);
+        cx.run_until_parked();
     }
 }
 
