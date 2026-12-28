@@ -35,6 +35,13 @@ A new module or rule adds its line here.
   to show, and `visible.rs` cleans what the server writes. While the server waits for an answer
   russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
+- `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `create.rs` and `end.rs` do
+  what their names say; each has the text of its command and reads the answer. `key.rs` says which
+  session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
+  separates our output from the noise of a login shell. Text of a person gets into a script only
+  through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
+  as it is: clean it for the screen. `tests/versions` runs all this with tmux 3.0a, 3.4, 3.6a and
+  3.8a in the containers of `tests/fixture/tmux`; never with the tmux of the host.
 - `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a shell on
   a thread of its own. `session/unix.rs` uses `alacritty_terminal` and is only for tests.
   `session/windows.rs` starts the console itself, because the library never closes its handles. Only

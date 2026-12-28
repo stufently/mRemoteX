@@ -1,0 +1,27 @@
+# The newest release of tmux, from its source: no Ubuntu has it.
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS build
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        bison gcc libc6-dev libevent-dev libncurses-dev make pkg-config
+ADD --checksum=sha256:fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9 \
+    https://github.com/tmux/tmux/releases/download/3.8a/tmux-3.8a.tar.gz /src/
+RUN cd /src \
+    && tar -xzf tmux-3.8a.tar.gz --strip-components=1 \
+    && ./configure --prefix=/usr/local \
+    && make -j "$(nproc)" install
+
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libevent-core-2.1-7t64 libncursesw6 libtinfo6 openssh-server \
+    && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
+    && mkdir -p /run/sshd \
+    && useradd --create-home --shell /bin/bash mrx \
+    && echo 'LANG=C.UTF-8' >/etc/default/locale
+
+COPY --from=build /usr/local/bin/tmux /usr/local/bin/
+COPY sshd_config /etc/ssh/sshd_fixture
+COPY --chmod=755 entrypoint.sh /usr/local/bin/
+
+ENTRYPOINT ["entrypoint.sh"]

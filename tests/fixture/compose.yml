@@ -1,5 +1,19 @@
 # SSH servers for the tests. scripts/test-linux.sh starts this under a unique
 # project name and removes it. Nothing is published on the host.
+x-tmux: &tmux
+  init: true
+  environment:
+    - MRX_FIXTURE_PASSWORD
+  healthcheck:
+    test:
+      - CMD
+      - bash
+      - -c
+      - "for port in 2222 2227; do : </dev/tcp/127.0.0.1/$$port || exit 1; done"
+    interval: 1s
+    timeout: 5s
+    retries: 30
+
 services:
   sshd:
     build: .
@@ -15,10 +29,27 @@ services:
         - CMD
         - bash
         - -c
-        - "for port in 2222 2223 2224 2225 2226; do : </dev/tcp/127.0.0.1/$$port || exit 1; done"
+        - "for port in 2222 2223 2224 2225 2226 2227; do : </dev/tcp/127.0.0.1/$$port || exit 1; done"
       interval: 1s
       timeout: 5s
       retries: 30
+
+  # Other versions of tmux: `sshd` has the one of its Ubuntu. mrx-tmux needs them.
+  tmux-3-0:
+    <<: *tmux
+    build:
+      context: tmux
+      dockerfile: Dockerfile.focal
+  tmux-3-4:
+    <<: *tmux
+    build:
+      context: tmux
+      dockerfile: Dockerfile.noble
+  tmux-3-8:
+    <<: *tmux
+    build:
+      context: tmux
+      dockerfile: Dockerfile.release
 
 networks:
   default:

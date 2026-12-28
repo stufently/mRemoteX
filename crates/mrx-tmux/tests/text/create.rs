@@ -1,0 +1,135 @@
+//! A new session: what goes into the script and what the answer means.
+
+use mrx_tmux::create::{BadName, CreateProblem, Created, NewSession, read, script};
+
+use super::{KEY, mark, marked, text};
+
+fn new(name: &str, folder: &str, command: &str) -> NewSession {
+    NewSession {
+        name: name.to_owned(),
+        folder: folder.to_owned(),
+        command: command.to_owned(),
+    }
+}
+
+fn script_of(name: &str, folder: &str, command: &str) -> String {
+    text(&script(&new(name, folder, command), &mark()).unwrap())
+}
+
+#[test]
+fn a_name_and_a_folder_are_one_word() {
+    for (typed, name, folder) in [
+        ("it's", r"'it'\''s'", r"'it'\''s'"),
+        ("a;", r"'a\;'", "'a;'"),
+        (";", r"'\;'", "';'"),
+        (
+            "#(touch /tmp/pwn) #{pid}",
+            "'##(touch /tmp/pwn) ##{pid}'",
+            "'#(touch /tmp/pwn) #{pid}'",
+        ),
+        ("#[x]", "'###{?1,,}[x]'", "'#[x]'"),
+        ("$ $1", "'$ $1'", "'$ $1'"),
+        ("-x", "'-x'", "'-x'"),
+        ("$0", "'$0'", "'$0'"),
+        ("☃", "'☃'", "'☃'"),
+    ] {
+        let script = script_of(typed, typed, "");
+        assert!(script.contains(&format!(" -s {name} \\; ")), "{typed}");
+        assert!(script.contains(&format!("\nd={folder}\n")), "{typed}");
+        assert!(!script.contains("send-keys"), "{typed}");
+    }
+}
+
+#[test]
+fn a_command_is_one_line_as_typed() {
+    for (typed, word) in [
+        ("claude --continue", "'claude --continue'"),
+        ("echo 'a' #{pid};", r"'echo '\''a'\'' #{pid}\;'"),
+        (r"find . -exec ls {} \;", r"'find . -exec ls {} \\;'"),
+        ("a\nb\u{1b}c\0", "'abc'"),
+    ] {
+        let script = script_of("x", "", typed);
+        let keys = format!(r"send-keys -l -- {word} \; send-keys Enter");
+        assert!(script.contains(&keys), "{typed}: {script}");
+    }
+}
+
+#[test]
+fn bad_names() {
+    for (name, problem) in [
+        ("", BadName::Empty),
+        ("a.b", BadName::Character('.')),
+        ("a:b", BadName::Character(':')),
+        (r"a\b", BadName::Character('\\')),
+        ("a\nb", BadName::Character('\n')),
+        ("a\u{9b}b", BadName::Character('\u{9b}')),
+        // tmux 3.4 makes "\$HOME" of it.
+        ("$HOME", BadName::Character('$')),
+        ("a$", BadName::Character('$')),
+        ("a${b", BadName::Character('$')),
+        (&"щ".repeat(101), BadName::TooLong),
+    ] {
+        assert_eq!(script(&new(name, "", ""), &mark()), Err(problem));
+    }
+    script_of(&"щ".repeat(100), "$HOME", "");
+}
+
+#[test]
+fn a_printed_session_is_there_whatever_the_status() {
+    for (status, incomplete) in [("~R0\n~END\n", false), ("~R1\n~END\n", true), ("", true)] {
+        let stdout = marked(&format!(
+            "Hello\n~BEGIN\n~<812~1798300000~$3~1798300100~>\n{status}"
+        ));
+        let created = read(&mark(), &stdout, b"no such option");
+        assert_eq!(
+            created,
+            Ok(Created {
+                key: KEY,
+                incomplete
+            })
+        );
+    }
+    // A number that was cut is not the number of the session.
+    let cut = marked("~BEGIN\n~<812~1798300000~$3~17983");
+    assert_eq!(read(&mark(), &cut, b""), Err(CreateProblem::Unknown));
+}
+
+#[test]
+fn why_nothing_was_created() {
+    let refused = |reason: &str| CreateProblem::Refused(reason.to_owned());
+    for (stdout, stderr, problem) in [
+        ("~BEGIN\n~NOTMUX\n", "", CreateProblem::NoTmux),
+        ("~BEGIN\n~NOFOLDER\n", "", CreateProblem::NoFolder),
+        (
+            "~BEGIN\n~R1\n~END\n",
+            "rc: noise\nduplicate session: work\n",
+            CreateProblem::NameTaken,
+        ),
+        (
+            "~BEGIN\n~R1\n~END\n",
+            "rc: noise\nbad session name: x\n\n",
+            refused("bad session name: x"),
+        ),
+        ("~BEGIN\n", "", CreateProblem::Unknown),
+        (
+            "This account is currently not available.\n",
+            "",
+            refused("This account is currently not available."),
+        ),
+    ] {
+        let created = read(&mark(), &marked(stdout), stderr.as_bytes());
+        assert!(created == Err(problem), "{stdout} {stderr}: {created:?}");
+    }
+    let long = "щ".repeat(10_000);
+    let created = read(&mark(), b"", long.as_bytes());
+    assert!(created == Err(refused(&"щ".repeat(300))));
+}
+
+#[test]
+fn debug_shows_no_name() {
+    let new = new("hunter2", "hunter2", "hunter2");
+    let script = script(&new, &mark()).unwrap();
+    let problem = CreateProblem::Refused("bad session name: hunter2".to_owned());
+    let text = format!("{new:?} {script:?} {problem:?}");
+    assert!(!text.contains("hunter2"), "{text}");
+}

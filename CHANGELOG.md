@@ -223,6 +223,10 @@
   limit for the time and the output, and can start a command in the terminal instead of the shell.
   A connection can wait after the login and outlive its programs. At most eight commands run at a
   time on one connection. The window does not use this yet.
+- 2026-12-28: The new crate `mrx-tmux` lists, shows, creates and ends the sessions of tmux 3.0 and
+  newer on a server. A session is known by its number, its creation and the process of tmux, so
+  another one that gets the same number or name is left alone. Tested with tmux 3.0a, 3.4, 3.6a and
+  3.8a. The window does not use this yet.
 
 ### Changed
 

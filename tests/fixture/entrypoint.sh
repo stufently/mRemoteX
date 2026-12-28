@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Starts five servers: 2222 takes keys and passwords, 2223 only
+# Starts six servers: 2222 takes keys and passwords, 2223 only
 # keyboard-interactive, 2224 passwords both ways, 2225 wants a password and then a
-# one-time code, 2226 has room for one channel. Each has its own log.
+# one-time code, 2226 has room for one channel, 2227 works without PAM. Each has its own log.
+# The users mrx-fish and mrx-tcsh have these login shells and the same password.
 set -euo pipefail
 
-printf 'mrx:%s\n' "$MRX_FIXTURE_PASSWORD" | chpasswd
+for user in mrx mrx-fish mrx-tcsh; do
+    printf '%s:%s\n' "$user" "$MRX_FIXTURE_PASSWORD"
+done | chpasswd
 unset MRX_FIXTURE_PASSWORD
 
 # A secret that nobody uses, an option and one spare code: it is good for one login.
@@ -34,6 +37,7 @@ serve 2224 -o PasswordAuthentication=yes -o KbdInteractiveAuthentication=yes
 serve 2225 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=yes -o PubkeyAuthentication=no \
     -o PAMServiceName=sshd-code
 serve 2226 -o PasswordAuthentication=yes -o KbdInteractiveAuthentication=no -o MaxSessions=1
+serve 2227 -o PasswordAuthentication=yes -o KbdInteractiveAuthentication=no -o UsePAM=no
 
 # One server down is a broken fixture.
 wait -n

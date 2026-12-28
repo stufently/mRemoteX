@@ -22,6 +22,7 @@ still has to see on a real Windows: [docs/stage1-check.md](docs/stage1-check.md)
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
+| `crates/mrx-tmux` | commands of tmux and the reading of its answers; whoever calls it runs them | no |
 | `crates/mrx-local` | shells of this computer in a pseudo terminal | no |
 | `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
 
@@ -37,9 +38,9 @@ it.
 
 - `scripts/test-linux.sh`: tests of the license check, formatting for the whole workspace, clippy
   and tests for all crates except `mrx-app`. Needs only Docker. Caches stay in `target/`.
-- The same script starts the sshd servers of `tests/fixture` for the tests marked `#[ignore = "needs
-  tests/fixture"]`; those of `mrx-import` compare with the real `ssh -G`. Keys and passwords are
-  made for each run, no port is published, everything is removed.
+- The same script starts the sshd servers of `tests/fixture`, with four versions of tmux, for the
+  tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
+  `ssh -G`. Keys and passwords are made for each run, no port is published, everything is removed.
 - `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs
   clippy and all tests and builds the exe; `local-shells-windows-2022` tests only `mrx-local`.
 - Before you change the CI, the packaging, a dependency or the license lists, read

@@ -147,6 +147,15 @@ impl TestSession {
         }
     }
 
+    /// The next piece of output, as it came.
+    pub async fn some_output(&mut self) -> Vec<u8> {
+        match self.next().await {
+            Some(Seen::Output(bytes)) => bytes,
+            Some(Seen::Event(event)) => panic!("no output before {event:?}"),
+            None => panic!("no output and no last event"),
+        }
+    }
+
     pub async fn output_with(&mut self, text: &str) {
         while !self.output.contains(text) {
             match self.next().await {

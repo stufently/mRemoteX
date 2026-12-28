@@ -1,0 +1,15 @@
+# tmux 3.0a, the oldest supported one. Ubuntu 20.04 gets no updates any more: that is what
+# some servers still run, and this container is not reached from outside.
+FROM ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssh-server tmux \
+    && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
+    && mkdir -p /run/sshd \
+    && useradd --create-home --shell /bin/bash mrx \
+    && echo 'LANG=C.UTF-8' >/etc/default/locale
+
+COPY sshd_config /etc/ssh/sshd_fixture
+COPY --chmod=755 entrypoint.sh /usr/local/bin/
+
+ENTRYPOINT ["entrypoint.sh"]

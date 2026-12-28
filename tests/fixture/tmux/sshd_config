@@ -1,0 +1,5 @@
+# Only what every sshd since 8.2 knows. entrypoint.sh adds the rest.
+PermitRootLogin no
+PrintMotd no
+# The tests come from one address, all at once.
+MaxStartups 200:100:200
