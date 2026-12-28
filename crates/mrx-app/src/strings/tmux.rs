@@ -1,9 +1,12 @@
 //! Tabs with sessions of tmux.
 
-use mrx_ssh::ExecError;
+use mrx_core::SavedSession;
+use mrx_ssh::{ExecError, HostId};
 use mrx_tmux::poll::PollProblem;
 
+use super::address;
 use crate::tmux::Unknown;
+use crate::visible::visible_text;
 
 pub const LOOKING_FOR_SESSION: &str = "Looking for the session…";
 pub const WAITING_FOR_ANSWER: &str = "Waiting for your answer…";
@@ -29,9 +32,11 @@ pub fn session_is_gone(name: &str) -> String {
     format!("The session \"{name}\" has ended.")
 }
 
-/// `name` is safe to show, and so is `address`.
-pub fn session_on(name: &str, address: &str) -> String {
-    format!("{name} on {address}")
+/// Two users of one server can have sessions with the same name.
+pub fn session_on(session: &SavedSession) -> String {
+    let [name, user] = [&session.name, &session.user].map(|text| visible_text(text));
+    let address = address(&HostId::new(&session.host, session.port));
+    format!("{name} on {user}@{address}")
 }
 
 /// The last line of a terminal. The reason is a sentence.
@@ -51,5 +56,32 @@ pub fn no_sessions(problem: Unknown) -> &'static str {
         Unknown::Command(ExecError::NoChannel | ExecError::Lost) => {
             "The server runs no command that lists its sessions."
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_is_named_with_its_login() {
+        let on = |host: &str, user: &str| {
+            session_on(&SavedSession {
+                pid: 1,
+                start: 2,
+                id: 3,
+                created: 4,
+                name: "bil\u{202e}ling".into(),
+                host: host.into(),
+                port: 2222,
+                user: user.into(),
+            })
+        };
+        let shown = on("web-01.example", "ad\u{202e}min");
+        assert_eq!(
+            shown,
+            "bil\u{fffd}ling on ad\u{fffd}min@web-01.example:2222"
+        );
+        assert_eq!(on("::1", "root"), "bil\u{fffd}ling on root@[::1]:2222");
     }
 }

@@ -12,10 +12,11 @@ pub struct Losing {
 }
 
 impl Losing {
+    /// What tmux does not say could end the sessions, so the user hears of it, too.
     pub fn of(found: &Found, session: &Session) -> Self {
         Self {
             destroy_unattached: session.destroy_unattached,
-            exit_unattached: found.exit_unattached == Some(true),
+            exit_unattached: found.exit_unattached != Some(false),
         }
     }
 

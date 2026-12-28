@@ -24,6 +24,17 @@ impl Fixture {
         wire
     }
 
+    /// The question can have been open for long, so tmux is asked once more.
+    fn consent(&self, wire: &Wire, now: &Tmux, cx: &mut TestAppContext) {
+        self.choose("tmux-agree", cx);
+        assert!(!self.has_dialog(cx));
+        cx.executor().advance_clock(QUESTION_TICK * 2);
+        cx.run_until_parked();
+        assert_eq!((wire.polls(), wire.programs()), (1, 0));
+        wire.find(now, cx);
+        self.frame(cx);
+    }
+
     fn is_asked(&self, cx: &mut TestAppContext) -> bool {
         // One that is closed can still fade away.
         let asked = self.has("tmux-agree", cx) && self.has_dialog(cx);
@@ -34,19 +45,23 @@ impl Fixture {
 
 #[gpui_kit::test]
 async fn a_consent_counts_for_the_settings_it_was_about(cx: &mut TestAppContext) {
-    let (fixture, _, _server, wire) = opened(cx).await;
+    let (fixture, _, server, wire) = opened(cx).await;
+    let port = server.local_addr().unwrap().port();
     fixture.event(0, SessionEvent::LoggedIn, cx);
     // Every value but "off".
     wire.find(&tmux("keep-last", "off"), cx);
     assert!(fixture.is_asked(cx));
-    assert!(fixture.texts(cx).contains("billing"));
+    assert!(
+        fixture
+            .texts(cx)
+            .contains(&format!("billing on admin@127.0.0.1:{port}"))
+    );
     assert_eq!(wire.programs(), 0);
     // Too fast: it has only just appeared.
     fixture.click("tmux-agree", cx);
     assert_eq!(wire.programs(), 0);
-    fixture.choose("tmux-agree", cx);
-    assert!(!fixture.has_dialog(cx));
-    assert_eq!(wire.programs(), 1);
+    fixture.consent(&wire, &tmux("keep-last", "off"), cx);
+    assert_eq!((wire.polls(), wire.programs()), (0, 1));
     fixture.event(0, SessionEvent::Connected, cx);
 
     let wire = fixture.connect_again(&tmux("on", "off"), cx);
@@ -56,11 +71,47 @@ async fn a_consent_counts_for_the_settings_it_was_about(cx: &mut TestAppContext)
     let wire = fixture.connect_again(&tmux("on", "1"), cx);
     assert!(fixture.is_asked(cx));
     assert_eq!(wire.programs(), 0);
-    fixture.choose("tmux-agree", cx);
+    fixture.consent(&wire, &tmux("on", "1"), cx);
     assert_eq!(wire.programs(), 1);
     let wire = fixture.connect_again(&tmux("on", "on"), cx);
     assert!(!fixture.is_asked(cx));
     assert_eq!(wire.programs(), 1);
+}
+
+/// tmux did not say whether it ends with its last window.
+#[gpui_kit::test]
+async fn an_unknown_setting_is_asked_about(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = opened(cx).await;
+    fixture.event(0, SessionEvent::LoggedIn, cx);
+    wire.find(&tmux("off", ""), cx);
+    assert!(fixture.is_asked(cx));
+    assert_eq!(wire.programs(), 0);
+}
+
+#[gpui_kit::test]
+async fn what_has_changed_under_the_question_counts(cx: &mut TestAppContext) {
+    let anew = Tmux {
+        start: 1_798_300_777,
+        ..tmux("on", "off")
+    };
+    for (now, is_there) in [(tmux("on", "on"), true), (anew, false)] {
+        let (fixture, _, _server, wire) = opened(cx).await;
+        fixture.event(0, SessionEvent::LoggedIn, cx);
+        wire.find(&tmux("on", "off"), cx);
+        fixture.consent(&wire, &now, cx);
+        assert_eq!((wire.polls(), wire.programs()), (0, 0));
+        if is_there {
+            assert!(fixture.is_asked(cx));
+            cx.executor().advance_clock(TICK);
+            fixture.frame(cx);
+            fixture.consent(&wire, &now, cx);
+            assert_eq!(wire.programs(), 1);
+        } else {
+            assert!(!fixture.is_asked(cx));
+            let reason = "The session \"billing\" has ended.";
+            assert_eq!(fixture.reasons(cx), [reason]);
+        }
+    }
 }
 
 #[gpui_kit::test]

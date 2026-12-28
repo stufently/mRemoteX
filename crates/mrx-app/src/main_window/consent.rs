@@ -2,6 +2,7 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
+use mrx_core::SavedTab;
 
 use super::MainWindow;
 use crate::question::{self, Question};
@@ -24,13 +25,14 @@ impl MainWindow {
         let Some(tab) = self.tabs.iter().find(|tab| tab.asks()) else {
             return;
         };
+        let SavedTab::Tmux { session, .. } = &tab.origin.saved else {
+            return;
+        };
         let (id, attempt) = (tab.id, tab.attempt);
-        let host = tab.origin.host.as_ref();
-        let address = host.map(strings::address).unwrap_or_default();
         let question = Question {
             title: strings::SHOW_SESSION_TITLE.into(),
             text: vec![strings::SESSION_CAN_END.into()],
-            names: vec![strings::session_on(&tab.origin.name, &address)],
+            names: vec![strings::session_on(session)],
             agree: ("tmux-agree", strings::CONNECT),
         };
         let main = cx.weak_entity();
@@ -53,8 +55,9 @@ impl MainWindow {
     ) {
         self.consent
             .take_if(|(tab, shown, _)| (*tab, *shown) == (id, attempt));
-        if let Some(tab) = self.tab_in(id, attempt) {
-            tab.on_consent(agreed, cx);
+        let tab = self.tab_in(id, attempt);
+        if tab.is_some_and(|tab| tab.on_consent(agreed, cx)) {
+            self.look_for_session(id, window, cx);
         }
         self.show_questions(window, cx);
         cx.notify();

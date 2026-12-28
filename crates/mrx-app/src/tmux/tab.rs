@@ -18,12 +18,13 @@ use crate::visible::visible_text;
 /// What comes next on the connection.
 #[derive(Default)]
 enum Step {
+    /// Nobody has asked tmux yet, or not since the user has agreed.
     #[default]
     Login,
     /// The first answer about the sessions.
     Looking,
     /// The user, about these settings.
-    Asking(Version, Losing),
+    Asking(Losing),
     /// The client begins or runs.
     Shown,
     /// The client has ended. The answer about what is left.
@@ -95,7 +96,7 @@ impl SessionTab {
         }
     }
 
-    /// After the login and after the end of the client: asks tmux for its sessions.
+    /// Without a client: asks tmux for its sessions.
     pub fn look_for_session(&mut self, cx: &mut App) -> Option<(Mark, Answer)> {
         let remote = self.remote().cloned()?;
         let tmux = self.tmux.as_mut()?;
@@ -144,7 +145,7 @@ impl SessionTab {
         if losing.is_within(agreed) {
             self.start_client(found.version, cx);
         } else if let Some(tmux) = &mut self.tmux {
-            tmux.step = Step::Asking(found.version, losing);
+            tmux.step = Step::Asking(losing);
         }
     }
 
@@ -154,19 +155,18 @@ impl SessionTab {
         tmux.is_some_and(|tmux| matches!(tmux.step, Step::Asking(..)))
     }
 
-    pub fn on_consent(&mut self, agreed: bool, cx: &mut App) {
-        let Some(tmux) = &mut self.tmux else {
-            return;
-        };
-        let Step::Asking(version, losing) = tmux.step else {
-            return;
-        };
-        if agreed {
-            tmux.agreed = tmux.agreed.and(losing);
-            self.start_client(version, cx);
-        } else {
+    /// `true`: look for the session again. Much can have changed while the question was open.
+    pub fn on_consent(&mut self, agreed: bool, cx: &mut App) -> bool {
+        if let Some(tmux) = &mut self.tmux
+            && let Step::Asking(losing) = tmux.step
+        {
+            if agreed {
+                (tmux.agreed, tmux.step) = (tmux.agreed.and(losing), Step::Login);
+                return true;
+            }
             self.stop(strings::SESSION_LEFT_ALONE, cx);
         }
+        false
     }
 
     fn start_client(&mut self, version: Version, cx: &mut App) {
