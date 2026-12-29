@@ -148,3 +148,22 @@ async fn a_login_on_its_way_hears_of_the_refusal(cx: &mut TestAppContext) {
     fixture.tab_verdict(2, cx).refused();
     assert!(!may_send(3, cx));
 }
+
+/// The server of the first tab has another user now, so its login never begins.
+#[gpui_kit::test]
+async fn a_login_that_cannot_begin_holds_nobody(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let (_server, port) = silent_server();
+    let servers = ["web-01", "web-02"].map(|name| {
+        let id = fixture.here(None, name, port, cx);
+        fixture.open_session(id, billing(port), cx);
+        id
+    });
+    fixture.set(servers[0], cx, |own| own.user = Some("root".into()));
+    fixture.lose(0, cx);
+    fixture.wait(SECOND / 10, cx);
+    fixture.lose(1, cx);
+    fixture.wait(LONG, cx);
+    assert_eq!(fixture.states(cx), ["ended", "connecting"]);
+    assert_eq!(fixture.reasons(cx), [strings::ACCOUNT_CHANGED]);
+}

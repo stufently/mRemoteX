@@ -106,6 +106,23 @@ async fn a_tab_closed_during_its_login_makes_room(cx: &mut TestAppContext) {
     assert_eq!(fixture.states(cx), ["connecting", "connecting"]);
 }
 
+/// It has the same account, so with a wrong password both would fail.
+#[gpui_kit::test]
+async fn a_quick_connection_takes_its_turn(cx: &mut TestAppContext) {
+    let (fixture, _, server, _wire) = opened(cx).await;
+    let port = server.local_addr().unwrap().port();
+    fixture.quick("connect", port, cx);
+    (0..2).for_each(|_| forget_connection(&server));
+    fixture.lose(0, cx);
+    fixture.wait(LONG, cx);
+    assert_eq!(fixture.states(cx), ["ended", "connecting"]);
+    assert_eq!(fixture.says(0, cx), TURN);
+    assert!(!has_connection(&server));
+    fixture.wire(1, cx);
+    fixture.event(1, SessionEvent::Connected, cx);
+    assert_eq!(fixture.states(cx), ["connecting", "connected"]);
+}
+
 /// All pauses are over at once.
 #[gpui_kit::test]
 async fn after_a_sleep_only_four_connect(cx: &mut TestAppContext) {

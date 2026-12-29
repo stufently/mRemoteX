@@ -162,3 +162,33 @@ async fn a_former_connection_changes_nothing(cx: &mut TestAppContext) {
     new.find(&Tmux::new(&[(3, "billing")]), cx);
     assert_eq!((new.programs(), old.programs()), (1, 0));
 }
+
+/// A key of tmux has brought another session into the tab, and nobody has agreed for that one.
+#[gpui_kit::test]
+async fn a_consent_stays_with_its_session(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = opened(cx).await;
+    let tmux = Tmux {
+        destroy_unattached: "on",
+        clients: vec![(4711, 7)],
+        ..Tmux::new(&[(3, "billing"), (7, "invoices")])
+    };
+    fixture.event(0, SessionEvent::LoggedIn, cx);
+    wire.find(&tmux, cx);
+    fixture.choose("tmux-agree", cx);
+    fixture.wait(QUESTION_TICK * 2, cx);
+    wire.find(&tmux, cx);
+    fixture.main.read_with(cx, |main, _| {
+        main.tabs.iter().next().unwrap().shows_client(4711);
+    });
+    fixture.event(0, SessionEvent::Connected, cx);
+    wire.find(&tmux, cx);
+    assert_eq!(fixture.titles(cx), ["invoices"]);
+    fixture.lose(0, cx);
+    fixture.wait(super::again::LONG, cx);
+    let wire = fixture.wire(0, cx);
+    fixture.event(0, SessionEvent::LoggedIn, cx);
+    wire.find(&tmux, cx);
+    fixture.frame(cx);
+    assert!(fixture.has("tmux-agree", cx));
+    assert_eq!(wire.programs(), 0);
+}

@@ -78,8 +78,13 @@ async fn one_more_connection_is_enough(cx: &mut TestAppContext) {
     assert!(!has_connection(&server));
     assert!(!own.closed.get());
     assert_eq!(fixture.rows(cx), ["web-01, no data"]);
+    // The next tab finds it there and brings no other one.
+    let third = fixture.shell(id, cx);
+    forget_connection(&server);
+    third.answer(NO_ROOM, cx);
+    assert!(!has_connection(&server) && !own.closed.get());
     fixture.wait(PAUSE * 10, cx);
-    let polls = [&first, &second, &own].map(|wire| wire.polls());
+    let polls = [&first, &second, &third, &own].map(|wire| wire.polls());
     assert_eq!(polls.iter().sum::<usize>(), 1, "they are still asked");
 }
 

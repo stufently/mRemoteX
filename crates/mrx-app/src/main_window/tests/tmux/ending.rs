@@ -139,6 +139,23 @@ async fn the_command_is_for_this_session_and_comes_once(cx: &mut TestAppContext)
     }
 }
 
+/// The second one waits, and neither loses its answer.
+#[gpui_kit::test]
+async fn two_sessions_end_in_turn(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = listed(&tmux(), cx).await;
+    fixture.end_session("billing", cx);
+    fixture.end_session("invoices, in use", cx);
+    for (name, target) in [("billing", "$3'"), ("invoices", "$7'")] {
+        assert_eq!(wire.polls(), 1, "{name}");
+        let script = wire.polls.borrow()[0].script.clone();
+        let command = format!("kill-session -t {target}");
+        assert!(script.contains(&command), "{script}");
+        wire.say(&said("~R0\n", ""), cx);
+        let shown = fixture.accessibility_tree(cx).replace("\\\"", "\"");
+        assert!(shown.contains(&format!("The session \"{name}\" has ended.")));
+    }
+}
+
 #[gpui_kit::test]
 async fn without_a_connection_nothing_can_end(cx: &mut TestAppContext) {
     let (fixture, _, _server, _wire) = listed(&tmux(), cx).await;

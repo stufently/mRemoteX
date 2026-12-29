@@ -51,3 +51,25 @@ async fn only_a_lost_one_comes_back_with_the_tab(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// It can still wait for its turn when the login before it fails.
+#[gpui_kit::test]
+async fn a_stopped_one_does_not_come_back_with_the_tab(cx: &mut TestAppContext) {
+    let (fixture, id, server, _shell) = with_password(Some("s3cret"), cx).await;
+    let port = server.local_addr().unwrap().port();
+    fixture.close_tab(0, cx);
+    fixture.open_session(id, billing(port), cx);
+    fixture.open_server(id, cx);
+    forget_connection(&server);
+    come_back(&fixture, &server, cx);
+    assert!(!has_connection(&server), "the other tab logs in");
+    let cancelled = SessionEvent::Failed(SshError::LoginCancelled);
+    fixture.event(1, cancelled, cx);
+    fixture.close_tab(1, cx);
+    assert!(!has_connection(&server));
+
+    fixture.lose(0, cx);
+    fixture.wait(SECOND, cx);
+    come_back(&fixture, &server, cx);
+    assert!(!has_connection(&server));
+}

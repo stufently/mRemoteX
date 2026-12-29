@@ -72,8 +72,13 @@ async fn another_spelling_is_the_same_address(cx: &mut TestAppContext) {
     fixture.run(Command::SetHost { id, host }, cx);
     let mut session = billing(port);
     session.host = "localhost".into();
-    fixture.open_session(id, session, cx);
+    fixture.open_session(id, session.clone(), cx);
     assert_eq!(fixture.state(0, cx), "connecting");
+    // With another user the same numbers are another session.
+    fixture.set(id, cx, |own| own.user = Some("root".into()));
+    session.user = "root".into();
+    fixture.open_session(id, session, cx);
+    assert_eq!((fixture.tabs(cx), fixture.active(cx)), (2, Some(1)));
 }
 
 /// What is typed in the properties counts first.
@@ -88,6 +93,12 @@ async fn a_typed_address_counts(cx: &mut TestAppContext) {
     assert_eq!(fixture.own(id, cx).port, Some(2222));
     assert_eq!(fixture.reasons(cx), [CHANGED]);
     assert!(!has_connection(&server));
+    // A bad one stops the first connection of a new session.
+    fixture.make_tall(cx);
+    fixture.replace_text("prop-port", "70000", cx);
+    fixture.new_session("billing", "", cx);
+    fixture.choose("session-create", cx);
+    assert_eq!(fixture.tabs(cx), 1);
 }
 
 #[gpui_kit::test]

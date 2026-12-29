@@ -30,6 +30,15 @@ async fn a_question_goes_with_its_connection(cx: &mut TestAppContext) {
 
     fixture.copies(0, "second", cx);
     assert!(fixture.wants_to_copy(cx));
+    // "Not now" is about this login only.
+    fixture.choose(NOT_NOW, cx);
+    fixture.event(0, SessionEvent::Closed { exit_status: None }, cx);
+    fixture.set(id, cx, |own| own.user = Some("admin".into()));
+    fixture.press_enter_later(cx);
+    fixture.attach(0, cx);
+    fixture.event(0, SessionEvent::Connected, cx);
+    fixture.copies(0, "third", cx);
+    assert!(fixture.wants_to_copy(cx));
     fixture.close_tab(0, cx);
     assert!(!fixture.wants_to_copy(cx));
     fixture.look(cx);

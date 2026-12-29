@@ -66,7 +66,9 @@ async fn a_person_can_create_another_one(cx: &mut TestAppContext) {
         assert_eq!(fixture.value_of("session-name", cx), "billing", "{way}");
         assert!(fixture.texts(cx).contains(UNKNOWN), "{way}");
         assert!(!has_connection(&server), "{way}");
+        crate::double_click::let_time_pass();
         fixture.press("escape", cx);
+        assert!(!fixture.has_dialog(cx), "{way}");
         assert_eq!(fixture.reasons(cx), [UNKNOWN], "the tab still says it");
     }
     fixture.click("connect-tab", cx);

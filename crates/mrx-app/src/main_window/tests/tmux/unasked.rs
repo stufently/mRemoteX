@@ -1,6 +1,7 @@
 //! Windows that come by themselves, and the keys that were meant for what is behind them.
 
-use gpui_kit::test::TestEventExt as _;
+use gpui_kit::test::{TestEventExt as _, TestInput};
+use gpui_kit::{Bounds, ElementInputHandler};
 
 use super::windows::{UNASKED, before};
 use super::*;
@@ -26,6 +27,24 @@ async fn a_key_held_since_before_the_window_says_nothing(cx: &mut TestAppContext
             assert!(!fixture.has_dialog(cx), "{what}, {key}");
             assert!(!window.agreed(cx), "{what}, {key}");
         }
+    }
+}
+
+/// An input method gives text without a key.
+#[gpui_kit::test]
+async fn text_from_before_the_window_is_not_kept(cx: &mut TestAppContext) {
+    let window = before("the login", cx).await;
+    let fixture = &window.fixture;
+    window.show(cx);
+    for (text, expected) in [("rm -r", ""), ("x", "x")] {
+        fixture.window(cx, |window, cx| {
+            let focused = window.focused_input(cx).expect("no field");
+            let field = focused.as_input().expect("another field").clone();
+            let handler = ElementInputHandler::new(Bounds::default(), field);
+            TestInput::new(handler, window).commit_text(text, cx);
+        });
+        assert_eq!(fixture.value_of("login-answer", cx), expected);
+        let_time_pass();
     }
 }
 
