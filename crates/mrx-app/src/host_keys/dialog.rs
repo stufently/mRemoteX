@@ -15,7 +15,7 @@ use crate::readable;
 use crate::strings;
 
 /// Shows the notice. `answer` gets `true` only from the button that says so; Enter, Escape
-/// and the other button mean "no".
+/// and the other button mean "no". It has to close the dialog.
 pub fn open(
     notice: &Notice,
     window: &mut Window,
@@ -30,11 +30,8 @@ pub fn open(
         agree,
     } = content(notice);
     let typing = Typing::unexpected(window, cx);
-    let (answered, shown) = (typing.clone(), typing.clone());
-    let answer = Rc::new(move |agreed, window: &mut Window, cx: &mut App| {
-        answered.stop();
-        answer(agreed, window, cx);
-    });
+    let shown = typing.clone();
+    let answer = Rc::new(answer);
 
     // The dialog gives the focus to its first control: the refusal.
     let dialog = window.open_alert_dialog(cx, move |alert, _, cx| {
