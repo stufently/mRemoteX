@@ -3,8 +3,9 @@
 use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::notification::{Notification, NotificationType};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
-use gpui_kit::{Div, Role, SharedString, Stateful, TestSupportExt as _, div, rems};
+use gpui_kit::{Div, Role, SharedString, Stateful, TestSupportExt as _, div, px, rems};
 
 /// A text in the window itself. It is not read aloud when it changes, as a countdown does.
 pub fn text(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
@@ -14,6 +15,22 @@ pub fn text(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
         .role(Role::Label)
         .aria_value(text.clone())
         .child(text)
+}
+
+/// The same in one line whatever its length. All of it is under the pointer.
+pub fn line(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+    let all = text.into();
+    // A line break in it would make another line.
+    self::text(id, all.replace(['\r', '\n'], " "))
+        .aria_value(all.clone())
+        .min_w_0()
+        .truncate()
+        .tooltip(move |window, cx| {
+            let all = all.clone();
+            Tooltip::element(move |_, _| div().id("whole-text").test_support().child(all.clone()))
+                .max_w(px(480.))
+                .build(window, cx)
+        })
 }
 
 /// The explanation under the title of a dialog. The kit draws it and gives it to the dialog, so

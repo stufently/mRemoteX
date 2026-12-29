@@ -364,6 +364,9 @@
   seconds went along without a word. Without an answer nothing ends, and the program says so.
 - 2026-12-29: The question before a session ends says when that can end all other sessions too: tmux
   with `exit-unattached` on ends as soon as no window shows one of its sessions.
+- 2026-12-29: The line over a terminal has always one row. A text that does not fit ends with "…", and
+  all of it is shown under the pointer. A long reason, as Windows can give it, took two rows, so the
+  terminal jumped with every try to connect and the kept text lost its first lines.
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.

@@ -1,10 +1,9 @@
 //! A terminal and how its session is doing.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Hsla, div, px};
+use gpui_kit::{AnyElement, Context, Div, Hsla, TestSupportExt as _, div, px};
 use mrx_core::{NodeId, SavedTab};
 
 use super::super::MainWindow;
@@ -12,7 +11,8 @@ use super::clipboard_bar::clipboard_bar;
 use crate::session_tab::{SessionTab, TabState};
 use crate::{readable, strings};
 
-/// The terminal under a line that says how the session is doing.
+/// The terminal under a line that says how the session is doing. That line has always the same height:
+/// its texts change with every try to connect, and the terminal must not.
 pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
     let is_local = tab.is_local();
     let tmux = tab.tmux.as_ref();
@@ -25,26 +25,28 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
     let color = main.state_color(tab, cx);
     let line = state_line(color)
         .child(
-            readable::text("session-place", place)
-                .flex_shrink_0()
+            readable::line("session-place", place)
                 .max_w(px(400.))
-                .truncate(),
+                .test_support(),
         )
         .child(
-            readable::text("session-state", state)
+            readable::line("session-state", state)
                 .flex_1()
-                .min_w_0()
                 .when(tab.is_over() || main.waits_for_answer(tab), |this| {
                     this.text_color(color)
-                }),
+                })
+                .test_support(),
         )
         .children(
             tmux.filter(|tmux| tmux.incomplete && tab.is_connected())
-                .map(|_| Label::new(strings::SESSION_INCOMPLETE).id("session-incomplete")),
+                .map(|_| {
+                    readable::line("session-incomplete", strings::SESSION_INCOMPLETE).test_support()
+                }),
         )
         .children(gone_from(tab).map(|server| {
             Button::new("new-session")
                 .xsmall()
+                .flex_shrink_0()
                 .label(strings::NEW_SESSION)
                 .on_click(cx.listener(move |main, _, window, cx| {
                     main.new_session(server, window, cx);
@@ -54,6 +56,7 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
             let id = tab.id;
             Button::new("connect-tab")
                 .xsmall()
+                .flex_shrink_0()
                 .label(match (&tab.state, is_local) {
                     (TabState::Waiting, false) => strings::CONNECT,
                     (_, false) => strings::CONNECT_AGAIN,
