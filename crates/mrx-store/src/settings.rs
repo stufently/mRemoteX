@@ -1,6 +1,8 @@
 //! `settings.json`: how the window looks and behaves. It is open with a master password too, so
 //! nothing here may tell about a server, a user or a folder.
 
+mod json;
+
 use std::io;
 use std::ops::RangeInclusive;
 use std::path::Path;
@@ -11,6 +13,7 @@ use crate::disk::{Disk, RealDisk, new_name};
 use crate::error::FileError;
 use crate::files::{from_json, to_json};
 use crate::store::{Warning, free_name};
+use json::SettingsJson;
 
 const NAME: &str = "settings.json";
 const VERSION: u32 = 1;
@@ -22,6 +25,23 @@ pub enum ThemeChoice {
     System,
     Light,
     Dark,
+}
+
+/// What a double click on a server in the tree does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DoubleClick {
+    /// Opens a new shell.
+    #[default]
+    Shell,
+    /// Shows the sessions of tmux there first.
+    Sessions,
+}
+
+impl DoubleClick {
+    fn is_shell(&self) -> bool {
+        *self == Self::Shell
+    }
 }
 
 /// Where the window was, in the pixels of GPUI. If it is maximized: where it goes afterwards.
@@ -44,6 +64,7 @@ pub struct Settings {
     pub connect_timeout_secs: u16,
     pub window: Option<WindowPlace>,
     pub tree_width: u16,
+    pub double_click: DoubleClick,
 }
 
 impl Default for Settings {
@@ -55,6 +76,7 @@ impl Default for Settings {
             connect_timeout_secs: 15,
             window: None,
             tree_width: 280,
+            double_click: DoubleClick::Shell,
         }
     }
 }
@@ -82,19 +104,6 @@ impl Settings {
 
 fn limit<T: Ord + Copy>(value: T, range: RangeInclusive<T>) -> T {
     value.clamp(*range.start(), *range.end())
-}
-
-/// A new field also goes into the list of the test `settings_have_no_connection_data`.
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SettingsJson {
-    version: u32,
-    theme: ThemeChoice,
-    right_click_pastes: bool,
-    scrollback: u32,
-    connect_timeout_secs: u16,
-    window: Option<WindowPlace>,
-    tree_width: u16,
 }
 
 enum Found {
@@ -149,40 +158,4 @@ fn find(disk: &dyn Disk) -> io::Result<Found> {
         Err(FileError::Damaged(_)) => Found::Damaged,
         Err(FileError::Newer { version }) => Found::Newer { version },
     })
-}
-
-impl From<Settings> for SettingsJson {
-    fn from(settings: Settings) -> Self {
-        // By name: a new field must not be forgotten.
-        let Settings {
-            theme,
-            right_click_pastes,
-            scrollback,
-            connect_timeout_secs,
-            window,
-            tree_width,
-        } = settings;
-        Self {
-            version: VERSION,
-            theme,
-            right_click_pastes,
-            scrollback,
-            connect_timeout_secs,
-            window,
-            tree_width,
-        }
-    }
-}
-
-impl From<SettingsJson> for Settings {
-    fn from(file: SettingsJson) -> Self {
-        Self {
-            theme: file.theme,
-            right_click_pastes: file.right_click_pastes,
-            scrollback: file.scrollback,
-            connect_timeout_secs: file.connect_timeout_secs,
-            window: file.window,
-            tree_width: file.tree_width,
-        }
-    }
 }

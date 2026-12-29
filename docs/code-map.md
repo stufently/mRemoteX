@@ -27,7 +27,8 @@ A new module or rule adds its line here.
   does not know), `master/start_over.rs`, `master/vault.rs` (saving); `leftovers.rs` finds what can be
   read next to a vault: before the right password never read as data, moved or erased. With consent
   a file goes only as a `ShownFile`: name and sum. `settings.rs` is `settings.json`: always open, so
-  nothing in it about a server, user or folder; the one file without `replace` and a copy.
+  nothing in it about a server, user or folder; the one file without `replace` and a copy. A new
+  field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps the terminal,
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
@@ -81,6 +82,12 @@ A new module or rule adds its line here.
   `tmux/creating.rs` has its steps: the script leaves the tab when it is sent, so nothing can send
   it twice, and `tmux/created.rs` reads the answer and makes the tab one of that session. Until
   then `SessionTab::is_creating`: it is not saved and does not connect by itself.
+  A double click that shows the sessions first: `tmux/choosing.rs` (`SessionTab::choosing`) has what
+  the connection waits for until the choice; the tab is no tab of tmux before that.
+  `main_window/tmux/choosing.rs` opens the list (`choose_session.rs`, which only asks) and carries
+  the choice out, after another look at the account. A shell of such a connection is
+  `Program::LastShell`: the session ends with it. What opens by itself (this list, a refused new
+  session) comes only from `check_questions`, and only if `main_window/calm.rs` finds nobody typing.
   `settings/launch.rs` has the commands for the agents, which are in `session.json`.
   `tmux/monitor.rs` (`Sessions`) has the sessions of all servers in the tree and alone polls for
   them and ends them, one command for a server at a time; `Watch` says when. `main_window/tmux/` gives it

@@ -74,6 +74,7 @@ impl MainWindow {
         self.show_login(window, cx);
         // It can have made room.
         self.show_notice(window, cx);
+        self.close_choice(window, cx);
         self.show_consent(window, cx);
         if self.focus_waits && !window.has_active_dialog(cx) {
             self.focus_active(window, cx);
@@ -87,7 +88,8 @@ impl MainWindow {
     fn has_questions(&self) -> bool {
         let is_late = self.dialog.is_none() && self.notices.next(self.on_screen()).is_some();
         let mut tabs = self.tabs.iter();
-        let asks = tabs.any(|tab| tab.asks().is_some() || tab.wants_window());
+        let asks =
+            tabs.any(|tab| tab.asks().is_some() || tab.wants_window() || tab.choices().is_some());
         is_late || asks || self.notices.has_questions() || !self.logins.is_empty()
     }
 
@@ -109,9 +111,11 @@ impl MainWindow {
     pub(super) fn check_questions(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.notices.drop_abandoned();
         self.logins.drop_abandoned();
+        self.drop_old_choices(window, cx);
         self.show_questions(window, cx);
         if self.calm.look(window, cx) {
             self.show_refused(window, cx);
+            self.show_choice(window, cx);
         }
         let waiting = self.has_questions();
         if !waiting {

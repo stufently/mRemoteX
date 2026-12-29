@@ -1,13 +1,14 @@
 //! What the server says about the creation of a session.
 
 use gpui_kit::App;
-use mrx_core::{NodeId, SavedSession, SavedTab};
+use mrx_core::{NodeId, SavedTab};
 use mrx_ssh::{ExecError, ExecOutput};
 use mrx_tmux::Mark;
 use mrx_tmux::create::{self, CreateProblem, Created};
 
 use super::creating::Step;
 use super::losing::Losing;
+use super::saved;
 use crate::session_tab::SessionTab;
 use crate::strings;
 
@@ -58,17 +59,7 @@ impl SessionTab {
         if creating.is_warned {
             tmux.agreed = Losing::exits();
         }
-        let key = created.key;
-        let session = SavedSession {
-            pid: key.server_pid,
-            start: key.server_start,
-            id: key.id,
-            created: key.created,
-            name: creating.filled.name,
-            host: account.host,
-            port: account.port,
-            user: account.user,
-        };
+        let session = saved(&created.key, creating.filled.name, account);
         self.origin.saved = SavedTab::Tmux { server, session };
         Some((server, creating.filled.folder))
     }

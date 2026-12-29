@@ -6,6 +6,7 @@ use std::time::Duration;
 use gpui_kit::{Context, Window};
 use mrx_core::{AuthKind, Document, NodeId, NodeKind, SavedTab, Secret};
 use mrx_ssh::{AuthMethod, Begin, ConnectRequest, HostId, PtySize, Timeouts};
+use mrx_store::DoubleClick;
 use mrx_term::GridSize;
 
 use super::MainWindow;
@@ -71,7 +72,8 @@ pub(super) fn pty_size(size: GridSize) -> PtySize {
 }
 
 impl MainWindow {
-    /// A double click in the tree. Every time in a new tab.
+    /// A double click in the tree. Every time in a new tab. A tab that waits after the login shows
+    /// the sessions of the server first.
     pub(super) fn open_server(&mut self, id: NodeId, window: &mut Window, cx: &mut Context<Self>) {
         cx.notify();
         // The window shows the reason all the time.
@@ -85,7 +87,10 @@ impl MainWindow {
             return;
         }
         match self.prepare(id, self.grid, cx) {
-            Ok((origin, request, login)) => {
+            Ok((origin, mut request, login)) => {
+                if settings::current(cx).double_click == DoubleClick::Sessions {
+                    request.begin = Begin::Wait;
+                }
                 let tab = self.add_tab(origin, window, cx);
                 self.start_session(tab, request, login, window, cx);
                 self.show_new_tab(window, cx);

@@ -5,20 +5,17 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::component::label::Label;
-use gpui_kit::component::radio::RadioGroup;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, Subscription, Window, px};
-use mrx_store::ThemeChoice;
 
+use super::choice;
 use super::launch::{self, Launch};
 use super::number::Number;
 use super::{Kind, change, current, master};
 use crate::check_box::with_enter;
 use crate::strings;
 use crate::workspace::Workspace;
-
-const THEMES: [ThemeChoice; 3] = [ThemeChoice::System, ThemeChoice::Light, ThemeChoice::Dark];
 
 pub struct SettingsView {
     workspace: Entity<Workspace>,
@@ -147,27 +144,13 @@ impl Render for SettingsView {
                 .id("settings-problem")
                 .text_color(danger)
         });
-        let chosen = THEMES.iter().position(|theme| *theme == settings.theme);
-        let themes = RadioGroup::horizontal("theme")
-            .selected_index(chosen)
-            .on_click(|index, _, cx| {
-                if let Some(theme) = THEMES.get(*index) {
-                    change(cx, |settings| settings.theme = *theme);
-                }
-            })
-            .children(THEMES.map(strings::theme));
         v_flex()
             .w_full()
             .gap_4()
             .text_sm()
             .children(problem)
-            .child(
-                v_flex()
-                    .gap_2()
-                    .child(strings::THEME)
-                    .child(themes)
-                    .child(note("theme-note", strings::TERMINAL_IS_DARK, cx)),
-            )
+            .child(choice::theme(&settings, cx))
+            .child(choice::double_click(&settings))
             .child(with_enter(
                 Checkbox::new("right-click-pastes")
                     .label(strings::RIGHT_CLICK_PASTES)

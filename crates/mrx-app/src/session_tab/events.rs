@@ -27,6 +27,7 @@ impl SessionTab {
         };
         self.state = TabState::Ended(reason);
         self.login = None;
+        (self.choosing, self.command) = (None, None);
         if let Some(tmux) = &mut self.tmux {
             tmux.end(cx.background_executor().now());
         }
@@ -39,7 +40,8 @@ impl SessionTab {
     pub fn is_login(&self, event: Option<&SessionEvent>) -> bool {
         match event {
             Some(SessionEvent::LoggedIn) => true,
-            Some(SessionEvent::Connected) => self.tmux.is_none(),
+            // After a choice the login was before.
+            Some(SessionEvent::Connected) => self.tmux.is_none() && self.login.is_some(),
             _ => false,
         }
     }
@@ -58,9 +60,12 @@ impl SessionTab {
                     tmux.was_shown = true;
                 }
                 self.view.update(cx, |view, _| view.take_input());
+                if let Some(command) = self.command.take() {
+                    self.send(&typed_line(&command));
+                }
                 return None;
             }
-            // Both only with `Begin::Wait`, for tmux. The window goes on.
+            // Both only with `Begin::Wait`, for tmux or for a choice. The window goes on.
             SessionEvent::LoggedIn => return None,
             SessionEvent::Exited { .. } => {
                 self.state = TabState::Connecting;
@@ -92,4 +97,11 @@ impl SessionTab {
         self.end(reason.into(), line, cx);
         self.changed_key.clone()
     }
+}
+
+/// As if somebody had typed it and pressed Enter. Keys such as Ctrl+C are no part of a command.
+fn typed_line(command: &str) -> String {
+    let lines = command.lines();
+    let lines = lines.map(|line| line.replace(|c: char| c.is_control() && c != '\t', ""));
+    lines.map(|line| line + "\r").collect()
 }

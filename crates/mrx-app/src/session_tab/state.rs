@@ -7,7 +7,6 @@ use mrx_tmux::watch::Begins;
 
 use super::{SessionTab, TabState};
 use crate::strings;
-use crate::tmux::TmuxTab;
 
 impl SessionTab {
     pub fn is_connected(&self) -> bool {
@@ -57,7 +56,11 @@ impl SessionTab {
             TabState::Connecting if is_local => strings::LOOKING_FOR_SHELL.into(),
             TabState::Connected if is_local => strings::SHELL_RUNS.into(),
             TabState::Waiting => strings::NOT_CONNECTED_YET.into(),
-            TabState::Connecting => tmux.map_or(strings::CONNECTING, TmuxTab::progress).into(),
+            TabState::Connecting => match (tmux, &self.choosing) {
+                (Some(tmux), _) => tmux.progress().into(),
+                (None, Some(choosing)) => choosing.progress().into(),
+                (None, None) => strings::CONNECTING.into(),
+            },
             TabState::Connected => strings::CONNECTED.into(),
             TabState::Ended(reason) => reason.clone(),
         }

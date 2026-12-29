@@ -3,6 +3,9 @@
 mod accounts;
 mod again;
 mod checking;
+mod choosing;
+mod choosing_ends;
+mod choosing_shell;
 mod creating;
 mod creating_again;
 mod creation_fails;

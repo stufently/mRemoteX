@@ -1,7 +1,7 @@
 //! The dialog of the settings and what they change.
 
 use gpui_kit::component::ActiveTheme as _;
-use mrx_store::{Settings, ThemeChoice, load_settings, save_settings};
+use mrx_store::{DoubleClick, Settings, ThemeChoice, load_settings, save_settings};
 
 use super::files::{files, folder};
 use super::fixture::open_folder;
@@ -73,6 +73,7 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     fixture.click("settings", cx);
     fixture.click("right-click-pastes", cx);
+    fixture.click("Shows its sessions first", cx);
     let replace = |id: &'static str, text: &str, cx: &mut TestAppContext| {
         fixture.click(id, cx);
         fixture.press("ctrl-a", cx);
@@ -95,6 +96,7 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     assert!(!fixture.has_dialog(cx));
     let saved = fixture.saved(cx);
     assert!(!saved.right_click_pastes);
+    assert_eq!(saved.double_click, DoubleClick::Sessions);
     assert_eq!((saved.scrollback, saved.connect_timeout_secs), (2000, 9));
 }
 

@@ -18,6 +18,8 @@ pub struct Wire {
     sent: Rc<RefCell<Vec<u8>>>,
     pub polls: Rc<RefCell<VecDeque<Poll>>>,
     pub programs: Rc<RefCell<Vec<String>>>,
+    /// How many shells were wanted that the session ends with.
+    pub shells: Rc<Cell<usize>>,
     pub closed: Rc<Cell<bool>>,
 }
 
@@ -59,10 +61,11 @@ impl Remote for Wire {
     }
 
     fn start(&self, program: Program) {
-        let Program::Command(command) = program else {
-            panic!("a shell");
-        };
-        self.programs.borrow_mut().push(command);
+        match program {
+            Program::Command(command) => self.programs.borrow_mut().push(command),
+            Program::LastShell => self.shells.set(self.shells.get() + 1),
+            Program::Shell => panic!("nobody ends this session"),
+        }
     }
 }
 

@@ -1,0 +1,60 @@
+//! What the file has.
+
+use serde::{Deserialize, Serialize};
+
+use super::{DoubleClick, Settings, ThemeChoice, VERSION, WindowPlace};
+
+/// A new field also goes into the list of the test `settings_have_no_connection_data`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SettingsJson {
+    version: u32,
+    theme: ThemeChoice,
+    right_click_pastes: bool,
+    scrollback: u32,
+    connect_timeout_secs: u16,
+    window: Option<WindowPlace>,
+    tree_width: u16,
+    /// An older program refuses a file with this name, so it is there only if it is needed.
+    #[serde(default, skip_serializing_if = "DoubleClick::is_shell")]
+    double_click: DoubleClick,
+}
+
+impl From<Settings> for SettingsJson {
+    fn from(settings: Settings) -> Self {
+        // By name: a new field must not be forgotten.
+        let Settings {
+            theme,
+            right_click_pastes,
+            scrollback,
+            connect_timeout_secs,
+            window,
+            tree_width,
+            double_click,
+        } = settings;
+        Self {
+            version: VERSION,
+            theme,
+            right_click_pastes,
+            scrollback,
+            connect_timeout_secs,
+            window,
+            tree_width,
+            double_click,
+        }
+    }
+}
+
+impl From<SettingsJson> for Settings {
+    fn from(file: SettingsJson) -> Self {
+        Self {
+            theme: file.theme,
+            right_click_pastes: file.right_click_pastes,
+            scrollback: file.scrollback,
+            connect_timeout_secs: file.connect_timeout_secs,
+            window: file.window,
+            tree_width: file.tree_width,
+            double_click: file.double_click,
+        }
+    }
+}

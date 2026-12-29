@@ -12,6 +12,18 @@ use crate::session_tab::SessionTab;
 use crate::{clipboard, readable, strings, system};
 
 impl MainWindow {
+    /// Once a second.
+    pub(super) fn tick(&mut self, cx: &mut Context<Self>) {
+        self.memory = memory_usage();
+        if let (Some(flood), Ok(memory)) = (&mut self.flood, &self.memory) {
+            flood.tick(memory.private_bytes, Instant::now());
+        }
+        for tab in self.tabs.iter_mut() {
+            tab.update_title();
+        }
+        cx.notify();
+    }
+
     fn is_flooding(&self) -> bool {
         self.flood.as_ref().is_some_and(Flood::is_running)
     }

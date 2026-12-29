@@ -41,12 +41,18 @@ impl SessionTab {
     /// Without a client: asks tmux for its sessions.
     pub fn look_for_session(&mut self, cx: &mut App) -> Option<(Mark, Answer)> {
         self.remote()?;
-        let tmux = self.tmux.as_mut()?;
-        tmux.step = match tmux.step {
-            Step::Login => Step::Looking,
-            Step::Shown => Step::Checking,
-            Step::Looking | Step::Asking(..) | Step::Checking => return None,
-        };
+        if let Some(choosing) = &mut self.choosing {
+            if !choosing.looks() {
+                return None;
+            }
+        } else {
+            let tmux = self.tmux.as_mut()?;
+            tmux.step = match tmux.step {
+                Step::Login => Step::Looking,
+                Step::Shown => Step::Checking,
+                Step::Looking | Step::Asking(..) | Step::Checking => return None,
+            };
+        }
         let sent = self.send_poll();
         if sent.is_none() {
             self.end(strings::SESSION_BROKE.into(), strings::CLOSED_LINE, cx);
@@ -72,6 +78,9 @@ impl SessionTab {
     }
 
     pub fn on_sessions(&mut self, answer: Result<Found, Unknown>, cx: &mut App) {
+        if self.choosing.is_some() {
+            return self.on_choices(answer);
+        }
         let Some((key, tmux)) = self.session_key().zip(self.tmux.as_ref()) else {
             return;
         };

@@ -2,6 +2,7 @@
 //! only its answer starts the client: a server may allow no more than one at a time.
 
 mod again;
+mod choosing;
 mod created;
 mod creating;
 mod follow;
@@ -20,6 +21,7 @@ use mrx_tmux::poll::{self, Found, PollProblem};
 use mrx_tmux::{Mark, SessionKey};
 use tokio::sync::oneshot;
 
+pub use choosing::Choosing;
 pub use creating::Creating;
 pub use monitor::{
     Conn, Ending, Line, Now, OwnEnd, Sessions, SessionsEvent, State, known_sessions,
@@ -61,6 +63,20 @@ pub fn key(session: &SavedSession) -> SessionKey {
         server_start: session.start,
         id: session.id,
         created: session.created,
+    }
+}
+
+/// A session that this login has found.
+pub fn saved(key: &SessionKey, name: String, account: Account) -> SavedSession {
+    SavedSession {
+        pid: key.server_pid,
+        start: key.server_start,
+        id: key.id,
+        created: key.created,
+        name,
+        host: account.host,
+        port: account.port,
+        user: account.user,
     }
 }
 

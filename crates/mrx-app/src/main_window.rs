@@ -21,7 +21,7 @@ mod sizes;
 mod stage;
 mod tmux;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::prelude::*;
@@ -80,6 +80,8 @@ pub struct MainWindow {
     login_dialog: Option<(u64, Opened)>,
     /// The tab that asks before its client of tmux starts, its attempt and the dialog.
     consent: Option<(u64, u64, DialogId)>,
+    /// The same for the list of the sessions.
+    choice: Option<(u64, u64, DialogId)>,
     /// The active tab gets the keyboard when that dialog has gone.
     focus_waits: bool,
     form: Entity<ConnectForm>,
@@ -166,6 +168,7 @@ impl MainWindow {
             logins,
             login_dialog: None,
             consent: None,
+            choice: None,
             focus_waits: false,
             form,
             problem: None,
@@ -183,17 +186,6 @@ impl MainWindow {
             _ticks: ticks,
             load_test,
         }
-    }
-
-    fn tick(&mut self, cx: &mut Context<Self>) {
-        self.memory = memory_usage();
-        if let (Some(flood), Ok(memory)) = (&mut self.flood, &self.memory) {
-            flood.tick(memory.private_bytes, Instant::now());
-        }
-        for tab in self.tabs.iter_mut() {
-            tab.update_title();
-        }
-        cx.notify();
     }
 }
 

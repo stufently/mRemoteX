@@ -16,7 +16,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, Task};
 use mrx_core::Account;
 use mrx_ssh::{
-    ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, SessionSink, spawn_session,
+    Begin, ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, SessionSink,
+    spawn_session,
 };
 use mrx_term::{GridSize, TerminalModel};
 use tokio::runtime::Handle;
@@ -25,7 +26,7 @@ use tokio::sync::mpsc;
 use crate::load_test::{CountingSink, Traffic};
 use crate::tabs::tab_title;
 use crate::terminal_view::{Remote, SharedTerminal, TerminalView, ViewSink};
-use crate::tmux::{ClientSink, TmuxTab};
+use crate::tmux::{Choosing, ClientSink, TmuxTab};
 use crate::{settings, strings};
 
 pub use kinds::{Login, Origin, TabState};
@@ -51,6 +52,10 @@ pub struct SessionTab {
     pub account: Option<Account>,
     /// None: this tab is for something else than a session of tmux.
     pub tmux: Option<TmuxTab>,
+    /// Until the user has chosen what this connection is for.
+    pub choosing: Option<Choosing>,
+    /// Typed when the shell of this connection starts.
+    pub command: Option<String>,
     /// The program of a local shell. Windows makes it the title.
     program: Option<String>,
     shared: Arc<SharedTerminal>,
@@ -76,6 +81,8 @@ impl SessionTab {
             login: None,
             attempt: 0,
             account: None,
+            choosing: None,
+            command: None,
             program: None,
             shared,
             session: None,
@@ -94,7 +101,7 @@ impl SessionTab {
     pub fn connect(
         &mut self,
         request: ConnectRequest,
-        login: Login,
+        mut login: Login,
         runtime: &Handle,
         keys: Arc<HostKeyStore>,
         prompt: Arc<dyn HostKeyPrompt>,
@@ -120,11 +127,16 @@ impl SessionTab {
         let (view, events) = ViewSink::new(self.shared.clone());
         let traffic = self.traffic.clone();
         let inner = CountingSink { view, traffic };
-        let sink: Box<dyn SessionSink> = match &mut self.tmux {
-            Some(tmux) => Box::new(ClientSink {
-                inner,
-                client: tmux.begin(),
-            }),
+        self.command = login.command.take();
+        let chooses = self.tmux.is_none() && request.begin == Begin::Wait;
+        self.choosing = chooses.then(Choosing::default);
+        let client = match (&mut self.tmux, &self.choosing) {
+            (Some(tmux), _) => Some(tmux.begin()),
+            (None, Some(choosing)) => Some(choosing.client.clone()),
+            (None, None) => None,
+        };
+        let sink: Box<dyn SessionSink> = match client {
+            Some(client) => Box::new(ClientSink { inner, client }),
             None => Box::new(inner),
         };
         let asks = login.prompt.clone();

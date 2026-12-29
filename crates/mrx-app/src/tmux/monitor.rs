@@ -82,16 +82,7 @@ impl Sessions {
         let account = self.account(server)?.clone();
         let sessions = known_sessions(self.rows(server));
         let session = sessions.iter().find(|session| session.key == *key)?;
-        Some(SavedSession {
-            pid: key.server_pid,
-            start: key.server_start,
-            id: key.id,
-            created: key.created,
-            name: session.name.clone(),
-            host: account.host,
-            port: account.port,
-            user: account.user,
-        })
+        Some(super::saved(key, session.name.clone(), account))
     }
 
     /// Call it after each change of the tabs and of the document. A server that is not among

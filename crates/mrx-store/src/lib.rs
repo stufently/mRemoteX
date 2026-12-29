@@ -38,7 +38,7 @@ pub use leftovers::{ExtraFiles, ShownFile};
 pub use master::{Keep, MasterError, UnlockFailure, VaultDamage};
 pub use protect::{KeyProtector, NoProtector, ProtectError};
 pub use settings::{
-    Settings, SettingsError, ThemeChoice, WindowPlace, load_settings, save_settings,
+    DoubleClick, Settings, SettingsError, ThemeChoice, WindowPlace, load_settings, save_settings,
 };
 pub use store::{
     LockedStore, OpenError, Opened, Part, Problem, Recovery, Store, StoreError, Warning, open,

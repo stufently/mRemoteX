@@ -8,7 +8,8 @@ use std::fs;
 use std::path::Path;
 
 use mrx_store::{
-    Kdf, Settings, SettingsError, ThemeChoice, Warning, WindowPlace, load_settings, save_settings,
+    DoubleClick, Kdf, Settings, SettingsError, ThemeChoice, Warning, WindowPlace, load_settings,
+    save_settings,
 };
 use serde_json::Value;
 
@@ -30,6 +31,7 @@ fn other() -> Settings {
             maximized: true,
         }),
         tree_width: 300,
+        double_click: DoubleClick::Sessions,
     }
 }
 
@@ -60,6 +62,7 @@ fn settings_have_no_connection_data() {
     found.sort();
     let expected = [
         "/connect_timeout_secs",
+        "/double_click",
         "/right_click_pastes",
         "/scrollback",
         "/theme",
@@ -73,8 +76,9 @@ fn settings_have_no_connection_data() {
         "/window/y",
     ];
     assert_eq!(found, expected);
-    // The only text is one of three words.
+    // The only texts are words of the program.
     assert_eq!(json["theme"], "dark");
+    assert_eq!(json["double_click"], "sessions");
     assert!(!json.to_string().contains(dir.path().to_str().unwrap()));
 }
 
@@ -88,6 +92,19 @@ fn settings_come_back() {
         assert_eq!(load_settings(dir.path()), (settings, None));
         assert_eq!(files(dir.path()).len(), 1);
     }
+}
+
+/// An older program refuses a file with a name that it does not know.
+#[test]
+fn the_usual_double_click_is_not_in_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let usual = Settings {
+        double_click: DoubleClick::Shell,
+        ..other()
+    };
+    save_settings(dir.path(), &usual).unwrap();
+    assert!(!text(dir.path()).contains("double_click"));
+    assert_eq!(load_settings(dir.path()), (usual, None));
 }
 
 #[test]

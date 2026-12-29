@@ -55,6 +55,8 @@ impl MainWindow {
         });
         if let Some(tmux) = &mut tab.tmux {
             tmux.looking = Some(looking);
+        } else if let Some(choosing) = &mut tab.choosing {
+            choosing.looking = Some(looking);
         }
     }
 

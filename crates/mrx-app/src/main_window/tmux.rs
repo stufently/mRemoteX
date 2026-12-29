@@ -2,6 +2,7 @@
 
 mod again;
 mod asking;
+mod choosing;
 mod creating;
 mod ending;
 mod looking;
@@ -62,17 +63,7 @@ impl MainWindow {
         if self.finish_typing_for(server, again, window, cx) {
             return;
         }
-        // The keys of tmux can have brought it into a second one.
-        let tabs = self.tabs.iter().enumerate();
-        let shown = tabs
-            .filter(|(_, tab)| shows(tab, server, &session))
-            .min_by_key(|(_, tab)| match tab.state {
-                TabState::Connected => 0,
-                TabState::Connecting => 1,
-                TabState::Waiting | TabState::Ended(_) => 2,
-            })
-            .map(|(index, tab)| (index, tab.id));
-        let id = match shown {
+        let id = match self.tab_with(server, &session) {
             Some((index, id)) => {
                 self.tabs.activate(index);
                 id
@@ -81,6 +72,20 @@ impl MainWindow {
         };
         self.connect_tmux(id, server, Some(&session), Begins::ByPerson, window, cx);
         self.show_new_tab(window, cx);
+    }
+
+    /// The place and the id of the tab that shows the session. The keys of tmux can have brought it
+    /// into a second one.
+    fn tab_with(&self, server: NodeId, session: &SavedSession) -> Option<(usize, u64)> {
+        let tabs = self.tabs.iter().enumerate();
+        let shown = tabs
+            .filter(|(_, tab)| shows(tab, server, session))
+            .min_by_key(|(_, tab)| match tab.state {
+                TabState::Connected => 0,
+                TabState::Connecting => 1,
+                TabState::Waiting | TabState::Ended(_) => 2,
+            });
+        shown.map(|(index, tab)| (index, tab.id))
     }
 
     /// Does nothing while the tab has a connection. Without a session it creates one. The numbers

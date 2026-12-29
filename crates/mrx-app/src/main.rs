@@ -4,6 +4,7 @@
 mod changes;
 mod check_box;
 mod choose_file;
+mod choose_session;
 mod clipboard;
 mod connect_form;
 mod double_click;

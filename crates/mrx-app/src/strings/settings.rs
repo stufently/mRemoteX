@@ -3,12 +3,13 @@
 use std::fmt::Display;
 use std::ops::RangeInclusive;
 
-use mrx_store::ThemeChoice;
+use mrx_store::{DoubleClick, ThemeChoice};
 
 pub const SETTINGS: &str = "Settings";
 pub const OPEN_SETTINGS: &str = "Settings…";
 pub const THEME: &str = "Theme";
 pub const TERMINAL_IS_DARK: &str = "The terminal is dark in both themes.";
+pub const DOUBLE_CLICK: &str = "Double click on a server";
 pub const RIGHT_CLICK_PASTES: &str = "A right click in the terminal pastes";
 pub const SCROLLBACK_LINES: &str = "Lines of history in a terminal";
 pub const SCROLLBACK_NOTE: &str = "For new tabs. More lines need more memory.";
@@ -20,6 +21,13 @@ pub fn theme(choice: ThemeChoice) -> &'static str {
         ThemeChoice::System => "Like Windows",
         ThemeChoice::Light => "Light",
         ThemeChoice::Dark => "Dark",
+    }
+}
+
+pub fn double_click(choice: DoubleClick) -> &'static str {
+    match choice {
+        DoubleClick::Shell => "Opens a new shell",
+        DoubleClick::Sessions => "Shows its sessions first",
     }
 }
 

@@ -1,4 +1,4 @@
-//! What is done once after a login: the command, and what the user wanted to have saved.
+//! What is done once after a login: what the user wanted is saved.
 
 use gpui_kit::Context;
 use mrx_core::{Command, LoginChange, SecretKind};
@@ -17,9 +17,6 @@ impl MainWindow {
         let Some(login) = tab.login.take() else {
             return;
         };
-        if let Some(command) = &login.command {
-            tab.send(&typed_line(command));
-        }
         if let (Some(target), Some((kind, value))) = (login.prompt.target(), login.prompt.take()) {
             self.save_secret(target, kind, value, cx);
         }
@@ -50,11 +47,4 @@ impl MainWindow {
             None => self.problem = Some(strings::PASSWORD_NOT_SAVED.into()),
         }
     }
-}
-
-/// As if somebody had typed it and pressed Enter. Keys such as Ctrl+C are no part of a command.
-fn typed_line(command: &str) -> String {
-    let lines = command.lines();
-    let lines = lines.map(|line| line.replace(|c: char| c.is_control() && c != '\t', ""));
-    lines.map(|line| line + "\r").collect()
 }
