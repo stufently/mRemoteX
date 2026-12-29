@@ -5,6 +5,7 @@ mod again;
 mod checking;
 mod choosing;
 mod choosing_ends;
+mod choosing_late;
 mod choosing_shell;
 mod creating;
 mod creating_again;

@@ -68,6 +68,7 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.drop_old_choices(window, cx);
         // Nobody can tell a dead connection from a slow server. After the end of the client the
         // user can have left the session, so there a person decides.
         let is_slow = matches!(found, Err(Unknown::Command(ExecError::Timeout)));

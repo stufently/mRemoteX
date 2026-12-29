@@ -33,7 +33,7 @@ impl MainWindow {
         let rows = sessions.iter().map(|session| Row {
             key: session.key,
             name: visible_text(&session.name).into(),
-            caption: match self.chosen(tab, &session.key) {
+            caption: match Self::chosen(tab, &session.key) {
                 Some((server, session)) if self.is_shown(server, &session) => {
                     Some(strings::SESSION_OPEN)
                 }
@@ -67,24 +67,21 @@ impl MainWindow {
         }
     }
 
-    /// Ends the tabs whose list is one of another login than the server has now.
+    /// Ends the tabs that would choose on a connection to another login than the server has now.
+    /// Call it before one of them goes on, also to a shell.
     pub(in crate::main_window) fn drop_old_choices(
         &mut self,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let tabs = self.tabs.iter().filter(|tab| tab.choices().is_some());
+        let tabs = self.tabs.iter().filter(|tab| tab.is_choosing());
         let old = tabs.filter_map(|tab| Some((tab.id, self.why_old(tab, cx)?)));
         for (id, reason) in old.collect::<Vec<_>>() {
-            self.stop_choosing(id, reason, window, cx);
-        }
-    }
-
-    fn stop_choosing(&mut self, id: u64, reason: &str, window: &Window, cx: &mut Context<Self>) {
-        if let Some(tab) = self.tab_of(id) {
-            tab.stop(reason, cx);
-            self.tab_is_over(id, None, window, cx);
-            cx.notify();
+            if let Some(tab) = self.tab_of(id) {
+                tab.stop(reason, cx);
+                self.tab_is_over(id, None, window, cx);
+                cx.notify();
+            }
         }
     }
 
@@ -99,7 +96,7 @@ impl MainWindow {
     }
 
     /// The session with this key in the list of the tab, as it would be saved.
-    fn chosen(&self, tab: &SessionTab, key: &SessionKey) -> Option<(NodeId, SavedSession)> {
+    fn chosen(tab: &SessionTab, key: &SessionKey) -> Option<(NodeId, SavedSession)> {
         let mut sessions = tab.choices()?.iter();
         let session = sessions.find(|session| session.key == *key)?;
         let session = saved(key, session.name.clone(), tab.account.clone()?);
@@ -121,25 +118,26 @@ impl MainWindow {
     ) {
         self.choice
             .take_if(|(tab, shown, _)| (*tab, *shown) == (id, attempt));
-        let tab = {
-            let mut tabs = self.tabs.iter().enumerate();
-            tabs.find(|(_, tab)| (tab.id, tab.attempt) == (id, attempt))
+        let is_it = |tab: &SessionTab| (tab.id, tab.attempt) == (id, attempt);
+        let index = {
+            let mut tabs = self.tabs.iter();
+            tabs.position(|tab| is_it(tab) && tab.choices().is_some())
         };
-        let Some((index, tab)) = tab.filter(|(_, tab)| tab.choices().is_some()) else {
+        let Some(index) = index else {
             return;
         };
+        let Some(choice) = choice else {
+            return self.close_tab(index, window, cx);
+        };
+        // Then the tab has no choices any more.
+        self.drop_old_choices(window, cx);
+        let Some(tab) = self.tab_of(id).filter(|tab| tab.choices().is_some()) else {
+            return self.show_questions(window, cx);
+        };
         match choice {
-            None => return self.close_tab(index, window, cx),
-            Some(_) if let Some(reason) = self.why_old(tab, cx) => {
-                self.stop_choosing(id, reason, window, cx);
-            }
-            Some(Choice::Shell) => {
-                if let Some(tab) = self.tab_of(id) {
-                    tab.choose_shell();
-                }
-            }
-            Some(Choice::Session(key)) => {
-                let Some((server, session)) = self.chosen(tab, &key) else {
+            Choice::Shell => tab.choose_shell(),
+            Choice::Session(key) => {
+                let Some((server, session)) = Self::chosen(tab, &key) else {
                     return;
                 };
                 if self.tab_with(server, &session).is_some() {

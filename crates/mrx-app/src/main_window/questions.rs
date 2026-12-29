@@ -88,8 +88,7 @@ impl MainWindow {
     fn has_questions(&self) -> bool {
         let is_late = self.dialog.is_none() && self.notices.next(self.on_screen()).is_some();
         let mut tabs = self.tabs.iter();
-        let asks =
-            tabs.any(|tab| tab.asks().is_some() || tab.wants_window() || tab.choices().is_some());
+        let asks = tabs.any(|tab| tab.asks().is_some() || tab.wants_window() || tab.is_choosing());
         is_late || asks || self.notices.has_questions() || !self.logins.is_empty()
     }
 

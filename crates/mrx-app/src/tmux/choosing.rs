@@ -52,6 +52,12 @@ impl Choosing {
 }
 
 impl SessionTab {
+    /// Whether the tab has logged in and has nothing on its connection yet.
+    pub fn is_choosing(&self) -> bool {
+        let choosing = self.choosing.as_ref();
+        choosing.is_some_and(|choosing| !matches!(choosing.step, Step::Login))
+    }
+
     /// The sessions for the list, as the server names them. None: there is nothing to choose.
     pub fn choices(&self) -> Option<&[Session]> {
         match &self.choosing.as_ref()?.step {
