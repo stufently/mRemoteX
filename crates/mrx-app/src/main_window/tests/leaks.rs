@@ -8,6 +8,7 @@ mod dropped;
 mod import;
 mod import_files;
 mod imported;
+mod master;
 mod program;
 mod search;
 pub mod server;
@@ -107,6 +108,8 @@ fn no_secret_leaves_the_program() {
         assert!(has(&open, name), "{name}");
     }
     assert!(has(&vault, "vault.mrx") && !has(&vault, "secrets.mrx"));
+    // Names of sessions, folders and commands were in it before the master password.
+    assert!(!has(&vault, "session.json"));
     assert!(has(&imported, "connections.json") && has(&imported, "secrets.mrx"));
 }
 

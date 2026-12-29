@@ -1,22 +1,20 @@
 //! The program that the test starts: one window after another, with the password in use.
 
-use std::collections::BTreeMap;
-
-use mrx_core::{Command, SecretKind};
+use mrx_core::SecretKind;
 
 use super::super::files::files;
 use super::super::*;
 use super::server::Server;
 use super::window::{keep, kept_folder, open_folder, texts, wait_for};
 use super::{
-    OPEN, SECRET, VAULT, damage, dropped, import, import_files, imported, server_copies, sessions,
+    OPEN, SECRET, damage, dropped, import, import_files, imported, master, server_copies, sessions,
     tell, tmux,
 };
 use crate::clipboard::tests::wait;
 use crate::fatal::install_panic_hook;
 use crate::password_clipboard::CopyError;
 use crate::password_clipboard::tests::FakeClipboard;
-use crate::settings::{self, Kind};
+use crate::settings;
 use crate::test_program::is_started_by_a_test;
 
 // An assertion here must not print what it compares. The hook hides the texts of panics.
@@ -55,7 +53,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
 
     let dir = fixture.quit(cx);
     assert!(clipboard.text().is_none());
-    use_a_master_password(&files(dir.path()), cx).await;
+    master::run(&files(dir.path()), &good, cx).await;
     imported::run(cx).await;
     damage::run(cx).await;
 }
@@ -161,38 +159,4 @@ fn fail_to_save(fixture: &Fixture, cx: &mut TestAppContext) {
     assert!(!fixture.has("save-again", cx));
     let saved = fixture.saved_secret(id, SecretKind::Password, cx);
     assert!(saved.is_some_and(|saved| saved == SECRET));
-}
-
-/// The same data at the next start, in another folder. The master password is the same one.
-async fn use_a_master_password(data: &BTreeMap<String, Vec<u8>>, cx: &mut TestAppContext) {
-    let fixture = open_folder(keep(VAULT, data), cx).await;
-    let id = fixture.document(cx, |all| all.tree.find("web-01")[0]);
-    let saved = fixture.saved_secret(id, SecretKind::Password, cx);
-    assert!(saved.is_some_and(|saved| saved == SECRET));
-    fixture.master(Kind::TurnOn, cx);
-    fixture.agree(cx);
-    fixture.type_into("master-new", SECRET, cx);
-    fixture.type_into("master-again", "another password", cx);
-    texts("master", &fixture, cx);
-    fixture.press("enter", cx);
-    let shown = texts("master", &fixture, cx);
-    assert!(shown.contains(strings::PASSWORDS_DIFFER));
-    fixture.type_into("master-new", SECRET, cx);
-    fixture.type_into("master-again", SECRET, cx);
-    fixture.press("enter", cx);
-    fixture.wait_for_the_change(cx);
-    assert!(fixture.is_on(cx));
-    texts("master", &fixture, cx);
-    let name = "renamed".to_owned();
-    fixture.run(Command::Rename { id, name }, cx);
-    fixture.wait_until_saved(cx);
-    let dir = fixture.quit(cx);
-
-    let fixture = open_folder(dir, cx).await;
-    texts("master", &fixture, cx);
-    fixture.enter(SECRET, cx);
-    fixture.wait_for_an_answer(cx);
-    let saved = fixture.saved_secret(id, SecretKind::Password, cx);
-    assert!(saved.is_some_and(|saved| saved == SECRET));
-    fixture.quit(cx);
 }
