@@ -150,15 +150,9 @@ fn a_person_does_not_wait_but_takes_a_place() {
 /// A person looks at a tab that waits, and nobody can see the question before it.
 #[test]
 fn a_tab_gives_way_to_the_one_on_the_screen() {
-    let mut queue = queue(&[
-        (1, "a"),
-        (2, "a"),
-        (3, "a"),
-        (4, "b"),
-        (5, "c"),
-        (6, "d"),
-        (7, "e"),
-    ]);
+    let servers = ["a", "a", "a", "b", "c", "d", "e"];
+    let tabs: Vec<_> = (1..).zip(servers).collect();
+    let mut queue = queue(&tabs);
     assert_eq!(queue.start(), [1, 4, 5, 6]);
     assert_eq!(queue.before(&3), [1]);
     assert_eq!(queue.before(&7), [1, 4, 5, 6]);
@@ -178,6 +172,11 @@ fn a_tab_gives_way_to_the_one_on_the_screen() {
     assert_eq!(queue.failed(9, Login), [2]);
     queue.want(2, "a");
     assert!(queue.before(&2).is_empty());
+    queue.want(8, "f");
+    assert_eq!(queue.before(&8), [4, 5, 6]);
+    // With a free place its turn comes without that.
+    queue.logged_in(4);
+    assert!(queue.before(&8).is_empty());
 }
 
 /// A word about the last try of a tab must not take away the next one.
