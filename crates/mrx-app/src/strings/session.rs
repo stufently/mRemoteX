@@ -7,6 +7,7 @@ use crate::visible::visible;
 pub const START_HINT: &str =
     "Double-click a server on the left, or enter user@host:port above and press Connect.";
 pub const CLOSE_TAB: &str = "Close tab";
+pub const ALL_TABS: &str = "All tabs";
 pub const NOT_CONNECTED_YET: &str = "Not connected yet";
 pub const CONNECTING: &str = "Connecting…";
 pub const CONNECTED: &str = "Connected";

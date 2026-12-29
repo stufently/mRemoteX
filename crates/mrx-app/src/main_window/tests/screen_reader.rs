@@ -119,6 +119,32 @@ async fn the_questions_before_a_paste_can_be_read(cx: &mut TestAppContext) {
     fixture.explains(strings::PASTE_TOO_LARGE_ADVICE, cx);
 }
 
+/// The kit names a button by its text or its tooltip.
+#[gpui_kit::test]
+async fn every_button_has_a_name(cx: &mut TestAppContext) {
+    let (fixture, id, _server) = super::asking::connecting(cx).await;
+    let tree = fixture.accessibility_tree(cx);
+    // The properties of each node.
+    let nodes = tree.split("\"aria\": {").skip(1);
+    let nodes = nodes.map(|node| node.split('}').next().unwrap());
+    let mut buttons = nodes.filter(|node| node.contains("\"role\": \"Button\""));
+    let nameless = buttons.find(|button| !button.contains("\"label\": \""));
+    assert_eq!(nameless, None);
+    fixture.reads(
+        &[strings::ALL_TABS, strings::NEW_SHELL, strings::CLOSE_TAB],
+        cx,
+    );
+
+    // The arrow does what the one of the kit did.
+    let _line = fixture.open_server(id, cx);
+    assert_eq!(fixture.active(cx), Some(1));
+    fixture.click("all-tabs", cx);
+    let titles = fixture.titles(cx);
+    assert_eq!(fixture.menu(cx), titles);
+    fixture.choose_item(&titles[0], cx);
+    assert_eq!(fixture.active(cx), Some(0));
+}
+
 /// Also two of them at once.
 #[gpui_kit::test]
 async fn a_short_message_can_be_read(cx: &mut TestAppContext) {

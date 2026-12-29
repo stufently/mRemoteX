@@ -10,7 +10,7 @@ use mrx_core::{NodeId, SavedTab};
 use super::super::MainWindow;
 use super::clipboard_bar::clipboard_bar;
 use crate::session_tab::{SessionTab, TabState};
-use crate::strings;
+use crate::{readable, strings};
 
 /// The terminal under a line that says how the session is doing.
 pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWindow>) -> AnyElement {
@@ -25,20 +25,18 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
     let color = main.state_color(tab, cx);
     let line = state_line(color)
         .child(
-            div()
+            readable::text("session-place", place)
                 .flex_shrink_0()
                 .max_w(px(400.))
-                .truncate()
-                .child(place),
+                .truncate(),
         )
         .child(
-            div()
+            readable::text("session-state", state)
                 .flex_1()
                 .min_w_0()
                 .when(tab.is_over() || main.waits_for_answer(tab), |this| {
                     this.text_color(color)
-                })
-                .child(state),
+                }),
         )
         .children(
             tmux.filter(|tmux| tmux.incomplete && tab.is_connected())

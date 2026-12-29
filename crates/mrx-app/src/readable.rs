@@ -4,7 +4,17 @@ use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::prelude::*;
-use gpui_kit::{Role, SharedString, TestSupportExt as _, div, rems};
+use gpui_kit::{Div, Role, SharedString, Stateful, TestSupportExt as _, div, rems};
+
+/// A text in the window itself. It is not read aloud when it changes, as a countdown does.
+pub fn text(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(id)
+        .role(Role::Label)
+        .aria_value(text.clone())
+        .child(text)
+}
 
 /// The explanation under the title of a dialog. The kit draws it and gives it to the dialog, so
 /// that it is read when the dialog opens, but there is no element with it inside. So one lies over

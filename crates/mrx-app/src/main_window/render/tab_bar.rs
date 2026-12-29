@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{IconName, Sizable as _};
+use gpui_kit::component::{IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, Context, div, px};
 
@@ -30,6 +30,35 @@ impl MainWindow {
         button.dropdown_menu_with_anchor(anchor, move |menu, window, cx| {
             local_shells::fill(menu, &shells, choose.clone(), window, cx)
         })
+    }
+
+    /// Also those that do not fit in the bar. The one of the kit has no name for a screen reader.
+    fn all_tabs_menu(&self, active: usize, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let main = cx.weak_entity();
+        let tabs = self.tabs.iter().map(|tab| (tab.id, tab.title.clone()));
+        let tabs: Vec<_> = tabs.collect();
+        Button::new("all-tabs")
+            .ghost()
+            .xsmall()
+            .dropdown_caret(true)
+            .tooltip(strings::ALL_TABS)
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                let mut menu = menu.scrollable(true);
+                for (index, (id, title)) in tabs.iter().cloned().enumerate() {
+                    let main = main.clone();
+                    let item = PopupMenuItem::new(title).checked(index == active);
+                    menu = menu.item(item.on_click(move |_, window, cx| {
+                        let _ = main.update(cx, |main, cx| {
+                            let index = main.tabs.iter().position(|tab| tab.id == id);
+                            if let Some(index) = index {
+                                main.select_tab(index, window, cx);
+                                main.scroll_to_active_tab();
+                            }
+                        });
+                    }));
+                }
+                menu
+            })
     }
 
     pub(super) fn tab_bar(&self, active: usize, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -61,10 +90,9 @@ impl MainWindow {
         TabBar::new("tabs")
             .selected_index(active)
             .max_width(px(220.))
-            .menu(true)
             .track_scroll(&self.tab_scroll)
             .suffix(
-                div().px_1().child(
+                h_flex().px_1().child(self.all_tabs_menu(active, cx)).child(
                     self.shells_menu(
                         Button::new("new-shell")
                             .ghost()

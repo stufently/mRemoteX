@@ -353,6 +353,9 @@
 - 2026-12-29: A tab that waits for another login asks as soon as somebody goes to it. The login before
   it, whose question is in a tab in the background, ends and gets another turn later. Before, the
   tab on the screen waited until somebody found that question.
+- 2026-12-29: A screen reader finds the server and the state over a terminal ("Connected",
+  "Connection lost. Trying again in 5 s"). The arrow next to the tabs, which lists all of them, has
+  a name.
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.
