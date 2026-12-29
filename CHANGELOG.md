@@ -292,6 +292,11 @@
 
 ### Changed
 
+- 2026-12-29: "End" for a session looks once more at what goes with it. If it has more windows or
+  more other connections than the question has said, nothing ends and the question comes again with
+  the new numbers. A click or a key for the first question does not answer the second one.
+- 2026-12-29: a tab whose session was ended while it was open offers "New session…" at once. Before,
+  it did so only after another try to connect.
 - 2026-12-29: a window that comes by itself (the key of a server, a question about a session, a login
   without a person, a refused new session, the list of the sessions) takes a key only if it goes down
   after half a second without typing. A key held since before does nothing there, not even "no",

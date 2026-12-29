@@ -95,12 +95,10 @@ impl SessionTab {
             Err(_) => return self.stop(strings::SESSION_UNKNOWN, cx),
         };
         let Some(session) = found.sessions.iter().find(|session| session.key == key) else {
-            if !is_first {
-                return self.stop(strings::SESSION_HAS_ENDED, cx);
-            }
-            let reason = match is_new {
-                true => strings::session_ended_at_once(&self.origin.name),
-                false => strings::session_is_gone(&self.origin.name),
+            let reason = match (is_first, is_new) {
+                (false, _) => strings::SESSION_HAS_ENDED.to_owned(),
+                (true, true) => strings::session_ended_at_once(&self.origin.name),
+                (true, false) => strings::session_is_gone(&self.origin.name),
             };
             self.stop(&reason, cx);
             if let Some(tmux) = &mut self.tmux {

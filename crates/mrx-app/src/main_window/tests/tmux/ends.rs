@@ -55,6 +55,9 @@ async fn a_client_that_ends_is_looked_after_once(cx: &mut TestAppContext) {
             line.starts_with(reason) && line.contains("Press Enter"),
             "{line}"
         );
+        // Not if nobody knows whether it is there.
+        let is_gone = reason == "The session has ended.";
+        assert_eq!(fixture.has("new-session", cx), is_gone, "{reason}");
         fixture.is_over(reason, &server, &wire, cx);
     }
 }

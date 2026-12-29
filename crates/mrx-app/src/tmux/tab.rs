@@ -47,7 +47,7 @@ pub struct TmuxTab {
     pub incomplete: bool,
     /// This connection has shown the session.
     pub was_shown: bool,
-    /// There was no such session when the tab wanted to show it.
+    /// There was no such session, when the tab wanted to show it or after its client had ended.
     pub is_gone: bool,
     /// When it connects again by itself.
     pub again: Again,

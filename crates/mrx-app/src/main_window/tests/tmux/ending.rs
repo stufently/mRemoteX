@@ -5,7 +5,7 @@ use super::*;
 
 const TWO: [(u32, &str); 2] = [(3, "billing"), (7, "invoices")];
 
-fn tmux() -> Tmux {
+pub fn tmux() -> Tmux {
     Tmux {
         clients: vec![(98, 7), (99, 7)],
         windows: 3,

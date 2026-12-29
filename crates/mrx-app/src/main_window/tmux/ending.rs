@@ -8,9 +8,35 @@ use mrx_tmux::watch::Rows;
 
 use crate::main_window::MainWindow;
 use crate::question::{self, Question};
-use crate::tmux::{Ending, account, key};
+use crate::tmux::{Ending, Sessions, account, key};
 use crate::visible::visible_text;
 use crate::{readable, strings};
+
+/// What goes with a session, as far as the server has told.
+#[derive(Clone, Copy)]
+struct AtStake {
+    windows: u32,
+    /// Clients of others.
+    others: u32,
+}
+
+impl AtStake {
+    /// None: the server does not say that the session is there.
+    fn of(server: NodeId, key: &SessionKey, sessions: &Sessions) -> Option<Self> {
+        let (Rows::Live(known) | Rows::NoData(known)) = sessions.rows(server) else {
+            return None;
+        };
+        let session = known.iter().find(|session| session.key == *key)?;
+        Some(Self {
+            windows: session.windows,
+            others: sessions.others(server, key),
+        })
+    }
+
+    fn is_within(self, shown: Self) -> bool {
+        self.windows <= shown.windows && self.others <= shown.others
+    }
+}
 
 impl MainWindow {
     /// Only while the server says that the session is there.
@@ -21,43 +47,75 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let sessions = self.stage.sessions();
+        if sessions.is_some_and(|all| matches!(all.read(cx).rows(server), Rows::Live(_))) {
+            self.show_end_question(server, key, false, window, cx);
+        }
+    }
+
+    /// `is_again`: more is at stake than the last question has said. The key or the click that has
+    /// answered that one must not answer this one.
+    fn show_end_question(
+        &mut self,
+        server: NodeId,
+        key: SessionKey,
+        is_again: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (Some(workspace), Some(sessions)) = (self.stage.workspace(), self.stage.sessions())
         else {
             return;
         };
         let node = workspace.read(cx).document.tree.get(server);
         let sessions = sessions.read(cx);
-        let Rows::Live(live) = sessions.rows(server) else {
-            return;
-        };
-        let session = live.iter().find(|session| session.key == key);
-        let (Some(node), Some(session), Some(saved)) =
-            (node, session, sessions.saved(server, &key))
-        else {
+        let (Some(node), Some(shown), Some(saved)) = (
+            node,
+            AtStake::of(server, &key, sessions),
+            sessions.saved(server, &key),
+        ) else {
             return;
         };
         let server_name = visible_text(&node.name);
-        let mut text = vec![strings::end_text(&server_name, session.windows).into()];
-        let others = strings::others_text(sessions.others(server, &key));
-        text.extend(others.map(Into::into));
+        let mut text = vec![strings::end_text(&server_name, shown.windows).into()];
+        text.extend(strings::others_text(shown.others).map(Into::into));
         let question = Question {
-            title: strings::end_question(&visible_text(&session.name)).into(),
+            title: strings::end_question(&visible_text(&saved.name)).into(),
             text,
             names: vec![strings::session_on(&saved)],
             agree: ("end-agree", strings::END),
         };
         let main = cx.weak_entity();
-        question::ask(
-            question,
-            window,
-            cx,
-            move |yes, window: &mut Window, cx: &mut App| {
-                if yes {
-                    let _ =
-                        main.update(cx, |main, cx| main.end_session(server, &saved, window, cx));
-                }
-            },
-        );
+        let answer = move |yes, window: &mut Window, cx: &mut App| {
+            if yes {
+                let _ = main.update(cx, |main, cx| {
+                    main.agreed_to_end(server, &saved, shown, window, cx);
+                });
+            }
+        };
+        match is_again {
+            true => question::ask_unexpected(question, window, cx, answer),
+            false => question::ask(question, window, cx, answer),
+        };
+    }
+
+    /// Much can have changed while the question was open.
+    fn agreed_to_end(
+        &mut self,
+        server: NodeId,
+        session: &SavedSession,
+        shown: AtStake,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = key(session);
+        let sessions = self.stage.sessions();
+        let now = sessions.and_then(|sessions| AtStake::of(server, &key, sessions.read(cx)));
+        if now.is_none_or(|now| now.is_within(shown)) {
+            self.end_session(server, session, window, cx);
+        } else {
+            self.show_end_question(server, key, true, window, cx);
+        }
     }
 
     fn end_session(
