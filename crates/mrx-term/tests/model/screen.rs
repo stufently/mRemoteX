@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn scrollback_is_limited() {
-    let mut t = TerminalModel::new(GridSize::new(80, 24), 100);
+    let mut t = TerminalModel::new(GridSize::new(80, 24), 100, false);
     for i in 0..1000 {
         t.feed(format!("{i}\r\n").as_bytes());
     }
@@ -13,7 +13,7 @@ fn scrollback_is_limited() {
 
 #[test]
 fn scrolling_shows_history_and_hides_the_cursor() {
-    let mut t = TerminalModel::new(GridSize::new(80, 3), 100);
+    let mut t = TerminalModel::new(GridSize::new(80, 3), 100, false);
     t.feed(b"0\r\n1\r\n2\r\n3\r\n4");
     assert_eq!(t.screen().cursor, Some((1, 2)));
     t.scroll_lines(1);
@@ -27,7 +27,7 @@ fn scrolling_shows_history_and_hides_the_cursor() {
 
 #[test]
 fn region_scroll_keeps_the_view_inside_history() {
-    let mut t = TerminalModel::new(GridSize::new(10, 5), 18);
+    let mut t = TerminalModel::new(GridSize::new(10, 5), 18, false);
     t.feed(b"top\x1b[2J\x1b[2;3r");
     t.scroll_lines(2);
     t.feed(b"\x1b[S\x1b[S\x1b[S");
@@ -156,7 +156,7 @@ fn line_text_outside_the_screen_is_empty() {
 
 #[test]
 fn a_line_is_used_by_text_or_by_the_cursor() {
-    let mut t = TerminalModel::new(GridSize::new(10, 3), 100);
+    let mut t = TerminalModel::new(GridSize::new(10, 3), 100, false);
     let mut is_used_after = |bytes: &[u8]| {
         t.feed(bytes);
         t.is_line_used()
@@ -173,7 +173,7 @@ fn a_line_is_used_by_text_or_by_the_cursor() {
 
 #[test]
 fn scrolling_to_the_bottom_shows_the_newest_lines() {
-    let mut t = TerminalModel::new(GridSize::new(10, 2), 100);
+    let mut t = TerminalModel::new(GridSize::new(10, 2), 100, false);
     t.feed(b"1\r\n2\r\n3\r\n4");
     t.scroll_lines(2);
     assert_eq!(t.screen().line_text(1), "2");

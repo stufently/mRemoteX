@@ -12,7 +12,7 @@ use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb};
 
 use crate::screen::{self, Screen};
 use crate::selection::FirstWord;
-use crate::stream::StreamFilter;
+use crate::stream::{Copied, StreamFilter};
 use events::{Listener, NoSyncBuffering, Reply};
 pub use mode::InputMode;
 use output::Output;
@@ -62,12 +62,13 @@ pub struct TerminalModel {
 }
 
 impl TerminalModel {
-    /// `scrollback` is the number of lines kept above the visible part.
-    pub fn new(size: GridSize, scrollback: usize) -> Self {
+    /// `scrollback` is the number of lines kept above the visible part. `clipboard`: whether
+    /// `take_copied` gives what the server wants there.
+    pub fn new(size: GridSize, scrollback: usize, clipboard: bool) -> Self {
         let size = GridSize::new(size.cols, size.rows);
         let config = Config {
             scrolling_history: scrollback,
-            // The server must not read or replace the local clipboard.
+            // The library must neither answer with the clipboard nor replace it.
             osc52: Osc52::Disabled,
             ..Config::default()
         };
@@ -76,7 +77,7 @@ impl TerminalModel {
             term: Term::new(config, &size, listener.clone()),
             first_word: None,
             parser: Processor::new(),
-            filter: StreamFilter::new(),
+            filter: StreamFilter::new(clipboard),
             listener,
             title: None,
             size,
@@ -120,6 +121,11 @@ impl TerminalModel {
             output.extend_from_slice(text.as_bytes());
         }
         output
+    }
+
+    /// The last text for the clipboard since the last call.
+    pub fn take_copied(&mut self) -> Option<Copied> {
+        self.filter.take_copied()
     }
 
     pub fn resize(&mut self, size: GridSize) {

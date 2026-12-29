@@ -4936,6 +4936,7 @@ name = "mrx-term"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "base64 0.23.1",
  "unicode-width",
 ]
 
@@ -4946,6 +4947,7 @@ dependencies = [
  "mrx-core",
  "mrx-ssh",
  "mrx-store",
+ "mrx-term",
  "secrecy",
  "tempfile",
  "tokio",

@@ -69,8 +69,8 @@ mod tests {
     fn wider_full_terminals_give_the_memory_back() {
         let private = || memory_usage().unwrap().private_bytes / MB;
         let empty = private();
-        let models =
-            [(); 10].map(|()| Mutex::new(TerminalModel::new(GridSize::new(120, 34), 10_000)));
+        let models = [(); 10]
+            .map(|()| Mutex::new(TerminalModel::new(GridSize::new(120, 34), 10_000, false)));
         let line = format!("{}\r\n", "7".repeat(119));
         std::thread::scope(|scope| {
             for _ in 0..4 {

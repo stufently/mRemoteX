@@ -12,3 +12,4 @@ pub use model::{GridSize, InputMode, TerminalModel};
 pub use mouse::{MouseAction, MouseButton, MouseEvent, MouseMode, encode_mouse};
 pub use screen::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, RunStyle, Screen};
 pub use selection::SelectionKind;
+pub use stream::Copied;

@@ -90,7 +90,7 @@ fn dragging_takes_whole_links() {
 /// The scheme is out of reach then, and looking for it would hold the terminal.
 #[test]
 fn a_link_is_followed_no_further_than_a_word() {
-    let mut t = TerminalModel::new(GridSize::new(80, 24), 10_000);
+    let mut t = TerminalModel::new(GridSize::new(80, 24), 10_000, false);
     t.feed(format!("http://{}", ":x".repeat(40 * 10_000)).as_bytes());
     t.scroll_lines(5_000);
     assert_eq!(click(&mut t, 0, 10, Words).unwrap().len(), 1);

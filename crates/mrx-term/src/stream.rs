@@ -13,19 +13,21 @@
 //!   there are no tab stops. CHT (`CSI n I`) stops at the end of the line.
 
 mod characters;
+mod limit;
+mod osc52;
 mod state;
 
 use alacritty_terminal::vte::Parser;
 
-use characters::{mark_len, partial_suffix_len};
+use characters::partial_suffix_len;
+pub use osc52::Copied;
+use osc52::Osc52;
 pub(crate) use state::Parsed;
 use state::{LastPrinted, State};
 
-/// Longest OSC string (title, hyperlink, colors) passed on, in bytes.
+/// Longest OSC string (title, hyperlink, colors) passed on, in bytes. A text for the clipboard is
+/// not passed on: `osc52` keeps it.
 pub(crate) const MAX_OSC_LEN: usize = 4096;
-
-/// Most combining marks in one cell. No writing needs more.
-const MAX_MARKS: usize = 16;
 
 /// Most repeats of characters in one chunk of output: this many, or this many
 /// screens if that is more.
@@ -42,13 +44,15 @@ pub(crate) struct StreamFilter {
     columns: usize,
     /// How many repeats the current chunk may still make.
     repeats: usize,
+    osc52: Osc52,
     /// Start of a character whose end has not arrived yet.
     partial: [u8; 4],
     partial_len: usize,
 }
 
 impl StreamFilter {
-    pub(crate) fn new() -> Self {
+    /// `clipboard`: whether the server may offer text for it.
+    pub(crate) fn new(clipboard: bool) -> Self {
         Self {
             state: State::Other,
             parser: Parser::new(),
@@ -56,6 +60,7 @@ impl StreamFilter {
             screen: 0,
             columns: 0,
             repeats: 0,
+            osc52: Osc52::new(clipboard),
             partial: [0; 4],
             partial_len: 0,
         }
@@ -104,96 +109,13 @@ impl StreamFilter {
         self.partial_len = partial.len();
     }
 
+    /// The last text for the clipboard since the last call.
+    pub(crate) fn take_copied(&mut self) -> Option<Copied> {
+        self.osc52.take()
+    }
+
     fn pass(&mut self, piece: &[u8], output: &mut impl Parsed) {
         self.parser.advance(&mut self.last_printed, piece);
         output.advance(piece);
-    }
-
-    /// Passes everything on, except the part of an OSC string above the limit and
-    /// the marks that no longer fit into their cell.
-    ///
-    /// A REP longer than the screen is cut to the screen, and one that exceeds the
-    /// limit for the chunk is dropped. So is a REP of a zero-width character: it
-    /// would pile up thousands of them in one cell, which takes memory. Only then
-    /// can the picture and the cursor differ from what the parser alone would make.
-    ///
-    /// A line has at most as many tab stops as columns, so a CBT for more of them is
-    /// cut to that without a difference.
-    fn limit(&mut self, bytes: &[u8], output: &mut impl Parsed) {
-        let mut start = 0;
-        for (i, &byte) in bytes.iter().enumerate() {
-            self.state = match (self.state, byte) {
-                (_, 0x1b) => State::Escape,
-                (State::Other, 0xc0..) => {
-                    if let Some(len) = mark_len(&bytes[i..]) {
-                        // The terminal must have everything before the mark.
-                        self.pass(&bytes[start..i], output);
-                        start = i;
-                        if output.marks() >= MAX_MARKS {
-                            start += len;
-                        }
-                    }
-                    State::Other
-                }
-                (State::Other, _) | (_, 0x18 | 0x1a) => State::Other,
-                (State::Escape, b']') => State::Osc(0),
-                (State::Escape, b'[') => State::Csi {
-                    count: 0,
-                    done: false,
-                },
-                (State::Csi { count, done: false }, b'0'..=b'9') => State::Csi {
-                    count: count
-                        .saturating_mul(10)
-                        .saturating_add((byte - b'0').into()),
-                    done: false,
-                },
-                (State::Csi { count, .. }, b'0'..=b';') => State::Csi { count, done: true },
-                (State::Csi { count, .. }, b'b') => {
-                    let count = usize::from(count.max(1));
-                    let limited = count.min(self.screen);
-                    self.pass(&bytes[start..i], output);
-                    start = i;
-                    // The parser is inside the sequence. ESC starts a new one, CAN
-                    // only aborts it.
-                    if self.last_printed.zero_width || limited > self.repeats {
-                        self.pass(b"\x18", output);
-                        start = i + 1;
-                    } else {
-                        self.repeats -= limited;
-                        if limited < count {
-                            self.pass(format!("\x1b[{limited}b").as_bytes(), output);
-                            start = i + 1;
-                        }
-                    }
-                    State::Other
-                }
-                (State::Csi { count, .. }, b'Z') => {
-                    if usize::from(count) > self.columns {
-                        self.pass(&bytes[start..i], output);
-                        self.pass(format!("\x1b[{}Z", self.columns).as_bytes(), output);
-                        start = i + 1;
-                    }
-                    State::Other
-                }
-                (State::Csi { .. }, b' '..=b'~') => State::Other,
-                // vte executes control characters here and stays in the sequence.
-                (state @ (State::Escape | State::Csi { .. }), 0x00..=0x1f | 0x7f..) => state,
-                (State::Escape, _) | (State::Osc(_), 0x07) => State::Other,
-                // A letter cut in two would make the whole title invalid.
-                (State::Osc(len), _) if len + characters::len(byte) <= MAX_OSC_LEN => {
-                    State::Osc(len + 1)
-                }
-                (State::Osc(_), _) => {
-                    if start < i {
-                        self.pass(&bytes[start..i], output);
-                    }
-                    start = i + 1;
-                    State::Osc(MAX_OSC_LEN)
-                }
-            };
-        }
-        if start < bytes.len() {
-            self.pass(&bytes[start..], output);
-        }
     }
 }

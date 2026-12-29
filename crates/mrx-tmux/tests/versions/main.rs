@@ -4,6 +4,7 @@ mod again;
 mod client;
 #[path = "../../../mrx-ssh/tests/common/mod.rs"]
 mod common;
+mod copying;
 mod create;
 mod life;
 mod names;

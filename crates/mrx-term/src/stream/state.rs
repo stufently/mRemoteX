@@ -22,8 +22,15 @@ pub(super) enum State {
         /// It has ended.
         done: bool,
     },
-    /// Inside an OSC string that already has this many bytes.
-    Osc(usize),
+    /// Inside an OSC string.
+    Osc {
+        /// How many bytes it already has.
+        len: usize,
+        /// They are how a text for the clipboard begins.
+        is_52: bool,
+    },
+    /// Inside a text for the clipboard.
+    Osc52,
 }
 
 /// Whether the last printed character, which REP repeats, is a combining mark or

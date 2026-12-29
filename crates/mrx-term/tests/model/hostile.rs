@@ -63,6 +63,7 @@ fn hostile_output_does_not_panic() {
         "\x1b]4;1;?",
         "\x1b]11;#",
         "\x1b]8;;x",
+        "\x1b]52;c;",
         "\r",
         "\n",
         "\t",
@@ -83,7 +84,11 @@ fn hostile_output_does_not_panic() {
         (state >> 16) as usize % bound
     };
     for _ in 0..200 {
-        let mut t = TerminalModel::new(GridSize::new(next(12) as u16, next(6) as u16), next(20));
+        let mut t = TerminalModel::new(
+            GridSize::new(next(12) as u16, next(6) as u16),
+            next(20),
+            next(2) == 0,
+        );
         for _ in 0..200 {
             let mut chunk = Vec::new();
             for _ in 0..next(12) {

@@ -37,7 +37,7 @@ fn freeing_memory_after_a_resize_changes_nothing_else() {
         for scroll in [0, 30] {
             for (cols, rows) in [(41, 10), (90, 10), (23, 10), (40, 17), (40, 4), (55, 6)] {
                 let case = format!("{alternate} {scroll} {cols}x{rows}");
-                let mut models = [(); 2].map(|()| TerminalModel::new(start, 200));
+                let mut models = [(); 2].map(|()| TerminalModel::new(start, 200, false));
                 for model in &mut models {
                     model.feed(text.as_bytes());
                     model.scroll_lines(scroll);
@@ -72,7 +72,7 @@ fn freeing_memory_after_a_resize_changes_nothing_else() {
 fn ordinary_repeats_look_as_the_parser_makes_them() {
     let size = GridSize::new(20, 4);
     let bare = |output: &[u8]| {
-        let mut model = TerminalModel::new(size, 100);
+        let mut model = TerminalModel::new(size, 100, false);
         model.parser.advance(&mut model.term, output);
         model.screen()
     };
@@ -87,7 +87,7 @@ fn ordinary_repeats_look_as_the_parser_makes_them() {
             let output = format!("old\r\n12345{text}{repeat}\x1b[31mz").into_bytes();
             let expected = bare(&output);
             for split in 0..=output.len() {
-                let mut model = TerminalModel::new(size, 100);
+                let mut model = TerminalModel::new(size, 100, false);
                 model.feed(&output[..split]);
                 model.feed(&output[split..]);
                 let same = model.screen() == expected;
@@ -117,10 +117,10 @@ fn long_way_back_over_tab_stops_is_cut_to_the_line() {
             "", "0", "1", "2", "19", "20", "21", "65535", "99999;1", "1;99",
         ] {
             let output = format!("{stops}\x1b[18G\x1b[{back}Zx").into_bytes();
-            let mut bare = TerminalModel::new(size, 100);
+            let mut bare = TerminalModel::new(size, 100, false);
             bare.parser.advance(&mut bare.term, &output);
             for split in 0..=output.len() {
-                let mut model = TerminalModel::new(size, 100);
+                let mut model = TerminalModel::new(size, 100, false);
                 model.feed(&output[..split]);
                 model.feed(&output[split..]);
                 let same = model.screen() == bare.screen();
@@ -130,14 +130,14 @@ fn long_way_back_over_tab_stops_is_cut_to_the_line() {
     }
 
     let mut passed = Passed(Vec::new());
-    StreamFilter::new().push(b"\x1b[65535Z\x1b[20Z", (20, 2), &mut passed);
+    StreamFilter::new(false).push(b"\x1b[65535Z\x1b[20Z", (20, 2), &mut passed);
     // The new sequence takes the place of the one that is not finished.
     assert_eq!(passed.0, b"\x1b[65535\x1b[20Z\x1b[20Z");
 }
 
 #[test]
 fn osc52_emits_no_clipboard_events() {
-    let mut model = TerminalModel::new(GridSize::new(80, 24), 100);
+    let mut model = TerminalModel::new(GridSize::new(80, 24), 100, false);
     model.feed(b"\x1b]52;c;aGk=\x07");
     model.feed(b"\x1b]52;c;?\x07");
     // Proves that the log works.

@@ -66,7 +66,7 @@ impl SessionTab {
     /// Without a connection.
     pub fn new(id: u64, origin: Origin, size: GridSize, cx: &mut App) -> Self {
         let scrollback = settings::current(cx).scrollback as usize;
-        let shared = SharedTerminal::new(TerminalModel::new(size, scrollback));
+        let shared = SharedTerminal::new(TerminalModel::new(size, scrollback, false));
         Self {
             id,
             title: tab_title(&origin.name).unwrap_or_default().into(),
