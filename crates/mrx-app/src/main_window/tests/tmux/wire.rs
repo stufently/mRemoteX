@@ -101,4 +101,27 @@ impl Wire {
         let mark = self.polls.borrow().front().expect("no poll").mark.clone();
         self.answer(Ok(tmux.output(&mark)), cx);
     }
+
+    /// The scripts that would create a session, of those that wait for an answer.
+    pub fn creations(&self) -> Vec<String> {
+        let polls = self.polls.borrow();
+        let scripts = polls.iter().map(|poll| poll.script.clone());
+        scripts
+            .filter(|script| script.contains("new-session"))
+            .collect()
+    }
+
+    pub fn say(&self, say: &dyn Fn(&str) -> Answer, cx: &mut TestAppContext) {
+        let mark = self
+            .polls
+            .borrow()
+            .front()
+            .expect("no command")
+            .mark
+            .clone();
+        self.answer(say(&mark), cx);
+        // A window that comes by itself looks first whether somebody types.
+        cx.executor().advance_clock(QUESTION_TICK);
+        cx.run_until_parked();
+    }
 }

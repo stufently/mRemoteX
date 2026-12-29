@@ -6,6 +6,7 @@ use std::sync::Arc;
 use gpui_kit::{App, Task};
 use mrx_ssh::Program;
 use mrx_tmux::poll::{Found, Session};
+use mrx_tmux::watch::Begins;
 
 use super::{Client, TmuxTab, Unknown};
 use crate::session_tab::{Origin, SessionTab};
@@ -91,6 +92,7 @@ impl SessionTab {
         };
         let mut tmux = TmuxTab {
             client: choosing.client,
+            begins: Begins::ByPerson,
             ..TmuxTab::default()
         };
         tmux.again.retry.connected(cx.background_executor().now());

@@ -6,7 +6,6 @@ use super::super::asking::password;
 use super::ending::said;
 use super::listed::{PAUSE, listed};
 use super::*;
-use crate::main_window::questions::QUESTION_TICK;
 
 /// What tmux says of the session with the number 3. The status is that of the whole call.
 pub fn created(status: u32) -> impl Fn(&str) -> Answer {
@@ -30,31 +29,6 @@ impl Fixture {
             let session = &document.session;
             (session.tabs.clone(), session.active)
         })
-    }
-}
-
-impl Wire {
-    /// The scripts that would create a session, of those that wait for an answer.
-    pub fn creations(&self) -> Vec<String> {
-        let polls = self.polls.borrow();
-        let scripts = polls.iter().map(|poll| poll.script.clone());
-        scripts
-            .filter(|script| script.contains("new-session"))
-            .collect()
-    }
-
-    pub fn say(&self, say: &dyn Fn(&str) -> Answer, cx: &mut TestAppContext) {
-        let mark = self
-            .polls
-            .borrow()
-            .front()
-            .expect("no command")
-            .mark
-            .clone();
-        self.answer(say(&mark), cx);
-        // A window that comes by itself looks first whether somebody types.
-        cx.executor().advance_clock(QUESTION_TICK);
-        cx.run_until_parked();
     }
 }
 

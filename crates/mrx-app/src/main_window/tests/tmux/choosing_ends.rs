@@ -86,6 +86,24 @@ async fn a_loss_before_the_list_ends_the_tab(cx: &mut TestAppContext) {
     assert_eq!((wire.shells.get(), wire.programs()), (0, 0));
 }
 
+/// The usual way to a session has its question.
+#[gpui_kit::test]
+async fn a_session_that_can_end_is_asked_about(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = asked(cx).await;
+    let_time_pass();
+    fixture.pick("billing", cx);
+    let ends = Tmux {
+        destroy_unattached: "on",
+        ..two()
+    };
+    wire.find(&ends, cx);
+    fixture.look_twice(cx);
+    assert_eq!(wire.programs(), 0);
+    fixture.choose("tmux-agree", cx);
+    wire.find(&ends, cx);
+    assert_eq!(wire.programs(), 1);
+}
+
 /// The list comes by itself, so keys and clicks can be meant for something else.
 #[gpui_kit::test]
 async fn nothing_is_chosen_by_accident(cx: &mut TestAppContext) {

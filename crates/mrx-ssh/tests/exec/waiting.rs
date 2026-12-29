@@ -67,6 +67,26 @@ async fn programs_and_commands_take_turns() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
+async fn the_session_ends_with_the_last_shell() {
+    let mut session = logged_in(to_fixture(KEYS_AND_PASSWORD, password())).await;
+    assert_exec_works(&session.handle).await;
+    session.handle.start(Program::LastShell);
+    session.connected().await;
+    session.handle.send(b"exit 3\n".to_vec());
+    let event = session.event().await;
+    assert!(
+        matches!(
+            event,
+            SessionEvent::Closed {
+                exit_status: Some(3)
+            }
+        ),
+        "{event:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
 async fn a_lost_connection_is_no_exit() {
     for runs in [true, false] {
         let relay = Relay::start(KEYS_AND_PASSWORD).await;

@@ -84,6 +84,7 @@ async fn a_double_click_and_enter_show_the_sessions(cx: &mut TestAppContext) {
     fixture.show_sessions_first(cx);
     let (server, port) = silent_server();
     let id = fixture.here(None, "web-01", port, cx);
+    fixture.set(id, cx, |own| own.login_command = Some("htop".into()));
     for index in 0..2 {
         match index {
             0 => fixture.double_click_row("web-01", cx),
@@ -119,6 +120,9 @@ async fn a_double_click_and_enter_show_the_sessions(cx: &mut TestAppContext) {
         let_time_pass();
         fixture.pick("New shell", cx);
         assert_eq!(wire.shells.get(), 1);
+        fixture.event(index, SessionEvent::Connected, cx);
+        fixture.press("x", cx);
+        assert_eq!(wire.sent(), "htop\rx");
     }
 }
 
@@ -152,24 +156,6 @@ async fn a_session_is_shown_over_the_same_connection(cx: &mut TestAppContext) {
     // From now on it comes back like every tab of a session.
     fixture.lose(0, cx);
     assert!(fixture.says(0, cx).contains("Trying again"));
-}
-
-/// The usual way to a session has its question.
-#[gpui_kit::test]
-async fn a_session_that_can_end_is_asked_about(cx: &mut TestAppContext) {
-    let (fixture, _, _server, wire) = asked(cx).await;
-    let_time_pass();
-    fixture.pick("billing", cx);
-    let ends = Tmux {
-        destroy_unattached: "on",
-        ..two()
-    };
-    wire.find(&ends, cx);
-    fixture.look_twice(cx);
-    assert_eq!(wire.programs(), 0);
-    fixture.choose("tmux-agree", cx);
-    wire.find(&ends, cx);
-    assert_eq!(wire.programs(), 1);
 }
 
 #[gpui_kit::test]
