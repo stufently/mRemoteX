@@ -2,6 +2,7 @@
 
 use mrx_core::AuthKind;
 
+use super::super::leaks::{open_folder, server::Server, window::wait_for};
 use super::super::line::has_connection;
 use super::listed::PAUSE;
 use super::*;
@@ -157,4 +158,28 @@ async fn a_login_ends_with_the_last_tab(cx: &mut TestAppContext) {
     let sessions = fixture.sessions(cx);
     let number = sessions.read_with(cx, |sessions, _| sessions.own_number(id));
     assert_eq!(number, None);
+}
+
+/// Without a shell: that would run there unseen and take the room of a command.
+#[gpui_kit::test]
+async fn a_real_one_brings_the_sessions(cx: &mut TestAppContext) {
+    let server = Server::taking("s3cret");
+    let fixture = open_folder(tempfile::tempdir().unwrap(), cx).await;
+    let id = fixture.here(None, "web-01", server.port, cx);
+    fixture.save_password(id, "s3cret", cx);
+    fixture.double_click_row("web-01", cx);
+    wait_for("no key", &fixture, cx, |cx| fixture.has("key-trust", cx));
+    fixture.choose("key-trust", cx);
+    wait_for("no sessions", &fixture, cx, |cx| {
+        fixture.has_row("billing", cx)
+    });
+    fixture.close_tab(0, cx);
+    let old = ["web-01", "billing, disconnected", "invoices, disconnected"];
+    assert_eq!(fixture.rows(cx), old);
+    let tab = fixture.shell(id, cx);
+    tab.answer(NO_ROOM, cx);
+    wait_for("no answer", &fixture, cx, |cx| {
+        fixture.has_row("billing", cx)
+    });
+    assert_eq!(fixture.rows(cx), ["web-01", "billing", "invoices"]);
 }

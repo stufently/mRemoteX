@@ -100,7 +100,7 @@ async fn a_silent_login_waits_for_the_other(cx: &mut TestAppContext) {
 /// The connection only for the sessions counts for the tabs too.
 #[gpui_kit::test]
 async fn a_lost_tab_waits_for_a_silent_login(cx: &mut TestAppContext) {
-    for is_refused in [false, true] {
+    for what in ["logged in", "refused", "failed"] {
         let (fixture, id, server, tab) = with_password(Some("s3cret"), cx).await;
         let port = server.local_addr().unwrap().port();
         fixture.open_session(id, billing(port), cx);
@@ -113,16 +113,23 @@ async fn a_lost_tab_waits_for_a_silent_login(cx: &mut TestAppContext) {
         fixture.wait(LONG, cx);
         assert_eq!(fixture.state(1, cx), "ended");
         assert!(!has_connection(&server));
-        if is_refused {
-            verdict.refused();
-            fixture.own_event(id, SessionEvent::Failed(SshError::LoginCancelled), cx);
-            assert_eq!(fixture.reasons(cx), [REFUSED]);
-        } else {
-            fixture.own_event(id, SessionEvent::LoggedIn, cx);
-            assert_eq!(fixture.state(1, cx), "connecting");
+        match what {
+            "refused" => {
+                verdict.refused();
+                fixture.own_event(id, SessionEvent::Failed(SshError::LoginCancelled), cx);
+                assert_eq!(fixture.reasons(cx), [REFUSED]);
+            }
+            "failed" => {
+                fixture.own_event(id, SessionEvent::Failed(SshError::AuthFailed), cx);
+                assert_eq!(fixture.reasons(cx), [strings::ANOTHER_LOGIN_FAILED]);
+            }
+            _ => {
+                fixture.own_event(id, SessionEvent::LoggedIn, cx);
+                assert_eq!(fixture.state(1, cx), "connecting");
+            }
         }
         fixture.wait(LONG, cx);
-        assert_eq!(has_connection(&server), !is_refused);
+        assert_eq!(has_connection(&server), what == "logged in", "{what}");
     }
 }
 
