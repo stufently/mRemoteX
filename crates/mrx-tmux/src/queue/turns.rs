@@ -41,7 +41,7 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
             false => Vec::new(),
         };
         let stays = |tab: &&&Tab<T, S>| !matches!(tab.step, Step::Connecting { stopped: true, .. });
-        let ids = in_the_way.into_iter().filter(|tab| stays(&tab));
+        let ids = in_the_way.into_iter().filter(|tab| stays(tab));
         ids.map(|tab| tab.id.clone()).collect()
     }
 
