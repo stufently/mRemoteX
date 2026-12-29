@@ -67,21 +67,27 @@ async fn a_failed_login_stops_the_tabs_of_its_server(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn an_open_question_holds_the_others(cx: &mut TestAppContext) {
-    for what in ["answered", "cancelled"] {
+    for what in ["answered", "answered and lost", "cancelled"] {
         let (fixture, [first, _second]) = lost(cx).await;
         assert!(has_connection(&first));
         fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
         let _answer = fixture.login_asks(0, password(false), cx);
         fixture.wait(LONG, cx);
-        let is_answered = what == "answered";
+        let is_answered = what != "cancelled";
         assert_eq!(fixture.state(1, cx), "ended");
         assert!(!has_connection(&first));
         if is_answered {
             let_time_pass();
             fixture.type_into("login-answer", "s3cret", cx);
             fixture.choose("login-submit", cx);
-            fixture.wire(0, cx);
-            fixture.event(0, SessionEvent::LoggedIn, cx);
+            if what == "answered" {
+                fixture.wire(0, cx);
+                fixture.event(0, SessionEvent::LoggedIn, cx);
+            } else {
+                fixture.lose(0, cx);
+                let says = fixture.says(0, cx);
+                assert!(says.contains("Trying again in"), "{says}");
+            }
             assert_eq!(fixture.state(1, cx), "connecting");
         } else {
             let_time_pass();

@@ -45,6 +45,22 @@ async fn a_loss_before_the_answer_stops_no_other_tab(cx: &mut TestAppContext) {
     }
 }
 
+impl Fixture {
+    /// The server of this tab has a key that nobody has seen.
+    fn key_asks(&self, index: usize, cx: &mut TestAppContext) -> oneshot::Receiver<bool> {
+        let answer = self.update(cx, |main, _, _| {
+            let tab = main.tabs.iter().nth(index).unwrap().id;
+            main.prompt.of_tab(tab).ask(HostKeyQuestion {
+                host: HostId::new("web-01", 22),
+                algorithm: "ssh-ed25519".into(),
+                fingerprint: "SHA256:A".into(),
+            })
+        });
+        self.frame(cx);
+        answer
+    }
+}
+
 #[gpui_kit::test]
 async fn the_tab_on_the_screen_asks_first(cx: &mut TestAppContext) {
     let (fixture, [first, _second]) = lost(cx).await;
@@ -96,18 +112,19 @@ async fn a_pause_that_ends_on_the_screen_asks_first_too(cx: &mut TestAppContext)
     // Now the second one asks in the background, about the key of the server.
     fixture.lose(1, cx);
     assert_eq!(fixture.state(0, cx), "connecting");
-    let mut trust = fixture.update(cx, |main, window, cx| {
-        main.select_tab(1, window, cx);
-        let tab = main.tabs.iter().next().unwrap().id;
-        main.prompt.of_tab(tab).ask(HostKeyQuestion {
-            host: HostId::new("web-01", 22),
-            algorithm: "ssh-ed25519".into(),
-            fingerprint: "SHA256:A".into(),
-        })
-    });
-    fixture.frame(cx);
+    fixture.update(cx, |main, window, cx| main.select_tab(1, window, cx));
+    let mut trust = fixture.key_asks(0, cx);
     assert_eq!(fixture.says(0, cx), WAITS);
     assert!(no_answer(&mut trust) && !fixture.has_dialog(cx));
     fixture.wait(LONG, cx);
+    assert_eq!(fixture.states(cx)[..2], ["ended", "connecting"]);
+    assert!(!no_answer(&mut trust), "nobody can answer it any more");
+
+    // This one is on the screen, and a look at the first tab does not take it away.
+    let mut trust = fixture.key_asks(1, cx);
+    assert!(fixture.has_dialog(cx));
+    fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
+    fixture.wait(SECOND, cx);
+    assert!(no_answer(&mut trust) && fixture.has_dialog(cx));
     assert_eq!(fixture.states(cx)[..2], ["ended", "connecting"]);
 }
