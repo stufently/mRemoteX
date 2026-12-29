@@ -23,7 +23,6 @@ mod tmux;
 
 use std::time::Duration;
 
-use gpui_kit::component::dialog::DialogId;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Entity, KeyBinding, ScrollHandle, SharedString, Task, Window, actions,
@@ -32,6 +31,7 @@ use mrx_term::GridSize;
 use tokio::runtime::Handle;
 
 use crate::connect_form::{Connect, ConnectForm};
+use crate::double_click::Guarded;
 use crate::host_keys::{Notices, WindowPrompt};
 use crate::load_test::Flood;
 use crate::local_shells::{Found, LocalShells};
@@ -74,14 +74,14 @@ pub struct MainWindow {
     prompt: WindowPrompt,
     notices: Notices,
     /// The notice on the screen and its dialog.
-    dialog: Option<(u64, DialogId)>,
+    dialog: Option<(u64, Guarded)>,
     logins: Logins,
     /// The question of a login on the screen and its dialog.
     login_dialog: Option<(u64, Opened)>,
     /// The tab that asks before its client of tmux starts, its attempt and the dialog.
-    consent: Option<(u64, u64, DialogId)>,
+    consent: Option<(u64, u64, Guarded)>,
     /// The same for the list of the sessions.
-    choice: Option<(u64, u64, DialogId)>,
+    choice: Option<(u64, u64, Guarded)>,
     /// The active tab gets the keyboard when that dialog has gone.
     focus_waits: bool,
     form: Entity<ConnectForm>,

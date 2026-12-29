@@ -57,13 +57,14 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((id, attempt, dialog)) = self.choice else {
+        let Some((id, attempt, _)) = &self.choice else {
             return;
         };
-        let tab = self.tab_in(id, attempt);
-        if tab.is_none_or(|tab| tab.choices().is_none()) {
-            self.choice = None;
-            window.close_dialog_by_id(dialog, cx);
+        let tab = self.tab_in(*id, *attempt);
+        if tab.is_none_or(|tab| tab.choices().is_none())
+            && let Some((_, _, dialog)) = self.choice.take()
+        {
+            dialog.close(window, cx);
         }
     }
 

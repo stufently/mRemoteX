@@ -177,6 +177,7 @@ impl NewSession {
 
     /// Once: closing the dialog comes here again.
     fn answer(&mut self, filled: Option<Filled>, window: &Window, cx: &mut Context<Self>) {
+        self.typing.stop();
         if let Some(then) = self.then.take() {
             window.defer(cx, move |window, cx| then(filled, window, cx));
         }

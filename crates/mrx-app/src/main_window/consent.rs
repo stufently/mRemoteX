@@ -12,15 +12,14 @@ impl MainWindow {
     /// Brings the question about settings of tmux in line with the tabs. It waits until nothing
     /// else is open: what the user types there must not answer it.
     pub(super) fn show_consent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some((id, attempt, dialog)) = self.consent {
-            if self
-                .tab_in(id, attempt)
-                .is_some_and(|tab| tab.asks().is_some())
-            {
+        if let Some((id, attempt, _)) = &self.consent {
+            let tab = self.tab_in(*id, *attempt);
+            if tab.is_some_and(|tab| tab.asks().is_some()) {
                 return;
             }
-            self.consent = None;
-            window.close_dialog_by_id(dialog, cx);
+        }
+        if let Some((_, _, dialog)) = self.consent.take() {
+            dialog.close(window, cx);
         }
         if window.has_active_dialog(cx) {
             return;

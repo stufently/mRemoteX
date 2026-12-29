@@ -10,7 +10,7 @@ use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, SharedString, Window, px};
 
-use crate::double_click::Typing;
+use crate::double_click::{Guarded, Typing};
 use crate::strings;
 
 /// The texts are safe to show.
@@ -33,9 +33,9 @@ pub fn ask(
     window: &mut Window,
     cx: &mut App,
     answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
-) -> DialogId {
+) -> Guarded {
     let typing = Typing::watch(window, cx);
-    open(question, (typing, false), window, cx, answer)
+    open(question, typing, window, cx, answer)
 }
 
 /// The same for a question that comes by itself.
@@ -44,22 +44,24 @@ pub fn ask_unexpected(
     window: &mut Window,
     cx: &mut App,
     answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
-) -> DialogId {
+) -> Guarded {
     let typing = Typing::unexpected(window, cx);
-    open(question, (typing, true), window, cx, answer)
+    open(question, typing, window, cx, answer)
 }
 
 fn open(
     question: Question,
-    (typing, is_unexpected): (Rc<Typing>, bool),
+    typing: Rc<Typing>,
     window: &mut Window,
     cx: &mut App,
     answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
-) -> DialogId {
+) -> Guarded {
     let answer: Rc<Cell<Option<Answer>>> = Rc::new(Cell::new(Some(Box::new(answer))));
     let dialog: Rc<Cell<Option<DialogId>>> = Rc::default();
     let opened = dialog.clone();
+    let (answered, shown) = (typing.clone(), typing.clone());
     let give = Rc::new(move |agreed, window: &mut Window, cx: &mut App| {
+        answered.stop();
         // Closing the dialog comes here again.
         let answer = answer.take();
         if let Some(dialog) = dialog.take() {
@@ -74,14 +76,9 @@ fn open(
         let text = question.text.iter().enumerate();
         let names = question.names.iter().enumerate();
         let (agree, label) = question.agree;
-        let counts = typing.clone();
         let agree = Button::new(agree)
             .label(label)
-            .on_click(move |_, window, cx| {
-                if !counts.is_too_fresh() {
-                    agreed(true, window, cx);
-                }
-            });
+            .on_click(move |_, window, cx| agreed(true, window, cx));
         let footer = DialogFooter::new()
             .child(
                 Button::new("ask-cancel")
@@ -89,7 +86,7 @@ fn open(
                     .label(strings::CANCEL)
                     .on_click(move |_, window, cx| refused(false, window, cx)),
             )
-            .child(typing.guard(agree));
+            .child(typing.yes(agree));
         alert
             .width(px(480.))
             .title(question.title.clone())
@@ -107,11 +104,11 @@ fn open(
                     })),
             )
             .on_close(move |_, window, cx| closed(false, window, cx))
-            .footer(match is_unexpected {
-                true => typing.guard(footer).into_any_element(),
-                false => footer.into_any_element(),
-            })
+            .footer(typing.around(footer))
     });
     opened.set(Some(id));
-    id
+    Guarded {
+        dialog: id,
+        typing: shown,
+    }
 }

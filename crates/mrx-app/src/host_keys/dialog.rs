@@ -3,14 +3,14 @@
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::{DialogFooter, DialogId};
+use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, SharedString, Window, px};
 
 use super::Notice;
-use crate::double_click::Typing;
+use crate::double_click::{Guarded, Typing};
 use crate::readable;
 use crate::strings;
 
@@ -21,7 +21,7 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
     answer: impl Fn(bool, &mut Window, &mut App) + 'static,
-) -> DialogId {
+) -> Guarded {
     let Content {
         title,
         text,
@@ -29,11 +29,15 @@ pub fn open(
         advice,
         agree,
     } = content(notice);
-    let answer = Rc::new(answer);
     let typing = Typing::unexpected(window, cx);
+    let (answered, shown) = (typing.clone(), typing.clone());
+    let answer = Rc::new(move |agreed, window: &mut Window, cx: &mut App| {
+        answered.stop();
+        answer(agreed, window, cx);
+    });
 
     // The dialog gives the focus to its first control: the refusal.
-    window.open_alert_dialog(cx, move |alert, _, cx| {
+    let dialog = window.open_alert_dialog(cx, move |alert, _, cx| {
         let muted = cx.theme().muted_foreground;
         let rows = rows.iter().map(|(name, value)| {
             v_flex()
@@ -52,7 +56,7 @@ pub fn open(
             .children(advice.map(|advice| Label::new(advice).id("key-advice").text_sm()))
             .on_close(move |_, window, cx| closed(false, window, cx))
             .footer(
-                typing.clone().guard(
+                typing.around(
                     DialogFooter::new()
                         .child(
                             Button::new("key-refuse")
@@ -61,16 +65,18 @@ pub fn open(
                                 .on_click(move |_, window, cx| refused(false, window, cx)),
                         )
                         .children(agree.map(|(id, label)| {
-                            let typing = typing.clone();
-                            Button::new(id).label(label).on_click(move |_, window, cx| {
-                                if !typing.is_too_fresh() {
-                                    trusted(true, window, cx);
-                                }
-                            })
+                            let button = Button::new(id).label(label);
+                            typing.yes(
+                                button.on_click(move |_, window, cx| trusted(true, window, cx)),
+                            )
                         })),
                 ),
             )
-    })
+    });
+    Guarded {
+        dialog,
+        typing: shown,
+    }
 }
 
 struct Content {

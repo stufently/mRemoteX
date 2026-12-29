@@ -281,8 +281,10 @@
 
 - 2026-12-29: a window that comes by itself (the key of a server, a question about a session, a login
   without a person, a refused new session, the list of the sessions) takes a key only if it goes down
-  after half a second without typing. A key held since before does nothing there, not even "no", and
-  "yes" in any question needs a press of its own.
+  after half a second without typing. A key held since before does nothing there, not even "no",
+  whatever else is pressed meanwhile. "Yes" in any question, "Continue" in a login and "Create" for a
+  session need a press of their own, also of the mouse: the second press of a double click agrees to
+  nothing, however late it comes up. A window that has its answer takes no keys from the next one.
 - 2026-12-29: a session whose tab has just lost its client opens in a new tab. Before, the double
   click went to the old tab, which then said "Detached."
 - 2026-12-27: the question before a login changes names only servers for which something changes. A

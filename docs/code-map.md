@@ -98,10 +98,12 @@ A new module or rule adds its line here.
   login writes its refusal there through its `Verdict`, without the window, and reads it just
   before it sends one. Take the `Verdict` first and ask `Refusals::may_send_saved` after that.
   `main_window/questions.rs` decides when a question may appear (`may_ask`): one of a connection
-  without a person (`Begins::Alone`) only while its tab is on the screen. `double_click.rs` keeps
+  without a person (`Begins::Alone`) only while its tab is on the screen. `double_click/typing.rs` keeps
   what is typed for the terminal from answering it: a window that comes by itself takes
-  `Typing::unexpected` and puts what can have the keyboard into `Typing::guard`. A button acts when a
-  key comes up, and there it counts when it goes down.
+  `Typing::unexpected`, puts what can have the keyboard into `Typing::around` and each button that
+  says "yes" into `Typing::yes`. A button acts when a key or the mouse comes up, and there it counts
+  when that very key or the mouse goes down. Call `Typing::stop` with the answer, and close such a
+  window from outside with `Guarded::close`: otherwise it takes keys while it fades away.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause

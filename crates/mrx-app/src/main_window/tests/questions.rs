@@ -98,7 +98,7 @@ async fn a_session_with_a_changed_key_opens_the_dialog(cx: &mut TestAppContext) 
         };
         let (id, notice) = main.notices.next(None).unwrap();
         assert_eq!(*notice, expected);
-        assert_eq!(main.dialog.unwrap().0, id);
+        assert_eq!(main.dialog.as_ref().unwrap().0, id);
     });
     let trust = fixture.window(cx, |window, _| window.try_find("key-trust").is_some());
     assert!(!trust);

@@ -129,12 +129,16 @@ impl Render for NewSession {
                             })),
                     )
                     .child(
-                        Button::new("session-create")
-                            .primary()
-                            .label(strings::CREATE)
-                            .on_click(cx.listener(|form, _, window, cx| form.create(window, cx))),
+                        self.typing.yes(
+                            Button::new("session-create")
+                                .primary()
+                                .label(strings::CREATE)
+                                .on_click(
+                                    cx.listener(|form, _, window, cx| form.create(window, cx)),
+                                ),
+                        ),
                     ),
             );
-        self.typing.guard(form)
+        self.typing.around(form)
     }
 }

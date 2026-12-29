@@ -182,6 +182,7 @@ impl LoginDialog {
     }
 
     fn give(&mut self, answers: Option<Answers>, window: &mut Window, cx: &mut Context<Self>) {
+        self.typing.stop();
         self.clear(window, cx);
         if let Some(answer) = self.answer.take() {
             window.defer(cx, move |window, cx| answer(answers, window, cx));

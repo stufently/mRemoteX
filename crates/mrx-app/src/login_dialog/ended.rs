@@ -41,12 +41,6 @@ impl LoginDialog {
         cx.notify();
     }
 
-    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.typing.is_too_fresh() {
-            self.cancel(window, cx);
-        }
-    }
-
     /// Without a field and without a button that has the keyboard.
     pub(super) fn after_the_end(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         v_flex()
@@ -57,9 +51,11 @@ impl LoginDialog {
             .child(Label::new(strings::LOGIN_ENDED).id("login-ended"))
             .child(
                 h_flex().justify_end().child(
-                    Button::new("login-close")
-                        .label(strings::CLOSE)
-                        .on_click(cx.listener(|view, _, window, cx| view.close(window, cx))),
+                    self.typing.yes(
+                        Button::new("login-close")
+                            .label(strings::CLOSE)
+                            .on_click(cx.listener(|view, _, window, cx| view.cancel(window, cx))),
+                    ),
                 ),
             )
     }

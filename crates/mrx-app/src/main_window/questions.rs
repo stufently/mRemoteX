@@ -126,13 +126,13 @@ impl MainWindow {
     /// Brings the dialog in line with the notices. It does not come over the question of a
     /// login: what the user types there would go into it.
     fn show_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.dialog.is_some_and(|(id, _)| self.notices.has(id)) {
+        if (self.dialog.as_ref()).is_some_and(|(id, _)| self.notices.has(*id)) {
             return;
         }
         let next = self.notices.next(self.on_screen());
         if let Some((_, dialog)) = self.dialog.take() {
             // Nobody has answered it, and a key can be on its way.
-            window.close_dialog_by_id(dialog, cx);
+            dialog.close(window, cx);
             let is_last = next.is_none() && self.next_login().is_none();
             if is_last && !window.has_active_dialog(cx) {
                 window.blur(cx);

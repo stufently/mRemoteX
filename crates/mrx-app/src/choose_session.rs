@@ -8,10 +8,12 @@ use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, FocusHandle, SharedString, TestSupportExt as _, Window, div, px, rems};
+use gpui_kit::{
+    App, ElementId, FocusHandle, SharedString, TestSupportExt as _, Window, div, px, rems,
+};
 use mrx_tmux::SessionKey;
 
-use crate::double_click::Typing;
+use crate::double_click::{Guarded, Typing};
 use crate::strings;
 
 pub struct Row {
@@ -30,27 +32,6 @@ pub enum Choice {
 type Then = Box<dyn FnOnce(Option<Choice>, &mut Window, &mut App)>;
 type Give = Rc<dyn Fn(Option<Choice>, &mut Window, &mut App)>;
 
-/// What each part of the dialog needs to answer once.
-#[derive(Clone)]
-struct Answer {
-    give: Give,
-    typing: Rc<Typing>,
-}
-
-impl Answer {
-    /// Not with what was meant for a terminal: the list comes by itself.
-    fn choose(&self, choice: Option<Choice>, window: &mut Window, cx: &mut App) {
-        if !self.typing.is_too_fresh() {
-            (self.give)(choice, window, cx);
-        }
-    }
-
-    fn button(&self, id: impl Into<gpui_kit::ElementId>, choice: Option<Choice>) -> Button {
-        let answer = self.clone();
-        Button::new(id).on_click(move |_, window, cx| answer.choose(choice, window, cx))
-    }
-}
-
 /// Opens the list. `server` is safe to show. `then` gets `None` if the user wants nothing.
 /// Whoever closes the dialog by its id gets no answer.
 pub fn open(
@@ -59,11 +40,14 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
     then: impl FnOnce(Option<Choice>, &mut Window, &mut App) + 'static,
-) -> DialogId {
+) -> Guarded {
     let then: Cell<Option<Then>> = Cell::new(Some(Box::new(then)));
     let opened: Rc<Cell<Option<DialogId>>> = Rc::default();
     let dialog = opened.clone();
-    let give = move |choice, window: &mut Window, cx: &mut App| {
+    let typing = Typing::unexpected(window, cx);
+    let (answered, shown) = (typing.clone(), typing.clone());
+    let give: Give = Rc::new(move |choice, window: &mut Window, cx: &mut App| {
+        answered.stop();
         // Closing the dialog comes here again.
         let then = then.take();
         if let Some(dialog) = dialog.take() {
@@ -72,37 +56,37 @@ pub fn open(
         if let Some(then) = then {
             then(choice, window, cx);
         }
-    };
-    let answer = Answer {
-        give: Rc::new(give),
-        typing: Typing::unexpected(window, cx),
-    };
+    });
     let title = SharedString::from(strings::sessions_on(server));
     // No button has the keyboard at first.
     let focus = cx.focus_handle();
     let first = focus.clone();
     let id = window.open_dialog(cx, move |this, _, cx| {
-        let (cancelled, closed) = (answer.clone(), answer.clone());
+        let (cancelled, closed) = (typing.clone(), give.clone());
         this.width(px(480.))
             .title(title.clone())
             .overlay_closable(false)
             // Enter that no button takes.
             .on_ok(|_, _, _| false)
-            .on_cancel(move |_, _, _| !cancelled.typing.is_too_fresh())
-            .on_close(move |_, window, cx| (closed.give)(None, window, cx))
-            .child(answer.typing.guard(content(&rows, &answer, &focus, cx)))
+            .on_cancel(move |_, _, _| !cancelled.is_too_fresh())
+            .on_close(move |_, window, cx| closed(None, window, cx))
+            // Here "no" waits too: each button ends the tab or goes on.
+            .child(typing.yes(content(&rows, &give, &focus, cx)))
     });
     opened.set(Some(id));
     first.focus(window, cx);
-    id
+    Guarded {
+        dialog: id,
+        typing: shown,
+    }
 }
 
-fn content(
-    rows: &[Row],
-    answer: &Answer,
-    focus: &FocusHandle,
-    cx: &App,
-) -> impl IntoElement + use<> {
+fn button(id: impl Into<ElementId>, choice: Option<Choice>, give: &Give) -> Button {
+    let give = give.clone();
+    Button::new(id).on_click(move |_, window, cx| give(choice, window, cx))
+}
+
+fn content(rows: &[Row], give: &Give, focus: &FocusHandle, cx: &App) -> impl IntoElement + use<> {
     let muted = cx.theme().muted_foreground;
     let rows = rows.iter().enumerate().map(|(index, row)| {
         let label = match row.caption {
@@ -116,17 +100,20 @@ fn content(
                 .text_color(muted)
                 .child(caption)
         });
-        answer
-            .button(("session-choice", index), Some(Choice::Session(row.key)))
-            .w_full()
-            .accessibility_label(label)
-            .child(
-                h_flex()
-                    .w_full()
-                    .gap_2()
-                    .child(div().flex_1().min_w_0().truncate().child(row.name.clone()))
-                    .children(caption),
-            )
+        button(
+            ("session-choice", index),
+            Some(Choice::Session(row.key)),
+            give,
+        )
+        .w_full()
+        .accessibility_label(label)
+        .child(
+            h_flex()
+                .w_full()
+                .gap_2()
+                .child(div().flex_1().min_w_0().truncate().child(row.name.clone()))
+                .children(caption),
+        )
     });
     v_flex()
         .id("sessions")
@@ -145,11 +132,7 @@ fn content(
             h_flex()
                 .justify_end()
                 .gap_2()
-                .child(
-                    answer
-                        .button("choose-shell", Some(Choice::Shell))
-                        .label(strings::OPEN_SHELL),
-                )
-                .child(answer.button("choose-cancel", None).label(strings::CANCEL)),
+                .child(button("choose-shell", Some(Choice::Shell), give).label(strings::OPEN_SHELL))
+                .child(button("choose-cancel", None, give).label(strings::CANCEL)),
         )
 }

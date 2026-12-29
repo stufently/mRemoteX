@@ -55,7 +55,7 @@ impl LoginDialog {
 impl Render for LoginDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.ended {
-            return self.typing.guard(self.after_the_end(cx));
+            return self.typing.around(self.after_the_end(cx));
         }
         let (muted, danger) = (cx.theme().muted_foreground, cx.theme().danger);
         let fields = self.form.fields.iter().zip(&self.inputs).enumerate();
@@ -94,12 +94,16 @@ impl Render for LoginDialog {
                             .on_click(cx.listener(|view, _, window, cx| view.cancel(window, cx))),
                     )
                     .child(
-                        Button::new("login-submit")
-                            .primary()
-                            .label(strings::CONTINUE)
-                            .on_click(cx.listener(|view, _, window, cx| view.submit(window, cx))),
+                        self.typing.yes(
+                            Button::new("login-submit")
+                                .primary()
+                                .label(strings::CONTINUE)
+                                .on_click(
+                                    cx.listener(|view, _, window, cx| view.submit(window, cx)),
+                                ),
+                        ),
                     ),
             );
-        self.typing.guard(form)
+        self.typing.around(form)
     }
 }

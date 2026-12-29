@@ -22,6 +22,7 @@ mod own;
 mod own_again;
 mod passwords;
 mod polls;
+mod pressing;
 mod quiet;
 mod refused;
 mod rows;
@@ -30,6 +31,7 @@ mod starting;
 mod turns;
 mod unasked;
 mod unchanged;
+mod windows;
 mod wire;
 
 use std::rc::Rc;

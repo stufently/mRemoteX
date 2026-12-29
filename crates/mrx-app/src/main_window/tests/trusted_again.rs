@@ -37,7 +37,7 @@ async fn a_login_with_the_trusted_key_takes_the_offer_away(cx: &mut TestAppConte
     let asked_about = |cx: &TestAppContext| {
         fixture.main.read_with(cx, |main, _| {
             let (id, notice) = main.notices.next(None).unwrap();
-            assert_eq!(main.dialog.unwrap().0, id);
+            assert_eq!(main.dialog.as_ref().unwrap().0, id);
             match notice {
                 Notice::Replace { host, .. } => host.port(),
                 notice => panic!("{notice:?}"),
