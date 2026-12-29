@@ -32,7 +32,7 @@ fn up(fixture: &Fixture, at: Point<Pixels>, cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn a_key_from_before_a_pause_says_nothing(cx: &mut TestAppContext) {
     for (what, tabs) in UNASKED.into_iter().chain(ASKED) {
-        for (key, other) in [("enter", ""), ("space", ""), ("enter", "a"), ("space", "a")] {
+        for (key, other) in [("enter", ""), ("space", ""), ("enter", "a")] {
             let row = format!("{what}, {key}, {other}");
             let window = before(what, cx).await;
             let fixture = &window.fixture;

@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use gpui_kit::ElementId;
 use mrx_ssh::{LoginQuestion, ServerPrompt};
 
-use super::again::LONG;
+use super::again::SECOND;
 use super::choosing::{choosing, two};
 use super::creating::creating;
 use super::ending::said;
@@ -162,7 +162,7 @@ pub async fn before(what: &str, cx: &mut TestAppContext) -> Before {
                     // It connects again without a person.
                     let (fixture, _, server, _) = shown(cx).await;
                     fixture.lose(0, cx);
-                    fixture.wait(LONG, cx);
+                    fixture.wait(SECOND, cx);
                     (fixture, server)
                 }
                 _ => {
