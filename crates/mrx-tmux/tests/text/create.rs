@@ -159,6 +159,8 @@ fn why_nothing_was_created() {
             refused("bad session name: x"),
         ),
         ("~BEGIN\n", "", CreateProblem::Unknown),
+        // tmux did it and has not said which one: another try could make a second one.
+        ("~BEGIN\n~R0\n~END\n", "~R\n~END\n", CreateProblem::Unknown),
         // Nothing at all, or only the errors of a script that ran.
         ("", "", CreateProblem::Unknown),
         ("\n", " \n", CreateProblem::Unknown),

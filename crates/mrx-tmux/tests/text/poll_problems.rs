@@ -66,8 +66,16 @@ fn errors_of_tmux() {
         assert_eq!(problem(&nothing(""), &stderr), expected, "{stderr}");
     }
     // Nobody knows who has written this.
-    let stderr = "no server running on /tmp/tmux-1002/default\n";
-    assert_eq!(problem(&nothing(""), stderr), PollProblem::Garbled);
+    let nobody = "no server running on /tmp/tmux-1002/default\n";
+    for stderr in [nobody.to_owned(), format!("P\n{nobody}~END\n")] {
+        let problem = problem(&nothing(""), &stderr);
+        assert_eq!(problem, PollProblem::Garbled, "{stderr}");
+    }
+    // Here is a session, and tmux says that there is none.
+    let stdout = String::from_utf8(answer(&pane("x"), "")).unwrap();
+    let stdout = stdout.replace(&format!("{N}P0\n"), &format!("{N}P1\n"));
+    let stderr = format!("~P\n{nobody}~C\n~X\n");
+    assert_eq!(problem(stdout.as_bytes(), &stderr), PollProblem::Garbled);
 }
 
 #[test]
@@ -142,6 +150,8 @@ fn a_part_that_does_not_fit_spoils_the_answer() {
         // One field less, one more.
         "<812~1798300000~$3~1798300100~1~@4~%5~0~>\n",
         "<812~1798300000~$3~1798300100~1~@4~%5~0~x~y~>\n",
+        "<812~1798300000~$3~1798300100~1~@4~%5~0~x~y\n",
+        "[812~1798300000~900~$3~y\n",
         // Not numbers, or without their sign.
         "<+812~1798300000~$3~1798300100~1~@4~%5~0~x~>\n",
         "<~1798300000~$3~1798300100~1~@4~%5~0~x~>\n",

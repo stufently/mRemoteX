@@ -54,7 +54,12 @@ async fn a_connection_that_goes_after_the_exit_status_is_lost() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_command_that_never_started_is_no_success() {
-    let (session, _seen) = log_in(with(server::Program::Closed)).await;
-    let result = exec(&session.handle, "true", PLENTY).await;
-    assert_eq!(result.unwrap_err(), ExecError::Lost);
+    for (program, error) in [
+        (server::Program::Closed, ExecError::Lost),
+        (server::Program::Refused, ExecError::NoChannel),
+    ] {
+        let (session, _seen) = log_in(with(program)).await;
+        let result = exec(&session.handle, "true", PLENTY).await;
+        assert_eq!(result.unwrap_err(), error);
+    }
 }

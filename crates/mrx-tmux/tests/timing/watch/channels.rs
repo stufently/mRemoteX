@@ -79,8 +79,11 @@ fn without_the_last_free_connection_there_is_no_data() {
     let mut server = Server::new("a");
     server.fail('a', PollFailure::NoChannel, 0);
     assert_eq!(server.next(0), Next::OpenOwn);
+    server.watch.connected('b', Begins::Alone);
     server.watch.own_connected('o');
-    server.find('o', &[1], 0);
+    server.find('b', &[1], 0);
+    server.watch.gone('b');
+    assert_eq!(server.watch.state(), Rows::Live(vec![session(1)]));
     server.watch.gone('o');
     assert_eq!(server.watch.state(), Rows::NoData(vec![session(1)]));
     assert_eq!(server.next(0), server.at(30));

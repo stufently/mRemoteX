@@ -71,6 +71,12 @@ fn title_is_bounded() {
     let title = t.title().expect("a long title is cut, not dropped");
     assert!(title.starts_with('я') && title.len() <= 4096);
     assert_eq!(t.screen().line_text(0), "after");
+    // What comes after a title that was broken off has no limit.
+    for stop in ["\x18", "\x1a"] {
+        let mut t = term();
+        t.feed(format!("\x1b]2;title{stop}{}after", "\r".repeat(5_000)).as_bytes());
+        assert_eq!(t.screen().line_text(0), "after", "{stop:?}");
+    }
 }
 
 #[test]

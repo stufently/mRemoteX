@@ -33,6 +33,8 @@ pub enum Program {
     Silent,
     /// The channel is closed instead of an answer.
     Closed,
+    /// The server does not want to run it.
+    Refused,
     /// Writes something and ends with 7. Then the connection goes, and the channel with it.
     Cut,
 }
@@ -55,6 +57,7 @@ impl Server {
         match self.behavior.program {
             Program::Silent => Ok(()),
             Program::Closed => session.close(channel),
+            Program::Refused => session.channel_failure(channel),
             Program::Cut => {
                 session.channel_success(channel)?;
                 session.data(channel, &b"half"[..])?;

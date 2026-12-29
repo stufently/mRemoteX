@@ -57,6 +57,8 @@ async fn output_has_a_limit() {
         ("yes", MB, false),
         ("printf 12345; printf 678 >&2", 8, true),
         ("printf 12345; printf 678 >&2", 7, false),
+        // In two parts, and each of them fits.
+        ("printf 1234 >&2; sleep 0.3; printf 5678 >&2", 7, false),
     ] {
         let limits = ExecLimits { bytes, ..PLENTY };
         match exec(&session.handle, command, limits).await {

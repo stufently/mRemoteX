@@ -21,7 +21,7 @@ fn the_command_names_the_session_by_all_its_numbers() {
     let braces = |c| text.matches(c).count();
     assert_eq!(braces('{'), braces('}'));
     // An error in the versions that do not know it.
-    for (minor, colors) in [(0, false), (1, false), (3, true), (9, true)] {
+    for (minor, colors) in [(0, false), (2, false), (3, true), (9, true)] {
         assert_eq!(command(minor).contains(" -T RGB "), colors, "3.{minor}");
     }
 }
@@ -58,7 +58,9 @@ fn without_the_line_all_output_is_given_back() {
     let flood = "y".repeat(20_000);
     // tmux has dropped the line.
     let lost = "Welcome!\r\n\x1b[?1049h\x1b[H$ ".to_owned();
-    for output in [late, flood, lost] {
+    // What is on the screen can look like it.
+    let inside = format!("\x1b[?1049h{N}4711\r\n");
+    for output in [late, flood, lost, inside] {
         for size in [1, 1000, output.len()] {
             let (pid, rest) = feed(output.as_bytes(), size).unwrap();
             assert_eq!(pid, None);
