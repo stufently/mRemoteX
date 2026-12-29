@@ -75,7 +75,7 @@ pub fn open(
     };
     let answer = Answer {
         give: Rc::new(give),
-        typing: Typing::watch(cx),
+        typing: Typing::unexpected(window, cx),
     };
     let title = SharedString::from(strings::sessions_on(server));
     // No button has the keyboard at first.
@@ -90,7 +90,7 @@ pub fn open(
             .on_ok(|_, _, _| false)
             .on_cancel(move |_, _, _| !cancelled.typing.is_too_fresh())
             .on_close(move |_, window, cx| (closed.give)(None, window, cx))
-            .child(content(&rows, &answer, &focus, cx))
+            .child(answer.typing.guard(content(&rows, &answer, &focus, cx)))
     });
     opened.set(Some(id));
     first.focus(window, cx);

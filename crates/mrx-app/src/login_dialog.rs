@@ -69,7 +69,7 @@ pub struct LoginDialog {
     ended: bool,
     /// Takes the keys then.
     focus: FocusHandle,
-    _enter: Vec<Subscription>,
+    _changes: Vec<Subscription>,
 }
 
 /// `answer` gets None if the user does not want to answer. It has to close the dialog.
@@ -113,21 +113,17 @@ impl LoginDialog {
         let inputs: Vec<_> = fields
             .map(|field| cx.new(|cx| InputState::new(window, cx).masked(!field.echo)))
             .collect();
-        let enter = inputs.iter().enumerate().map(|(index, input)| {
-            cx.subscribe_in(
-                input,
-                window,
-                move |view, _, event, window, cx| match event {
-                    InputEvent::PressEnter { .. } => view.enter(index, window, cx),
-                    InputEvent::Change => view.typed(window, cx),
-                    _ => {}
-                },
-            )
+        let changes = inputs.iter().map(|input| {
+            cx.subscribe_in(input, window, |view, _, event, window, cx| {
+                if let InputEvent::Change = event {
+                    view.typed(window, cx);
+                }
+            })
         });
         Self {
-            _enter: enter.collect(),
+            _changes: changes.collect(),
             typing: match form.is_unexpected {
-                true => Typing::watch(cx),
+                true => Typing::unexpected(window, cx),
                 false => Typing::expected(),
             },
             form,

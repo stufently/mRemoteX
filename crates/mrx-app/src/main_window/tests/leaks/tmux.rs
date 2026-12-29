@@ -84,6 +84,7 @@ pub fn create(fixture: &Fixture, server: &Server, cx: &mut TestAppContext) {
         problem: Some(CreateProblem::Refused(SECRET.into())),
     };
     tell("creating", format!("{filled:?} {:?}", filled.problem));
+    crate::double_click::let_time_pass();
     fixture.press("escape", cx);
     assert_eq!(fixture.tabs(cx), index);
     texts("creating", fixture, cx);

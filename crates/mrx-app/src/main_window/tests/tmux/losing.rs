@@ -157,7 +157,10 @@ async fn a_refusal_closes_the_connection(cx: &mut TestAppContext) {
         assert!(fixture.is_asked(cx), "{no}");
         match no {
             "ask-cancel" => fixture.choose(no, cx),
-            key => fixture.press(key, cx),
+            key => {
+                crate::double_click::let_time_pass();
+                fixture.press(key, cx);
+            }
         }
         assert!(wire.closed.get(), "{no}");
         assert_eq!((wire.programs(), wire.polls()), (0, 0), "{no}");

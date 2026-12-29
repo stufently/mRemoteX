@@ -118,6 +118,7 @@ async fn the_key_is_replaced_only_after_a_clear_yes(cx: &mut TestAppContext) {
         // The second click of a double click.
         test.fixture.click("key-replace", cx);
         assert!(test.fixture.has_dialog(cx), "{key}");
+        crate::double_click::let_time_pass();
         test.fixture.press(key, cx);
         assert!(!test.fixture.has_dialog(cx), "{key}");
     }

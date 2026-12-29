@@ -8,7 +8,9 @@ async fn the_default_answer_to_an_unknown_key_is_no(cx: &mut TestAppContext) {
     for key in ["enter", "space", "escape"] {
         let mut answers = [(); 10].map(|()| fixture.ask("SHA256:A", cx));
         assert!(fixture.has_dialog(cx), "{key}");
-        assert!(answers.iter_mut().all(no_answer), "{key}");
+        fixture.press(key, cx);
+        assert!(answers.iter_mut().all(no_answer), "{key}: too fast");
+        crate::double_click::let_time_pass();
         fixture.press(key, cx);
         for answer in &mut answers {
             assert_eq!(answer.try_recv(), Ok(false), "{key}");

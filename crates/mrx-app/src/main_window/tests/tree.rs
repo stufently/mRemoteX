@@ -111,6 +111,7 @@ async fn replace_key_reaches_the_changed_key(cx: &mut TestAppContext) {
         main.on_session_event(tab, Some(SessionEvent::Failed(changed)), window, cx);
     });
     fixture.frame(cx);
+    crate::double_click::let_time_pass();
     fixture.press("escape", cx);
     fixture.choose_in_menu("web-01", strings::REPLACE_KEY_COMMAND, cx);
     assert!(fixture.has("key-replace", cx));

@@ -10,24 +10,13 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    App, Context, Entity, KeyBinding, NoAction, SharedString, Subscription, Window, px,
-};
+use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window, px};
 use mrx_core::Agent;
 use mrx_tmux::create::{BadName, CreateProblem, check_name};
 
 use crate::double_click::Typing;
 use crate::strings;
 pub use filled::Filled;
-
-const KEY_CONTEXT: &str = "NewSession";
-
-/// Call it once, after `gpui_kit::init`.
-pub fn init(cx: &mut App) {
-    // A field does not tell a press from a key that is held, so `with_enter` takes the key.
-    let field = Some("NewSession > Input");
-    cx.bind_keys([KeyBinding::new("enter", NoAction, field)]);
-}
 
 /// The server for the session.
 pub struct Place {
@@ -100,7 +89,7 @@ impl NewSession {
         cx: &mut Context<Self>,
     ) -> Self {
         let typing = match filled {
-            Some(_) => Typing::watch(cx),
+            Some(_) => Typing::unexpected(window, cx),
             None => Typing::expected(),
         };
         let filled = filled.unwrap_or_default();

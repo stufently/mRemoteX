@@ -10,6 +10,7 @@ async fn another_try_goes_over_the_same_connection(cx: &mut TestAppContext) {
     let (fixture, _, server, wire) = creating(cx).await;
     assert!(has_connection(&server));
     wire.say(&said("~R1\n", "duplicate session: billing\n"), cx);
+    crate::double_click::let_time_pass();
     fixture.replace_text("session-name", "billing-2", cx);
     fixture.choose("session-create", cx);
     assert!(!fixture.has_dialog(cx));
@@ -72,6 +73,7 @@ async fn a_lost_connection_does_not_close_the_window(cx: &mut TestAppContext) {
     wire.say(&said("~NOFOLDER\n", ""), cx);
     fixture.lose(0, cx);
     assert!(fixture.has("session-name", cx));
+    crate::double_click::let_time_pass();
     fixture.replace_text("session-folder", "/srv", cx);
     fixture.choose("session-create", cx);
     assert!(has_connection(&server));

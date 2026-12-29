@@ -66,6 +66,7 @@ async fn without_another_try_the_tab_goes(cx: &mut TestAppContext) {
     for leave in ["escape", "session-cancel"] {
         let (fixture, _, _server, wire) = creating(cx).await;
         wire.say(&said("~NOFOLDER\n", ""), cx);
+        crate::double_click::let_time_pass();
         match leave {
             "escape" => fixture.press(leave, cx),
             button => fixture.click(button, cx),

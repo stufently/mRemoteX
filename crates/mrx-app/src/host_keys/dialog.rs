@@ -30,7 +30,7 @@ pub fn open(
         agree,
     } = content(notice);
     let answer = Rc::new(answer);
-    let typing = Typing::watch(cx);
+    let typing = Typing::unexpected(window, cx);
 
     // The dialog gives the focus to its first control: the refusal.
     window.open_alert_dialog(cx, move |alert, _, cx| {
@@ -52,21 +52,23 @@ pub fn open(
             .children(advice.map(|advice| Label::new(advice).id("key-advice").text_sm()))
             .on_close(move |_, window, cx| closed(false, window, cx))
             .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new("key-refuse")
-                            .primary()
-                            .label(refusal)
-                            .on_click(move |_, window, cx| refused(false, window, cx)),
-                    )
-                    .children(agree.map(|(id, label)| {
-                        let typing = typing.clone();
-                        Button::new(id).label(label).on_click(move |_, window, cx| {
-                            if !typing.is_too_fresh() {
-                                trusted(true, window, cx);
-                            }
-                        })
-                    })),
+                typing.clone().guard(
+                    DialogFooter::new()
+                        .child(
+                            Button::new("key-refuse")
+                                .primary()
+                                .label(refusal)
+                                .on_click(move |_, window, cx| refused(false, window, cx)),
+                        )
+                        .children(agree.map(|(id, label)| {
+                            let typing = typing.clone();
+                            Button::new(id).label(label).on_click(move |_, window, cx| {
+                                if !typing.is_too_fresh() {
+                                    trusted(true, window, cx);
+                                }
+                            })
+                        })),
+                ),
             )
     })
 }

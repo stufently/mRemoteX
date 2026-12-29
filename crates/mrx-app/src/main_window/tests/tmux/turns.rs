@@ -85,6 +85,7 @@ async fn an_open_question_holds_the_others(cx: &mut TestAppContext) {
             assert_eq!(fixture.state(1, cx), "connecting");
         } else {
             if what == "cancelled" {
+                let_time_pass();
                 fixture.press("escape", cx);
                 assert!(!fixture.has_dialog(cx));
             }

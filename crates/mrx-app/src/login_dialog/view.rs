@@ -6,7 +6,7 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, ElementId, SharedString, Window};
+use gpui_kit::{Context, ElementId, SharedString, Window, div};
 
 use super::{LoginDialog, Offer};
 use crate::check_box::with_enter;
@@ -55,11 +55,11 @@ impl LoginDialog {
 impl Render for LoginDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.ended {
-            return self.after_the_end(cx).into_any_element();
+            return self.typing.guard(self.after_the_end(cx));
         }
         let (muted, danger) = (cx.theme().muted_foreground, cx.theme().danger);
         let fields = self.form.fields.iter().zip(&self.inputs).enumerate();
-        v_flex()
+        let form = v_flex()
             .gap_3()
             .text_sm()
             .child(self.lines())
@@ -78,7 +78,10 @@ impl Render for LoginDialog {
                             .text_xs()
                             .text_color(muted),
                     )
-                    .child(Input::new(input).id(field_id(index)).aria_label(label))
+                    .child(with_enter(
+                        div().child(Input::new(input).id(field_id(index)).aria_label(label)),
+                        cx.listener(move |view, _, window, cx| view.enter(index, window, cx)),
+                    ))
             }))
             .children(self.form.offer.as_ref().map(|offer| self.offer(offer, cx)))
             .child(
@@ -96,7 +99,7 @@ impl Render for LoginDialog {
                             .label(strings::CONTINUE)
                             .on_click(cx.listener(|view, _, window, cx| view.submit(window, cx))),
                     ),
-            )
-            .into_any_element()
+            );
+        self.typing.guard(form)
     }
 }

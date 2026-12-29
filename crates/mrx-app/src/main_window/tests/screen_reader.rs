@@ -77,6 +77,7 @@ async fn a_changed_key_can_be_read(cx: &mut TestAppContext) {
     fixture.reads(&keys, cx);
     fixture.reads(&[strings::CHANGED_KEY_ADVICE], cx);
     fixture.explains(strings::CHANGED_KEY_TEXT, cx);
+    crate::double_click::let_time_pass();
     fixture.press("escape", cx);
     assert!(!fixture.has_dialog(cx));
 

@@ -45,7 +45,7 @@ impl MainWindow {
                 main.on_consent(id, attempt, agreed, window, cx);
             });
         };
-        let dialog = question::ask(question, window, cx, answer);
+        let dialog = question::ask_unexpected(question, window, cx, answer);
         self.consent = Some((id, attempt, dialog));
     }
 

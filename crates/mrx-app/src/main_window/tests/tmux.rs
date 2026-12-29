@@ -28,6 +28,7 @@ mod rows;
 mod saved;
 mod starting;
 mod turns;
+mod unasked;
 mod unchanged;
 mod wire;
 

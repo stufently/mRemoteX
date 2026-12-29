@@ -25,11 +25,33 @@ pub struct Question {
 
 type Answer = Box<dyn FnOnce(bool, &mut Window, &mut App)>;
 
-/// Opens the question. `answer` gets `true` only from the button that says so. The dialog gives
-/// the focus to its first control, which changes nothing, as do Enter and Escape. Whoever closes
-/// it by its id gets no answer.
+/// Opens a question after a step of the user. `answer` gets `true` only from the button that says
+/// so. The dialog gives the focus to its first control, which changes nothing, as do Enter and
+/// Escape. Whoever closes it by its id gets no answer.
 pub fn ask(
     question: Question,
+    window: &mut Window,
+    cx: &mut App,
+    answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
+) -> DialogId {
+    let typing = Typing::watch(window, cx);
+    open(question, (typing, false), window, cx, answer)
+}
+
+/// The same for a question that comes by itself.
+pub fn ask_unexpected(
+    question: Question,
+    window: &mut Window,
+    cx: &mut App,
+    answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
+) -> DialogId {
+    let typing = Typing::unexpected(window, cx);
+    open(question, (typing, true), window, cx, answer)
+}
+
+fn open(
+    question: Question,
+    (typing, is_unexpected): (Rc<Typing>, bool),
     window: &mut Window,
     cx: &mut App,
     answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
@@ -47,13 +69,27 @@ pub fn ask(
             answer(agreed, window, cx);
         }
     });
-    let typing = Typing::watch(cx);
     let id = window.open_alert_dialog(cx, move |alert, _, _| {
         let (closed, refused, agreed) = (give.clone(), give.clone(), give.clone());
         let text = question.text.iter().enumerate();
         let names = question.names.iter().enumerate();
         let (agree, label) = question.agree;
-        let typing = typing.clone();
+        let counts = typing.clone();
+        let agree = Button::new(agree)
+            .label(label)
+            .on_click(move |_, window, cx| {
+                if !counts.is_too_fresh() {
+                    agreed(true, window, cx);
+                }
+            });
+        let footer = DialogFooter::new()
+            .child(
+                Button::new("ask-cancel")
+                    .primary()
+                    .label(strings::CANCEL)
+                    .on_click(move |_, window, cx| refused(false, window, cx)),
+            )
+            .child(typing.guard(agree));
         alert
             .width(px(480.))
             .title(question.title.clone())
@@ -71,24 +107,10 @@ pub fn ask(
                     })),
             )
             .on_close(move |_, window, cx| closed(false, window, cx))
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new("ask-cancel")
-                            .primary()
-                            .label(strings::CANCEL)
-                            .on_click(move |_, window, cx| refused(false, window, cx)),
-                    )
-                    .child(
-                        Button::new(agree)
-                            .label(label)
-                            .on_click(move |_, window, cx| {
-                                if !typing.is_too_fresh() {
-                                    agreed(true, window, cx);
-                                }
-                            }),
-                    ),
-            )
+            .footer(match is_unexpected {
+                true => typing.guard(footer).into_any_element(),
+                false => footer.into_any_element(),
+            })
     });
     opened.set(Some(id));
     id

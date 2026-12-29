@@ -12,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, Entity, Window, div};
 use mrx_core::Agent;
 
-use super::{KEY_CONTEXT, NewSession};
+use super::NewSession;
 use crate::check_box::with_enter;
 use crate::strings;
 use crate::visible::short_text;
@@ -66,7 +66,7 @@ impl NewSession {
     /// One press creates one session.
     fn with_enter(field: impl IntoElement, cx: &Context<Self>) -> Div {
         with_enter(
-            div().key_context(KEY_CONTEXT).child(field),
+            div().child(field),
             cx.listener(|form, _, window, cx| form.create(window, cx)),
         )
     }
@@ -86,7 +86,7 @@ impl Render for NewSession {
         let input = |id: &'static str, label: &'static str, state: &Entity<InputState>| {
             Self::with_enter(Input::new(state).id(id).aria_label(label), cx)
         };
-        v_flex()
+        let form = v_flex()
             .gap_3()
             .text_sm()
             .children(self.ends_unattached.then(|| {
@@ -134,6 +134,7 @@ impl Render for NewSession {
                             .label(strings::CREATE)
                             .on_click(cx.listener(|form, _, window, cx| form.create(window, cx))),
                     ),
-            )
+            );
+        self.typing.guard(form)
     }
 }

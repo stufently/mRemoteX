@@ -72,7 +72,7 @@ impl Fixture {
             crate::terminal_view::init(cx);
             init(cx);
             crate::tree_view::init(cx);
-            crate::new_session::init(cx);
+            crate::double_click::init(cx);
             gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
                 window.activate_window();
                 cx.new(|cx| MainWindow::new(handle, true, start, window, cx))

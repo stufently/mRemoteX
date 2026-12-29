@@ -92,6 +92,7 @@ async fn the_next_question_does_not_come_under_the_fingers(cx: &mut TestAppConte
     cx.run_until_parked();
     fixture.click("login-close", cx);
     assert!(fixture.has("key-trust", cx) && no_answer(&mut key));
+    crate::double_click::let_time_pass();
     fixture.press("escape", cx);
     assert!(fixture.texts(cx).contains("Tab 3: web-02"));
     assert_eq!(typed(&fixture, cx), "");
@@ -119,7 +120,7 @@ async fn a_question_about_a_key_takes_the_keyboard_with_it(cx: &mut TestAppConte
     let line = fixture.open_server(id, cx);
     fixture.event(1, SessionEvent::Connected, cx);
     let _answer = fixture.ask("SHA256:A", cx);
-    fixture.press("enter", cx);
+    fixture.press_enter_later(cx);
     fixture.press("x", cx);
     assert_eq!(line.take(), "x", "it is answered");
     drop(fixture.ask("SHA256:A", cx));
