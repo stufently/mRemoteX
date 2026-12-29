@@ -70,18 +70,19 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         self.drop_old_choices(window, cx);
-        // The tabs can show other sessions than at the last look.
-        let tab = self.tab_in(id, attempt);
-        if let Some((server, account)) = tab.and_then(|tab| server_of(tab).zip(tab.account.clone()))
-            && let Ok(found) = &found
-        {
-            self.follow_clients(server, &account, found);
-        }
         // Nobody can tell a dead connection from a slow server. After the end of the client the
         // user can have left the session, so there a person decides.
         let is_slow = matches!(found, Err(Unknown::Command(ExecError::Timeout)));
         let tab = self.tab_in(id, attempt);
         if let Some(tab) = tab.filter(|tab| !tab.can_connect()) {
+            let place = server_of(tab).zip(tab.account.clone());
+            // The other tabs can show other sessions than at the last look, and the list says so.
+            if let (Some((server, account)), Ok(found)) = (place, &found) {
+                self.follow_clients(server, &account, found);
+            }
+            let Some(tab) = self.tab_in(id, attempt) else {
+                return;
+            };
             let failure = (is_slow && !tab.is_checking()).then_some(Failure::Network);
             tab.on_sessions(found, cx);
             if tab.is_over() {
