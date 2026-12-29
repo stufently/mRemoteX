@@ -71,6 +71,8 @@ pub enum Begin {
 pub enum Program {
     /// The login shell of the user.
     Shell,
+    /// The same, but the session ends with it, as with `Begin::Shell`.
+    LastShell,
     /// The login shell runs this line.
     Command(String),
 }
@@ -80,6 +82,7 @@ impl fmt::Debug for Program {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Shell => "Shell",
+            Self::LastShell => "LastShell",
             Self::Command(_) => "Command",
         })
     }

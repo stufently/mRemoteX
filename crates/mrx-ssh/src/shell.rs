@@ -59,7 +59,7 @@ pub(crate) async fn start(
         .map_err(failed)?;
     confirm(&mut reader, "a terminal", &mut early, &mut exit).await?;
     let what = match program {
-        Program::Shell => {
+        Program::Shell | Program::LastShell => {
             writer.request_shell(true).await.map_err(failed)?;
             "a shell"
         }

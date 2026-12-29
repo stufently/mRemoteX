@@ -23,7 +23,8 @@ pub enum SessionEvent {
     LoggedIn,
     /// The shell or another program has started.
     Connected,
-    /// Only with `Begin::Wait`: the program has ended, and the connection is still there.
+    /// Only with `Begin::Wait`: the program has ended, and the connection is still there. Not
+    /// after `Program::LastShell`.
     Exited {
         exit_status: Option<u32>,
     },

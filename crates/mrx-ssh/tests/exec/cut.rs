@@ -33,18 +33,23 @@ async fn a_connection_that_goes_after_the_exit_status_is_lost() {
         assert_eq!(session.output(), "half");
     }
 
-    // The session ends with the shell anyway, so the status counts.
-    let (mut session, _seen) = connect(cut, Begin::Shell);
-    let event = session.end().await;
-    assert!(
-        matches!(
-            event,
-            SessionEvent::Closed {
-                exit_status: Some(7)
-            }
-        ),
-        "{event:?}"
-    );
+    // The session ends with these shells anyway, so the status counts.
+    let (last, _seen) = log_in(cut).await;
+    last.handle.start(Program::LastShell);
+    let (first, _seen) = connect(cut, Begin::Shell);
+    for mut session in [last, first] {
+        session.connected().await;
+        let event = session.end().await;
+        assert!(
+            matches!(
+                event,
+                SessionEvent::Closed {
+                    exit_status: Some(7)
+                }
+            ),
+            "{event:?}"
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

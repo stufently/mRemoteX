@@ -89,11 +89,15 @@ pub(super) async fn serve(
             () = gone.cancelled() => return Err(SshError::ConnectionLost),
             program = async { commands.lock().await.next_program().await } => program,
         };
+        let is_last = program == Program::LastShell;
         deadline.set(limit);
         let mut running = shell::start(&server, program, &commands).await?;
         deadline.clear();
         sink.on_event(SessionEvent::Connected);
         let ended = running.run(&commands, sink).await?;
+        if is_last {
+            return Ok(ended.status);
+        }
         if ended.lost {
             return Err(SshError::ConnectionLost);
         }
