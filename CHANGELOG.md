@@ -269,9 +269,10 @@
 - 2026-12-29: "Double click on a server" in the settings: "Opens a new shell", as before, or "Shows its
   sessions first". Then the tab logs in, lists the sessions of tmux there and goes on over the same
   connection with the one that is chosen, or with "New shell". A session that has a tab already is
-  shown in that tab. "Cancel" closes the new tab. Without sessions, without tmux or if they cannot be
-  listed, a shell opens at once. The list waits while somebody types in a field, and nothing in it
-  has the keyboard at first. The program before this one does not know this setting: while it is on,
+  shown in that tab. If that one has no connection any more, the new tab shows the session without
+  another login, and the old one closes. "Cancel" closes the new tab. Without sessions, without tmux
+  or if they cannot be listed, a shell opens at once. The list waits while somebody types in a field,
+  and nothing in it has the keyboard at first. The program before this one does not know this setting: while it is on,
   that program finds `settings.json` damaged, keeps a copy and takes the default settings. With "Opens
   a new shell" the file is as before. If the server is deleted or gets another address, port or user
   before the choice, the tab ends and says why, and no shell opens there.

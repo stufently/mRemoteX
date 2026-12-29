@@ -6,7 +6,7 @@ use mrx_core::{NodeId, SavedSession};
 use mrx_tmux::SessionKey;
 
 use super::monitor::server_of;
-use super::session_origin;
+use super::{session_origin, shows};
 use crate::choose_session::{self, Choice, Row};
 use crate::login_target::Target;
 use crate::main_window::MainWindow;
@@ -141,10 +141,14 @@ impl MainWindow {
                 let Some((server, session)) = Self::chosen(tab, &key) else {
                     return;
                 };
-                if self.tab_with(server, &session).is_some() {
+                let other = self.tab_with(server, &session);
+                let other = other.and_then(|(index, _)| self.tabs.iter().nth(index));
+                if other.is_some_and(|tab| !tab.can_connect()) {
                     self.close_tab(index, window, cx);
                     return self.open_session(server, session, window, cx);
                 }
+                // This one has a login already, and another could need another code.
+                self.close_idle_tabs(server, &session, window, cx);
                 if let Some(tab) = self.tab_of(id) {
                     tab.show_session(session_origin(server, session), cx);
                 }
@@ -155,5 +159,20 @@ impl MainWindow {
         self.sync_sessions(window, cx);
         self.show_questions(window, cx);
         cx.notify();
+    }
+
+    /// Closes the tabs of the session that have no connection, also those that wait for their turn.
+    fn close_idle_tabs(
+        &mut self,
+        server: NodeId,
+        session: &SavedSession,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_idle = |tab: &SessionTab| tab.can_connect() && shows(tab, server, session);
+        let idle = |main: &Self| main.tabs.iter().position(is_idle);
+        while let Some(index) = idle(self) {
+            self.close_tab(index, window, cx);
+        }
     }
 }

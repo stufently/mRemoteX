@@ -4,6 +4,7 @@ mod accounts;
 mod again;
 mod checking;
 mod choosing;
+mod choosing_again;
 mod choosing_ends;
 mod choosing_late;
 mod choosing_shell;
