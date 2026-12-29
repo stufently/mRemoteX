@@ -1,6 +1,7 @@
 //! What the user of the server has set, or has not.
 
-use super::stand::{SERVERS, Stand, WITH_PAM, WITHOUT_PAM};
+use super::client::attach;
+use super::stand::{SERVERS, Stand, WITH_PAM, WITHOUT_PAM, log_in};
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
@@ -42,6 +43,46 @@ async fn a_server_without_sessions_is_no_problem() {
         assert!(found.sessions.is_empty());
         assert_eq!(found.exit_unattached, Some(false), "{:?}", server.version);
         stand.sh("tmux set-option -s exit-empty on").await;
+    }
+}
+
+/// With exit-unattached the end of the only session with a client takes the others along.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn the_end_of_one_session_can_end_all() {
+    for server in &SERVERS {
+        for is_other_shown in [false, true] {
+            let mut stand = Stand::new(server).await;
+            let version = &server.version;
+            let key = stand.created("shown", "").await;
+            let other = stand.created("other", "").await;
+            // Both clients are in their sessions before the setting comes.
+            let mut second = log_in(stand.host(), WITHOUT_PAM, "mrx").await;
+            if is_other_shown {
+                attach(&mut second, &other, version).await;
+            }
+            stand.attached(&key).await;
+            let clients = 1 + usize::from(is_other_shown);
+            while stand.poll().await.clients.unwrap().len() < clients {}
+            stand.sh("tmux set-option -s exit-unattached on").await;
+            assert_eq!(stand.poll().await.exit_unattached, Some(true));
+
+            assert_eq!(stand.end(&key).await, Ok(()), "{version:?}");
+            stand.exited().await;
+            if is_other_shown {
+                assert_eq!(stand.names().await, ["other"], "{version:?}");
+                stand.sh("tmux set-option -s exit-unattached off").await;
+            } else {
+                let pid = key.server_pid;
+                stand
+                    .sh(&format!(
+                        "i=0; while kill -0 {pid} 2>/dev/null\n\
+                         do i=$((i+1)); [ $i -lt 200 ]; sleep 0.05; done"
+                    ))
+                    .await;
+                assert!(stand.names().await.is_empty(), "{version:?}");
+            }
+        }
     }
 }
 

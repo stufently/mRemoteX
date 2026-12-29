@@ -49,9 +49,14 @@ async fn more_than_was_shown_is_asked_again(cx: &mut TestAppContext) {
         windows: 2,
         ..tmux()
     };
+    let exits = Tmux {
+        exit_unattached: "on",
+        ..tmux()
+    };
     for (now, new_text) in [
         (more_windows(), Some("has 4 windows")),
         (more_clients(), Some("3 other connections")),
+        (exits, Some("This can end all other sessions too")),
         (tmux(), None),
         (fewer, None),
     ] {

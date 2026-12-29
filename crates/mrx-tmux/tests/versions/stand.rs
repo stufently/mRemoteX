@@ -85,6 +85,10 @@ impl Stand {
         stand
     }
 
+    pub fn host(&self) -> &'static str {
+        self.server.host
+    }
+
     async fn exec(&self, script: Script) -> ExecOutput {
         let limits = ExecLimits {
             time: PATIENCE,

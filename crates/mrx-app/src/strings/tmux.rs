@@ -54,6 +54,9 @@ pub const DISCONNECTED: &str = "disconnected";
 pub const NO_DATA: &str = "no data";
 pub const END_SESSION: &str = "End session…";
 pub const END: &str = "End session";
+/// tmux has said that it does so.
+pub const END_CAN_END_ALL: &str = "This can end all other sessions too: tmux on this server ends \
+     with all of them as soon as no window shows one (exit-unattached).";
 
 /// A row for a screen reader. `name` is safe to show.
 pub fn row_with_caption(name: &str, caption: &str) -> String {

@@ -362,6 +362,8 @@
 - 2026-12-29: After "End session" the program asks the server once more what is in the session, and
   ends it only if that is no more than the question has said. Before, a window opened in the last
   seconds went along without a word. Without an answer nothing ends, and the program says so.
+- 2026-12-29: The question before a session ends says when that can end all other sessions too: tmux
+  with `exit-unattached` on ends as soon as no window shows one of its sessions.
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.

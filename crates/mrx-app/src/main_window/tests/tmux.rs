@@ -15,6 +15,7 @@ mod creation_fails;
 mod creation_unknown;
 mod ending;
 mod ending_again;
+mod ending_all;
 mod ends;
 mod hidden;
 mod listed;

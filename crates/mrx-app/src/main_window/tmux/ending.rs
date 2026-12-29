@@ -53,6 +53,7 @@ impl MainWindow {
         let server_name = visible_text(&node.name);
         let mut text = vec![strings::end_text(&server_name, shown.windows).into()];
         text.extend(strings::others_text(shown.others).map(Into::into));
+        text.extend(shown.takes_all.then(|| strings::END_CAN_END_ALL.into()));
         let question = Question {
             title: strings::end_question(&visible_text(&saved.name)).into(),
             text,
