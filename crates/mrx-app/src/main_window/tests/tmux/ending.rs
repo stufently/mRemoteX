@@ -164,7 +164,13 @@ async fn two_sessions_end_in_turn(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn without_a_connection_nothing_can_end(cx: &mut TestAppContext) {
     let (fixture, _, _server, _wire) = listed(&tmux(), cx).await;
+    fixture.end_session("billing", cx);
+    fixture.end_session("invoices, in use", cx);
     fixture.close_tab(0, cx);
+    // The server was asked about the first one, and the second one waited.
+    let shown = fixture.accessibility_tree(cx).replace("\\\"", "\"");
+    assert!(shown.contains("\"billing\" was not ended: the server did not say"));
+    assert!(shown.contains("\"invoices\" was not ended: no connection"));
     fixture.choose_in_menu("billing, disconnected", strings::END_SESSION, cx);
     assert!(!fixture.has_dialog(cx));
 }
@@ -180,4 +186,11 @@ async fn another_login_does_not_get_the_command(cx: &mut TestAppContext) {
     fixture.choose("end-agree", cx);
     assert_eq!((wire.polls(), other.polls()), (0, 0));
     assert!(fixture.accessibility_tree(cx).contains("was not ended"));
+
+    // The command is out already, and nobody hears its answer.
+    let (fixture, id, _server, wire) = listed(&tmux(), cx).await;
+    fixture.end_session("billing", cx);
+    wire.find(&tmux(), cx);
+    fixture.set(id, cx, |own| own.user = Some("root".into()));
+    assert!(fixture.accessibility_tree(cx).contains("It is not known"));
 }

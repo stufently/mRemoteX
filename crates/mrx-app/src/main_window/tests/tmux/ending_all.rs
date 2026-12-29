@@ -18,6 +18,14 @@ async fn the_question_says_when_all_sessions_can_end(cx: &mut TestAppContext) {
         // Somebody still shows the other one.
         ("on", &TWO, &[7], "billing", false),
         ("on", &TWO, &[3, 7], "invoices, in use", false),
+        // One of the two others is enough.
+        (
+            "on",
+            &[(3, "billing"), (5, "logs"), (7, "invoices")],
+            &[3, 7],
+            "invoices, in use",
+            false,
+        ),
         // There is no other one.
         ("on", &TWO[1..], &[7], "invoices, in use", false),
     ] {
