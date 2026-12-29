@@ -39,6 +39,7 @@ async fn an_answer_is_saved_for_the_login(cx: &mut TestAppContext) {
     };
     let expected = [(admin, true), (root, false)];
     assert!(fixture.saved_answers(cx) == expected);
+    fixture.wait_until_saved(cx);
     let dir = fixture.quit(cx);
     assert!(saved(dir.path()).clipboard == expected);
 }
