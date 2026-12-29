@@ -3,6 +3,7 @@ mod answers;
 mod asking;
 mod check_boxes;
 mod click_outside;
+mod clipboard;
 mod closing;
 mod conflict;
 mod connecting;

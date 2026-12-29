@@ -3,6 +3,7 @@
 //! GPUI tries once and does not say if it worked. Clipboard managers and remote desktops
 //! open the clipboard after every change, so a failed try is nothing unusual.
 
+pub mod from_server;
 #[cfg(windows)]
 pub mod windows;
 

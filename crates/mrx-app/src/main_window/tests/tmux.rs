@@ -32,7 +32,7 @@ mod turns;
 mod unasked;
 mod unchanged;
 mod windows;
-mod wire;
+pub mod wire;
 
 use std::rc::Rc;
 
@@ -139,7 +139,7 @@ impl Fixture {
     }
 
     /// The connection of the tab goes, and this one takes its place.
-    fn wire(&self, index: usize, cx: &mut TestAppContext) -> Wire {
+    pub fn wire(&self, index: usize, cx: &mut TestAppContext) -> Wire {
         let wire = Wire::default();
         self.update(cx, |main, _, cx| {
             let tab = main.tabs.iter_mut().nth(index).unwrap();

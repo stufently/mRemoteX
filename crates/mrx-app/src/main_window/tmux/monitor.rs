@@ -13,7 +13,7 @@ use crate::session_tab::SessionTab;
 use crate::tmux::{Conn, Line, Now, SessionsEvent, account};
 
 /// The server of the tree. None: a quick connection or a local shell.
-pub(super) fn server_of(tab: &SessionTab) -> Option<NodeId> {
+pub(in crate::main_window) fn server_of(tab: &SessionTab) -> Option<NodeId> {
     match tab.origin.saved {
         SavedTab::Server(server) | SavedTab::Tmux { server, .. } => Some(server),
         SavedTab::Address { .. } | SavedTab::Local(_) => None,

@@ -29,7 +29,8 @@ A new module or rule adds its line here.
   a file goes only as a `ShownFile`: name and sum. `settings.rs` is `settings.json`: always open, so
   nothing in it about a server, user or folder; the one file without `replace` and a copy. A new
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
-- `mrx-term/src`: `stream.rs` prepares raw output for the parser, `model.rs` keeps the terminal,
+- `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
+  strings, `stream/osc52.rs` takes text for the clipboard out), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
@@ -58,7 +59,11 @@ A new module or rule adds its line here.
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and takes input. In
   `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`, `blocks.rs` (block
   elements), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`, `paste.rs`. Copy text only
-  with `clipboard.rs`. `input_order.rs` keeps typed letters before the next key (a message hook on
+  with `clipboard.rs`. Text from a server gets there only through `main_window/clipboard.rs`, which
+  looks up the answer for the login each time; `terminal_view/copies.rs` keeps the last text, and only
+  while the tab is watched, `clipboard/from_server.rs` the question of a tab,
+  `main_window/render/clipboard_bar.rs` shows it. No event and no `Debug` has that text. Call
+  `watch_tabs` after each change of the tab on the screen. `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
   the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also while it

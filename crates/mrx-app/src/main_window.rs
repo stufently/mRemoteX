@@ -2,6 +2,7 @@
 //! test.
 
 mod calm;
+mod clipboard;
 mod closing;
 mod connect;
 mod connections;
@@ -142,6 +143,8 @@ impl MainWindow {
         })
         .detach();
         let stage = Stage::start(start, window, cx);
+        cx.observe_window_activation(window, Self::watch_tabs)
+            .detach();
 
         let (prompt, of_keys) = WindowPrompt::new();
         let (logins, of_logins) = Logins::new();

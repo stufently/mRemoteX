@@ -9,7 +9,7 @@
   and checks dependency licenses.
 - 2026-12-24: Terminal model in `mrx-term`: parses server output, keeps the
   scrollback, answers terminal queries and gives screen snapshots for drawing.
-  The server cannot access the clipboard (OSC 52 is off).
+  The server cannot access the clipboard (since 2026-12-29 it can with consent).
 - 2026-12-24: Input encoding in `mrx-term`: keys as xterm sends them, Ctrl and
   Alt shortcuts by key and not by typed text, paste without control characters.
 - 2026-12-24: Host key store in `mrx-ssh`: remembers the key of each server in a
@@ -276,6 +276,13 @@
   that program finds `settings.json` damaged, keeps a copy and takes the default settings. With "Opens
   a new shell" the file is as before. If the server is deleted or gets another address, port or user
   before the choice, the tab ends and says why, and no shell opens there.
+- 2026-12-29: A server can copy text to the clipboard of this computer (OSC 52, as tmux and vim
+  do it), but only with consent. The first text brings a question over the terminal: "Allow for
+  this server", "Not now" (until the tab closes) or "Never". The keyboard stays in the terminal.
+  The answer counts for the address, port and user; "Ask again" in the menu of the server takes
+  it back. Answers for quick connections last until the program ends. Only the tab on the
+  screen of the window in use can copy, a server can never read the clipboard, and local shells
+  cannot write to it. A text above 1 MiB of base64 is not copied, and the program says so.
 
 ### Changed
 

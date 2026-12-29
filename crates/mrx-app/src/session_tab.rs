@@ -1,6 +1,7 @@
 //! One tab: a terminal, its session and what has become of it. The terminal stays when the
 //! session ends, and the next session goes on under its output.
 
+mod copying;
 mod events;
 mod kinds;
 mod local;
@@ -14,7 +15,7 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, Task};
-use mrx_core::Account;
+use mrx_core::{Account, SavedTab};
 use mrx_ssh::{
     Begin, ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, SessionSink,
     spawn_session,
@@ -23,6 +24,7 @@ use mrx_term::{GridSize, TerminalModel};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 
+use crate::clipboard::from_server::FromServer;
 use crate::load_test::{CountingSink, Traffic};
 use crate::tabs::tab_title;
 use crate::terminal_view::{Remote, SharedTerminal, TerminalView, ViewSink};
@@ -54,6 +56,7 @@ pub struct SessionTab {
     pub tmux: Option<TmuxTab>,
     /// Until the user has chosen what this connection is for.
     pub choosing: Option<Choosing>,
+    pub from_server: FromServer,
     /// Typed when the shell of this connection starts.
     pub command: Option<String>,
     /// The program of a local shell. Windows makes it the title.
@@ -66,7 +69,8 @@ impl SessionTab {
     /// Without a connection.
     pub fn new(id: u64, origin: Origin, size: GridSize, cx: &mut App) -> Self {
         let scrollback = settings::current(cx).scrollback as usize;
-        let shared = SharedTerminal::new(TerminalModel::new(size, scrollback, false));
+        let is_remote = !matches!(origin.saved, SavedTab::Local(_));
+        let shared = SharedTerminal::new(TerminalModel::new(size, scrollback, is_remote));
         Self {
             id,
             title: tab_title(&origin.name).unwrap_or_default().into(),
@@ -82,6 +86,7 @@ impl SessionTab {
             attempt: 0,
             account: None,
             choosing: None,
+            from_server: FromServer::default(),
             command: None,
             program: None,
             shared,
@@ -117,6 +122,7 @@ impl SessionTab {
             user: request.user.clone(),
         });
         self.changed_key = None;
+        self.forget_copied();
         self.state = TabState::Connecting;
         match self.tmux {
             // It draws on the whole screen.

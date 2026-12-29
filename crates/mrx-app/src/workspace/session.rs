@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gpui_kit::{Context, Task};
-use mrx_core::{Agent, Document, NodeId, SavedTab, SessionState};
+use mrx_core::{Account, Agent, Document, NodeId, SavedTab, SessionState};
 
 use super::Workspace;
 
@@ -15,6 +15,8 @@ pub(super) struct Session {
     /// What was sent last. None: that was not saved.
     sent: Option<SessionState>,
     timer: Option<Task<()>>,
+    /// Only the answers about the clipboard, of quick connections. Nobody saves them.
+    quick: SessionState,
 }
 
 impl Session {
@@ -22,6 +24,7 @@ impl Session {
         Self {
             sent: Some(state.clone()),
             timer: None,
+            quick: SessionState::default(),
         }
     }
 }
@@ -52,6 +55,37 @@ impl Workspace {
     /// None: the default command again.
     pub fn set_launch(&mut self, agent: Agent, command: Option<String>, cx: &mut Context<Self>) {
         self.document.session.set_launch(agent, command);
+        self.save_session_soon(cx);
+    }
+
+    /// Whether this login may write to the clipboard. None: nobody has answered yet.
+    pub fn clipboard_answer(&self, account: &Account) -> Option<bool> {
+        let quick = self.session.quick.clipboard_answer(account);
+        quick.or_else(|| self.document.session.clipboard_answer(account))
+    }
+
+    /// The answer for a quick connection is forgotten at the end of the program.
+    pub fn set_clipboard(
+        &mut self,
+        account: Account,
+        allow: bool,
+        is_quick: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_about_clipboard(&account, cx);
+        let session = match is_quick {
+            true => &mut self.session.quick,
+            false => &mut self.document.session,
+        };
+        session.set_clipboard(account, Some(allow));
+        self.save_session_soon(cx);
+    }
+
+    /// There is no answer any more.
+    pub fn ask_about_clipboard(&mut self, account: &Account, cx: &mut Context<Self>) {
+        for session in [&mut self.session.quick, &mut self.document.session] {
+            session.set_clipboard(account.clone(), None);
+        }
         self.save_session_soon(cx);
     }
 

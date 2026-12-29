@@ -9,7 +9,8 @@ use super::super::*;
 use super::server::Server;
 use super::window::{keep, kept_folder, open_folder, texts, wait_for};
 use super::{
-    OPEN, SECRET, VAULT, damage, dropped, import, import_files, imported, sessions, tell, tmux,
+    OPEN, SECRET, VAULT, damage, dropped, import, import_files, imported, server_copies, sessions,
+    tell, tmux,
 };
 use crate::clipboard::tests::wait;
 use crate::fatal::install_panic_hook;
@@ -39,6 +40,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     tmux::create(&fixture, &good, cx);
     tmux::run(&fixture, &good, cx);
     copy(&fixture, &clipboard, cx);
+    server_copies::run(&fixture, cx);
     dropped::run(&fixture, cx);
     import::run();
     import_files::run(&fixture, cx);

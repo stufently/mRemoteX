@@ -2,6 +2,7 @@
 
 mod actions;
 mod branches;
+mod clipboard_menu;
 mod count;
 mod delete;
 mod drag;

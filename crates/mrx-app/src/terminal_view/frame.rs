@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gpui_kit::{Bounds, Context, Pixels, Size, Window};
 use mrx_ssh::PtySize;
@@ -10,7 +10,11 @@ use mrx_term::GridSize;
 
 use super::grid::fitting_grid;
 use super::paint::{self, Metrics};
-use super::{GridChanged, TerminalView};
+use super::{GridChanged, HasCopied, TerminalView};
+
+/// A server that copies all the time must not keep the window and the clipboard busy. Of what comes
+/// meanwhile the last text counts.
+pub const COPY_PAUSE: Duration = Duration::from_millis(250);
 
 impl TerminalView {
     /// A hidden terminal goes on parsing output but does not draw.
@@ -83,7 +87,17 @@ impl TerminalView {
             self.refresh();
             cx.notify();
         }
+        self.look_for_copies(cx);
         self.poll(window, cx);
+    }
+
+    fn look_for_copies(&mut self, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let is_due = (self.copied).is_none_or(|last| now.duration_since(last) >= COPY_PAUSE);
+        if is_due && !self.shared.copies.is_empty() {
+            self.copied = Some(now);
+            cx.emit(HasCopied);
+        }
     }
 
     pub(super) fn layout(

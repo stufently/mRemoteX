@@ -1,5 +1,6 @@
 //! How the window looks.
 
+mod clipboard_bar;
 mod load_test;
 mod saving;
 mod session;

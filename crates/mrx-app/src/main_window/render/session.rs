@@ -8,6 +8,7 @@ use gpui_kit::{AnyElement, Context, Div, Hsla, div, px};
 use mrx_core::{NodeId, SavedTab};
 
 use super::super::MainWindow;
+use super::clipboard_bar::clipboard_bar;
 use crate::session_tab::{SessionTab, TabState};
 use crate::strings;
 
@@ -71,6 +72,7 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
         .flex_1()
         .min_h_0()
         .child(line)
+        .children(clipboard_bar(main, tab, cx))
         .child(div().flex_1().min_h_0().child(tab.view.clone()))
         .into_any_element()
 }

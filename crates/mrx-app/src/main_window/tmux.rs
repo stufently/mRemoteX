@@ -11,6 +11,7 @@ mod own;
 
 pub(super) use again::failure;
 use gpui_kit::{Context, Window};
+pub(super) use monitor::server_of;
 use mrx_core::{NodeId, SavedSession, SavedTab};
 use mrx_ssh::{AuthMethod, Begin, ConnectRequest, HostId};
 use mrx_term::GridSize;

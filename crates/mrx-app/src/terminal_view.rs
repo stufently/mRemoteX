@@ -1,6 +1,7 @@
 //! A terminal in the window: a bridge from the session, drawing and input.
 
 mod blocks;
+mod copies;
 mod frame;
 mod grid;
 mod ime;
@@ -18,6 +19,7 @@ mod wheel;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::time::Instant;
 
 use gpui_kit::{
     App, Context, EventEmitter, FocusHandle, Focusable, KeyBinding, KeyDownEvent, NoAction, Pixels,
@@ -33,6 +35,8 @@ use wheel::Wheel;
 use crate::double_click::Shown;
 use crate::input_order::last_scan_code;
 
+#[cfg(test)]
+pub use frame::COPY_PAUSE;
 pub use grid::future_grid;
 pub use remote::{Reconnect, Remote};
 pub use shared::{SharedTerminal, ViewSink};
@@ -53,6 +57,11 @@ pub struct GridChanged(pub GridSize);
 
 impl EventEmitter<GridChanged> for TerminalView {}
 
+/// `SharedTerminal::copies` has something.
+pub struct HasCopied;
+
+impl EventEmitter<HasCopied> for TerminalView {}
+
 /// Draws a terminal and sends the input to its session. Dropping the view does
 /// not end the session.
 pub struct TerminalView {
@@ -68,6 +77,8 @@ pub struct TerminalView {
     /// A frame callback is waiting.
     polling: bool,
     pace: Pace,
+    /// The last `HasCopied`.
+    copied: Option<Instant>,
     /// The model as it was last seen. Drawing uses this copy: the session can hold
     /// the model for a while. What is sent goes by `current_mode`.
     screen: Rc<Screen>,
@@ -104,6 +115,7 @@ impl TerminalView {
             visible: true,
             polling: false,
             pace: Pace::default(),
+            copied: None,
             last_cursor: screen.cursor.unwrap_or_default(),
             screen: Rc::new(screen),
             size,

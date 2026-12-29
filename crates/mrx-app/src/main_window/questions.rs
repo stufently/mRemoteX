@@ -43,7 +43,7 @@ impl MainWindow {
         }
     }
 
-    fn on_screen(&self) -> Option<u64> {
+    pub(super) fn on_screen(&self) -> Option<u64> {
         self.tabs.active_tab().map(|tab| tab.id)
     }
 

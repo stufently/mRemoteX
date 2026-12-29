@@ -11,6 +11,7 @@ mod imported;
 mod program;
 mod search;
 pub mod server;
+mod server_copies;
 mod sessions;
 mod tmux;
 pub mod window;
@@ -31,7 +32,7 @@ const VAULT: &str = "data-vault";
 const IMPORTED: &str = "data-imported";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 20] = [
+const STEPS: [&str; 21] = [
     "login",
     "tree",
     "ending",
@@ -39,6 +40,7 @@ const STEPS: [&str; 20] = [
     "creating",
     "tmux",
     "copy",
+    "server copies",
     "dropped",
     "import",
     "import file",

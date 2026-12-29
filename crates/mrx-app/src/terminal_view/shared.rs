@@ -9,6 +9,8 @@ use mrx_term::TerminalModel;
 use parking_lot::Mutex;
 use tokio::sync::mpsc;
 
+use super::copies::Copies;
+
 /// In this order: the end of an unfinished sequence and of a frame that is held back; the main
 /// screen; no events of the mouse, plain paste and cursor keys; the cursor visible, lines that
 /// wrap, no insert mode; the whole screen scrolls, with the cursor left where it is; no colors
@@ -25,6 +27,7 @@ pub struct SharedTerminal {
     pub model: Mutex<TerminalModel>,
     /// The model has changed since the window last looked at it.
     pub dirty: AtomicBool,
+    pub copies: Copies,
     /// A session has written since the last `new_screen`.
     written: AtomicBool,
 }
@@ -34,6 +37,7 @@ impl SharedTerminal {
         Arc::new(Self {
             model: Mutex::new(model),
             dirty: AtomicBool::new(false),
+            copies: Copies::default(),
             written: AtomicBool::new(false),
         })
     }
@@ -42,6 +46,9 @@ impl SharedTerminal {
     pub fn feed(&self, bytes: &[u8]) -> Vec<u8> {
         let mut model = self.model.lock();
         let reply = model.feed(bytes);
+        if let Some(copied) = model.take_copied() {
+            self.copies.add(copied);
+        }
         self.written.store(true, Ordering::Relaxed);
         self.dirty.store(true, Ordering::Release);
         reply

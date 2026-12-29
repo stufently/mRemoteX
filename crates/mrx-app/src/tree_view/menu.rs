@@ -5,7 +5,7 @@ use gpui_kit::{App, Context, Entity, SharedString, WeakEntity, Window};
 use mrx_core::{NodeId, NodeKind, OriginSource, Secret, Source};
 
 use super::branches::RowId;
-use super::{TreeRequest, TreeView, session_row};
+use super::{TreeRequest, TreeView, clipboard_menu, session_row};
 use crate::clipboard::{self, Attempt};
 use crate::import;
 use crate::password_clipboard::CopyError;
@@ -74,6 +74,7 @@ pub fn of_row(
         menu = menu.item(of_node(strings::REPLACE_KEY_COMMAND, |_, id, _, cx| {
             cx.emit(TreeRequest::ReplaceKey(id));
         }));
+        menu = clipboard_menu::add_answer(menu, id, view, workspace);
     }
     menu.separator()
         .item(of_node(strings::DELETE, TreeView::ask_to_delete))
