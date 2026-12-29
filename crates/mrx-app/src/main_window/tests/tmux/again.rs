@@ -41,7 +41,7 @@ async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
     let (fixture, _, server, _) = shown(cx).await;
     has_connection(&server);
     fixture.lose(0, cx);
-    assert_eq!(fixture.says(0, cx), "Connection lost. Trying again in 1 s");
+    assert_eq!(fixture.says(0, cx), "Trying again in 1 s. Connection lost.");
     assert!(!has_connection(&server));
     fixture.wait(SECOND, cx);
     assert!(has_connection(&server));
@@ -49,10 +49,10 @@ async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
     for seconds in [2, 5, 10, 30, 30] {
         let refused = SshError::Network("refused".into());
         fixture.event(0, SessionEvent::Failed(refused), cx);
-        let text = format!("Not connected: refused. Trying again in {seconds} s");
+        let text = format!("Trying again in {seconds} s. Not connected: refused.");
         assert_eq!(fixture.says(0, cx), text);
         fixture.wait(SECOND * (seconds - 1), cx);
-        let text = "Not connected: refused. Trying again in 1 s";
+        let text = "Trying again in 1 s. Not connected: refused.";
         assert_eq!(fixture.says(0, cx), text, "{seconds}");
         assert_eq!(fixture.state(0, cx), "ended");
         fixture.wait(SECOND, cx);
@@ -72,7 +72,7 @@ async fn a_lost_tab_connects_again(cx: &mut TestAppContext) {
         fixture.event(0, SessionEvent::Connected, cx);
         fixture.wait(SECOND * lived, cx);
         fixture.lose(0, cx);
-        let text = format!("Connection lost. Trying again in {pause} s");
+        let text = format!("Trying again in {pause} s. Connection lost.");
         assert_eq!(fixture.says(0, cx), text, "{lived}");
         fixture.wait(SECOND * pause, cx);
     }
@@ -104,7 +104,7 @@ async fn a_minute_without_a_connection_is_no_good_one(cx: &mut TestAppContext) {
     fixture.press_enter_later(cx);
     connect(cx);
     fixture.lose(0, cx);
-    assert_eq!(fixture.says(0, cx), "Connection lost. Trying again in 5 s");
+    assert_eq!(fixture.says(0, cx), "Trying again in 5 s. Connection lost.");
 }
 
 #[gpui_kit::test]
@@ -141,7 +141,7 @@ async fn a_loss_counts_at_every_step(cx: &mut TestAppContext) {
                 fixture.lose(0, cx);
             }
         }
-        let text = format!("{reason}. Trying again in 1 s");
+        let text = format!("Trying again in 1 s. {reason}.");
         assert_eq!(fixture.says(0, cx), text, "{step}");
         assert!(!fixture.has_dialog(cx) && wire.closed.get(), "{step}");
         has_connection(&server);

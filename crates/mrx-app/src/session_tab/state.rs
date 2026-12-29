@@ -44,6 +44,12 @@ impl SessionTab {
         (self.begins() == Begins::Alone).then_some(self.id)
     }
 
+    /// Why it has no connection now, if it comes back by itself.
+    pub fn why_it_comes_back(&self) -> Option<String> {
+        let tmux = self.tmux.as_ref().filter(|_| self.can_connect());
+        tmux.and_then(|tmux| tmux.again.why())
+    }
+
     /// The line over the terminal.
     pub fn state_text(&self, now: Instant) -> SharedString {
         let (is_local, tmux) = (self.is_local(), self.tmux.as_ref());

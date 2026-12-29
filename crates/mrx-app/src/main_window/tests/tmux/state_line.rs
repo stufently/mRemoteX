@@ -84,12 +84,26 @@ async fn no_text_makes_the_line_higher(cx: &mut TestAppContext) {
 async fn all_of_the_reason_is_under_the_pointer(cx: &mut TestAppContext) {
     let (fixture, _, _server, _) = shown(cx).await;
     cx.simulate_window_resize(fixture.window, size(px(1122.), px(700.)));
+    for pause in [1, 2] {
+        fixture.lose(0, cx);
+        fixture.wait(SECOND * pause, cx);
+    }
     let refused = SshError::Network(REASON.into());
     fixture.event(0, SessionEvent::Failed(refused), cx);
-    assert!(fixture.read_aloud(cx).contains(REASON));
     let at = place_of("session-state", &fixture, cx).center();
     fixture.window(cx, |window, cx| window.pointer_move(at, None, cx));
-    fixture.wait(SECOND, cx);
+    let value = |id: &'static str, cx: &mut TestAppContext| {
+        fixture.frame(cx);
+        fixture.window(cx, |window, _| window.find(id).value().map(String::from))
+    };
+    // The number of seconds is only where it goes on.
+    for left in [4, 3] {
+        fixture.wait(SECOND, cx);
+        let hint = format!("Not connected: {REASON}.");
+        let state = format!("Trying again in {left} s. {hint}");
+        assert_eq!(value("session-state", cx), Some(state));
+        assert_eq!(value("whole-text", cx), Some(hint));
+    }
     let tip = place_of("whole-text", &fixture, cx);
     // In several lines, and inside the window.
     assert!(tip.left() >= px(0.) && tip.right() <= px(1122.), "{tip:?}");

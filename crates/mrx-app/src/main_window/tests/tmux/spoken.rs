@@ -28,7 +28,10 @@ async fn the_state_of_a_session_can_be_read(cx: &mut TestAppContext) {
     reads("Connecting…", cx);
     for seconds in [1, 2] {
         fixture.lose(0, cx);
-        reads(&format!("Connection lost. Trying again in {seconds} s"), cx);
+        reads(
+            &format!("Trying again in {seconds} s. Connection lost."),
+            cx,
+        );
         fixture.wait(SECOND * seconds, cx);
     }
 }

@@ -19,15 +19,25 @@ pub fn text(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
 
 /// The same in one line whatever its length. All of it is under the pointer.
 pub fn line(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
-    let all = text.into();
+    let text = text.into();
+    line_with_hint(id, text.clone(), text)
+}
+
+/// The same with another text under the pointer. What is there does not change while it is open.
+pub fn line_with_hint(
+    id: &'static str,
+    text: impl Into<SharedString>,
+    hint: impl Into<SharedString>,
+) -> Stateful<Div> {
+    let (all, hint) = (text.into(), hint.into());
     // A line break in it would make another line.
     self::text(id, all.replace(['\r', '\n'], " "))
-        .aria_value(all.clone())
+        .aria_value(all)
         .min_w_0()
         .truncate()
         .tooltip(move |window, cx| {
-            let all = all.clone();
-            Tooltip::element(move |_, _| div().id("whole-text").test_support().child(all.clone()))
+            let hint = hint.clone();
+            Tooltip::element(move |_, _| self::text("whole-text", hint.clone()).test_support())
                 .max_w(px(480.))
                 .build(window, cx)
         })

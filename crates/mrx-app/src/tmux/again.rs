@@ -67,4 +67,12 @@ impl Again {
             Next::Turn { why: None } => Some(strings::WAITING_FOR_TURN.into()),
         }
     }
+
+    /// The part of the text that stays the same until the next try.
+    pub fn why(&self) -> Option<String> {
+        match &self.next {
+            Next::Pause { why, .. } | Next::Turn { why: Some(why) } => Some(format!("{why}.")),
+            Next::Person | Next::Turn { why: None } => None,
+        }
+    }
 }

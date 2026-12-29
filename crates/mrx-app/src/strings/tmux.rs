@@ -37,14 +37,14 @@ pub const SAVED_PASSWORD_REFUSED: &str =
     "Not connected: the server has refused the saved password.";
 pub const ANOTHER_LOGIN_FAILED: &str = "Not connected: another login to this server has failed.";
 
-/// `why` is a sentence without its full stop.
+/// `why` is a sentence without its full stop. It can be long and lose its end, so it comes last.
 pub fn trying_again(why: &str, seconds: u128) -> String {
-    format!("{why}. Trying again in {seconds} s")
+    format!("Trying again in {seconds} s. {why}.")
 }
 
 /// `why` is a sentence without its full stop.
 pub fn turn_after(why: &str) -> String {
-    format!("{why}. {WAITING_FOR_TURN}")
+    format!("{WAITING_FOR_TURN} {why}.")
 }
 
 // In the tree.

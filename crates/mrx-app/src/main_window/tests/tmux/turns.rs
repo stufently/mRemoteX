@@ -11,7 +11,7 @@ use crate::double_click::let_time_pass;
 use crate::saver::ExtraInfo;
 use crate::settings::{self, Kind};
 
-pub const TURN: &str = "Connection lost. Waiting for another login.";
+pub const TURN: &str = "Waiting for another login. Connection lost.";
 const STOPPED: &str = "Not connected: another login to this server has failed.";
 
 /// Two tabs of the first server and one of the second, all of them lost.

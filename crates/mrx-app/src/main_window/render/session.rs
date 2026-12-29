@@ -18,6 +18,11 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
     let tmux = tab.tmux.as_ref();
     // It is drawn anew every second, which is enough for a countdown.
     let state = main.state_text(tab, cx.background_executor().now());
+    // A countdown would stand still in the tooltip.
+    let hint = match tab.why_it_comes_back() {
+        Some(why) if !main.waits_for_answer(tab) => why.into(),
+        _ => state.clone(),
+    };
     let place = match &tab.origin.host {
         Some(host) => strings::address(host),
         None => tab.origin.name.clone(),
@@ -30,7 +35,7 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
                 .test_support(),
         )
         .child(
-            readable::line("session-state", state)
+            readable::line_with_hint("session-state", state, hint)
                 .flex_1()
                 .when(tab.is_over() || main.waits_for_answer(tab), |this| {
                     this.text_color(color)

@@ -354,7 +354,7 @@
   it, whose question is in a tab in the background, ends and gets another turn later. Before, the
   tab on the screen waited until somebody found that question.
 - 2026-12-29: A screen reader finds the server and the state over a terminal ("Connected",
-  "Connection lost. Trying again in 5 s"). The arrow next to the tabs, which lists all of them, has
+  "Trying again in 5 s. Connection lost."). The arrow next to the tabs, which lists all of them, has
   a name.
 - 2026-12-29: "Yes" in a window that has just appeared takes a click only after half a second without
   one, as it takes keys. Before, somebody who went on clicking there chose something half a second
@@ -366,7 +366,9 @@
   with `exit-unattached` on ends as soon as no window shows one of its sessions.
 - 2026-12-29: The line over a terminal has always one row. A text that does not fit ends with "…", and
   all of it is shown under the pointer. A long reason, as Windows can give it, took two rows, so the
-  terminal jumped with every try to connect and the kept text lost its first lines.
+  terminal jumped with every try to connect and the kept text lost its first lines. What comes next
+  is before the reason now ("Trying again in 5 s. Connection lost."), so the "…" does not hide the
+  countdown. Under the pointer is only the reason, because a number would stand still there.
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.
