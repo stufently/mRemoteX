@@ -1,5 +1,7 @@
 //! Which tab connects next, when many want to.
 
+mod turns;
+
 use std::mem;
 
 use crate::retry::Failure;
@@ -146,27 +148,6 @@ impl<T: Clone + PartialEq, S: Clone + PartialEq> Queue<T, S> {
     /// The tab is closed or no longer belongs to a session.
     pub fn drop(&mut self, id: T) {
         self.tabs.retain(|tab| tab.id != id);
-    }
-
-    /// The tabs that connect now.
-    pub fn start(&mut self) -> Vec<T> {
-        let connecting = |tab: &&Tab<T, S>| matches!(tab.step, Step::Connecting { .. });
-        let busy: Vec<_> = self.tabs.iter().filter(connecting).collect();
-        let mut places = MAX_CONNECTING.saturating_sub(busy.len());
-        let mut servers: Vec<S> = busy.iter().map(|tab| tab.server.clone()).collect();
-        let mut started = Vec::new();
-        for tab in &mut self.tabs {
-            if places == 0 {
-                break;
-            }
-            if tab.step == Step::Waiting && !servers.contains(&tab.server) {
-                tab.step = Step::BEGUN;
-                places -= 1;
-                servers.push(tab.server.clone());
-                started.push(tab.id.clone());
-            }
-        }
-        started
     }
 
     fn find(&mut self, id: &T) -> Option<&mut Tab<T, S>> {

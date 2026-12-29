@@ -8,6 +8,7 @@ mod ending;
 mod looking;
 mod monitor;
 mod own;
+mod way;
 
 pub(super) use again::failure;
 use gpui_kit::{Context, Window};

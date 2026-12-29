@@ -171,6 +171,9 @@ impl MainWindow {
                     login.prompt.keep(typed.map(|value| (kind, value.clone())));
                 }
             }
+            if let (Some(login), None) = (login, &answers) {
+                login.prompt.cancelled();
+            }
             let _ = asked.answer.send(answers.map(|answers| answers.values));
         }
         if let Some((_, dialog)) = self.login_dialog.take_if(|(shown, _)| *shown == id) {

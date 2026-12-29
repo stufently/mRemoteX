@@ -11,11 +11,11 @@ use crate::double_click::let_time_pass;
 use crate::saver::ExtraInfo;
 use crate::settings::{self, Kind};
 
-const TURN: &str = "Connection lost. Waiting for another login.";
+pub const TURN: &str = "Connection lost. Waiting for another login.";
 const STOPPED: &str = "Not connected: another login to this server has failed.";
 
 /// Two tabs of the first server and one of the second, all of them lost.
-async fn lost(cx: &mut TestAppContext) -> (Fixture, [TcpListener; 2]) {
+pub async fn lost(cx: &mut TestAppContext) -> (Fixture, [TcpListener; 2]) {
     let fixture = Fixture::new(cx).await;
     let servers = ["web-01", "web-02"].map(|name| {
         let (server, port) = silent_server();
@@ -67,7 +67,7 @@ async fn a_failed_login_stops_the_tabs_of_its_server(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 async fn an_open_question_holds_the_others(cx: &mut TestAppContext) {
-    for what in ["answered", "left open", "cancelled"] {
+    for what in ["answered", "cancelled"] {
         let (fixture, [first, _second]) = lost(cx).await;
         assert!(has_connection(&first));
         fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
@@ -84,13 +84,10 @@ async fn an_open_question_holds_the_others(cx: &mut TestAppContext) {
             fixture.event(0, SessionEvent::LoggedIn, cx);
             assert_eq!(fixture.state(1, cx), "connecting");
         } else {
-            if what == "cancelled" {
-                let_time_pass();
-                fixture.press("escape", cx);
-                assert!(!fixture.has_dialog(cx));
-            }
-            // Without a person the server would hear the same again and again. The word of the
-            // loss can be quicker than the one of the user.
+            let_time_pass();
+            fixture.press("escape", cx);
+            assert!(!fixture.has_dialog(cx));
+            // The word of the loss can be quicker than the one of the user.
             fixture.lose(0, cx);
             fixture.wait(LONG, cx);
             assert_eq!(fixture.states(cx)[..2], ["ended", "ended"], "{what}");

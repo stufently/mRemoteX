@@ -28,7 +28,7 @@ fn every_tab_gets_its_turn() {
             let known = tabs.get(&id).copied();
             let mut stopped = vec![];
             // At the end all goes well, and nothing new comes.
-            let event = if step < STEPS { random.below(7) } else { 4 };
+            let event = if step < STEPS { random.below(8) } else { 4 };
             match event {
                 0 | 1 => {
                     queue.want(id, id % SERVERS);
@@ -59,6 +59,17 @@ fn every_tab_gets_its_turn() {
                     stopped = queue.failed(id, Failure::Network);
                     if known == Some(Tab::Connecting) {
                         tabs.insert(id, Tab::Other);
+                    }
+                }
+                6 => {
+                    let before = queue.before(&id);
+                    if let Some(first) = before.first() {
+                        assert_eq!(known, Some(Tab::Waiting));
+                        assert_eq!(tabs.insert(*first, Tab::Waiting), Some(Tab::Connecting));
+                        queue.give_way(first, &id);
+                        let started = queue.start();
+                        assert_eq!(started, [id], "{seed}");
+                        tabs.insert(id, Tab::Connecting);
                     }
                 }
                 _ => stopped = queue.saved_refused(id),

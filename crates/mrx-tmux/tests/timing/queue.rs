@@ -147,6 +147,39 @@ fn a_person_does_not_wait_but_takes_a_place() {
     assert_eq!(queue.failed(5, Login), [4]);
 }
 
+/// A person looks at a tab that waits, and nobody can see the question before it.
+#[test]
+fn a_tab_gives_way_to_the_one_on_the_screen() {
+    let mut queue = queue(&[
+        (1, "a"),
+        (2, "a"),
+        (3, "a"),
+        (4, "b"),
+        (5, "c"),
+        (6, "d"),
+        (7, "e"),
+    ]);
+    assert_eq!(queue.start(), [1, 4, 5, 6]);
+    assert_eq!(queue.before(&3), [1]);
+    assert_eq!(queue.before(&7), [1, 4, 5, 6]);
+    for nobody in [1, 4, 8] {
+        assert!(queue.before(&nobody).is_empty(), "{nobody}");
+    }
+    queue.give_way(&1, &3);
+    assert_eq!(queue.start(), [3]);
+    assert_eq!(queue.before(&1), [3]);
+    for (done, next) in [(3, 2), (2, 7), (7, 1)] {
+        queue.logged_in(done);
+        assert_eq!(queue.start(), [next]);
+    }
+    // One that another failure has made the last does not wait again.
+    queue.want(2, "a");
+    queue.started(9, "a");
+    assert_eq!(queue.failed(9, Login), [2]);
+    queue.want(2, "a");
+    assert!(queue.before(&2).is_empty());
+}
+
 /// A word about the last try of a tab must not take away the next one.
 #[test]
 fn a_late_word_leaves_a_waiting_tab_in_the_queue() {

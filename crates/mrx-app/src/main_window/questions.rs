@@ -76,6 +76,9 @@ impl MainWindow {
         self.show_notice(window, cx);
         self.close_choice(window, cx);
         self.show_consent(window, cx);
+        if self.is_held_up_by().is_some() {
+            self.sync_sessions(window, cx);
+        }
         if self.focus_waits && !window.has_active_dialog(cx) {
             self.focus_active(window, cx);
         }

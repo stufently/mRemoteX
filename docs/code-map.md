@@ -115,7 +115,8 @@ A new module or rule adds its line here.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause
   (`tmux/again.rs`), the saved tabs after the start and the connection only for the list. Each of them
   waits in the queue of `Refusals`, and only `start_waiting` begins it; `sync_sessions` calls that after
-  each change. Tell the queue about every other login too. Tabs that must not connect by themselves
+  each change. A tab on the screen does not wait for a question that nobody sees:
+  `main_window/tmux/way.rs` ends that login and gives its turn away. Tell the queue about every other login too. Tabs that must not connect by themselves
   any more come from `Refusals::take_stopped`. `session_tab/state.rs` says what a tab is doing, also in
   words.
   Each connection of a tab has a number (`SessionTab::attempt`): check it with `tab_in` when an

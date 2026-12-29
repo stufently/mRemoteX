@@ -347,6 +347,12 @@
 - 2026-12-29: The text of a tmux session stays in its tab after the connection is lost, until the tab
   is in the session again. The line about the loss is in the last row. Before, only that line was
   left on an empty screen.
+- 2026-12-29: A connection that is lost while its login waits for an answer no longer stops the other
+  tabs of that server: they connect again by themselves. Only the tab with the question waits for a
+  person. A refusal by the server and "Cancel" still stop them all.
+- 2026-12-29: A tab that waits for another login asks as soon as somebody goes to it. The login before
+  it, whose question is in a tab in the background, ends and gets another turn later. Before, the
+  tab on the screen waited until somebody found that question.
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.

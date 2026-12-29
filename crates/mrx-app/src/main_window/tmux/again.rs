@@ -7,7 +7,7 @@ use mrx_ssh::{SessionEvent, SshError};
 use mrx_tmux::retry::{Decision, Failure};
 
 use super::Begins;
-use crate::logins::Who;
+use crate::logins::{Question, Who};
 use crate::main_window::MainWindow;
 use crate::session_tab::{Login, TabState};
 use crate::strings;
@@ -19,12 +19,14 @@ pub(in crate::main_window) fn failure(
     event: Option<&SessionEvent>,
     login: Option<&Login>,
 ) -> Option<Failure> {
-    // Without a person the server would hear the same all night.
-    let has_no_answer = login.is_some_and(|login| login.prompt.has_no_answer());
+    let question = login.map(|login| login.prompt.last_question());
     match event {
-        Some(SessionEvent::Failed(error)) if is_loss(error) && !has_no_answer => {
-            Some(Failure::Network)
-        }
+        Some(SessionEvent::Failed(error)) if is_loss(error) => match question {
+            // Without a person this tab would ask the same all night. The others may go on.
+            Some(Question::Open) => None,
+            Some(Question::Cancelled) => Some(Failure::Login),
+            Some(Question::None) | None => Some(Failure::Network),
+        },
         Some(SessionEvent::Failed(_)) | None if login.is_some() => Some(Failure::Login),
         _ => None,
     }
@@ -109,6 +111,7 @@ impl MainWindow {
 
     /// Begins the logins whose turn has come. `sync_sessions` does it after each change.
     pub(super) fn start_waiting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.make_way(cx);
         loop {
             let next = self.logins.refusals.queue.start();
             if next.is_empty() {

@@ -1,17 +1,18 @@
 //! Questions of logins: from the sessions to the window, and the answers that may be saved.
 
+mod question;
 mod refusals;
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use mrx_core::{AuthKind, SecretKind};
 use mrx_ssh::{LoginPrompt, LoginQuestion, Refused};
+use parking_lot::{Mutex, MutexGuard};
 use secrecy::SecretString;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::login_target::Target;
+pub use question::Question;
 pub use refusals::{Refusals, Verdict, Who};
 
 /// A question and the way back to the session.
@@ -31,20 +32,23 @@ pub struct TabPrompt {
     /// To be saved when the server has let the user in.
     typed: Mutex<Option<(SecretKind, SecretString)>>,
     pub verdict: Verdict,
-    has_no_answer: AtomicBool,
+    last: Mutex<Question>,
     questions: mpsc::UnboundedSender<Asked>,
 }
 
 impl TabPrompt {
-    /// The last question is still open. A refusal of the user does not change that: the session can
-    /// have lost its connection just before it.
-    pub fn has_no_answer(&self) -> bool {
-        self.has_no_answer.load(Ordering::Relaxed)
+    pub fn last_question(&self) -> Question {
+        *self.last.lock()
     }
 
-    /// Call it before the answer goes to the session, but not if the user cancels the login.
+    /// Call it before the answer goes to the session.
     pub fn answered(&self) {
-        self.has_no_answer.store(false, Ordering::Relaxed);
+        *self.last.lock() = Question::None;
+    }
+
+    /// Call it before the session hears of it, which can have lost its connection already.
+    pub fn cancelled(&self) {
+        *self.last.lock() = Question::Cancelled;
     }
 
     pub fn target(&self) -> Option<&Target> {
@@ -77,14 +81,14 @@ impl TabPrompt {
     }
 
     fn typed(&self) -> MutexGuard<'_, Option<(SecretKind, SecretString)>> {
-        self.typed.lock().unwrap_or_else(PoisonError::into_inner)
+        self.typed.lock()
     }
 }
 
 impl LoginPrompt for TabPrompt {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
         let (answer, receiver) = oneshot::channel();
-        self.has_no_answer.store(true, Ordering::Relaxed);
+        *self.last.lock() = Question::Open;
         // Without a window the sender is dropped here, which cancels the login.
         let _ = self.questions.send(Asked {
             login: self.login,
@@ -146,7 +150,7 @@ impl Logins {
             target,
             typed: Mutex::default(),
             verdict,
-            has_no_answer: AtomicBool::new(false),
+            last: Mutex::default(),
             questions: self.questions.clone(),
         }
     }
