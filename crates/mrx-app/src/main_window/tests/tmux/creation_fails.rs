@@ -163,3 +163,16 @@ async fn a_field_that_has_gone_does_not_hold_the_window(cx: &mut TestAppContext)
         assert_eq!(fixture.value_of("session-name", cx), "billing", "{field}");
     }
 }
+
+/// The keys of the user are for the window that is open.
+#[gpui_kit::test]
+async fn the_window_waits_for_other_dialogs(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = creating(cx).await;
+    fixture.click("settings", cx);
+    wire.say(&said("~NOFOLDER\n", ""), cx);
+    fixture.look_twice(cx);
+    assert!(fixture.has_dialog(cx) && !fixture.has("session-name", cx));
+    fixture.press("escape", cx);
+    fixture.look_twice(cx);
+    assert_eq!(fixture.value_of("session-name", cx), "billing");
+}
