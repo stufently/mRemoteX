@@ -128,6 +128,7 @@ fn a_late_refusal_does_not_forbid_the_new_password() {
     assert_eq!(queue.saved_refused(1), [5]);
     assert!(!queue.may_send_saved(&"a"));
     queue.saved_changed("a");
+    assert!(!queue.may_send_saved(&"b"), "nobody has saved another one");
     queue.started(1, "a");
     queue.saved_refused(1);
     assert!(!queue.may_send_saved(&"a"));

@@ -90,6 +90,15 @@ async fn a_refusal_says_which_password_it_was() {
         session.connected().await;
         assert_eq!(questions.refused(), refused);
     }
+
+    // Each one in an exchange of its own.
+    let rounds = &[ALONE, Round::Refuse, ALONE, Round::Refuse];
+    let (port, _) = serve(Behavior::AsksInGroups(rounds)).await;
+    let (mut session, mut questions) = start(with_password(port));
+    let (_, sender) = questions.password().await;
+    answer(sender, &["typed"]);
+    session.connected().await;
+    assert_eq!(questions.refused(), [saved, typed]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

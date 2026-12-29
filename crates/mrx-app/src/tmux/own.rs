@@ -70,9 +70,11 @@ impl Drop for OwnLine {
 
 #[cfg(test)]
 mod tests {
+    use mrx_core::{Command, Document, LoginChange, SecretKind};
     use mrx_ssh::HostId;
 
     use super::*;
+    use crate::logins::Refusals;
 
     /// Whoever drops the sender says "no" to a key and cancels a login.
     #[tokio::test]
@@ -94,5 +96,36 @@ mod tests {
             retry: true,
         };
         assert!(LoginPrompt::ask(&silent, question).await.is_err());
+    }
+
+    /// Nobody sees this login, so what the server says to the saved password must not be lost.
+    #[test]
+    fn only_a_refused_saved_password_is_noted() {
+        for (what, is_noted) in [
+            (Refused::Password { saved: true }, true),
+            (Refused::Password { saved: false }, false),
+            (Refused::Passphrase("key".as_ref()), false),
+        ] {
+            let mut document = Document::default();
+            let mut run = |command| document.apply(command, LoginChange::Allow).unwrap();
+            let add = Command::AddServer {
+                parent: None,
+                name: "web-01".into(),
+                host: "web-01".into(),
+            };
+            let id = run(add).unwrap();
+            run(Command::SetSecret {
+                id,
+                kind: SecretKind::Password,
+                value: Some("s3cret".into()),
+            });
+            let silent = Silent {
+                events: mpsc::unbounded_channel().0,
+                verdict: Refusals::default().verdict_for(id, &document),
+            };
+            assert!(silent.may_send_saved(), "{what:?}");
+            silent.refused(what);
+            assert_eq!(silent.may_send_saved(), !is_noted, "{what:?}");
+        }
     }
 }
