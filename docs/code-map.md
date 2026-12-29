@@ -85,7 +85,8 @@ A new module or rule adds its line here.
   A double click that shows the sessions first: `tmux/choosing.rs` (`SessionTab::choosing`) has what
   the connection waits for until the choice; the tab is no tab of tmux before that.
   `main_window/tmux/choosing.rs` opens the list (`choose_session.rs`, which only asks) and carries
-  the choice out, after another look at the account. A shell of such a connection is
+  the choice out. Before such a tab goes on, by an answer or by a choice, `drop_old_choices` looks at
+  the account once more. A shell of such a connection is
   `Program::LastShell`: the session ends with it. What opens by itself (this list, a refused new
   session) comes only from `check_questions`, and only if `main_window/calm.rs` finds nobody typing.
   `settings/launch.rs` has the commands for the agents, which are in `session.json`.
@@ -98,7 +99,9 @@ A new module or rule adds its line here.
   before it sends one. Take the `Verdict` first and ask `Refusals::may_send_saved` after that.
   `main_window/questions.rs` decides when a question may appear (`may_ask`): one of a connection
   without a person (`Begins::Alone`) only while its tab is on the screen. `double_click.rs` keeps
-  what is typed for the terminal from answering it.
+  what is typed for the terminal from answering it: a window that comes by itself takes
+  `Typing::unexpected` and puts what can have the keyboard into `Typing::guard`. A button acts when a
+  key comes up, and there it counts when it goes down.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause

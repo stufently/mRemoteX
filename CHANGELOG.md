@@ -274,10 +274,17 @@
   listed, a shell opens at once. The list waits while somebody types in a field, and nothing in it
   has the keyboard at first. The program before this one does not know this setting: while it is on,
   that program finds `settings.json` damaged, keeps a copy and takes the default settings. With "Opens
-  a new shell" the file is as before.
+  a new shell" the file is as before. If the server is deleted or gets another address, port or user
+  before the choice, the tab ends and says why, and no shell opens there.
 
 ### Changed
 
+- 2026-12-29: a window that comes by itself (the key of a server, a question about a session, a login
+  without a person, a refused new session, the list of the sessions) takes a key only if it goes down
+  after half a second without typing. A key held since before does nothing there, not even "no", and
+  "yes" in any question needs a press of its own.
+- 2026-12-29: a session whose tab has just lost its client opens in a new tab. Before, the double
+  click went to the old tab, which then said "Detached."
 - 2026-12-27: the question before a login changes names only servers for which something changes. A
   server that logs in with a password is not named for another key, and one with a key not for
   another password. Another address, port, user or way to log in still asks, as before.
