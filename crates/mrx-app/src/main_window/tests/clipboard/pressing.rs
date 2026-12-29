@@ -4,7 +4,7 @@ use gpui_kit::test::TestEventExt as _;
 use gpui_kit::{MouseButton, VisualTestContext};
 
 use super::*;
-use crate::double_click::let_time_pass;
+use crate::double_click::{let_pass, let_time_pass};
 
 #[gpui_kit::test]
 async fn an_early_press_of_the_mouse_is_no_answer(cx: &mut TestAppContext) {
@@ -20,8 +20,12 @@ async fn an_early_press_of_the_mouse_is_no_answer(cx: &mut TestAppContext) {
         fixture.click_tab(0, cx);
         fixture.copies(0, "text", cx);
         let at = fixture.window(cx, |window, _| window.find(button).bounds().center());
-        fixture.click_at(at, MouseButton::Left, cx);
-        assert!(fixture.wants_to_copy(cx), "{button}");
+        // Somebody goes on clicking there.
+        for _ in 0..5 {
+            fixture.click_at(at, MouseButton::Left, cx);
+            assert!(fixture.wants_to_copy(cx), "{button}");
+            let_pass(Duration::from_millis(150));
+        }
         // Pressed early, and slow to come up.
         fixture.window(cx, |window, cx| {
             window.pointer_down(at, MouseButton::Left, cx);

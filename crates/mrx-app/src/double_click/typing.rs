@@ -23,7 +23,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// Like `Shown`, for a question that can come while somebody types for the terminal: each key without
-/// a pause before it begins the time anew. Tab and Enter could press any button.
+/// a pause before it begins the time anew, and so does each click on "yes". Tab and Enter could press any button.
 ///
 /// A button acts when the key or the mouse comes up, perhaps much later, so what counts is when it
 /// went down.
@@ -99,7 +99,7 @@ impl Typing {
         self.keys_of(true, button)
             .capture_any_mouse_down(move |_, _, cx| {
                 // Without this press the button does nothing when the mouse comes up.
-                if typing.is_too_fresh() {
+                if go_on(&typing.last) {
                     cx.stop_propagation();
                 }
             })

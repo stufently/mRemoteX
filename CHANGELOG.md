@@ -356,6 +356,9 @@
 - 2026-12-29: A screen reader finds the server and the state over a terminal ("Connected",
   "Connection lost. Trying again in 5 s"). The arrow next to the tabs, which lists all of them, has
   a name.
+- 2026-12-29: "Yes" in a window that has just appeared takes a click only after half a second without
+  one, as it takes keys. Before, somebody who went on clicking there chose something half a second
+  later. The same for the question of a server that wants to copy.
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.

@@ -6,7 +6,7 @@ use gpui_kit::{MouseButton, Pixels, Point};
 use super::windows::{ASKED, Before, UNASKED, before, yes};
 use super::*;
 use crate::connect_form::Connect;
-use crate::double_click::let_time_pass;
+use crate::double_click::{let_pass, let_time_pass};
 use crate::main_window::questions::QUESTION_TICK;
 
 fn middle(window: &Before, what: &str, cx: &mut TestAppContext) -> Point<Pixels> {
@@ -83,6 +83,26 @@ async fn an_early_press_of_the_mouse_says_nothing(cx: &mut TestAppContext) {
         // Both at once, as UI Automation does it.
         fixture.click_at(at, MouseButton::Left, cx);
         assert!(!fixture.has_dialog(cx), "{what}");
+        assert!(window.agreed(cx), "{what}");
+    }
+}
+
+/// Somebody goes on clicking where the button has appeared.
+#[gpui_kit::test]
+async fn only_a_click_after_a_pause_counts(cx: &mut TestAppContext) {
+    for (what, _) in UNASKED.into_iter().chain(ASKED) {
+        let window = before(what, cx).await;
+        let fixture = &window.fixture;
+        window.show(cx);
+        let at = middle(&window, what, cx);
+        for click in 0..8 {
+            fixture.click_at(at, MouseButton::Left, cx);
+            assert!(fixture.has_dialog(cx), "{what}, {click}");
+            assert!(!window.agreed(cx), "{what}, {click}");
+            let_pass(Duration::from_millis(150));
+        }
+        let_time_pass();
+        fixture.click_at(at, MouseButton::Left, cx);
         assert!(window.agreed(cx), "{what}");
     }
 }
