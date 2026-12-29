@@ -8,33 +8,9 @@ use mrx_tmux::watch::Rows;
 
 use crate::main_window::MainWindow;
 use crate::question::{self, Question};
-use crate::tmux::{Ending, Sessions, account, key, known_sessions};
+use crate::tmux::{AtStake, Ending, account, key};
 use crate::visible::visible_text;
 use crate::{readable, strings};
-
-/// What goes with a session, as far as the server has told.
-#[derive(Clone, Copy)]
-struct AtStake {
-    windows: u32,
-    /// Clients of others.
-    others: u32,
-}
-
-impl AtStake {
-    /// By the last answer, also of a connection that is lost. None: the session was not in it.
-    fn of(server: NodeId, key: &SessionKey, sessions: &Sessions) -> Option<Self> {
-        let known = known_sessions(sessions.rows(server));
-        let session = known.iter().find(|session| session.key == *key)?;
-        Some(Self {
-            windows: session.windows,
-            others: sessions.others(server, key),
-        })
-    }
-
-    fn is_within(self, shown: Self) -> bool {
-        self.windows <= shown.windows && self.others <= shown.others
-    }
-}
 
 impl MainWindow {
     /// Only while the server says that the session is there.
@@ -69,7 +45,7 @@ impl MainWindow {
         let sessions = sessions.read(cx);
         let (Some(node), Some(shown), Some(saved)) = (
             node,
-            AtStake::of(server, &key, sessions),
+            sessions.at_stake(server, &key),
             sessions.saved(server, &key),
         ) else {
             return;
@@ -87,7 +63,7 @@ impl MainWindow {
         let answer = move |yes, window: &mut Window, cx: &mut App| {
             if yes {
                 let _ = main.update(cx, |main, cx| {
-                    main.agreed_to_end(server, &saved, shown, window, cx);
+                    main.end_session(server, &saved, shown, window, cx);
                 });
             }
         };
@@ -97,29 +73,11 @@ impl MainWindow {
         };
     }
 
-    /// Much can have changed while the question was open.
-    fn agreed_to_end(
-        &mut self,
-        server: NodeId,
-        session: &SavedSession,
-        shown: AtStake,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let key = key(session);
-        let sessions = self.stage.sessions();
-        let now = sessions.and_then(|sessions| AtStake::of(server, &key, sessions.read(cx)));
-        if now.is_none_or(|now| now.is_within(shown)) {
-            self.end_session(server, session, window, cx);
-        } else {
-            self.show_end_question(server, key, true, window, cx);
-        }
-    }
-
     fn end_session(
         &mut self,
         server: NodeId,
         session: &SavedSession,
+        agreed: AtStake,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -127,15 +85,23 @@ impl MainWindow {
             return;
         };
         let ending = sessions.update(cx, |sessions, cx| {
-            sessions.end(server, &account(session), key(session), cx)
+            sessions.end(server, &account(session), key(session), agreed, cx)
         });
-        let name = visible_text(&session.name);
-        cx.spawn_in(window, async move |_, cx| {
+        let (key, name) = (key(session), visible_text(&session.name));
+        cx.spawn_in(window, async move |this, cx| {
             let ending = ending.await.unwrap_or(Ending::Unknown);
-            let _ = cx.update(|window, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 let notice = match ending {
                     Ending::Ended => readable::info(strings::session_is_gone(&name)),
                     Ending::NotEnded => readable::error(strings::session_not_ended(&name)),
+                    Ending::NoAnswer => readable::error(strings::ending_unchecked(&name)),
+                    // Meanwhile the user can have opened another window.
+                    Ending::More if window.has_active_dialog(cx) => {
+                        readable::error(strings::ending_takes_more(&name))
+                    }
+                    Ending::More => {
+                        return this.show_end_question(server, key, true, window, cx);
+                    }
                     Ending::Unknown => readable::error(strings::ending_unknown(&name)),
                 };
                 window.push_notification(notice, cx);

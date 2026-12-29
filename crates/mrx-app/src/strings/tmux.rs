@@ -92,6 +92,22 @@ pub fn session_not_ended(name: &str) -> String {
 }
 
 /// `name` is safe to show.
+pub fn ending_unchecked(name: &str) -> String {
+    format!(
+        "The session \"{name}\" was not ended: the server did not say what is in it now. Try it \
+         again."
+    )
+}
+
+/// `name` is safe to show.
+pub fn ending_takes_more(name: &str) -> String {
+    format!(
+        "The session \"{name}\" was not ended: more would go with it now than the question has \
+         said."
+    )
+}
+
+/// `name` is safe to show.
 pub fn ending_unknown(name: &str) -> String {
     format!(
         "It is not known whether the session \"{name}\" has ended. If it is still there, the tree \

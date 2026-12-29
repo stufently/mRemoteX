@@ -37,6 +37,8 @@ async fn each_server_has_its_own_sessions(cx: &mut TestAppContext) {
     assert!(texts.contains("on the server \"web-02\""), "{texts}");
     fixture.choose("end-agree", cx);
     assert_eq!((first.polls(), second.1.polls()), (0, 1));
+    second.1.find(&tmux, cx);
+    assert_eq!((first.polls(), second.1.polls()), (0, 1));
     let script = second.1.polls.borrow()[0].script.clone();
     assert!(script.contains("kill-session -t $3'"), "{script}");
     second.1.say(&said("~R0\n", ""), cx);

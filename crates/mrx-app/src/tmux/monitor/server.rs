@@ -114,9 +114,9 @@ impl Server {
     }
 
     /// The connection that is most likely to run a command.
-    pub fn best_remote(&self) -> Option<Rc<dyn Remote>> {
-        let good = self.good.and_then(|conn| self.remote(conn));
-        good.or_else(|| self.tabs.first().map(|line| line.remote.clone()))
+    pub fn best(&self) -> Option<Conn> {
+        let good = self.good.filter(|conn| self.remote(*conn).is_some());
+        good.or_else(|| self.tabs.first().map(|line| line.conn))
     }
 
     pub fn answered(&mut self, conn: Conn, found: Result<Found, Unknown>, now: Instant) {

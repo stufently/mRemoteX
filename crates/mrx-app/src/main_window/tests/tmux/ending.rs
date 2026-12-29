@@ -73,6 +73,7 @@ async fn the_question_says_what_goes(cx: &mut TestAppContext) {
     };
     is_safe("End the session \"bil\u{fffd}ling\"?", cx);
     fixture.choose("end-agree", cx);
+    wire.find(&Tmux::new(&[(3, "bil\u{202e}ling")]), cx);
     wire.answer(Err(ExecError::Lost), cx);
     is_safe("bil\u{fffd}ling", cx);
     assert!(fixture.accessibility_tree(cx).contains("It is not known"));
@@ -104,11 +105,14 @@ async fn the_command_is_for_this_session_and_comes_once(cx: &mut TestAppContext)
     ];
     for (say, text) in cases {
         let (fixture, _, _server, wire) = listed(&tmux(), cx).await;
-        // One command at a time: this waits for the poll.
+        // One command at a time: this waits for the poll, and then for one of its own.
         fixture.wait(PAUSE, cx);
         fixture.end_session("billing", cx);
-        assert_eq!(wire.polls(), 1);
-        wire.find(&tmux(), cx);
+        for _ in 0..2 {
+            assert_eq!(wire.polls(), 1);
+            assert!(!wire.polls.borrow()[0].script.contains("kill-session"));
+            wire.find(&tmux(), cx);
+        }
         let (mark, script) = {
             let polls = wire.polls.borrow();
             (polls[0].mark.clone(), polls[0].script.clone())
@@ -147,6 +151,7 @@ async fn two_sessions_end_in_turn(cx: &mut TestAppContext) {
     fixture.end_session("invoices, in use", cx);
     for (name, target) in [("billing", "$3'"), ("invoices", "$7'")] {
         assert_eq!(wire.polls(), 1, "{name}");
+        wire.find(&tmux(), cx);
         let script = wire.polls.borrow()[0].script.clone();
         let command = format!("kill-session -t {target}");
         assert!(script.contains(&command), "{script}");

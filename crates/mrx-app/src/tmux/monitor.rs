@@ -6,6 +6,7 @@ mod ending;
 mod own;
 mod server;
 mod shown;
+mod stake;
 
 use std::collections::BTreeMap;
 
@@ -21,6 +22,7 @@ pub use own::OwnEnd;
 use server::Server;
 pub use server::{Conn, Line, Now};
 pub use shown::State;
+pub use stake::AtStake;
 
 /// What the window has to do.
 pub enum SessionsEvent {
@@ -48,13 +50,6 @@ impl Sessions {
 
     pub fn state(&self, server: NodeId, key: &SessionKey) -> Option<State> {
         self.servers.get(&server)?.shown.state(key)
-    }
-
-    /// Other clients than those of this program that show the session.
-    pub fn others(&self, server: NodeId, key: &SessionKey) -> u32 {
-        let server = self.servers.get(&server);
-        let others = server.and_then(|server| server.shown.others.get(key));
-        others.copied().unwrap_or(0)
     }
 
     /// Why there are no sessions, if that does not change soon.
@@ -91,7 +86,11 @@ impl Sessions {
         let before = self.servers.len();
         self.servers.retain(|id, server| {
             let mut now = now.iter();
-            now.any(|now| now.server == *id && now.account == server.account)
+            let stays = now.any(|now| now.server == *id && now.account == server.account);
+            if !stays {
+                server.drop_jobs();
+            }
+            stays
         });
         if self.servers.len() != before {
             cx.notify();
@@ -116,8 +115,8 @@ impl Sessions {
         server.timer = None;
         // One command at a time: a server may give no more than one channel.
         if server.is_ending() {
-        } else if let Some(job) = server.next_job() {
-            self.end_now(id, job, cx);
+        } else if let Some(conn) = server.next_check() {
+            self.ask(id, conn, cx);
         } else {
             let now = cx.background_executor().now();
             match server.watch.next(now) {

@@ -44,7 +44,11 @@ impl Sessions {
             if let Ok(found) = &found {
                 cx.emit(SessionsEvent::Found(id, found.clone()));
             }
+            let problem = found.as_ref().err().copied();
             server.answered(conn, found, now);
+            if let Some(job) = server.checked(problem) {
+                self.end_now(id, conn, job, cx);
+            }
             self.go_on(id, cx);
         }
     }
