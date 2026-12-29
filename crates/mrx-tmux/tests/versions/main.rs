@@ -8,6 +8,7 @@ mod copying;
 mod create;
 mod life;
 mod names;
+mod one_channel;
 mod restart;
 mod settings;
 mod stand;
