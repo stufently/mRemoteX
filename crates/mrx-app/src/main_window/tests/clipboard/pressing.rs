@@ -1,7 +1,7 @@
 //! The question comes under a pointer or a key that was meant for something else.
 
-use gpui_kit::MouseButton;
 use gpui_kit::test::TestEventExt as _;
+use gpui_kit::{MouseButton, VisualTestContext};
 
 use super::*;
 use crate::double_click::let_time_pass;
@@ -34,6 +34,13 @@ async fn an_early_press_of_the_mouse_is_no_answer(cx: &mut TestAppContext) {
         // It comes to the screen again.
         fixture.click_tab(1, cx);
         fixture.click_tab(0, cx);
+        fixture.click_at(at, MouseButton::Left, cx);
+        assert!(fixture.wants_to_copy(cx), "{button}");
+        // The click that brings the window back can be on the button.
+        let_time_pass();
+        VisualTestContext::from_window(fixture.window, cx).deactivate_window();
+        fixture.window(cx, |window, _| window.activate_window());
+        cx.run_until_parked();
         fixture.click_at(at, MouseButton::Left, cx);
         assert!(fixture.wants_to_copy(cx), "{button}");
         assert!(copied(&clipboard).is_empty(), "{button}");

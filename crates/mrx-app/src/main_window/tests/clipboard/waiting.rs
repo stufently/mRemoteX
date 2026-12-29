@@ -29,6 +29,7 @@ async fn a_question_goes_with_its_connection(cx: &mut TestAppContext) {
     assert!(!fixture.wants_to_copy(cx) && copied(&clipboard).is_empty());
 
     fixture.copies(0, "second", cx);
+    assert!(fixture.wants_to_copy(cx));
     fixture.close_tab(0, cx);
     assert!(!fixture.wants_to_copy(cx));
     fixture.look(cx);
