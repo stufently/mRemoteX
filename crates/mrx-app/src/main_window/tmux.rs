@@ -75,11 +75,11 @@ impl MainWindow {
     }
 
     /// The place and the id of the tab that shows the session. The keys of tmux can have brought it
-    /// into a second one.
+    /// into a second one. A tab whose client has just ended shows nothing any more.
     fn tab_with(&self, server: NodeId, session: &SavedSession) -> Option<(usize, u64)> {
         let tabs = self.tabs.iter().enumerate();
         let shown = tabs
-            .filter(|(_, tab)| shows(tab, server, session))
+            .filter(|(_, tab)| shows(tab, server, session) && !tab.is_checking())
             .min_by_key(|(_, tab)| match tab.state {
                 TabState::Connected => 0,
                 TabState::Connecting => 1,
