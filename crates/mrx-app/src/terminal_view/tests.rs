@@ -3,6 +3,7 @@ mod frame;
 mod ime;
 mod mouse;
 mod paste;
+mod picture;
 
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};

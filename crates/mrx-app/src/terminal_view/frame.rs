@@ -36,7 +36,7 @@ impl TerminalView {
             return;
         }
         self.size = size;
-        self.shared.model.lock().resize(size);
+        self.shared.resize(size);
         if let Some(session) = &self.session {
             session.resize(PtySize {
                 cols: size.cols,

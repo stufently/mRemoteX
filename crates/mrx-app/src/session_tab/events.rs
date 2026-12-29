@@ -91,6 +91,9 @@ impl SessionTab {
             }
             SessionEvent::Failed(error) => (strings::session_failed(error), strings::FAILED_LINE),
         };
+        if self.tmux.is_some() && matches!(event, SessionEvent::Failed(_)) {
+            self.shared.keep_picture();
+        }
         if let SessionEvent::Failed(SshError::HostKeyChanged { old, new }) = event {
             self.changed_key = Some((old, new));
         }

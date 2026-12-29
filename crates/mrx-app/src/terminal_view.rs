@@ -10,6 +10,7 @@ mod mouse;
 mod pace;
 mod paint;
 mod paste;
+mod picture;
 mod remote;
 mod render;
 mod selection;

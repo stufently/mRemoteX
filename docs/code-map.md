@@ -58,7 +58,7 @@ A new module or rule adds its line here.
 - `mrx-app/src`: `main_window.rs` joins `connect_form.rs` (quick connections), `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and takes input. In
   `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`, `blocks.rs` (block
-  elements), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`, `paste.rs`. Copy text only
+  elements), `picture.rs` (the last one of a program, after a loss), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`, `paste.rs`. Copy text only
   with `clipboard.rs`. Text from a server gets there only through `main_window/clipboard.rs`, which
   looks up the answer for the login each time; `terminal_view/copies.rs` keeps the last text, and only
   while the tab is watched, `clipboard/from_server.rs` the question of a tab,

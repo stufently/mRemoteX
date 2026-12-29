@@ -344,6 +344,9 @@
 
 ### Fixed
 
+- 2026-12-29: The text of a tmux session stays in its tab after the connection is lost, until the tab
+  is in the session again. The line about the loss is in the last row. Before, only that line was
+  left on an empty screen.
 - 2026-12-28: The import offers commands that run after login only if a new server or folder has
   one. For those that are already in the tree it says that their commands do not change. The box
   was there also when it could do nothing.

@@ -19,6 +19,11 @@ pub struct InputMode {
 }
 
 impl TerminalModel {
+    /// Whether the program draws on the screen that has no scrollback.
+    pub fn is_alternate(&self) -> bool {
+        self.term.mode().contains(TermMode::ALT_SCREEN)
+    }
+
     pub fn input_mode(&self) -> InputMode {
         let mode = self.term.mode();
         InputMode {
