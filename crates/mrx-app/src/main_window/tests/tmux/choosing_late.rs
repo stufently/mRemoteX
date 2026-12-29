@@ -40,3 +40,42 @@ async fn no_answer_counts_for_another_account(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// A key of tmux has brought another session into the client since the last look at it.
+#[gpui_kit::test]
+async fn the_list_knows_where_the_clients_are(cx: &mut TestAppContext) {
+    let now = Tmux {
+        clients: vec![(4711, 7)],
+        ..two()
+    };
+    for (choice, is_open) in [("billing", false), ("invoices, open", true)] {
+        let (fixture, _, _server, first) = shown(cx).await;
+        fixture.main.read_with(cx, |main, _| {
+            main.tabs.iter().next().unwrap().shows_client(4711);
+        });
+        fixture.show_sessions_first(cx);
+        fixture.double_click_row("web-01", cx);
+        let wire = fixture.wire(1, cx);
+        fixture.event(1, SessionEvent::LoggedIn, cx);
+        assert_eq!(
+            fixture.titles(cx),
+            ["billing", "web-01"],
+            "nobody has seen it"
+        );
+        wire.find(&now, cx);
+        fixture.look_twice(cx);
+        assert_eq!(fixture.titles(cx), ["invoices", "web-01"]);
+        assert_eq!(fixture.offered(cx)[..2], ["billing", "invoices, open"]);
+        crate::double_click::let_time_pass();
+        fixture.pick(choice, cx);
+        assert_eq!(wire.closed.get(), is_open, "{choice}");
+        assert!(!first.closed.get(), "{choice}");
+        let titles: &[&str] = match is_open {
+            true => &["invoices"],
+            false => &["invoices", "billing"],
+        };
+        assert_eq!(fixture.titles(cx), titles, "{choice}");
+        assert_eq!(fixture.active(cx), Some(titles.len() - 1), "{choice}");
+        assert_eq!(wire.polls(), usize::from(!is_open), "{choice}");
+    }
+}

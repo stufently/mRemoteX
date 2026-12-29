@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use gpui_kit::{Context, Window};
-use mrx_core::{Document, NodeId, SavedTab};
+use mrx_core::{Account, Document, NodeId, SavedTab};
 use mrx_tmux::poll::Found;
 
 use crate::login_target::Target;
@@ -106,17 +106,22 @@ impl MainWindow {
     ) {
         let sessions = self.stage.sessions();
         let now = sessions.and_then(|sessions| sessions.read(cx).account(server).cloned());
-        let mut has_changed = false;
-        for tab in self.tabs.iter_mut() {
-            let is_of_server = matches!(&tab.origin.saved, SavedTab::Tmux { server: of, session }
-                if *of == server && Some(account(session)) == now);
-            has_changed |= is_of_server && tab.follow(found);
-        }
-        if has_changed {
+        if now.is_some_and(|now| self.follow_clients(server, &now, found)) {
             self.remember_tabs(cx);
             self.sync_sessions(window, cx);
             cx.notify();
         }
+    }
+
+    /// `now` is the login that has found them. `true`: a tab has changed.
+    pub(super) fn follow_clients(&mut self, server: NodeId, now: &Account, found: &Found) -> bool {
+        let mut has_changed = false;
+        for tab in self.tabs.iter_mut() {
+            let is_of_server = matches!(&tab.origin.saved, SavedTab::Tmux { server: of, session }
+                if *of == server && account(session) == *now);
+            has_changed |= is_of_server && tab.follow(found);
+        }
+        has_changed
     }
 
     /// A tab begins to log in.

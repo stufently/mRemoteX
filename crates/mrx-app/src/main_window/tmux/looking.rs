@@ -7,6 +7,7 @@ use mrx_ssh::ExecError;
 use mrx_tmux::poll::Found;
 use mrx_tmux::retry::Failure;
 
+use super::monitor::server_of;
 use crate::main_window::MainWindow;
 use crate::tmux::{self, Unknown};
 
@@ -69,6 +70,13 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         self.drop_old_choices(window, cx);
+        // The tabs can show other sessions than at the last look.
+        let tab = self.tab_in(id, attempt);
+        if let Some((server, account)) = tab.and_then(|tab| server_of(tab).zip(tab.account.clone()))
+            && let Ok(found) = &found
+        {
+            self.follow_clients(server, &account, found);
+        }
         // Nobody can tell a dead connection from a slow server. After the end of the client the
         // user can have left the session, so there a person decides.
         let is_slow = matches!(found, Err(Unknown::Command(ExecError::Timeout)));
