@@ -55,9 +55,9 @@ impl FromServer {
     }
 
     /// The question comes to the screen again, perhaps under a pointer that was about to click.
-    pub fn appears(&mut self, window: &Window, cx: &mut App) {
-        if let Some(question) = &mut self.question {
-            question.typing = Typing::watch(window, cx);
+    pub fn appears(&self) {
+        if let Some(question) = &self.question {
+            question.typing.again();
         }
     }
 

@@ -75,6 +75,13 @@ impl Typing {
         })
     }
 
+    /// Call it when the question comes to the screen again. It stays the same `Typing`: what is drawn
+    /// already has it too, and a press can come before the next drawing.
+    pub fn again(&self) {
+        self.last.set(Shown::now());
+        self.pressed.take();
+    }
+
     /// Call it when the question has its answer. Its window can still fade away, and the next keys
     /// are for another one.
     pub fn stop(&self) {

@@ -81,6 +81,24 @@ async fn one_answer_is_enough_for_all_tabs_of_a_login(cx: &mut TestAppContext) {
     }
 }
 
+/// The window looks for a new text only from time to time.
+#[gpui_kit::test]
+async fn the_last_text_counts_at_the_answer(cx: &mut TestAppContext) {
+    let Stand {
+        fixture,
+        clipboard,
+        _server,
+        ..
+    } = stand(cx).await;
+    fixture.copies(0, "first", cx);
+    crate::double_click::let_time_pass();
+    fixture.sends(0, &sequence("second"), cx);
+    fixture.click(ALLOW, cx);
+    assert_eq!(copied(&clipboard), ["second"]);
+    fixture.look(cx);
+    assert!(copied(&clipboard).is_empty(), "twice");
+}
+
 /// The time of the password is over later, and the text of the server stays.
 #[gpui_kit::test]
 async fn a_copied_password_gives_way(cx: &mut TestAppContext) {

@@ -107,7 +107,8 @@ A new module or rule adds its line here.
   what is typed for the terminal from answering it: a window that comes by itself takes
   `Typing::unexpected`, puts what can have the keyboard into `Typing::around` and each button that
   says "yes" into `Typing::yes`. A button acts when a key or the mouse comes up, and there it counts
-  when that very key or the mouse goes down. Call `Typing::stop` with the answer, and close such a
+  when that very key or the mouse goes down. A question that comes to the screen again calls
+  `Typing::again`: what is drawn already has the old `Typing`. Call `Typing::stop` with the answer, and close such a
   window from outside with `Guarded::close`: otherwise it takes keys while it fades away.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.

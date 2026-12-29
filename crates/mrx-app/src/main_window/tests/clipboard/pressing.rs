@@ -39,6 +39,9 @@ async fn an_early_press_of_the_mouse_is_no_answer(cx: &mut TestAppContext) {
         // The click that brings the window back can be on the button.
         let_time_pass();
         VisualTestContext::from_window(fixture.window, cx).deactivate_window();
+        // Windows can bring it before it says that the window is back.
+        fixture.click_at(at, MouseButton::Left, cx);
+        assert!(fixture.wants_to_copy(cx), "{button}: too early");
         fixture.window(cx, |window, _| window.activate_window());
         cx.run_until_parked();
         fixture.click_at(at, MouseButton::Left, cx);
@@ -50,6 +53,25 @@ async fn an_early_press_of_the_mouse_is_no_answer(cx: &mut TestAppContext) {
         fixture.click_at(at, MouseButton::Left, cx);
         assert!(!fixture.wants_to_copy(cx), "{button}");
     }
+}
+
+/// What is on the screen can be older than the return.
+#[gpui_kit::test]
+async fn the_old_drawing_waits_again_too(cx: &mut TestAppContext) {
+    let Stand {
+        fixture, _server, ..
+    } = stand(cx).await;
+    fixture.copies(0, "text", cx);
+    let drawn = fixture.update(cx, |main, _, _| {
+        let tab = main.tabs.active_tab().unwrap();
+        tab.from_server.typing().unwrap().clone()
+    });
+    // The test window draws by itself before each press, so look at what the old drawing has.
+    let_time_pass();
+    VisualTestContext::from_window(fixture.window, cx).deactivate_window();
+    assert!(!drawn.is_too_fresh());
+    fixture.window(cx, |window, _| window.activate_window());
+    assert!(drawn.is_too_fresh());
 }
 
 /// Somebody can go to the button with the keyboard, but not with a key that is still held.

@@ -143,7 +143,7 @@ impl MainWindow {
         })
         .detach();
         let stage = Stage::start(start, window, cx);
-        cx.observe_window_activation(window, Self::watch_tabs)
+        cx.observe_window_activation(window, |main, window, _| main.watch_tabs(window))
             .detach();
 
         let (prompt, of_keys) = WindowPrompt::new();

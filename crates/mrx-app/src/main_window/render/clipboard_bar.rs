@@ -35,6 +35,12 @@ pub(super) fn clipboard_bar(
     };
     let buttons = h_flex()
         .gap_2()
+        // Windows can bring the click that activates the window before it says so.
+        .capture_any_mouse_down(|_, window, cx| {
+            if !window.is_window_active() {
+                cx.stop_propagation();
+            }
+        })
         .child(button(
             "clipboard-allow",
             strings::ALLOW_FOR_SERVER,

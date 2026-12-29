@@ -15,10 +15,10 @@ struct TooLong;
 
 impl MainWindow {
     /// Call it after each change of the tab on the screen and of the active window.
-    pub(super) fn watch_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn watch_tabs(&self, window: &Window) {
         let on_screen = self.on_screen().filter(|_| window.is_window_active());
-        for tab in self.tabs.iter_mut() {
-            tab.watch(on_screen == Some(tab.id), window, cx);
+        for tab in self.tabs.iter() {
+            tab.watch(on_screen == Some(tab.id));
         }
     }
 
@@ -71,6 +71,10 @@ impl MainWindow {
             return;
         }
         let allow = answer == Answer::Allow;
+        // The window looks for a new text only from time to time.
+        let is_same = tab.account.as_ref() == Some(&account);
+        let newer = (allow && is_same).then(|| tab.take_copied()).flatten();
+        let copied = newer.unwrap_or(copied);
         for tab in self.tabs.iter_mut() {
             tab.from_server.is_decided(&account);
         }
