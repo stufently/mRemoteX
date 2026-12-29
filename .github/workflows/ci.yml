@@ -207,11 +207,13 @@ jobs:
           sha256sum -c "$zip.sha256" || fail "This is not the ZIP of the package job."
 
           cat > notes.md << EOF
-          **Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Это ранняя версия: есть дерево серверов, сохранённые пароли, мастер-пароль, импорт из mRemoteNG и из SSH config. Пока держите в ней только тестовые серверы.
+          **Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Это ранняя версия: есть дерево серверов, сохранённые пароли, мастер-пароль, импорт из mRemoteNG и из SSH config, сессии tmux. Пока держите в ней только тестовые серверы.
+
+          **Новое: сессии tmux (3.0 и новее).** Дерево показывает их под сервером. Двойной щелчок открывает сессию во вкладке, а после обрыва связи, сна и перезапуска программы вкладка возвращается к ней сама. Новую сессию можно создать из программы, сразу с Claude, Codex, Antigravity или Qwen. Сервер может скопировать текст в буфер обмена, но только с вашего согласия. Что проверить руками: [docs/stage3-check.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/stage3-check.md).
 
           **Как запустить.** Скачайте \`$zip\`, распакуйте в новую папку и запустите \`mRemoteX.exe\`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
 
-          **Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Новая сборка переводит список серверов в новый формат, прежняя его не откроет; старый список остаётся рядом в файле с \`.v1\` на конце.
+          **Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Новая сборка переводит файл вкладок в новый формат, и test.7 или более ранняя его не откроет. Прежний файл остаётся рядом: \`session.json.v1\`, а с мастер-паролем \`vault.mrx.v2\`. Перед возвратом на test.7 выберите в настройках \`Double click on a server\` → \`Opens a new shell\`, иначе она сочтёт настройки повреждёнными и возьмёт значения по умолчанию. Как вернуться, написано в пункте 11 того же списка.
 
           **Нашли ошибку?** Напишите в [Issues](https://github.com/$GITHUB_REPOSITORY/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
 
@@ -219,7 +221,11 @@ jobs:
 
           ---
 
-          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password and import from mRemoteNG and the SSH config. Use it with test servers for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Before an update, close the program and copy the data folder: this build moves the list of servers to a new format that older builds do not open, and keeps the old list next to it in a file ending in \`.v1\`. Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
+          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password, import from mRemoteNG and the SSH config, and sessions of tmux. Use it with test servers for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
+
+          **New: sessions of tmux (3.0 or newer).** The tree shows them under their server. A double click opens one in a tab, which comes back by itself after a lost connection, sleep or a restart. The program can create a session, also with Claude, Codex, Antigravity or Qwen in it. A server can copy text to the clipboard, but only with your consent. What to check: [docs/stage3-check.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/stage3-check.md) (in Russian).
+
+          **Before an update,** close the program and copy the data folder. This build moves the file of the tabs to a new format that test.7 and older builds do not open. The former file stays next to it: \`session.json.v1\`, or \`vault.mrx.v2\` with a master password. Before you go back to test.7, set \`Double click on a server\` to \`Opens a new shell\`: otherwise it finds the settings damaged and takes the defaults.
 
           The licenses and the terms of the built-in Microsoft C runtime are in \`THIRD-PARTY-LICENSES.html\` in the ZIP.
 
