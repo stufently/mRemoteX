@@ -8,7 +8,7 @@ use mrx_tmux::watch::Rows;
 
 use crate::main_window::MainWindow;
 use crate::question::{self, Question};
-use crate::tmux::{Ending, Sessions, account, key};
+use crate::tmux::{Ending, Sessions, account, key, known_sessions};
 use crate::visible::visible_text;
 use crate::{readable, strings};
 
@@ -21,11 +21,9 @@ struct AtStake {
 }
 
 impl AtStake {
-    /// None: the server does not say that the session is there.
+    /// By the last answer, also of a connection that is lost. None: the session was not in it.
     fn of(server: NodeId, key: &SessionKey, sessions: &Sessions) -> Option<Self> {
-        let (Rows::Live(known) | Rows::NoData(known)) = sessions.rows(server) else {
-            return None;
-        };
+        let known = known_sessions(sessions.rows(server));
         let session = known.iter().find(|session| session.key == *key)?;
         Some(Self {
             windows: session.windows,

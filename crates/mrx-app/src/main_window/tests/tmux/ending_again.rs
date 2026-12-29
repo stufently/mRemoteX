@@ -56,15 +56,20 @@ async fn more_than_was_shown_is_asked_again(cx: &mut TestAppContext) {
         ..tmux()
     };
     let gone = Tmux::new(&[(3, "billing")]);
-    for (then, new_text) in [
-        (more_windows(), Some("has 4 windows")),
-        (more_clients(), Some("3 other connections")),
-        (tmux(), None),
-        (fewer, None),
-        (gone, None),
+    for (then, is_lost, new_text) in [
+        (more_windows(), false, Some("has 4 windows")),
+        (more_clients(), false, Some("3 other connections")),
+        // What was seen before the connection was lost counts.
+        (more_windows(), true, Some("has 4 windows")),
+        (tmux(), false, None),
+        (fewer, false, None),
+        (gone, false, None),
     ] {
         let (fixture, _, _server, wire) = listed(&tmux(), cx).await;
         fixture.asks_to_end(&wire, &then, cx);
+        if is_lost {
+            fixture.close_tab(0, cx);
+        }
         fixture.choose(END, cx);
         if let Some(text) = new_text {
             assert!(!is_ending(&wire), "{text}");
@@ -75,7 +80,7 @@ async fn more_than_was_shown_is_asked_again(cx: &mut TestAppContext) {
             fixture.choose(END, cx);
         }
         assert!(!fixture.has_dialog(cx), "{new_text:?}");
-        assert!(is_ending(&wire), "{new_text:?}");
+        assert_eq!(is_ending(&wire), !is_lost, "{new_text:?}");
     }
 }
 
