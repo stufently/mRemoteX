@@ -15,7 +15,11 @@ SmartScreen warns about them.
 - SSH in tabs: login with a password, a key file (OpenSSH, PEM, PuTTY) or a one-time code. An
   unknown server key is a question, and a changed one stops the login. The tabs come back at
   the next start and connect after a click.
-- A terminal with colors, mouse, selection and input methods.
+- Sessions of tmux 3.0 or newer on your servers: they are in the tree under their server, open in
+  tabs, and come back by themselves after a lost connection, sleep or a restart. A new one can
+  start Claude, Codex, Antigravity or Qwen in a folder.
+- A terminal with colors, mouse, selection and input methods. A server can copy text to the
+  clipboard, but only after you have allowed it.
 - Tabs with PowerShell, the Command Prompt and WSL.
 - Import from mRemoteNG (`confCons.xml`, on request with its saved passwords) and from the config of
   OpenSSH. First you see what would come, and the file itself is only read. RDP, VNC and other
@@ -28,7 +32,7 @@ Your data is in `%APPDATA%\mRemoteX`. With an empty file `portable.txt` next to
 
 ## What it does not do yet
 
-Planned: tmux sessions of a server, and the state of remote AI agents in the tree.
+Planned: the state of remote AI agents in the tree.
 
 Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH agents.
 
@@ -53,6 +57,7 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
 ## More
 
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
-- [docs/stage1-check.md](docs/stage1-check.md) and [docs/stage2-check.md](docs/stage2-check.md), the
-  import: what to check on a real Windows (in Russian).
+- [docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) (the
+  import) and [docs/stage3-check.md](docs/stage3-check.md) (tmux): what to check on a real Windows (in
+  Russian).
 - [LICENSE](LICENSE): MIT.

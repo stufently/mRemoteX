@@ -230,8 +230,7 @@
 - 2026-12-28: `mrx-tmux` decides when to ask a server for its sessions (every 3 seconds, after three
   failures or without a free channel every 30), when a tab connects again (after 1, 2, 5, 10 and
   then 30 seconds) and which tab is next: at most four at a time and one for each server. A failed
-  login or a refused saved password stops the waiting tabs of that server. The window uses only
-  the first of the three yet.
+  login or a refused saved password stops the waiting tabs of that server.
 - 2026-12-28: The import names new servers that have neither a user of their own nor one from a
   folder. They came without a word, and the first connection said that no user is set.
 - 2026-12-28: The import is tested with six files that mRemoteNG 1.76.20 and 1.78.2 have saved:
@@ -283,6 +282,12 @@
   it back. Answers for quick connections last until the program ends. Only the tab on the
   screen of the window in use can copy, a server can never read the clipboard, and local shells
   cannot write to it. A text above 1 MiB of base64 is not copied, and the program says so.
+- 2026-12-29: Checklist for stage 3, the sessions of tmux, on a real Windows: `docs/stage3-check.md`.
+  The text of a test release names the sessions and what going back to test.7 needs. The commands
+  in the lists never change the settings of all sessions of a user.
+- 2026-12-29: The search for the password also covers the names of sessions, folders and commands
+  that were in open files before the master password was set. More tests: one-time codes for a tab
+  of tmux, equal names on two servers and a server with room for one channel.
 
 ### Changed
 
@@ -312,11 +317,10 @@
   server keys are the old ones, too.
 - 2026-12-28: `session.json` has version 2, also inside `vault.mrx`. It can keep tabs of tmux
   sessions, up to ten last folders for each server, changed start commands and up to 1000 answers
-  about the clipboard. The window does not use the last ones yet. Files of version 1 are read. The first
-  save of anything after the update keeps the old file as `session.json.v1`, next to
-  `connections.json.v1` if that has version 1, too. With a master password the copy is
-  `vault.mrx.v2`; a `vault.mrx.v1` of the update before stays. Data of the first versions gets one
-  copy with everything, `vault.mrx.v1`. For a change of the master password and for going back the
+  about the clipboard. Files of version 1 are read. The first save of anything after the update
+  keeps the old file as `session.json.v1`, next to `connections.json.v1` if that has version 1,
+  too. With a master password the copy is `vault.mrx.v2`; a `vault.mrx.v1` of the update before
+  stays. Data of the first versions gets one copy with everything, `vault.mrx.v1`. For a change of the master password and for going back the
   new copies are the same as those with `.v1`: an older mRemoteX does not open version 2 and
   changes nothing, and gets its data back with the old names. A `session.json.v1` without
   `session.json` does not stop the tabs from being saved.
