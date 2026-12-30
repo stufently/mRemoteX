@@ -117,8 +117,7 @@ impl Agents {
 
     /// Its last answer still counts.
     pub(super) fn is_heard(&self, server: NodeId) -> bool {
-        let is_live = self.drawn.servers.get(&server);
-        let is_lost = self.heard.get(&server).is_none_or(|heard| heard.is_lost);
-        is_live.is_some_and(|server| server.is_live) && !is_lost
+        let server = self.drawn.servers.get(&server);
+        server.is_some_and(|server| server.is_live)
     }
 }
