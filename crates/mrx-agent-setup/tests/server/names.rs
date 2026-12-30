@@ -69,6 +69,23 @@ async fn what_is_behind_our_names_stays() {
             assert_eq!(written, [expected], "{shell} {make}");
         }
 
+        // The link comes when we have looked at the old lock already.
+        stand
+            .sh(r#"cd "$HOME"; rm -rf .mremotex; mkdir -p .mremotex/lock
+                /usr/bin/touch -d '1 hour ago' .mremotex/lock theirs
+                cat >"$d/fake/mv" <<'END'
+#!/bin/sh
+case $1 in */lock) rm -rf "$1"; ln -s ../theirs "$1"; rm "$0" ;; esac
+exec /usr/bin/mv "$@"
+END
+                chmod 755 "$d/fake/mv""#)
+            .await;
+        let before = stand.sh(theirs).await;
+        let step = stand.step(Agent::Claude, Goal::SetUp).await;
+        let written = stand.write(&[step], HookScript::Keep).await;
+        assert_eq!(stand.sh(theirs).await, before, "{shell}");
+        assert_eq!(written, [Written::Busy], "{shell}");
+
         // Our own folder leads to theirs.
         stand
             .sh(r#"cd "$HOME"; rm -rf .mremotex; ln -s theirs .mremotex"#)

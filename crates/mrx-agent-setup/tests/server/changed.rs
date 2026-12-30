@@ -1,6 +1,7 @@
 //! Somebody else has written the file since a person has seen it.
 
 use mrx_agent_setup::Goal;
+use mrx_agent_setup::edit::plan;
 use mrx_agent_setup::write::{HookScript, Written};
 use mrx_core::Agent;
 
@@ -115,11 +116,13 @@ async fn a_change_in_the_last_moment_is_not_lost() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn a_change_just_before_the_removal_is_not_lost() {
-    let look = r#"cd "$HOME/.claude"; ls -A | sed 's/-[0-9].*/-DATE/'; cat settings.json*"#;
+    let look = r#"cd "$HOME/.claude"; ls -A | sed 's/-[0-9].*/-DATE/'; cat settings.json* 2>/dev/null || :"#;
     let edit = "printf 9 >settings.json";
     // After the file was moved away the agent makes another one.
     let anew = "[ -e settings.json ] || printf 8 >settings.json";
     let both = "settings.json\nsettings.json.mremotex-DATE\n89";
+    let ours = plan(Agent::Claude, None).unwrap().new.unwrap();
+    let ours = format!("settings.json\n{}", std::str::from_utf8(&ours).unwrap());
     for shell in SHELLS {
         let stand = Stand::new(shell).await;
         stand.sh(CLAUDE).await;
@@ -131,6 +134,24 @@ async fn a_change_just_before_the_removal_is_not_lost() {
             ),
             (&[("touch", 1, edit), ("cmp", 2, anew)], both),
             (&[("cmp", 2, anew)], "settings.json\n8"),
+            (
+                &[(
+                    "cmp",
+                    2,
+                    "[ -e settings.json ] || ln -s nowhere settings.json",
+                )],
+                "settings.json\n",
+            ),
+            (&[("touch", 1, "rm settings.json")], ""),
+            // The same text, but the person has put it behind a link.
+            (
+                &[(
+                    "touch",
+                    1,
+                    "mv settings.json ../mine; ln -s ../mine settings.json",
+                )],
+                &ours,
+            ),
         ] {
             stand
                 .sh(&format!(r#"{EMPTY}; printf 7 >"$HOME/other""#))
@@ -143,6 +164,25 @@ async fn a_change_just_before_the_removal_is_not_lost() {
             let written = stand.write(&[step], HookScript::Keep).await;
             assert_eq!(stand.sh(look).await, left, "{shell} {meddling:?}");
             assert_eq!(written, [Written::Changed], "{shell} {meddling:?}");
+        }
+        // A program that does not do its work leaves all as it was.
+        for tool in ["date", "mv", "rm"] {
+            stand.sh(EMPTY).await;
+            assert_eq!(stand.go(Agent::Claude, Goal::SetUp).await, Written::Done);
+            let step = stand.step(Agent::Claude, Goal::Remove).await;
+            stand
+                .sh(&format!(
+                    r#"real=$(command -v {tool}); cat >"$d/fake/{tool}" <<END
+#!/bin/sh
+case \$* in +%Y* | *settings.json*) exit 1 ;; esac
+exec "$real" "\$@"
+END
+                    chmod 755 "$d/fake/{tool}""#
+                ))
+                .await;
+            let written = stand.write(&[step], HookScript::Keep).await;
+            assert_eq!(stand.sh(look).await, ours, "{shell} {tool}");
+            assert_eq!(written, [Written::Failed], "{shell} {tool}");
         }
     }
 }

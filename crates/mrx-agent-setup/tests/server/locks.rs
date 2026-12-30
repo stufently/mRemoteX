@@ -135,6 +135,18 @@ END
         let expected = "{\"a\": 1}\nother\nsettings.json\n";
         assert_eq!(stand.sh(look).await, expected, "{shell}");
 
+        // Our lock is somewhere else now, and a link leads there.
+        stand
+            .sh(r#"cd "$HOME/.mremotex"; rm -r lock; sync=$d/fake/sync; mv "$sync" "$d/other"
+                printf '#!/bin/sh\ncd "$HOME/.mremotex"; [ -L lock ] || { mv lock moved; ln -s moved lock; }\n' >"$sync"; chmod 755 "$sync""#)
+            .await;
+        let step = stand.step(Agent::Claude, Goal::SetUp).await;
+        let written = stand.write(&[step], HookScript::Keep).await;
+        assert_eq!(written, [Written::Failed], "{shell}");
+        stand
+            .sh(r#"cd "$HOME/.mremotex"; rm lock; rm moved/owner; rmdir moved; mv "$d/other" "$d/fake/sync""#)
+            .await;
+
         let script = r#""$HOME/.mremotex/agent-status.sh""#;
         let free = r#"rm -rf "$HOME/.mremotex/lock""#;
         stand.sh(free).await;

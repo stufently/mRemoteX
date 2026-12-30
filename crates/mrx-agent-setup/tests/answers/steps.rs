@@ -57,12 +57,12 @@ fn another_file_at_the_path_is_a_change() {
         let found = claude(&["r/a", "l", "kfile", before]);
         let steps = [rows(&found, goal).remove(0).into_step().unwrap()];
         for (real, expected) in [("r/a", Written::Done), ("r/b", Written::Changed)] {
-            let found = claude(&[real, "l", "kfile", after]);
-            assert_eq!(
-                write::check(&steps, &found)[0].1,
-                expected,
-                "{goal:?} {real}"
-            );
+            // The file is the link, or its folder is.
+            for link in [&["l"][..], &[]] {
+                let parts = [&[real][..], link, &["kfile", after]].concat();
+                let written = write::check(&steps, &claude(&parts))[0].1;
+                assert_eq!(written, expected, "{goal:?} {parts:?}");
+            }
         }
     }
 }
