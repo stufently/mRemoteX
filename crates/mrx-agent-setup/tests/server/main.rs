@@ -12,4 +12,5 @@ mod links;
 mod locks;
 mod removal;
 mod stand;
+mod switches;
 mod write;

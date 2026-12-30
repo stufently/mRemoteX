@@ -1,7 +1,7 @@
 //! Which agents and which folders are found.
 
 use mrx_agent::hook::events::Version;
-use mrx_agent_setup::edit::{Refused, Setup, Warning};
+use mrx_agent_setup::edit::{Refused, Setup};
 use mrx_agent_setup::find::{Place, ScriptFound, SetupProblem};
 use mrx_agent_setup::{Goal, State};
 use mrx_core::Agent;
@@ -118,6 +118,17 @@ async fn the_folder_of_a_running_agent_is_found() {
         ];
         let found = stand.try_find(&typed).await.unwrap();
         stand.sh(r#"kill $(cat "$d/pids")"#).await;
+        // Their programs are in no folder where the search looks.
+        for found in &found.agents {
+            let path = found.program.as_ref().map(|program| program.path.as_str());
+            let end = match found.agent {
+                Agent::Claude => Some("/claude"),
+                Agent::OpenCode => Some("/opencode"),
+                _ => None,
+            };
+            let name = path.map(|path| &path[path.rfind('/').unwrap()..]);
+            assert_eq!(name, end, "{shell}");
+        }
         let home = stand.home();
         let folders = found.agents.iter().filter_map(|found| {
             let folder = found.folder.strip_prefix(&home)?;
@@ -155,40 +166,5 @@ async fn a_server_without_what_we_need_says_what_it_is() {
             ))
             .await;
         assert_eq!(stand.try_find(&[]).await.unwrap_err(), problem);
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs tests/fixture"]
-async fn the_switches_of_codex_are_told_without_its_settings() {
-    let agent = Agent::Codex;
-    let stand = Stand::new("busybox sh").await;
-    stand
-        .sh(r#"agent codex 'codex-cli 0.180.0'; mkdir "$HOME/.codex""#)
-        .await;
-    let (off, two) = (Warning::HooksOff, Warning::TwoPlaces);
-    for (config, warnings) in [
-        ("[features]\nhooks = false # x", vec![off]),
-        ("features.hooks = false", vec![off]),
-        ("features = { a = 1, hooks = false }", vec![off]),
-        ("[features]\nhooks = true\n[other]\nhooks = false", vec![]),
-        (
-            "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand = \"x\"",
-            vec![two],
-        ),
-        // Only what a person has allowed.
-        (
-            "[hooks.state.\"/x:stop:0:0\"]\ntrusted_hash = \"x\"",
-            vec![],
-        ),
-        ("key = \"hunter2\"", vec![]),
-    ] {
-        stand
-            .sh(&format!(
-                "cat >\"$HOME/.codex/config.toml\" <<'END'\n{config}\nEND"
-            ))
-            .await;
-        let row = stand.row(agent, Goal::SetUp).await;
-        assert_eq!(row.warnings, warnings, "{config}");
     }
 }
