@@ -18,7 +18,7 @@ fn a_changed_script_has_another_revision() {
     let first = script::TEXT.lines().next().unwrap();
     assert!(first.contains(&format!("revision {}.", script::REVISION)));
 }
-const SUM: u64 = 0x793b_6a03_29f7_337e;
+const SUM: u64 = 0x02e9_78cb_f18f_8012;
 
 #[test]
 fn the_script_has_the_line_ends_of_a_server() {
@@ -31,7 +31,7 @@ fn the_script_has_the_line_ends_of_a_server() {
 fn the_command_is_always_the_same() {
     assert_eq!(
         script::command(Agent::Claude, "stop"),
-        r#"/bin/sh -c '[ ! -r "$0" ] || . "$0"' "$HOME/.mremotex/agent-status.sh" claude stop"#
+        r#"/bin/sh -c '(. "$0") 2>/dev/null; exit 0' "$HOME/.mremotex/agent-status.sh" claude stop"#
     );
 }
 

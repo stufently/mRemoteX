@@ -42,6 +42,26 @@ async fn nothing_goes_wrong_for_the_agent() {
             "{}",
         ),
         ("no script", "rm $d/home/.mremotex/agent-status.sh", "{}"),
+        (
+            "no script to read",
+            "chmod 0 $d/home/.mremotex/agent-status.sh",
+            "{}",
+        ),
+        (
+            "no script but a folder",
+            "rm $d/home/.mremotex/agent-status.sh; mkdir $d/home/.mremotex/agent-status.sh",
+            "{}",
+        ),
+        (
+            "no script but a program",
+            "cat /bin/true >$d/home/.mremotex/agent-status.sh",
+            "{}",
+        ),
+        (
+            "no script that ends well",
+            "echo 'echo no >&2; exit 2' >$d/home/.mremotex/agent-status.sh",
+            "{}",
+        ),
         ("closed input", ":", "{} <&-"),
         ("closed output", ":", "{} >&-"),
         ("everything closed", ":", "{} <&- >&- 2>&-"),
@@ -64,7 +84,7 @@ async fn nothing_goes_wrong_for_the_agent() {
             let job = format!("SECONDS=0\n{}\necho $((SECONDS < 4))", run(&hook));
             let said = stand.job(program(agent), &job).await;
             let is_silent =
-                agent != Agent::Antigravity || what == "no script" || form.contains('>');
+                agent != Agent::Antigravity || what.starts_with("no script") || form.contains('>');
             let answer = if is_silent { "" } else { "{}\n" };
             assert_eq!(
                 said,
@@ -72,9 +92,43 @@ async fn nothing_goes_wrong_for_the_agent() {
                 "{what}: {shell} {agent:?}"
             );
             stand
-                .sh("rm -f $d/fake/*; cp $d/good $d/home/.mremotex/agent-status.sh")
+                .sh("rm -rf $d/fake/* $d/home/.mremotex/agent-status.sh; cp $d/good $d/home/.mremotex/agent-status.sh")
                 .await;
         }
+    }
+    stand.stop().await;
+}
+
+/// A copy that has stopped halfway. Claude takes the code of a syntax error for a "no".
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn a_part_of_the_script_does_nothing() {
+    let stand = Stand::new("sshd").await;
+    stand
+        .sh("cp $d/home/.mremotex/agent-status.sh $d/good")
+        .await;
+    for shell in SHELLS {
+        // The one agent that also gets an answer.
+        let hook = stand.hook(shell, Agent::Antigravity, "question");
+        // Each end of a line, places inside of lines, and all but the last character.
+        let job = format!(
+            "before 1700000000000000000:x idle:none\n\
+             ends=$(LC_ALL=C awk '{{ n += length($0) + 1; print n; print n - 7 }}' $d/good)\n\
+             for size in 0 $ends; do\n\
+             [ $size -ge 0 ] && [ $size -lt $(($(wc -c <$d/good) - 1)) ] || continue\n\
+             head -c $size $d/good >$d/home/.mremotex/agent-status.sh\n\
+             said=$(echo '{{}}' | {hook} 2>&1); [ \"$?$said\" = 0 ] || echo \"$size: $said\"\n\
+             done; value; cp $d/good $d/home/.mremotex/agent-status.sh; echo '{{}}' | {hook} >/dev/null; value | cut -d: -f5"
+        );
+        let said = stand.job("agy", &job).await;
+        let [first, second] = said.lines().collect::<Vec<_>>()[..] else {
+            panic!("{shell}: {said}");
+        };
+        assert!(
+            first.starts_with("1:1700000000000000000:x:idle:none:"),
+            "{shell}: {said}"
+        );
+        assert_eq!(second, "question", "the whole script does nothing, too");
     }
     stand.stop().await;
 }

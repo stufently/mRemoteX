@@ -2,12 +2,14 @@
 # pane in tmux. Arguments: the agent and a word for the event.
 #
 # It must not disturb the agent: it always ends with 0, prints only what an agent has to read, and
-# waits for tmux no longer than a second. The event has what a person has typed. Nothing of it is
-# kept: awk only says yes or no about a few fields.
+# waits for tmux no longer than a second. Without the program `timeout` only the limit of the agent
+# itself ends that. The event has what a person has typed. Nothing of it is kept: awk only says yes
+# or no about a few fields. In the brackets nothing runs if the end of the file is missing.
+{
 stamp=$(date '+%s %N' 2>/dev/null)
 exec 2>/dev/null
 true 3<&0 || exec </dev/null
-agent=$1 word=$2 flags= line='
+agent=$1 word=$2 flags= named= line='
 '
 IFS=' '
 set -f
@@ -132,7 +134,6 @@ case $nanos in *[!0123456789]*) nanos=000000000 ;; ?????????) ;; *) nanos=000000
 stamp=$seconds$nanos
 
 # The agent is the nearest ancestor that looks like it. Claude names its own process.
-named=
 [ "$agent" != claude ] || named=$CLAUDE_PID
 next=$PPID found= depth=0
 while [ $depth -lt 16 ]; do
@@ -151,8 +152,7 @@ while [ $depth -lt 16 ]; do
 done
 set -- $found
 pid=$1 terminal=$2 start=$3
-case $terminal in '' | *[!0123456789]*) end ;; esac
-case $start in '' | *[!0123456789]*) end ;; esac
+case $terminal:$start in :* | *: | *[!0123456789:]*) end ;; esac
 # Codex can run its hooks in a process for all its windows. That one has no terminal, and the pane
 # in its environment is that of any of them.
 [ $((terminal >> 8 & 4095)) = 136 ] || end
@@ -197,4 +197,4 @@ command -v timeout >/dev/null || limit=
 $limit tmux if-shell -F -t "%$pane" "#{&&:#{==:#{pane_tty},$terminal},$new}" \
   "set-option -p -t '%$pane' @mremotex_status '1:$stamp:$agent:$state:$mine'" </dev/null
 [ -n "$flags" ] || end
-exit 0
+}
