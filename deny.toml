@@ -36,15 +36,12 @@ unsound = "all"
 yanked = "deny"
 ignore = [
     # No vulnerability is known in these. All come with GPUI, and none has a
-    # version that we could update to. The exception is zbus, see there.
+    # version that we could update to.
     { id = "RUSTSEC-2024-0436", reason = "paste, abandoned: a macro of GPUI's dependencies, runs only during the build" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser, abandoned: GPUI's dependency, no replacement without changing GPUI" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant, moved into zbus 6: only GPUI on Linux, not in the Windows exe" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names, moved into zbus 6: only GPUI on Linux, not in the Windows exe" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, moved into zbus 6: only GPUI on Linux, not in the Windows exe" },
-    # A vulnerability, corrected in 6.9.0, which we have. GPUI also needs zbus 5, which has
-    # no corrected version. Never go back below 6.9.0: this entry would hide it.
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5, can lose its connection to D-Bus: only GPUI on Linux, not in the Windows exe" },
 ]
 
 # Only crates.io.
