@@ -135,6 +135,7 @@ impl MainWindow {
             main.master_has_changed(changed, window, cx);
         })
         .detach();
+        self.telling.clear_old(cx);
         let side = Side::new(&workspace, window, cx);
         self.stage = Stage::Open {
             workspace,

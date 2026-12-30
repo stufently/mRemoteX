@@ -3,14 +3,13 @@
 
 mod buttons;
 mod number;
-mod registry;
 
 use std::cell::RefCell;
 
 use gpui_kit::{App, Task, Window};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use windows::UI::Notifications::ToastNotificationManager;
-use windows::core::HSTRING;
+use windows::core::{HSTRING, Result};
 
 use super::{APP_ID, System};
 use crate::clipboard;
@@ -33,10 +32,6 @@ impl Windows {
 }
 
 impl System for Windows {
-    fn register(&self) {
-        let _ = registry::set_activator(APP_ID, registry::ACTIVATOR);
-    }
-
     fn flash(&self, window: &Window) {
         window.request_attention();
     }
@@ -60,8 +55,14 @@ impl System for Windows {
 
     fn clear(&self, cx: &App) -> Task<()> {
         cx.background_executor().spawn(async {
-            let history = ToastNotificationManager::History();
-            let _ = history.and_then(|history| history.ClearWithId(&HSTRING::from(APP_ID)));
+            let _ = clear(APP_ID);
         })
     }
 }
+
+fn clear(app: &str) -> Result<()> {
+    ToastNotificationManager::History()?.ClearWithId(&HSTRING::from(app))
+}
+
+#[cfg(test)]
+mod tests;

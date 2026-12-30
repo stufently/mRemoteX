@@ -23,7 +23,7 @@ async fn the_setting_stops_the_alerts_but_not_the_number(cx: &mut TestAppContext
     fixture.next_poll(&wire, &at(3, &[claude(ASKS_NOW, 2)]), cx);
     fixture.wait(LONG, cx);
     assert!(alerts(cx).is_empty());
-    assert_eq!((system.registered.get(), system.flashes.get()), (0, 0));
+    assert_eq!(system.flashes.get(), 0);
     assert_eq!(*system.numbers.borrow(), [1]);
 
     fixture.switch_alerts(true, cx);
@@ -51,9 +51,10 @@ async fn a_new_taskbar_button_gets_the_number(cx: &mut TestAppContext) {
 async fn the_alerts_end_with_the_program(cx: &mut TestAppContext) {
     let (fixture, _, _server, wire) = away(&at(0, &[]), cx).await;
     let system = fixture.system.clone();
+    assert_eq!(system.cleared.get(), 1, "those of a run before");
     fixture.next_poll(&wire, &at(3, &[claude(ASKS_NOW, 2)]), cx);
     fixture.wait(LONG, cx);
-    assert_eq!((alerts(cx).len(), system.cleared.get()), (1, 0));
+    assert_eq!((alerts(cx).len(), system.cleared.get()), (1, 1));
     cx.quit();
-    assert_eq!(system.cleared.get(), 1);
+    assert_eq!(system.cleared.get(), 2);
 }
