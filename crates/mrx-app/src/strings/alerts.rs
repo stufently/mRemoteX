@@ -30,12 +30,3 @@ pub fn agents_wait(count: usize) -> String {
 pub fn session_at(session: &str, server: &str) -> String {
     format!("{} on {}", short_text(session), short_text(server))
 }
-
-/// Two characters have room there. None: there is no number.
-pub fn number_on_button(count: usize) -> Option<String> {
-    match count {
-        0 => None,
-        1..=9 => Some(count.to_string()),
-        _ => Some("9+".to_owned()),
-    }
-}

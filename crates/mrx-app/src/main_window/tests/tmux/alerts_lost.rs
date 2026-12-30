@@ -1,10 +1,9 @@
 //! A connection comes back: what is old calls nobody, and what is new is not lost.
 
 use super::super::alerting::{alerts, there};
-use super::alerts::{ASKS_NOW, WORKS, at, away, claude};
+use super::alerts::{ASKS_NOW, LONG, WORKS, at, away, claude};
+use super::listed::{PAUSE, listed};
 use super::*;
-
-const LONG: Duration = Duration::from_secs(60);
 
 #[gpui_kit::test]
 async fn only_what_is_newer_than_the_loss_calls(cx: &mut TestAppContext) {
@@ -63,4 +62,22 @@ async fn an_alert_outlives_the_connection(cx: &mut TestAppContext) {
     let wire = fixture.shell(id, cx);
     wire.find(&at(66, &[claude(WORKS, 60)]), cx);
     assert!(there(cx).is_empty());
+}
+
+/// The connection was there all the time, so the question is as new as it was.
+#[gpui_kit::test]
+async fn a_server_without_answers_loses_no_question(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = listed(&at(0, &[claude(WORKS, 0)]), cx).await;
+    let asks = [claude(ASKS_NOW, 1)];
+    fixture.next_poll(&wire, &at(3, &asks), cx);
+    for _ in 0..3 {
+        fixture.wait(PAUSE, cx);
+        wire.answer(Err(ExecError::Timeout), cx);
+    }
+    assert_eq!(*fixture.system.numbers.borrow(), [1, 0]);
+    fixture.wait(PAUSE * 10, cx);
+    fixture.leave_window(cx);
+    assert!(alerts(cx).is_empty(), "nobody knows");
+    wire.find(&at(42, &asks), cx);
+    assert_eq!(alerts(cx).len(), 1);
 }

@@ -61,11 +61,6 @@ impl Fixture {
         cx.run_until_parked();
     }
 
-    pub fn return_to_window(&self, cx: &mut TestAppContext) {
-        self.window(cx, |window, _| window.activate_window());
-        cx.run_until_parked();
-    }
-
     pub fn click_alert(&self, tag: &str, cx: &mut TestAppContext) {
         cx.simulate_system_notification_response(SystemNotificationResponse {
             tag: tag.to_owned().into(),

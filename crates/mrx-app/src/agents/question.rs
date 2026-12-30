@@ -1,11 +1,15 @@
 //! Which question of an agent is news for a person who is elsewhere.
 
+use std::collections::HashSet;
 use std::time::Instant;
 
+use gpui_kit::App;
 use mrx_agent::Stamp;
 use mrx_core::NodeId;
+use mrx_tmux::watch::Rows;
 
 use super::Agents;
+use super::entry::since_1970;
 
 /// What was known of a server before its answer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -46,18 +50,75 @@ pub(super) struct Heard {
 
 impl Question {
     /// `last`: the question of the same wait, if there was one.
-    pub fn next(_: Option<Self>, since: Instant, now: Instant, _: Before, _: &Stamps) -> Self {
-        Self {
+    pub fn next(
+        last: Option<Self>,
+        since: Instant,
+        now: Instant,
+        before: Before,
+        stamps: &Stamps,
+    ) -> Self {
+        let first = Self {
             since,
             heard: now,
             is_new: true,
+        };
+        let old = Self {
+            is_new: false,
+            ..last.unwrap_or(first)
+        };
+        match (before, last) {
+            (Before::Nothing, _) => old,
+            (Before::Answer, last) => last.unwrap_or(first),
+            (Before::Lost { clock }, None) if stamps.last.is_none() => {
+                let is_older = |stamp| since_1970(stamp).as_secs() < clock;
+                match stamps.now.as_ref().is_some_and(is_older) {
+                    true => old,
+                    false => first,
+                }
+            }
+            // It did not wait before.
+            (Before::Lost { .. }, None) => first,
+            (Before::Lost { .. }, Some(_)) => {
+                let last = stamps.last.as_ref().and_then(Option::as_ref);
+                let nanos = |stamp: Option<&Stamp>| stamp.map(since_1970);
+                match nanos(stamps.now.as_ref()) > nanos(last) {
+                    true => first,
+                    false => old,
+                }
+            }
         }
     }
 }
 
 impl Agents {
     /// The server has answered at this time of its clock.
-    pub(super) fn heard_from(&mut self, _: NodeId, _: u64) -> Before {
-        Before::Answer
+    pub(super) fn heard_from(&mut self, server: NodeId, clock: u64) -> Before {
+        let heard = Heard {
+            clock,
+            is_lost: false,
+        };
+        match self.heard.insert(server, heard) {
+            None => Before::Nothing,
+            Some(Heard { clock, is_lost }) if is_lost => Before::Lost { clock },
+            Some(_) => Before::Answer,
+        }
+    }
+
+    /// Call it after each change of the servers.
+    pub(super) fn note_losses(&mut self, cx: &App) {
+        let sessions = self.sessions.read(cx);
+        let known: HashSet<_> = sessions.servers().collect();
+        self.heard.retain(|id, _| known.contains(id));
+        for (id, heard) in &mut self.heard {
+            // It stays so until the next answer: the row of the server is good again before that.
+            heard.is_lost |= matches!(sessions.rows(*id), Rows::None | Rows::Disconnected(_));
+        }
+    }
+
+    /// Its last answer still counts.
+    pub(super) fn is_heard(&self, server: NodeId) -> bool {
+        let is_live = self.drawn.servers.get(&server);
+        let is_lost = self.heard.get(&server).is_none_or(|heard| heard.is_lost);
+        is_live.is_some_and(|server| server.is_live) && !is_lost
     }
 }

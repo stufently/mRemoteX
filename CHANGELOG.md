@@ -324,6 +324,13 @@
   poll of the panes (also as `opencode2`) and in what a tab understands. OpenCode has no hooks, so
   `mrx-agent` has a plugin for its window that runs the same script. An error, a script that hangs
   or another version of OpenCode does not disturb the window. Nothing sets the plugin up yet.
+- 2026-12-30: A notification of Windows when an agent has waited for an answer for six seconds and the
+  window is not in use: "Claude is waiting", "billing on web-01". A click opens the pane of the agent.
+  One question calls once, more than three at once are one notification, and what waited before the
+  start or before a lost connection calls nobody. The text of the agent is never in it. The taskbar
+  button shows how many agents wait. The notifications can be turned off in the settings; the
+  first one writes the name of the program to the registry of the user, also with `portable.txt`.
+  Not tried on a real Windows yet.
 
 ### Changed
 

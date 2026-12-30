@@ -35,10 +35,8 @@ pub type Visit = (Place, Instant);
 impl Agents {
     /// The one that waits longest comes first. No guesses, and nothing without data.
     pub fn waiting(&self) -> Vec<Waiting> {
-        let panes = self.panes.iter().filter(|(id, _)| {
-            let server = self.drawn.servers.get(&id.server);
-            server.is_some_and(|server| server.is_live)
-        });
+        let panes = self.panes.iter();
+        let panes = panes.filter(|(id, _)| self.is_heard(id.server));
         let panes = panes.filter_map(|(id, entry)| waiting(entry, Place::Pane(*id)));
         let tabs = self.tabs.iter();
         let tabs = tabs.filter(|(id, _)| self.drawn.counted.contains(id));
@@ -52,9 +50,12 @@ impl Agents {
         all
     }
 
-    /// Those that waited when the connection to their server was lost.
+    /// Those that waited when their server was heard for the last time.
     pub fn unheard(&self) -> Vec<Place> {
-        Vec::new()
+        let panes = self.panes.iter();
+        let panes =
+            panes.filter(|(id, entry)| !self.is_heard(id.server) && entry.waits().is_some());
+        panes.map(|(id, _)| Place::Pane(*id)).collect()
     }
 
     /// Goes round: the one that waits longest of those that were not given yet.

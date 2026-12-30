@@ -12,6 +12,7 @@ use super::super::MainWindow;
 use super::super::stage::Stage;
 use super::fixture::Fixture;
 use crate::double_click::let_time_pass;
+use crate::session_tab::TabState;
 use crate::unlock::{StartScreen, Unlock};
 use crate::workspace::Workspace;
 
@@ -21,6 +22,16 @@ impl Fixture {
         self.main.read_with(cx, |main, _| match &main.stage {
             Stage::Open { keys, .. } => keys.as_ref().err().map(ToString::to_string),
             Stage::Starting(_) => panic!("the data is not open"),
+        })
+    }
+
+    pub fn reasons(&self, cx: &TestAppContext) -> Vec<String> {
+        self.main.read_with(cx, |main, _| {
+            let reasons = main.tabs.iter().filter_map(|tab| match &tab.state {
+                TabState::Ended(reason) => Some(reason.to_string()),
+                _ => None,
+            });
+            reasons.collect()
         })
     }
 

@@ -4,11 +4,11 @@ use mrx_core::Command;
 
 use super::super::agents::ASKS;
 use super::super::alerting::{alerts, there};
-use super::alerts::{ASKS_NOW, WORKS, at, away, claude};
+use super::alerts::{ASKS_NOW, LONG, WORKS, at, away, claude};
 use super::going::{OURS, on_screen};
+use super::listed::PAUSE;
 use super::*;
 
-const LONG: Duration = Duration::from_secs(60);
 const GONE: &str = "The agent of this notification was not found.";
 
 /// Claude is on the screen of our client, and Codex behind it.
@@ -134,7 +134,8 @@ async fn a_tab_without_tmux_comes_to_the_front(cx: &mut TestAppContext) {
     fixture.say_connected(cx);
     fixture.leave_window(cx);
     fixture.writes(0, ASKS, cx);
-    fixture.wait(LONG, cx);
+    // A server that says nothing ends the tab later.
+    fixture.wait(PAUSE * 3, cx);
     let alert = ("Claude is waiting", "In a quick connection");
     assert_eq!(alerts(cx), [(alert.0.to_owned(), alert.1.to_owned())]);
     assert_eq!(fixture.active(cx), Some(1));

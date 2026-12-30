@@ -18,6 +18,17 @@ pub(super) struct SettingsJson {
     /// An older program refuses a file with this name, so it is there only if it is needed.
     #[serde(default, skip_serializing_if = "DoubleClick::is_shell")]
     double_click: DoubleClick,
+    /// As above.
+    #[serde(default = "on", skip_serializing_if = "is_on")]
+    notifications: bool,
+}
+
+fn on() -> bool {
+    true
+}
+
+fn is_on(on: &bool) -> bool {
+    *on
 }
 
 impl From<Settings> for SettingsJson {
@@ -31,7 +42,7 @@ impl From<Settings> for SettingsJson {
             window,
             tree_width,
             double_click,
-            notifications: _,
+            notifications,
         } = settings;
         Self {
             version: VERSION,
@@ -42,6 +53,7 @@ impl From<Settings> for SettingsJson {
             window,
             tree_width,
             double_click,
+            notifications,
         }
     }
 }
@@ -56,7 +68,7 @@ impl From<SettingsJson> for Settings {
             window: file.window,
             tree_width: file.tree_width,
             double_click: file.double_click,
-            notifications: true,
+            notifications: file.notifications,
         }
     }
 }

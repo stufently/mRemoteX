@@ -1,85 +1,7 @@
+mod agents;
+
 use super::*;
-use crate::agents::question::Question;
-
-const SECOND: Duration = Duration::from_secs(1);
-
-/// The questions of some agents, and a window that is not in use.
-struct Agents {
-    start: Instant,
-    waiting: Vec<Waiting>,
-    unheard: Vec<Place>,
-    is_window_active: bool,
-    is_on: bool,
-    alerts: Alerts,
-}
-
-impl Agents {
-    fn new() -> Self {
-        Self {
-            start: Instant::now(),
-            waiting: Vec::new(),
-            unheard: Vec::new(),
-            is_window_active: false,
-            is_on: true,
-            alerts: Alerts::default(),
-        }
-    }
-
-    /// The agent in this tab asks something at this second.
-    fn asks(&mut self, tab: u64, second: u32) -> &mut Waiting {
-        self.is_over(tab);
-        let heard = self.start + SECOND * second;
-        self.waiting.push(Waiting {
-            agent: Agent::Claude,
-            place: Place::Tab(tab),
-            is_answered: false,
-            question: Question {
-                since: heard,
-                heard,
-                is_new: true,
-            },
-            before: Duration::ZERO,
-        });
-        self.waiting.last_mut().unwrap()
-    }
-
-    fn is_over(&mut self, tab: u64) {
-        self.waiting.retain(|agent| agent.place != Place::Tab(tab));
-    }
-
-    fn at<R>(&mut self, second: f32, ask: impl FnOnce(&mut Alerts, &Now<'_>) -> R) -> R {
-        let now = Now {
-            waiting: &self.waiting,
-            unheard: &self.unheard,
-            is_window_active: self.is_window_active,
-            is_on: self.is_on,
-            now: self.start + SECOND.mul_f32(second),
-        };
-        ask(&mut self.alerts, &now)
-    }
-
-    /// The tabs of each new alert.
-    fn shown(&mut self, second: f32) -> Vec<Vec<u64>> {
-        let decision = self.at(second, Alerts::decide);
-        assert!(decision.take_away.is_empty(), "{decision:?}");
-        decision.show.iter().map(tabs).collect()
-    }
-
-    /// The numbers of the alerts that go, and nothing new comes.
-    fn gone(&mut self, second: f32) -> Vec<u64> {
-        let decision = self.at(second, Alerts::decide);
-        assert!(decision.show.is_empty(), "{decision:?}");
-        decision.take_away
-    }
-}
-
-fn tabs(alert: &Alert) -> Vec<u64> {
-    let tabs = alert.about.iter().map(|about| match about.place {
-        Place::Tab(tab) => tab,
-        Place::Pane(_) => panic!("no tab"),
-    });
-    tabs.collect()
-}
+use agents::{Agents, SECOND, tabs};
 
 #[test]
 fn a_question_has_to_last() {
@@ -123,6 +45,17 @@ fn nobody_is_called_without_need() {
         change(&mut agents);
         assert!(agents.shown(60.).is_empty(), "{why}");
     }
+}
+
+/// tmux 3.9 goes on to say that the agent waits.
+#[test]
+fn an_answer_takes_the_alert_away() {
+    let mut agents = Agents::new();
+    agents.asks(1, 0);
+    agents.shown(6.);
+    agents.waiting[0].is_answered = true;
+    assert_eq!(agents.gone(7.), [1]);
+    assert!(agents.shown(8.).is_empty());
 }
 
 #[test]

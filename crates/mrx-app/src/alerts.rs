@@ -6,7 +6,10 @@ mod badge;
 #[cfg(any(windows, test))]
 mod picture;
 mod system;
+#[cfg(windows)]
+mod windows;
 
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::App;
@@ -29,6 +32,16 @@ const APP_ID: &str = "mRemoteX";
 /// Call it before the first window: without a name GPUI shows no alert. Nothing is written.
 pub fn name_program(cx: &App) {
     cx.set_app_identity(APP_ID, strings::APP_TITLE);
+}
+
+/// Call it before the first window, which gets its taskbar button at once.
+pub fn begin(cx: &App) -> Rc<dyn System> {
+    name_program(cx);
+    #[cfg(windows)]
+    let system = windows::Windows::new();
+    #[cfg(not(windows))]
+    let system = NoSystem;
+    Rc::new(system)
 }
 
 /// The questions as they are now.
@@ -91,18 +104,64 @@ impl About {
 impl Alerts {
     /// Call it after each change of the agents, of the active window and of the setting, and at
     /// `next`.
-    pub fn decide(&mut self, _: &Now<'_>) -> Decision {
-        Decision::default()
+    pub fn decide(&mut self, now: &Now<'_>) -> Decision {
+        let unheard = |about: &About| now.unheard.contains(&about.place);
+        let is_answered = |about: &About| {
+            let mut waiting = now.waiting.iter();
+            waiting.any(|agent| agent.is_answered && about.is_about(agent))
+        };
+        let goes_on = |about: &About| now.waiting.iter().any(|agent| about.is_about(agent));
+        self.told.retain(|about| goes_on(about) || unheard(about));
+        let mut take_away = Vec::new();
+        self.shown.retain(|alert| {
+            let mut about = alert.about.iter();
+            let stays = about.any(|about| self.told.contains(about) && !is_answered(about));
+            let stays = now.is_on && stays;
+            if !stays {
+                take_away.push(alert.number);
+            }
+            stays
+        });
+        let due = self
+            .untold(now)
+            .filter(|about| about.heard + HELD <= now.now);
+        let due: Vec<_> = due.collect();
+        self.told.extend(&due);
+        let alerts = match due.len() {
+            0 => Vec::new(),
+            1..=MOST_AT_ONCE => due.into_iter().map(|about| vec![about]).collect(),
+            _ => vec![due],
+        };
+        let show = alerts.into_iter().map(|about| {
+            self.last += 1;
+            let number = self.last;
+            Alert { number, about }
+        });
+        let show: Vec<_> = show.collect();
+        self.shown.extend_from_slice(&show);
+        Decision { take_away, show }
+    }
+
+    /// The questions that somebody has to hear of if they last.
+    fn untold(&self, now: &Now<'_>) -> impl Iterator<Item = About> {
+        let calls = now.is_on && !now.is_window_active;
+        let waiting = now.waiting.iter().filter(move |agent| {
+            // A person who types there knows of it.
+            calls && agent.question.is_new && !agent.is_answered
+        });
+        let waiting = waiting.map(About::of);
+        waiting.filter(|about| !self.told.contains(about))
     }
 
     /// When to decide again without a change.
-    pub fn next(&self, _: &Now<'_>) -> Option<Instant> {
-        None
+    pub fn next(&self, now: &Now<'_>) -> Option<Instant> {
+        self.untold(now).map(|about| about.heard + HELD).min()
     }
 
     /// A person has clicked on it, and it is gone.
-    pub fn clicked(&mut self, _: u64) -> Option<Alert> {
-        None
+    pub fn clicked(&mut self, number: u64) -> Option<Alert> {
+        let index = self.shown.iter().position(|alert| alert.number == number)?;
+        Some(self.shown.remove(index))
     }
 }
 

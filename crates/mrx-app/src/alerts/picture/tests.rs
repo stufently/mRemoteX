@@ -1,5 +1,4 @@
 use super::*;
-use crate::strings;
 
 /// White is "#", the background "." and nothing " ".
 fn drawn(text: &str, side: usize) -> Vec<String> {
@@ -13,6 +12,13 @@ fn drawn(text: &str, side: usize) -> Vec<String> {
         letters.collect()
     });
     rows.collect()
+}
+
+#[test]
+fn a_big_number_has_two_characters() {
+    let texts = [0, 1, 9, 10, 250].map(text);
+    let texts = texts.each_ref().map(Option::as_deref);
+    assert_eq!(texts, [None, Some("1"), Some("9"), Some("9+"), Some("9+")]);
 }
 
 #[test]
@@ -46,7 +52,7 @@ fn a_small_button_shows_the_number() {
 fn no_digit_is_cut_off() {
     for side in [16, 20, 24, 28, 32, 48] {
         for count in 1..=10 {
-            let text = strings::number_on_button(count).unwrap();
+            let text = text(count).unwrap();
             let rows = drawn(&text, side);
             assert_eq!(rows.len(), side);
             assert!(rows.concat().contains('#'), "{text} at {side}");

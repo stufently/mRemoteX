@@ -30,7 +30,6 @@ use std::fmt::Display;
 use mrx_term::GridSize;
 
 pub use agents::*;
-#[allow(unused_imports, reason = "for the tests")]
 pub use alerts::*;
 pub use choose_session::*;
 pub use clipboard::*;

@@ -1,4 +1,3 @@
-#![allow(dead_code, reason = "the alerts have only their types")]
 // Release builds must not open a console window next to the GUI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -107,6 +106,7 @@ fn main() {
             tree_view::init(cx);
             double_click::init(cx);
             start.begin_settings(cx);
+            start.system = alerts::begin(cx);
             let (display_id, bounds) = settings::place::first(settings::current(cx).window, cx);
             let options = WindowOptions {
                 display_id,

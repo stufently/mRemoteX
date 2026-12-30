@@ -186,16 +186,6 @@ impl Fixture {
             }
         });
     }
-
-    pub fn reasons(&self, cx: &TestAppContext) -> Vec<String> {
-        self.main.read_with(cx, |main, _| {
-            let reasons = main.tabs.iter().filter_map(|tab| match &tab.state {
-                TabState::Ended(reason) => Some(reason.to_string()),
-                _ => None,
-            });
-            reasons.collect()
-        })
-    }
 }
 
 fn new_runtime() -> Runtime {

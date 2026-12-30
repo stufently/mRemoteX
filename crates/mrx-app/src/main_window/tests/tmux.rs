@@ -8,6 +8,7 @@ mod agents_seen;
 mod alerts;
 mod alerts_clicked;
 mod alerts_lost;
+mod alerts_system;
 mod checking;
 pub mod choosing;
 mod choosing_again;
