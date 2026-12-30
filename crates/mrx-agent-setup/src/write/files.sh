@@ -84,7 +84,8 @@ keep() {
 }
 
 # Takes the file away. The agent can write it in the last moment, so it gets another name first and
-# only then the last look. If all ends here, its text is still there under that name.
+# only then the last look. If all ends here, its text is still there under that name. With $spare it
+# keeps that name.
 take_away() {
   is_mine || return 1
   if ! put_aside "$real"; then
@@ -92,7 +93,7 @@ take_away() {
     return 1
   fi
   if is_plain "$kept" && same "$old" "$kept"; then
-    if rm -f "$kept"; then
+    if [ -n "$spare" ] || rm -f "$kept"; then
       # The agent has a new one already.
       ! is_there "$real" || return 2
       return
@@ -126,6 +127,7 @@ put() {
 }
 
 # One file. $had: there was one, with the text $old. $gone: there has to be none, otherwise $new.
+# $spare: a file that goes away leaves a copy.
 # The answer: DONE, CHANGED since a person has seen it, or FAILED.
 change() { # number of the step, agent
   answer=FAILED kept=

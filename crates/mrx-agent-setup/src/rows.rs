@@ -45,6 +45,10 @@ impl Row {
         self.step
     }
 
+    pub fn step(&self) -> Option<&Step> {
+        self.step.as_ref()
+    }
+
     pub fn has_step(&self) -> bool {
         self.step.is_some()
     }

@@ -61,6 +61,54 @@ async fn the_script_stays_as_long_as_an_agent_needs_it() {
     }
 }
 
+/// Only a file that this program has written to the last byte goes without a copy.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn what_a_person_has_written_is_never_lost() {
+    let claude = (Agent::Claude, ".claude/settings.json");
+    let codex = (Agent::Codex, ".codex/hooks.json");
+    let open_code = (Agent::OpenCode, ".config/opencode/plugins/mremotex/tui.ts");
+    let note = r#"sed -i 's/"type"/"note": "mine", "type"/'"#;
+    let rows = [
+        (claude, None),
+        (codex, None),
+        (open_code, None),
+        // In our own entry, so nothing else is in the file.
+        (claude, Some(note)),
+        (codex, Some(note)),
+        (open_code, Some("sed -i '$a // mine'")),
+    ];
+    for shell in SHELLS {
+        for ((agent, file), edit) in rows {
+            let case = format!("{shell} {agent:?} {edit:?}");
+            let stand = Stand::new(shell).await;
+            stand.sh(AGENTS).await;
+            stand.sh("agent opencode 'opencode v2.7.0'").await;
+            assert_eq!(stand.go(agent, Goal::SetUp).await, Written::Done, "{case}");
+            if let Some(edit) = edit {
+                stand.sh(&format!("cd \"$HOME\"; {edit} {file}")).await;
+            }
+            stand.sh(&format!("cp \"$HOME/{file}\" \"$d/was\"")).await;
+            let step = stand.step(agent, Goal::Remove).await;
+            assert!(step.is_deletion(), "{case}");
+            assert_eq!(step.keeps_copy(), edit.is_some(), "{case}");
+            assert_eq!(stand.go(agent, Goal::Remove).await, Written::Done, "{case}");
+            let folder = file.rsplit_once('/').unwrap().0;
+            let look = format!(
+                r#"cd "$HOME"; [ ! -e {file} ] || echo the file; [ ! -e {folder} ] || echo its folder
+                for copy in {file}.mremotex-*; do
+                  if [ -e "$copy" ]; then cmp "$copy" "$d/was"; echo a copy; fi
+                done"#
+            );
+            let expected = match edit {
+                Some(_) => "its folder\na copy\n",
+                None => "",
+            };
+            assert_eq!(stand.sh(&look).await, expected, "{case}");
+        }
+    }
+}
+
 /// The entries are still there, so the script has to be, too.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]

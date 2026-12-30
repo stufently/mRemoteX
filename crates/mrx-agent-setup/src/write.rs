@@ -90,6 +90,25 @@ impl Step {
         self.agent == found.agent && self.real == found.file.real
     }
 
+    pub fn is_creation(&self) -> bool {
+        self.old.is_none()
+    }
+
+    /// The file goes away and does not only lose our entries.
+    pub fn is_deletion(&self) -> bool {
+        self.old.is_some() && self.new.is_none()
+    }
+
+    /// Whether the text from before stays next to the file. Only one that this program has written
+    /// to the last byte goes without it: in any other can be something of a person.
+    pub fn keeps_copy(&self) -> bool {
+        let Some(old) = &self.old else {
+            return false;
+        };
+        let ours = || edit::plan(self.agent, None).ok()?.new;
+        !self.is_deletion() || ours().is_none_or(|ours| *ours != **old)
+    }
+
     /// For the look after the write: a folder that was typed is found only if it is asked for.
     pub fn place(&self) -> Option<Place> {
         Place::new(self.agent, &self.folder)

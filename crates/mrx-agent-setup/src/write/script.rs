@@ -36,7 +36,8 @@ pub fn script(steps: &[Step], hook: HookScript, forget: &[Agent], mark: &Mark) -
                     add(quote::sh(text.unwrap_or_default()));
                 }
                 None if variable == "old" => add("had= old=".to_owned()),
-                None => add("gone=1 new=".to_owned()),
+                None if step.keeps_copy() => add("gone=1 spare=1 new=".to_owned()),
+                None => add("gone=1 spare= new=".to_owned()),
             }
             add("\n".to_owned());
         }
