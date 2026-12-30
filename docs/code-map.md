@@ -99,7 +99,7 @@ A new module or rule adds its line here.
   is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
   window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
   the text. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
-  the registry); tests have another one. An error there is never shown. `Agents` gets the
+  the end of old notifications); tests have another one. An error there is never shown. `Agents` gets the
   tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call. Everything that
   leads to an agent calls `go_to_agent` (`main_window/agents/going.rs`), which asks if others see the
   session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first

@@ -20,7 +20,7 @@ pub(super) struct Telling {
     system: Rc<dyn System>,
     /// For the next question that has lasted long enough.
     timer: Option<(Instant, Task<()>)>,
-    has_registered: bool,
+    has_shown: bool,
 }
 
 impl Telling {
@@ -30,15 +30,20 @@ impl Telling {
             badge: Badge::default(),
             system,
             timer: None,
-            has_registered: false,
+            has_shown: false,
         }
     }
 
-    /// Before the first alert. Without one nothing is written.
-    fn register(&mut self, cx: &App) {
-        if !self.has_registered {
-            self.has_registered = true;
-            self.system.register();
+    /// A program that has crashed leaves its alerts. Call it when the data is open: a second copy,
+    /// which never gets there, must not touch those of the first.
+    pub(super) fn clear_old(&self, cx: &App) {
+        self.system.clear(cx).detach();
+    }
+
+    /// With the first alert.
+    fn clear_at_the_end(&mut self, cx: &App) {
+        if !self.has_shown {
+            self.has_shown = true;
             let system = self.system.clone();
             cx.on_app_quit(move |cx| system.clear(cx)).detach();
         }
@@ -98,7 +103,7 @@ impl MainWindow {
             cx.dismiss_system_notification(&number.to_string()).detach();
         }
         if !decision.show.is_empty() {
-            telling.register(cx);
+            telling.clear_at_the_end(cx);
             telling.system.flash(window);
         }
         for alert in decision.show {
