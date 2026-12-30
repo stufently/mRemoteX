@@ -159,4 +159,10 @@ async fn the_menu_needs_a_connection(cx: &mut TestAppContext) {
     fixture.here(None, "web-01", port, cx);
     fixture.choose_in_menu("web-01", strings::AGENT_STATUS, cx);
     assert!(!fixture.has("agent-setup", cx));
+
+    // The server is known, but its only connection is lost.
+    let (fixture, _, _server, _) = listed(&Tmux::new(&[(3, "billing")]), cx).await;
+    fixture.lose(0, cx);
+    fixture.choose_in_menu("web-01", strings::AGENT_STATUS, cx);
+    assert!(!fixture.has("agent-setup", cx));
 }
