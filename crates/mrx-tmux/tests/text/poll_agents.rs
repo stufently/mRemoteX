@@ -89,6 +89,8 @@ fn tmux_itself_knows_the_states() {
             );
         }
     }
+    let long = pane(&format!("0~/dev/pts/5~claude~idle~~~{}", "щ".repeat(9000)));
+    assert_eq!(long.raw.unwrap().message, Some("щ".repeat(300)));
     let message = format!("{:?}", pane("0~/dev/pts/5~claude~idle~~~hunter2"));
     assert!(!message.contains("hunter2"), "{message}");
 }
@@ -121,4 +123,24 @@ fn tmux_counts_more_than_a_hook_but_not_behind_a_shell() {
     }
     let gone = pane("0~/dev/pts/5~zsh~done~~claude-code~");
     assert_eq!((gone.agent, gone.raw), (None, None));
+}
+
+/// A group of sessions and a window that is linked twice give the same line again.
+#[test]
+fn a_pane_is_there_once_in_each_session() {
+    let line = |session, window, pane| {
+        format!(
+            "~<812~1798300000~${session}~1798300100~1~@{window}~%{pane}~0~/dev/pts/5~claude~~~~~0~x~>\n"
+        )
+    };
+    let lines = [(3, 4, 5), (3, 6, 7), (3, 4, 5), (8, 4, 5), (8, 6, 7)];
+    let lines = lines.map(|(session, window, pane)| line(session, window, pane));
+    let stdout = answer(&lines.concat().replace('~', N), "");
+    let sessions = found(&stdout, "").sessions;
+    assert_eq!(sessions.len(), 2);
+    for session in sessions {
+        let panes = session.panes.iter().map(|pane| (pane.window, pane.pane));
+        assert_eq!(panes.collect::<Vec<_>>(), [(4, 5), (6, 7)]);
+        assert_eq!(session.windows, 2);
+    }
 }

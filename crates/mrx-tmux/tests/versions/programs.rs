@@ -53,14 +53,12 @@ async fn tmux_3_9_reads_the_reports_itself() {
         let stand = Stand::new(server).await;
         // "approve"
         let says = r"printf '\033]7501;state=blocked:kind=permission:app=claude-code:msg=YXBwcm92ZQ==\033\\'";
+        // The first one has ended, and nobody has told tmux: its login shell is there again.
+        stand.created("x", says).await;
+        let runs = format!("cat >~/t/runs <<'END'\n{says}\nexec -a claude bash {WAIT}\nEND");
+        stand.sh(&runs).await;
         stand
-            .created("x", &format!("{says}; exec -a claude bash {WAIT}"))
-            .await;
-        // This one has ended, and nobody has told tmux.
-        let ended = format!("cat >~/t/ended <<'END'\n{says}\nexec bash --norc\nEND");
-        stand.sh(&ended).await;
-        stand
-            .sh("tmux new-window -d -t '$0:' 'exec bash ~/t/ended'")
+            .sh("tmux new-window -d -t '$0:' 'exec bash ~/t/runs'")
             .await;
         let has_state = server.version.minor >= 9;
         let states = "tmux list-panes -s -t '$0' -F '#{pane_program_state}'";
@@ -69,7 +67,7 @@ async fn tmux_3_9_reads_the_reports_itself() {
             assert!(start.elapsed() < PATIENCE);
         }
         let session = stand
-            .when(|panes| panes[0].agent == Some(Agent::Claude))
+            .when(|panes| panes[1].agent == Some(Agent::Claude))
             .await;
         let raw = Raw {
             source: Source::Tmux,
@@ -79,8 +77,8 @@ async fn tmux_3_9_reads_the_reports_itself() {
             message: Some("approve".to_owned()),
         };
         let expected = has_state.then_some(raw);
-        assert_eq!(session.panes[0].raw, expected, "{:?}", server.version);
-        let ended = &session.panes[1];
+        assert_eq!(session.panes[1].raw, expected, "{:?}", server.version);
+        let ended = &session.panes[0];
         assert_eq!((ended.agent, ended.raw.as_ref()), (None, None));
         stand.stop_tmux().await;
     }

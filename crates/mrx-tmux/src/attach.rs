@@ -35,7 +35,7 @@ pub fn command(
         let pane = pane.switch(key);
         before = r#"if-shell -F -t "$5" "$6" "$7" ";" if-shell -F -t "$5" "$8" "$9" ";" "#.into();
         words = [
-            pane.target,
+            pane.window,
             pane.is_behind,
             pane.select_pane,
             pane.is_there,

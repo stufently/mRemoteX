@@ -14,8 +14,9 @@ fn nothing_happens_without_the_check() {
         "'select-window -t $3:@4 ; ",
         "#{==:#{session_id},$3}",
         "#{==:#{session_created},1798300100}",
-        "#{==:#{pane_id},%5}",
-        "#{==:#{pane_active},0}",
+        "#{==:#{window_id},@4}",
+        "#{m:*<%5>*,#{P:<#{pane_id}>}}",
+        "#{m:*<%5>*,#{P:<#{pane_id}>,}}",
     ] {
         assert!(text.contains(part), "{part}");
     }

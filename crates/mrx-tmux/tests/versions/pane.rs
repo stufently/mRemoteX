@@ -83,16 +83,15 @@ async fn the_very_pane_comes_to_the_front() {
             assert_eq!(stand.is_zoomed(third).await, zoomed, "{version:?}");
         }
 
-        // A pane of another session, one that has moved, and one that has ended.
+        // A pane of another session, one in another window, and one that has ended.
         let foreign = stand.panes(&other).await[1];
         let moved = PaneTarget {
             window: first.window,
             ..third
         };
-        stand
-            .sh(&format!("tmux kill-pane -t %{}", first.pane))
-            .await;
-        for target in [foreign, moved, first] {
+        let kill = format!("tmux kill-pane -t %{}", first.pane);
+        for (target, before) in [(foreign, ""), (moved, ""), (first, &kill)] {
+            stand.sh(before).await;
             let opened = stand.open(&key, target).await;
             assert_eq!(opened, Err(PaneProblem::PaneGone), "{version:?}");
             let clients = stand.clients().await;

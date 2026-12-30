@@ -11,6 +11,8 @@ use crate::mark::number;
 
 /// Of the terminals of programs, in the numbers of Linux.
 const PTS_MAJOR: u32 = 136;
+/// tmux cuts it already, but this program does not have to believe that.
+const MAX_MESSAGE: usize = 300;
 /// tmux 3.9 keeps what a program has reported also after its end. A shell in the foreground
 /// means that it is gone.
 const SHELLS: [&str; 14] = [
@@ -129,13 +131,13 @@ fn told(program: &Program, running: Option<Agent>) -> Option<(Agent, Raw)> {
         }),
         _ => return None,
     };
-    let message = Some(program.message).filter(|message| !message.is_empty());
+    let message: String = program.message.chars().take(MAX_MESSAGE).collect();
     let raw = Raw {
         source: Source::Tmux,
         status,
         maybe: false,
         stamp: None,
-        message: message.map(str::to_owned),
+        message: Some(message).filter(|message| !message.is_empty()),
     };
     Some((agent, raw))
 }

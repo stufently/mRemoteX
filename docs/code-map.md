@@ -47,15 +47,15 @@ A new module or rule adds its line here.
   russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
 - `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `pane.rs` brings a pane to
-  the front, `create.rs` and `end.rs` do what their names say; each has the text of its command and reads the answer. `key.rs` says which
-  session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
+  the front, `create.rs` and `end.rs` do what their names say; each has the text of
+  its command and reads the answer. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
   through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
   as it is: clean it for the screen. `poll/script.rs` has the text of a poll: its shell loop reads
   `/proc` without a process for each pane, and prints of an option only what a hook can write.
   `poll/status.rs` alone decides which agent is in a pane and whether a report counts: its process
-  must be alive, the same one and on the terminal of the pane. `watch.rs` says when to poll a server and over which
-  connection, `retry.rs` when a tab connects again, `queue.rs` which tab is next and whether a saved
+  must be alive, the same one and on the terminal of the pane. `watch.rs` says when
+  to poll a server and over which connection, `retry.rs` when a tab connects again, `queue.rs` which tab is next and whether a saved
   password may still be sent; the time is a parameter there. `tests/versions` runs the commands
   with tmux 3.0a, 3.4, 3.6a, 3.8a and a commit of the main branch (3.9 is not released yet:
   `Dockerfile.next`) in the containers of `tests/fixture/tmux`; never with the tmux
