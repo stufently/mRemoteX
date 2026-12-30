@@ -17,13 +17,11 @@ pub fn changes(shown: &Shown, rows: &[Row], work: &Work) -> Vec<Line> {
             of_file(shown, row, &key, &mut lines);
         }
     }
-    // Before the script, which is long.
-    if !lines.is_empty() || work.hook != HookScript::Keep {
-        own_files(shown.goal, &work.steps, &mut lines);
-    }
     match work.hook {
         HookScript::Keep => {}
         HookScript::Write => {
+            // Before the script, which is long.
+            own_files(shown.goal, &work.steps, &mut lines);
             lines.push(title(strings::SCRIPT_PATH.to_owned()));
             lines.push(item(strings::SCRIPT_BECOMES_COPY.to_owned()));
             lines.push(item(strings::SCRIPT_COMES.to_owned()));
@@ -34,6 +32,9 @@ pub fn changes(shown: &Shown, rows: &[Row], work: &Work) -> Vec<Line> {
             lines.push(item(strings::SCRIPT_GOES.to_owned()));
             lines.push(item(strings::SCRIPT_BECOMES_COPY.to_owned()));
         }
+    }
+    if work.hook != HookScript::Write && !lines.is_empty() {
+        own_files(shown.goal, &work.steps, &mut lines);
     }
     if shown.goal == Goal::Remove && !lines.is_empty() {
         lines.push(title(strings::COPIES_STAY.to_owned()));

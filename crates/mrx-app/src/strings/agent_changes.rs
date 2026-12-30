@@ -20,7 +20,8 @@ pub const FOLDERS_COME: &str = "~/.mremotex/folders: the list of the folders tha
      files. It is only there if one of them was missing.";
 pub const FOLDERS_GO: &str = "~/.mremotex/folders: the list of the folders that it has made. Those \
      that are empty go away now, and the list goes with the last one.";
-pub const LOCK: &str = "~/.mremotex/lock: only while it writes, so that no other one does.";
+pub const LOCK: &str = "~/.mremotex/lock: only while it writes, so that no other one does. One that \
+     was left behind gets the name lock-<mark> and goes away.";
 pub const NEW_NAME: &str = "<file>.mremotex-new: next to each file, only while it is written.";
 pub const NAME_FOR_A_MOMENT: &str = "<file>.mremotex-<date>: a file without a copy has this name \
      for a moment before it goes away.";
