@@ -25,7 +25,8 @@ use tokio::sync::oneshot;
 pub use choosing::Choosing;
 pub use creating::Creating;
 pub use monitor::{
-    AtStake, Conn, Ending, Line, Now, OwnEnd, Sessions, SessionsEvent, State, known_sessions,
+    AtStake, Conn, Ending, Line, Now, OwnEnd, Printed, Sessions, SessionsEvent, State,
+    known_sessions,
 };
 pub use own::{OwnLine, Silent};
 pub use sink::{Client, ClientSink};

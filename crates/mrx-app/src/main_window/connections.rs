@@ -65,6 +65,7 @@ impl Side {
                 }
                 TreeRequest::EndSession(server, key) => main.ask_to_end(server, key, window, cx),
                 TreeRequest::NewSession(server) => main.new_session(server, window, cx),
+                TreeRequest::AgentStatus(server) => main.set_up_agents(server, window, cx),
             },
         )
         .detach();

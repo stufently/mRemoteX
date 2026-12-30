@@ -65,6 +65,7 @@ pub enum TreeRequest {
     OpenAgent(NodeId, SessionKey, PaneTarget),
     EndSession(NodeId, SessionKey),
     NewSession(NodeId),
+    AgentStatus(NodeId),
 }
 
 /// Another node is selected, or none. For a session it is the server.

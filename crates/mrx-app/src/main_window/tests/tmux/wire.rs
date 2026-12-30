@@ -7,6 +7,7 @@ use std::rc::Rc;
 use mrx_ssh::{ExecError, ExecLimits, ExecOutput, Program, PtySize};
 
 use super::super::*;
+use super::agent_host::{is_change, is_search};
 use super::{Tmux, mark_in};
 use crate::terminal_view::Remote;
 
@@ -48,8 +49,13 @@ impl Remote for Wire {
         limits: ExecLimits,
     ) -> oneshot::Receiver<Answer> {
         assert_eq!(command, "/bin/sh");
-        assert_eq!((limits.time.as_secs(), limits.bytes), (10, 1024 * 1024));
         let script = String::from_utf8(stdin).unwrap();
+        let expected = match (is_search(&script), is_change(&script)) {
+            (true, _) => (30, mrx_agent_setup::find::MAX_ANSWER),
+            (_, true) => (60, 1024 * 1024),
+            _ => (10, 1024 * 1024),
+        };
+        assert_eq!((limits.time.as_secs(), limits.bytes), expected);
         let mark = mark_in(&script);
         let (answer, receiver) = oneshot::channel();
         self.polls.borrow_mut().push_back(Poll {

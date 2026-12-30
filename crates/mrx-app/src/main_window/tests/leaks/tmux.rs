@@ -10,7 +10,7 @@ use super::super::tmux::{Tmux, billing, mark_in};
 use super::super::*;
 use super::server::Server;
 use super::window::{texts, wait_for};
-use super::{SECRET, tell};
+use super::{SECRET, agent_setup, tell};
 use crate::main_window::questions::QUESTION_TICK;
 use crate::new_session::Filled;
 use crate::tmux::{Unknown, key, new_mark, read};
@@ -23,7 +23,9 @@ pub const CLIENT: u32 = 4711;
 pub fn answer(script: &str) -> ExecOutput {
     let n = mark_in(script);
     let is_new = script.contains("new-session");
+    let of_setup = agent_setup::answer(script);
     let mut output = match script.contains("kill-session") {
+        _ if of_setup.is_some() => of_setup.unwrap_or_default(),
         _ if is_new => ExecOutput {
             stdout: format!("{n}BEGIN\n{n}R1\n{n}END\n").into(),
             stderr: format!("{n}R\nbad session name: {SECRET}\n{n}END\n").into(),

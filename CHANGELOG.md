@@ -333,6 +333,14 @@
   the date, and a file that was changed meanwhile is left alone. Whatever it does not understand it
   refuses with a reason. A link stays a link, a file that two folders share is changed once, and a
   folder that is made of links into another one gets no file of its own.
+- 2026-12-30: "Agent status…" in the menu of a connected server sets up the status of the agents
+  there. The window finds them and shows each file with its state, the lines that it gets, the whole
+  script and the name of the copy, and never anything else out of a file. Only its button writes, and
+  no key does by itself. After that, and after a break in the middle, the files are read again, and
+  they decide what the window says: which agents notice it, which want a restart, and that Codex
+  wants its hooks confirmed. A folder that the search does not know can be typed. "Remove" takes all
+  of it out again.
+  An agent whose entry could not be removed keeps its status on the panes; that of the others goes.
 - 2026-12-30: A notification of Windows when an agent has waited for an answer for six seconds and the
   window is not in use: "Claude is waiting", "billing on web-01". A click opens the pane of the agent.
   One question calls once, more than three at once are one notification, and what waited before the

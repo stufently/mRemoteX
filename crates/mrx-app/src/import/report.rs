@@ -3,33 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use gpui_kit::SharedString;
 use mrx_core::{ImportPlan, Origin};
 use mrx_import::{Contents, Note, NoteKind};
 
+use crate::lines::{Line, item, title};
 use crate::strings;
 use crate::visible::{short_text, visible_text};
-
-#[derive(Clone, PartialEq, Eq)]
-pub struct Line {
-    pub text: SharedString,
-    /// Belongs to the line above it.
-    pub is_item: bool,
-}
-
-fn title(text: String) -> Line {
-    Line {
-        text: text.into(),
-        is_item: false,
-    }
-}
-
-fn item(text: String) -> Line {
-    Line {
-        text: text.into(),
-        is_item: true,
-    }
-}
 
 /// `is_done`: after the import.
 pub fn report(contents: &Contents, plan: &ImportPlan, is_done: bool) -> Vec<Line> {

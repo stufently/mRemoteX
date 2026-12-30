@@ -55,7 +55,7 @@ leave() {
 begin() {
   limit='timeout -s KILL 5'
   command -v timeout >/dev/null 2>&1 || limit=
-  ready= ready_to_remove=1
+  ready= failed=
   [ -z "$(unfit)" ] || return 1
   [ -d "$base" ] || mkdir "$base" 2>/dev/null
   [ -d "$base" ] && [ ! -L "$base" ] || return 1

@@ -1,4 +1,4 @@
-//! A box with lines out of a file. It does not grow with them: a long list scrolls, with the wheel
+//! A box with lines of a text. It does not grow with them: a long list scrolls, with the wheel
 //! and with the keyboard, and only what is seen is drawn.
 
 use std::rc::Rc;
@@ -8,11 +8,9 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, FocusHandle, KeyDownEvent, ListAlignment, ListOffset, ListState, Role,
+    App, FocusHandle, KeyDownEvent, ListAlignment, ListOffset, ListState, Role, SharedString,
     TestSupportExt as _, div, list, px, rems,
 };
-
-use super::report::Line;
 
 /// The box is as high as so many rows at most.
 const MOST_ROWS: usize = 11;
@@ -22,6 +20,39 @@ const LETTERS: usize = 60;
 const ROW: f32 = 1.25;
 const STEP: f32 = 24.;
 const PAGE: f32 = 200.;
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Line {
+    pub text: SharedString,
+    /// Belongs to the line above it.
+    pub is_item: bool,
+    /// What a screen reader says in place of the text, if that alone does not tell what it is.
+    pub spoken: Option<SharedString>,
+}
+
+pub fn title(text: String) -> Line {
+    Line {
+        text: text.into(),
+        is_item: false,
+        spoken: None,
+    }
+}
+
+pub fn item(text: String) -> Line {
+    Line {
+        text: text.into(),
+        is_item: true,
+        spoken: None,
+    }
+}
+
+/// Like `item`, for a line of a file.
+pub fn spoken_item(text: String, spoken: String) -> Line {
+    Line {
+        spoken: Some(spoken.into()),
+        ..item(text)
+    }
+}
 
 pub struct Lines {
     id: &'static str,
@@ -104,7 +135,18 @@ fn row(lines: &[Line], index: usize) -> gpui_kit::AnyElement {
         .w_full()
         .line_height(rems(ROW))
         .when(line.is_item, |row| row.pl_4())
-        .child(Label::new(line.text.clone()).id(("line", index)))
+        .child(match &line.spoken {
+            Some(spoken) => div()
+                .id(("line", index))
+                .test_support()
+                .role(Role::Label)
+                .aria_value(spoken.clone())
+                .child(line.text.clone())
+                .into_any_element(),
+            None => Label::new(line.text.clone())
+                .id(("line", index))
+                .into_any_element(),
+        })
         .into_any_element()
 }
 

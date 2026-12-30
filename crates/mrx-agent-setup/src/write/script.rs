@@ -10,7 +10,8 @@ use crate::PATHS;
 use crate::find::name;
 
 /// Changes one file after the other. Nothing runs if a part of this text is lost on its way.
-/// `forget` are the agents that leave no state on the panes: those that are removed.
+/// `forget` are the agents that leave no state on the panes: those that are removed. One of them with
+/// a step that fails keeps its states.
 pub fn script(steps: &[Step], hook: HookScript, forget: &[Agent], mark: &Mark) -> Script {
     let mut parts: Vec<Zeroizing<String>> = Vec::new();
     let mut add = |text: String| parts.push(Zeroizing::new(text));
@@ -39,7 +40,7 @@ pub fn script(steps: &[Step], hook: HookScript, forget: &[Agent], mark: &Mark) -
             }
             add("\n".to_owned());
         }
-        add(format!("change {index}\n"));
+        add(format!("change {index} {}\n", name(step.agent)));
     }
     if !forget.is_empty() {
         let agents: Vec<_> = forget.iter().map(|agent| name(*agent)).collect();

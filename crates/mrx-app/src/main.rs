@@ -1,6 +1,7 @@
 // Release builds must not open a console window next to the GUI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agent_setup;
 mod agents;
 mod alerts;
 mod changes;
@@ -15,6 +16,7 @@ mod host_keys;
 mod import;
 mod input_order;
 mod instance;
+mod lines;
 mod load_test;
 mod local_shells;
 mod login_dialog;

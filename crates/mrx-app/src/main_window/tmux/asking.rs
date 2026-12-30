@@ -5,6 +5,7 @@ use gpui_kit::{Context, Window};
 use mrx_core::NodeId;
 
 use super::monitor::server_of;
+use crate::agent_setup;
 use crate::main_window::MainWindow;
 use crate::new_session::{self, Place};
 use crate::strings;
@@ -19,6 +20,23 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         self.ask_for_session(server, None, window, cx);
+    }
+
+    /// Shows the window for the status of the agents there.
+    pub(in crate::main_window) fn set_up_agents(
+        &mut self,
+        server: NodeId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(workspace), Some(sessions)) = (self.stage.workspace(), self.stage.sessions())
+        else {
+            return;
+        };
+        if let Some(node) = workspace.read(cx).document.tree.get(server) {
+            let name = visible_text(&node.name);
+            agent_setup::open(server, &name, sessions, workspace, window, cx);
+        }
     }
 
     /// Nothing was created: the window comes back, with what was typed. It waits until nothing

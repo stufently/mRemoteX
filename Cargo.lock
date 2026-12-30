@@ -4881,6 +4881,7 @@ dependencies = [
  "getrandom 0.4.4",
  "gpui-kit",
  "mrx-agent",
+ "mrx-agent-setup",
  "mrx-core",
  "mrx-import",
  "mrx-local",

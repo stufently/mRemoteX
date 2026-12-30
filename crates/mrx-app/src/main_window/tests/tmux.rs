@@ -2,6 +2,14 @@
 
 mod accounts;
 mod again;
+pub mod agent_host;
+mod agent_live;
+mod agent_setup;
+mod agent_setup_ends;
+mod agent_setup_reading;
+mod agent_setup_removal;
+mod agent_setup_rows;
+mod agent_setup_words;
 mod agents;
 mod agents_counted;
 mod agents_seen;
