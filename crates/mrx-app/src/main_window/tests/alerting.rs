@@ -9,7 +9,6 @@ use super::*;
 use crate::alerts::System;
 
 pub struct TestSystem {
-    pub registered: Cell<u32>,
     pub flashes: Cell<u32>,
     pub numbers: RefCell<Vec<usize>>,
     pub cleared: Cell<u32>,
@@ -21,7 +20,6 @@ impl Default for TestSystem {
     fn default() -> Self {
         let (new_button, buttons) = unbounded_channel();
         Self {
-            registered: Cell::default(),
             flashes: Cell::default(),
             numbers: RefCell::default(),
             cleared: Cell::default(),
@@ -32,10 +30,6 @@ impl Default for TestSystem {
 }
 
 impl System for TestSystem {
-    fn register(&self) {
-        self.registered.set(self.registered.get() + 1);
-    }
-
     fn flash(&self, _: &Window) {
         self.flashes.set(self.flashes.get() + 1);
     }

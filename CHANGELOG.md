@@ -344,9 +344,11 @@
   window is not in use: "Claude is waiting", "billing on web-01". A click opens the pane of the agent.
   One question calls once, more than three at once are one notification, and what waited before the
   start or before a lost connection calls nobody. The text of the agent is never in it. The taskbar
-  button shows how many agents wait. The notifications can be turned off in the settings; the
-  first one writes the name of the program to the registry of the user, also with `portable.txt`.
-  Not tried on a real Windows yet.
+  button shows how many agents wait, and with a notification it stays marked until the window is
+  opened. The notifications can be turned off in the settings; the first one writes the name of the
+  program to the registry of the user, also with `portable.txt`. What a crash has left in the
+  notification center goes at the next start. Clicks and numbers were tried on Windows 11 with a
+  probe, not with this build yet.
 
 ### Changed
 
