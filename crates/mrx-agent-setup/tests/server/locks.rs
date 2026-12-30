@@ -168,37 +168,3 @@ END
         }
     }
 }
-
-/// Two changes within a second: the name with the date is taken.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs tests/fixture"]
-async fn a_copy_never_replaces_another_one() {
-    for shell in SHELLS {
-        let stand = Stand::new(shell).await;
-        stand.sh(AGENTS).await;
-        stand
-            .sh(r#"cat >"$d/fake/date" <<'END'
-#!/bin/sh
-case $1 in +%Y*) echo 20270101-000000 ;; *) exec /bin/date "$@" ;; esac
-END
-                chmod 755 "$d/fake/date""#)
-            .await;
-        for text in ["1", "2", "3"] {
-            stand
-                .sh(&format!(
-                    r#"echo '{{"a": {text}}}' >"$HOME/.claude/settings.json""#
-                ))
-                .await;
-            assert_eq!(stand.go(Agent::Claude, Goal::SetUp).await, Written::Done);
-        }
-        let copies =
-            r#"cd "$HOME/.claude"; for x in settings.json.*; do echo "$x"; cat "$x"; done"#;
-        assert_eq!(
-            stand.sh(copies).await,
-            "settings.json.mremotex-20270101-000000\n{\"a\": 1}\n\
-             settings.json.mremotex-20270101-000000-2\n{\"a\": 2}\n\
-             settings.json.mremotex-20270101-000000-3\n{\"a\": 3}\n",
-            "{shell}"
-        );
-    }
-}

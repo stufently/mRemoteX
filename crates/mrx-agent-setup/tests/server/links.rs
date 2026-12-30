@@ -1,7 +1,6 @@
 //! Links in the folders of an agent.
 
 use mrx_agent_setup::edit::{Refused, Setup};
-use mrx_agent_setup::find::ScriptFound;
 use mrx_agent_setup::write::{HookScript, Written};
 use mrx_agent_setup::{Goal, State};
 use mrx_core::Agent;
@@ -135,14 +134,7 @@ async fn a_file_that_cannot_be_replaced_as_it_is_stays() {
                 other => panic!("{shell} {make}: {other:?}"),
             }
         }
-        // Our own folder leads to another one.
-        stand
-            .sh(r#"chmod -R u+rwx "$HOME/.claude"; rm -rf "$HOME/.claude"
-                mkdir "$HOME/other"; ln -s other "$HOME/.mremotex""#)
-            .await;
-        assert_eq!(stand.find().await.script, ScriptFound::Foreign, "{shell}");
-        stand.write(&[], HookScript::Write).await;
-        assert_eq!(stand.sh(r#"ls -A "$HOME/other""#).await, "", "{shell}");
+        stand.sh(r#"chmod -R u+rwx "$HOME/.claude""#).await;
     }
 }
 

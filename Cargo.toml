@@ -50,7 +50,7 @@ tokio = { version = "=1.55.0", features = ["io-util", "macros", "net", "rt", "sy
 tokio-util = "=0.7.20"
 unicode-width = "=0.2.3"
 uuid = { version = "=1.30.0", features = ["serde", "v4"] }
-# The versions that GPUI already uses. `windows-sys` has no taskbar and no notifications.
+# The version that GPUI already uses. `windows-sys` has no taskbar and no notifications.
 windows = { version = "=0.62.2", features = [
     "UI_Notifications",
     "Win32_Foundation",
@@ -59,7 +59,6 @@ windows = { version = "=0.62.2", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
-windows-registry = "=0.6.1"
 windows-sys = { version = "=0.61.2", features = [
     "Wdk_System_SystemServices",
     "Win32_Foundation",

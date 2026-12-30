@@ -12,6 +12,11 @@ to_disk() {
   $limit sync "$1" 2>/dev/null || :
 }
 
+# Not through a link of this name.
+new_record() {
+  rm -f "$record$new_end" && cat >"$record$new_end" && mv -f "$record$new_end" "$record"
+}
+
 make_folder() {
   [ ! -d "$1" ] || return 0
   [ -n "$1" ] && make_folder "${1%/*}" && mkdir "$1" || return 1
@@ -19,14 +24,13 @@ make_folder() {
   {
     cat "$record" 2>/dev/null
     printf '%s\n' "$1"
-  } >"$record$new_end" && mv -f "$record$new_end" "$record"
+  } | new_record
 }
 
 drop_folders() { # from this one up
   folder=$1
   while grep -Fxq -e "$folder" "$record" && rmdir "$folder"; do
-    grep -Fxv -e "$folder" "$record" >"$record$new_end"
-    mv -f "$record$new_end" "$record"
+    grep -Fxv -e "$folder" "$record" | new_record
     folder=${folder%/*}
   done
   [ -s "$record" ] || rm -f "$record"
@@ -37,13 +41,14 @@ is_as_shown() {
   if [ -n "$had" ]; then
     is_plain "$real" && same "$old" "$real"
   else
-    [ ! -e "$real" ] && [ ! -L "$real" ]
+    ! is_there "$real"
   fi
 }
 
 # A copy of the file with its rights and its owner, under the name $1.
 copy() {
-  rm -f "$1"
+  # Not into a folder of this name.
+  rm -f "$1" || return 1
   facts "$real"
   was="$rights $owner"
   cp -p "$real" "$1" || return 1
@@ -51,21 +56,53 @@ copy() {
   [ "$was" = "$rights $owner" ] && same "$old" "$1"
 }
 
-# Gives the new file this name, if nothing has it.
-take_name() {
-  [ ! -e "$1" ] && [ ! -L "$1" ] && mv -n "$real$new_end" "$1" && [ ! -e "$real$new_end" ]
+is_there() { # also a link to nothing
+  [ -e "$1" ] || [ -L "$1" ]
 }
 
-# Keeps the old file under a name that nothing has yet.
-keep() {
-  name=$real.mremotex-$(date +%Y%m%d-%H%M%S) kept= number=1
-  copy "$real$new_end" || return 1
-  to_disk "$real$new_end"
-  while ! take_name "$name"; do
-    [ $number -lt 100 ] || return 1
+# Gives the file this name, if nothing has it.
+take_name() { # file, name
+  ! is_there "$2" && mv -n "$1" "$2" && ! is_there "$1"
+}
+
+# Gives the file a name with the date that nothing has yet: $kept.
+put_aside() { # file
+  name=$(date +%Y%m%d-%H%M%S) || return 1
+  name=$real.mremotex-$name number=1
+  while ! take_name "$1" "$name"; do
+    is_there "$1" && [ $number -lt 100 ] || return 1
     number=$((number + 1)) name=${name%"-$((number - 1))"}-$number
   done
   kept=$name
+}
+
+# Keeps the old file under another name.
+keep() {
+  copy "$real$new_end" || return 1
+  to_disk "$real$new_end"
+  put_aside "$real$new_end"
+}
+
+# Takes the file away. The agent can write it in the last moment, so it gets another name first and
+# only then the last look. If all ends here, its text is still there under that name.
+take_away() {
+  is_mine || return 1
+  if ! put_aside "$real"; then
+    is_there "$real" || return 2
+    return 1
+  fi
+  if is_plain "$kept" && same "$old" "$kept"; then
+    if rm -f "$kept"; then
+      # The agent has a new one already.
+      ! is_there "$real" || return 2
+      return
+    fi
+    take_name "$kept" "$real"
+    return 1
+  fi
+  # If there is a new one, both stay.
+  take_name "$kept" "$real"
+  return 2
 }
 
 put() {
@@ -84,7 +121,7 @@ put() {
   if [ -n "$had" ]; then
     mv -f "$real$new_end" "$real"
   else
-    take_name "$real" || return 2
+    take_name "$real$new_end" "$real" || return 2
   fi
 }
 
@@ -99,10 +136,14 @@ change() { # number of the step
     # The same text at the same place: the rights are others now.
     [ "$real" != "$shown" ] || [ -z "$had" ] || [ ! -f "$real" ] || ! same "$old" "$real" || answer=FAILED
   elif [ -n "$gone" ]; then
-    if is_mine && rm -f "$real"; then
+    take_away
+    case $? in
+    0)
       answer=DONE
       drop_folders "${real%/*}"
-    fi
+      ;;
+    2) answer=CHANGED ;;
+    esac
   else
     put
     case $? in

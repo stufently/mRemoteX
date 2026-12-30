@@ -52,7 +52,7 @@ async fn a_question_that_lasts_calls_once(cx: &mut TestAppContext) {
     fixture.next_poll(&wire, &at(6, &[claude(ASKS_NOW, 2)]), cx);
     fixture.wait(Duration::from_millis(2900), cx);
     assert!(alerts(cx).is_empty());
-    assert_eq!((system.registered.get(), system.flashes.get()), (0, 0));
+    assert_eq!(system.flashes.get(), 0);
     // Without a poll.
     fixture.wait(Duration::from_millis(100), cx);
     let alert = (
@@ -60,7 +60,7 @@ async fn a_question_that_lasts_calls_once(cx: &mut TestAppContext) {
         "billing on web-01".to_owned(),
     );
     assert_eq!(alerts(cx), std::slice::from_ref(&alert));
-    assert_eq!((system.registered.get(), system.flashes.get()), (1, 1));
+    assert_eq!(system.flashes.get(), 1);
 
     // Claude tells of the same question again after a while.
     wire.find(&at(9, &[claude(ASKS_NOW, 8)]), cx);
@@ -73,7 +73,7 @@ async fn a_question_that_lasts_calls_once(cx: &mut TestAppContext) {
     fixture.next_poll(&wire, &at(72, &[claude(ASKS_NOW, 71)]), cx);
     fixture.wait(LONG, cx);
     assert_eq!(alerts(cx), [alert.clone(), alert]);
-    assert_eq!((system.registered.get(), system.flashes.get()), (1, 2));
+    assert_eq!(system.flashes.get(), 2);
 }
 
 #[gpui_kit::test]
