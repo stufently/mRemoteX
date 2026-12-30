@@ -8,6 +8,7 @@ mod choosing;
 mod folder;
 mod outcome;
 mod page;
+mod room;
 mod row;
 mod shown;
 mod view;

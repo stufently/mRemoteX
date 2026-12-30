@@ -7,6 +7,7 @@ mod pane;
 mod poll;
 mod poll_agents;
 mod poll_hooks;
+mod poll_names;
 mod poll_problems;
 
 use mrx_tmux::{Mark, SessionKey};

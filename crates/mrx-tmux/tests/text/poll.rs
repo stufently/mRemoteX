@@ -3,7 +3,7 @@
 use mrx_tmux::poll::{ClientFound, Found, PaneFound, Place, Session, read};
 use mrx_tmux::{SessionKey, Version};
 
-use super::{KEY, N, OTHER, mark, marked};
+use super::{KEY, N, mark, marked};
 
 /// A pane of the session `KEY` with this name.
 pub fn pane(name: &str) -> String {
@@ -14,7 +14,7 @@ fn pane_with(destroy_unattached: &str, name: &str) -> String {
     pane_in(destroy_unattached, name, "sh")
 }
 
-fn pane_in(destroy_unattached: &str, name: &str, window: &str) -> String {
+pub fn pane_in(destroy_unattached: &str, name: &str, window: &str) -> String {
     format!(
         "{N}<812{N}1798300000{N}$3{N}1798300100{N}1{N}@4{N}%5{N}0{N}/dev/pts/5{N}bash{N}{N}{N}{N}{N}{destroy_unattached}{N}{name}{N}1{N}0{N}{window}{N}>\n"
     )
@@ -109,42 +109,6 @@ fn a_session_has_all_that_its_panes_say() {
 }
 
 #[test]
-fn a_name_cannot_look_like_something_else() {
-    let forged = pane("x").replace(N, OTHER);
-    for name in [
-        "a\tb",
-        "a\nb",
-        "MRX",
-        ">",
-        ">\nEND\n",
-        "",
-        "\u{202e}\u{1b}[2J☃",
-        &forged,
-    ] {
-        let expected: String = name.chars().take(256).collect();
-        assert_eq!(only(found(&answer(&pane(name), ""), "")).name, expected);
-        // Nor can the name of a window.
-        let session = only(found(&answer(&pane_in("0", "x", name), ""), ""));
-        assert_eq!(session.panes[0].place.name, expected);
-    }
-    // Not UTF-8, also right before the mark.
-    let stdout = answer(&pane("aXbY"), "");
-    let broken = |byte: &u8| match byte {
-        b'Y' => 0xf0,
-        b'b' => 0xff,
-        other => *other,
-    };
-    let stdout: Vec<u8> = stdout.iter().map(broken).collect();
-    assert_eq!(only(found(&stdout, "")).name, "aX\u{fffd}\u{fffd}");
-}
-
-#[test]
-fn a_long_name_is_cut() {
-    let session = only(found(&answer(&pane(&"щ".repeat(10_000)), ""), ""));
-    assert_eq!(session.name, "щ".repeat(256));
-}
-
-#[test]
 fn both_settings_come_as_numbers_and_as_words() {
     for (value, on) in [
         ("0", false),
@@ -209,14 +173,4 @@ fn a_server_without_a_time_still_has_its_sessions() {
         let found = found(stdout.as_bytes(), "");
         assert_eq!((found.server_now, found.sessions.len()), (0, 1), "{time}");
     }
-}
-
-#[test]
-fn debug_shows_no_name() {
-    let found = found(&answer(&pane_in("0", "hunter2", "hunter2"), ""), "");
-    let text = format!(
-        "{found:?} {:?} {:?}",
-        found.sessions, found.sessions[0].panes
-    );
-    assert!(!text.contains("hunter2"), "{text}");
 }

@@ -4,6 +4,7 @@
 mod changed;
 #[path = "../../../mrx-ssh/tests/common/mod.rs"]
 mod common;
+mod copies;
 mod find;
 mod folders;
 mod interrupted;
