@@ -18,6 +18,10 @@ SmartScreen warns about them.
 - Sessions of tmux 3.0 or newer on your servers: they are in the tree under their server, open in
   tabs, and come back by themselves after a lost connection, sleep or a restart. A new one can
   start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
+- What AI agents do on your servers (Claude, Codex, Antigravity, Qwen, OpenCode): the tree and the
+  tabs show who works, waits for your answer or has finished, a notification of Windows calls you, and
+  a click leads to the agent. Inside tmux before 3.9 this needs entries in the settings of the
+  agents: the program shows them first, adds them only with your consent and removes them again.
 - A terminal with colors, mouse, selection and input methods. A server can copy text to the
   clipboard, but only after you have allowed it.
 - Tabs with PowerShell, the Command Prompt and WSL.
@@ -30,9 +34,7 @@ SmartScreen warns about them.
 Your data is in `%APPDATA%\mRemoteX`. With an empty file `portable.txt` next to
 `mRemoteX.exe` it is in the folder `data` next to the program.
 
-## What it does not do yet
-
-Planned: the state of remote AI agents in the tree.
+## What it does not do
 
 Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH agents.
 
@@ -58,6 +60,6 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
 
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
 - [docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) (the
-  import) and [docs/stage3-check.md](docs/stage3-check.md) (tmux): what to check on a real Windows (in
-  Russian).
+  import), [docs/stage3-check.md](docs/stage3-check.md) (tmux) and
+  [docs/stage4-check.md](docs/stage4-check.md) (agents): what to check on a real Windows (in Russian).
 - [LICENSE](LICENSE): MIT.

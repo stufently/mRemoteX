@@ -5,11 +5,12 @@ layout. The goal is to show the state of remote AI agents in the connection tree
 
 State: stage 0, the prototype, passed the memory and flood limits on a real Windows 11 x64, and
 the GPUI stack stays: [docs/prototype-gate.md](docs/prototype-gate.md). Stage 1, the connection
-manager, stage 2, the import from mRemoteNG and the config of OpenSSH, and stage 3, the sessions of
-tmux, are written. What a person still has to see on a real Windows:
-[docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) and
-[docs/stage3-check.md](docs/stage3-check.md). A new feature adds its line there, and commands of tmux
-in these lists never touch the sessions of others: `kill-session -t '=name'`, no `-g`.
+manager, stage 2, the import from mRemoteNG and the config of OpenSSH, stage 3, the sessions of tmux,
+and stage 4, the states of AI agents, are written. What a person still has to see on a real Windows:
+[docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md),
+[docs/stage3-check.md](docs/stage3-check.md) and [docs/stage4-check.md](docs/stage4-check.md). A new
+feature adds its line there, and commands of tmux in these lists never touch the sessions of others:
+`kill-session -t '=name'`, no `-g`.
 
 - Product spec: [docs/superpowers/specs/2026-12-24-mremotex-v1-design.md](docs/superpowers/specs/2026-12-24-mremotex-v1-design.md)
 - Plans of the stages: [docs/superpowers/plans](docs/superpowers/plans)
