@@ -1,9 +1,19 @@
 //! Text of a person inside of a script.
 
 /// One word for `/bin/sh`, whatever is in it but a NUL: whoever calls this refuses that.
-pub(crate) fn sh(text: &str) -> String {
-    let text = text.replace('\'', r"'\''");
-    format!("'{text}'")
+pub fn sh(text: &str) -> String {
+    // In one piece: a text that grows leaves copies in the memory.
+    let quotes = text.matches('\'').count();
+    let mut word = String::with_capacity(text.len() + 3 * quotes + 2);
+    word.push('\'');
+    for (index, part) in text.split('\'').enumerate() {
+        if index > 0 {
+            word.push_str(r"'\''");
+        }
+        word.push_str(part);
+    }
+    word.push('\'');
+    word
 }
 
 /// tmux runs `#(command)` also in the name of a new session. Two "#" are one letter, but newer

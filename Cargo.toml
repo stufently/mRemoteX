@@ -17,6 +17,8 @@ alacritty_terminal = "=0.26.0"
 argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 base64 = "=0.23.1"
 getrandom = "=0.4.4"
+# Reads the settings of agents and says where in the text everything is.
+jsonc-parser = { version = "=0.35.0", default-features = false }
 mrx-agent = { path = "crates/mrx-agent" }
 mrx-core = { path = "crates/mrx-core" }
 mrx-import = { path = "crates/mrx-import" }

@@ -43,7 +43,7 @@ docker run --rm --name "$run-hooks" \
     --volume "$PWD:/work" --workdir /work \
     --env HOME=/tmp --env CARGO_HOME=/work/target/cargo-home --env CARGO_TARGET_DIR=/work/target/linux \
     --env "RUSTUP_TOOLCHAIN=$rust" \
-    "rust:$rust-trixie" cargo run --quiet --locked -p mrx-agent --example hooks >"$lab/hooks.json"
+    "rust:$rust-trixie" cargo run --quiet --locked -p mrx-agent-setup --example hooks >"$lab/hooks.json"
 cp tests/agents/{agents.py,opencode.py,drive.py,stub.py,tables.py,run.sh,tmux,wrap} crates/mrx-agent/src/hook/agent-status.sh "$lab/"
 chmod +x "$lab/run.sh" "$lab/tmux" "$lab/wrap"
 echo "agent:x:$(id -u):$(id -g)::/home/agent:/bin/bash" >"$lab/passwd"

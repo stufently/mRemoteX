@@ -14,7 +14,7 @@ mod mark;
 pub mod pane;
 pub mod poll;
 pub mod queue;
-mod quote;
+pub mod quote;
 pub mod retry;
 mod script;
 mod trouble;

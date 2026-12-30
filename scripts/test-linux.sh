@@ -49,8 +49,8 @@ mkdir -p target
 in_rust --name "mrx-test-linux-$$" -- bash -euc '
     python3 -I -B scripts/test_source_notices.py
     cargo fmt --all --check
-    cargo clippy -p mrx-agent -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --all-targets --locked -- -D warnings
-    cargo test -p mrx-agent -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --locked --no-run
+    cargo clippy -p mrx-agent -p mrx-agent-setup -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --all-targets --locked -- -D warnings
+    cargo test -p mrx-agent -p mrx-agent-setup -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --locked --no-run
 '
 
 # Docker gets the secrets by name: values on a command line are visible to all.
@@ -93,4 +93,4 @@ in_rust \
     --env MRX_FIXTURE_PASSWORD \
     --env MRX_FIXTURE_PASSPHRASE \
     --env MRX_FIXTURE_CODE \
-    -- cargo test -p mrx-agent -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --locked --offline -- --include-ignored
+    -- cargo test -p mrx-agent -p mrx-agent-setup -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --locked --offline -- --include-ignored

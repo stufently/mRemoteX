@@ -21,6 +21,7 @@ in these lists never touch the sessions of others: `kill-session -t '=name'`, no
 |---|---|---|
 | `crates/mrx-core` | tree of folders, servers and `NodeKind::Foreign` (kept, but never connected to), inherited settings, commands | no |
 | `crates/mrx-agent` | states of the AI agents, the rules by which they change, without a clock, what agents tell their terminal; the script and the events of their hooks | no |
+| `crates/mrx-agent-setup` | the search for agents on a server, the change of their settings, the scripts that write them; whoever calls it runs them | no |
 | `crates/mrx-import` | reads the files of other programs into a list for `mrx-core`; never writes | no |
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
@@ -45,8 +46,8 @@ it.
   tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
   `ssh -G`. Keys and passwords are made for each run, no port is published, everything is removed.
 - `scripts/check-agents.sh [current|oldest] [agent ...]`: the real agents with our hooks and a server
-  that plays the model. By hand, not in the CI, after a change of `crates/mrx-agent/src/hook` and
-  before you raise a version in it. It needs no key and gets no network; never give it any.
+  that plays the model. By hand, not in the CI, after a change of `crates/mrx-agent/src/hook` or
+  `crates/mrx-agent-setup/src/edit` and before you raise a version in it. It needs no key and gets no network; never give it any.
 - `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs
   clippy and all tests and builds the exe; `local-shells-windows-2022` tests only `mrx-local`.
 - Before you change the CI, the packaging, a dependency or the license lists, read

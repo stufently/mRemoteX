@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# In the container: an empty home with our hooks, the server that answers the agents, and the
-# agents themselves. Everything here is made up, the keys too.
+# In the container: a home with our hooks and one of somebody else, the server that answers the
+# agents, and the agents themselves. Everything here is made up, the keys too.
 set -euo pipefail
 
 mkdir -p ~/work ~/.mremotex ~/.claude ~/.qwen ~/.codex ~/.gemini/config ~/.gemini/antigravity-cli

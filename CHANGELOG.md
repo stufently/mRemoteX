@@ -314,6 +314,13 @@
   or another version of OpenCode does not disturb the window. Nothing sets the plugin up yet.
   What the plugin says counts more than what tmux 3.9 knows: OpenCode tells its terminal neither
   the end of a turn nor an error.
+- 2026-12-30: The new crate `mrx-agent-setup` puts our hooks into the settings of the agents on a
+  server and takes them out again; the window does not use it yet. It finds the agents, their
+  versions and their folders, and changes only our own lines: everything else in a file stays as it
+  is, byte by byte. A file is replaced in one step, the old one stays next to it under a name with
+  the date, and a file that was changed meanwhile is left alone. Whatever it does not understand it
+  refuses with a reason. A link stays a link, a file that two folders share is changed once, and a
+  folder that is made of links into another one gets no file of its own.
 
 ### Changed
 
