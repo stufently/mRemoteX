@@ -1,5 +1,6 @@
 //! What the window has, for the tests.
 
+use gpui_kit::{MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -98,6 +99,30 @@ impl Fixture {
     pub fn choose(&self, id: &'static str, cx: &mut TestAppContext) {
         let_time_pass();
         self.click(id, cx);
+    }
+
+    /// Without a new frame between the clicks.
+    pub fn click_at_once(&self, ids: [&'static str; 2], cx: &mut TestAppContext) {
+        self.frame(cx);
+        self.window(cx, |window, cx| {
+            for position in ids.map(|id| window.find(id).bounds().center()) {
+                let (button, click_count) = (MouseButton::Left, 1);
+                let down = MouseDownEvent {
+                    button,
+                    position,
+                    click_count,
+                    ..Default::default()
+                };
+                let up = MouseUpEvent {
+                    button,
+                    position,
+                    click_count,
+                    ..Default::default()
+                };
+                window.dispatch_event(PlatformInput::MouseDown(down), cx);
+                window.dispatch_event(PlatformInput::MouseUp(up), cx);
+            }
+        });
     }
 
     /// Clicks on X. `true`: the window is allowed to go.

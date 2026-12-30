@@ -134,22 +134,13 @@ async fn one_command_at_a_time(cx: &mut TestAppContext) {
 /// Not in the middle of a change, and not without a word about it.
 #[gpui_kit::test]
 async fn the_window_waits_for_a_change(cx: &mut TestAppContext) {
-    // A button that looks disabled can still have the keyboard.
-    for id in ["setup-close", "setup-write"] {
+    // The second click can come before the window is drawn anew, with the button still on.
+    for second in ["setup-close", "setup-write"] {
         let host = Host::of(&[Agent::Claude]);
         let (fixture, _, _server, wire) = setting_up(&host, cx).await;
-        let has_keyboard = |cx: &mut TestAppContext| {
-            fixture.frame(cx);
-            fixture.window(cx, |window, _| window.find(id).focused() == Some(true))
-        };
-        for _ in 0..20 {
-            if !has_keyboard(cx) {
-                fixture.press("tab", cx);
-            }
-        }
-        fixture.choose("setup-write", cx);
-        assert!(has_keyboard(cx), "{id}");
-        fixture.press_enter_later(cx);
+        let_time_pass();
+        fixture.click_at_once(["setup-write", second], cx);
+        let_time_pass();
         fixture.press("escape", cx);
         fixture.click("setup-close", cx);
         assert!(fixture.has("setup-progress", cx) && fixture.is_set_up_off(cx));
