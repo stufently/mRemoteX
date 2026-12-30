@@ -23,7 +23,7 @@ use crate::strings;
 pub use master::Kind;
 #[cfg(test)]
 pub use master::{MasterDialog, open as open_master};
-pub use theme::follow;
+pub use theme::{follow, follow_value};
 pub use view::open as open_dialog;
 
 /// The buttons of the load test and the report about memory, for testers.

@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use mrx_agent::{Pane, Raw, Shown, Stamp, Status};
 use mrx_core::Agent;
 
+use super::question::{Before, Question, Stamps};
+
 pub struct Entry {
     pub agent: Agent,
     pane: Pane,
@@ -16,6 +18,9 @@ pub struct Entry {
     /// How long it had already waited for a person then, by the clock of the server.
     waited: Duration,
     typed: Option<Instant>,
+    /// The stamp of the last report. Outer None: there was no report yet.
+    stamp: Option<Option<Stamp>>,
+    question: Option<Question>,
 }
 
 /// What is drawn of it.
@@ -35,6 +40,8 @@ impl Entry {
             found: now,
             waited: Duration::ZERO,
             typed: None,
+            stamp: None,
+            question: None,
         }
     }
 
@@ -52,7 +59,7 @@ impl Entry {
     }
 
     /// `server_now`: seconds, 0 if nobody knows.
-    pub fn update(&mut self, raw: Option<Raw>, server_now: u64, now: Instant) {
+    pub fn update(&mut self, raw: Option<Raw>, server_now: u64, before: Before, now: Instant) {
         let stamp = raw.as_ref().and_then(|raw| raw.stamp.clone());
         let is_end = raw.as_ref().is_some_and(|raw| raw.status == Status::Done);
         if self.found == now
@@ -61,8 +68,16 @@ impl Entry {
             let server_now = Duration::from_secs(server_now);
             self.waited = server_now.saturating_sub(since_1970(stamp));
         }
+        let stamps = Stamps {
+            now: stamp.clone(),
+            last: self.stamp.replace(stamp.clone()),
+        };
         self.end = stamp.filter(|_| is_end);
         self.pane.update(raw, server_now, now);
+        self.question = self.pane.waiting_since().map(|since| {
+            let last = self.question.filter(|last| last.since == since);
+            Question::next(last, since, now, before, &stamps)
+        });
     }
 
     pub fn end(&self) -> Option<&Stamp> {
@@ -100,14 +115,14 @@ impl Entry {
         self.pane.next_change()
     }
 
-    /// Since when it surely waits for a person, and how long it had waited before that.
-    pub fn waits(&self) -> Option<(Instant, Duration)> {
+    /// What it surely asks a person, and how long it had waited before this program knew.
+    pub fn waits(&self) -> Option<(Question, Duration)> {
         let since = self.pane.waiting_since()?;
         let before = match since == self.found {
             true => self.waited,
             false => Duration::ZERO,
         };
-        Some((since, before))
+        Some((self.question?, before))
     }
 }
 

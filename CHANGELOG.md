@@ -340,6 +340,13 @@
   they decide what the window says: which agents notice it, which want a restart, and that Codex
   wants its hooks confirmed. A folder that the search does not know can be typed. "Remove" takes all
   of it out again.
+- 2026-12-30: A notification of Windows when an agent has waited for an answer for six seconds and the
+  window is not in use: "Claude is waiting", "billing on web-01". A click opens the pane of the agent.
+  One question calls once, more than three at once are one notification, and what waited before the
+  start or before a lost connection calls nobody. The text of the agent is never in it. The taskbar
+  button shows how many agents wait. The notifications can be turned off in the settings; the
+  first one writes the name of the program to the registry of the user, also with `portable.txt`.
+  Not tried on a real Windows yet.
 
 ### Changed
 

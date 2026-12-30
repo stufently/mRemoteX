@@ -85,6 +85,13 @@ of_process() { # folder in /proc
   esac
   facts "$1"
   [ "$user" = "$me" ] || return
+  # One that is in none of the folders above. An old one can still run when there is a new one. A
+  # program with another name is node, for example, and would say the version of node.
+  exe=$(readlink "$1/exe")
+  case $programs in
+  *"$nl$agent:"*) ;;
+  *) [ $agent = qwen ] || [ "${exe##*/}" != "$name" ] || program $agent "$exe" ;;
+  esac
   for name in $variables; do
     folder=$(tr '\0' '\n' <"$1/environ" | sed -n "s/^$name=//p" | head -n 1)
     [ -n "$folder" ] || continue

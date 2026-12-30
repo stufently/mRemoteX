@@ -8,6 +8,7 @@ use mrx_store::{NoProtector, OpenError, Opened};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 
+use super::alerting::TestSystem;
 use super::*;
 use crate::saver::{Folder, SaverEnd};
 
@@ -15,6 +16,8 @@ pub struct Fixture {
     pub window: AnyWindowHandle,
     pub main: Entity<MainWindow>,
     pub end: SaverEnd,
+    /// Shows the alerts.
+    pub system: Rc<TestSystem>,
     // Dropped after the window.
     _runtime: Runtime,
     pub dir: TempDir,
@@ -60,15 +63,18 @@ impl Fixture {
     /// Does not wait until the data is read.
     pub async fn open(
         dir: TempDir,
-        (start, end): (Start, SaverEnd),
+        (mut start, end): (Start, SaverEnd),
         cx: &mut TestAppContext,
     ) -> Self {
+        let system = Rc::new(TestSystem::default());
+        start.system = system.clone();
         // The sessions run on threads of their own and wake the window from there.
         cx.executor().allow_parking();
         let runtime = new_runtime();
         let handle = runtime.handle().clone();
         let opened = cx.update(|cx| {
             gpui_kit::init(cx);
+            crate::alerts::name_program(cx);
             crate::terminal_view::init(cx);
             init(cx);
             crate::tree_view::init(cx);
@@ -83,6 +89,7 @@ impl Fixture {
             window,
             main,
             end,
+            system,
             _runtime: runtime,
             dir,
         };
@@ -178,16 +185,6 @@ impl Fixture {
                 tab.on_event(SessionEvent::Connected, cx);
             }
         });
-    }
-
-    pub fn reasons(&self, cx: &TestAppContext) -> Vec<String> {
-        self.main.read_with(cx, |main, _| {
-            let reasons = main.tabs.iter().filter_map(|tab| match &tab.state {
-                TabState::Ended(reason) => Some(reason.to_string()),
-                _ => None,
-            });
-            reasons.collect()
-        })
     }
 }
 

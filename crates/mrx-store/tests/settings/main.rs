@@ -32,6 +32,7 @@ fn other() -> Settings {
         }),
         tree_width: 300,
         double_click: DoubleClick::Sessions,
+        notifications: false,
     }
 }
 
@@ -63,6 +64,7 @@ fn settings_have_no_connection_data() {
     let expected = [
         "/connect_timeout_secs",
         "/double_click",
+        "/notifications",
         "/right_click_pastes",
         "/scrollback",
         "/theme",
@@ -96,14 +98,17 @@ fn settings_come_back() {
 
 /// An older program refuses a file with a name that it does not know.
 #[test]
-fn the_usual_double_click_is_not_in_the_file() {
+fn later_settings_are_in_the_file_only_if_they_are_unusual() {
     let dir = tempfile::tempdir().unwrap();
     let usual = Settings {
         double_click: DoubleClick::Shell,
+        notifications: true,
         ..other()
     };
     save_settings(dir.path(), &usual).unwrap();
-    assert!(!text(dir.path()).contains("double_click"));
+    for name in ["double_click", "notifications"] {
+        assert!(!text(dir.path()).contains(name), "{name}");
+    }
     assert_eq!(load_settings(dir.path()), (usual, None));
 }
 

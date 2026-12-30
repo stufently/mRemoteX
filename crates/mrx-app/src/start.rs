@@ -11,6 +11,7 @@ use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 
+use crate::alerts::{NoSystem, System};
 use crate::instance::{second_copy, show_running_copy};
 use crate::saver::{Folder, Found, Loaded, News, Saver, SaverEnd, Started, Step};
 use crate::{local_shells, settings, strings};
@@ -33,6 +34,8 @@ pub struct Start {
     /// The buttons for testers.
     pub load_test: bool,
     pub find_shells: local_shells::Find,
+    /// For the alerts about agents.
+    pub system: Rc<dyn System>,
 }
 
 /// What is in the folder.
@@ -52,6 +55,7 @@ impl Start {
             settings: None,
             load_test: false,
             find_shells: Rc::new(local_shells::search),
+            system: Rc::new(NoSystem),
         }
     }
 
@@ -71,6 +75,7 @@ impl Start {
             settings: Some(settings),
             load_test: false,
             find_shells: Rc::new(local_shells::search),
+            system: Rc::new(NoSystem),
         };
         Ok((start, end))
     }

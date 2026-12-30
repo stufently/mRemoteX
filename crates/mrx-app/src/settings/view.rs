@@ -135,6 +135,19 @@ pub(super) fn note(id: &'static str, text: &'static str, cx: &App) -> impl IntoE
         .text_color(cx.theme().muted_foreground)
 }
 
+fn notifications(is_on: bool, cx: &App) -> Div {
+    let check_box = Checkbox::new("notifications")
+        .label(strings::NOTIFICATIONS)
+        .checked(is_on)
+        .on_click(|checked, _, cx| {
+            change(cx, |settings| settings.notifications = *checked);
+        });
+    v_flex()
+        .gap_1()
+        .child(with_enter(check_box, |_, _, _| {}))
+        .child(note("notifications", strings::NOTIFICATIONS_NOTE, cx))
+}
+
 impl Render for SettingsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let settings = current(cx);
@@ -161,6 +174,7 @@ impl Render for SettingsView {
                 // Every change counts at once, so there is nothing to send.
                 |_, _, _| {},
             ))
+            .child(notifications(settings.notifications, cx))
             .children(self.numbers.iter().map(|number| number.show(cx)))
             .child(launch::show(&self.commands, cx))
             .child(self.master(cx))

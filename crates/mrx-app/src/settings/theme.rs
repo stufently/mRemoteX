@@ -9,17 +9,11 @@ use super::{Preferences, current, note_place, place};
 /// The window looks like the settings say, now and after each change of them or of the system,
 /// and the settings know where the window is.
 pub fn follow<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
-    let mut applied = current(cx).theme;
-    apply(applied, window, cx);
-    cx.observe_global_in::<Preferences>(window, move |_, window, cx| {
-        let theme = current(cx).theme;
-        // Moving the window changes the settings all the time.
-        if theme != applied {
-            applied = theme;
-            apply(theme, window, cx);
-        }
-    })
-    .detach();
+    apply(current(cx).theme, window, cx);
+    let changed = |_: &mut V, window: &mut Window, cx: &mut Context<V>| {
+        apply(current(cx).theme, window, cx);
+    };
+    follow_value(|cx| current(cx).theme, changed, window, cx);
     cx.observe_window_appearance(window, |_, window, cx| {
         if current(cx).theme == ThemeChoice::System {
             apply(ThemeChoice::System, window, cx);
@@ -28,6 +22,25 @@ pub fn follow<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
     .detach();
     cx.observe_window_bounds(window, |_, window, cx| {
         note_place(place::of(window.window_bounds()), cx);
+    })
+    .detach();
+}
+
+/// Calls `changed` each time when this value of the settings is another one.
+pub fn follow_value<V: 'static, T: PartialEq + 'static>(
+    value: fn(&App) -> T,
+    changed: fn(&mut V, &mut Window, &mut Context<V>),
+    window: &mut Window,
+    cx: &mut Context<V>,
+) {
+    let mut last = value(cx);
+    cx.observe_global_in::<Preferences>(window, move |view, window, cx| {
+        let now = value(cx);
+        // Moving the window changes the settings all the time.
+        if now != last {
+            last = now;
+            changed(view, window, cx);
+        }
     })
     .detach();
 }

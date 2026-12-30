@@ -3,6 +3,7 @@
 
 mod agent_setup;
 mod agents;
+mod alerts;
 mod changes;
 mod check_box;
 mod choose_file;
@@ -107,6 +108,7 @@ fn main() {
             tree_view::init(cx);
             double_click::init(cx);
             start.begin_settings(cx);
+            start.system = alerts::begin(cx);
             let (display_id, bounds) = settings::place::first(settings::current(cx).window, cx);
             let options = WindowOptions {
                 display_id,

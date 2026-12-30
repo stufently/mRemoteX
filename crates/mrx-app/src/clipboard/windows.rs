@@ -16,7 +16,9 @@ use super::Attempt;
 /// `windows-sys` has it among the functions of OLE, which nothing here needs.
 pub const CF_UNICODETEXT: u32 = 13;
 
-pub fn handle(window: &Window) -> Option<HWND> {
+pub type Handle = HWND;
+
+pub fn handle(window: &Window) -> Option<Handle> {
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get() as HWND),
         _ => None,

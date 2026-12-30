@@ -6,6 +6,7 @@ mod drawn;
 mod entry;
 pub mod icon;
 mod mark;
+pub mod question;
 mod refresh;
 mod screen;
 mod seen;
@@ -26,6 +27,7 @@ use drawn::Drawn;
 pub use drawn::InPane;
 use entry::Entry;
 pub use mark::Mark;
+use question::{Before, Heard};
 use waiting::Visit;
 
 /// A tab with a connection that works.
@@ -60,6 +62,7 @@ pub struct Agents {
     workspace: Entity<Workspace>,
     panes: BTreeMap<PaneId, Entry>,
     clients: BTreeMap<NodeId, Vec<Client>>,
+    heard: BTreeMap<NodeId, Heard>,
     /// By tab: what this program has brought to the front since that answer.
     brought: BTreeMap<u64, PaneId>,
     /// Of the tabs without tmux.
@@ -96,6 +99,7 @@ impl Agents {
             workspace,
             panes: BTreeMap::new(),
             clients: BTreeMap::new(),
+            heard: BTreeMap::new(),
             brought: BTreeMap::new(),
             tabs: BTreeMap::new(),
             open: Open::default(),
@@ -109,6 +113,7 @@ impl Agents {
     /// The server has answered. Call `sync` before, so that our own clients are known.
     pub fn updated(&mut self, server: NodeId, found: &Found, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
+        let before = self.heard_from(server, found.server_now);
         let mut there = HashSet::new();
         for session in &found.sessions {
             for pane in &session.panes {
@@ -118,7 +123,7 @@ impl Agents {
                     continue;
                 };
                 let entry = Entry::of(self.panes.entry(id), agent, now);
-                entry.update(pane.raw.clone(), found.server_now, now);
+                entry.update(pane.raw.clone(), found.server_now, before, now);
                 if entry.end().is_some_and(|end| self.seen.has(&id, end)) {
                     entry.look();
                 }
@@ -136,7 +141,8 @@ impl Agents {
         let now = cx.background_executor().now();
         match report {
             Some((agent, raw)) => {
-                Entry::of(self.tabs.entry(tab), agent, now).update(Some(raw), 0, now);
+                let entry = Entry::of(self.tabs.entry(tab), agent, now);
+                entry.update(Some(raw), 0, Before::Answer, now);
             }
             None => {
                 self.tabs.remove(&tab);

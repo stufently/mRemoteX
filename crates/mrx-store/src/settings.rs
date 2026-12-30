@@ -65,6 +65,8 @@ pub struct Settings {
     pub window: Option<WindowPlace>,
     pub tree_width: u16,
     pub double_click: DoubleClick,
+    /// Of Windows, when an agent waits for a person.
+    pub notifications: bool,
 }
 
 impl Default for Settings {
@@ -77,6 +79,7 @@ impl Default for Settings {
             window: None,
             tree_width: 280,
             double_click: DoubleClick::Shell,
+            notifications: true,
         }
     }
 }

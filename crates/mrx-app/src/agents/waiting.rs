@@ -7,6 +7,7 @@ use mrx_core::Agent;
 use mrx_tmux::SessionKey;
 use mrx_tmux::pane::PaneTarget;
 
+use super::question::Question;
 use super::{Agents, entry::Entry};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -15,9 +16,9 @@ pub struct Waiting {
     pub place: Place,
     /// A person already types an answer.
     pub is_answered: bool,
-    since: Instant,
-    /// How long it had already waited then.
-    before: Duration,
+    pub question: Question,
+    /// How long it had already waited when this program heard of it.
+    pub before: Duration,
 }
 
 /// Where the agent is.
@@ -34,24 +35,35 @@ pub type Visit = (Place, Instant);
 impl Agents {
     /// The one that waits longest comes first. No guesses, and nothing without data.
     pub fn waiting(&self) -> Vec<Waiting> {
-        let panes = self.panes.iter().filter(|(id, _)| {
-            let server = self.drawn.servers.get(&id.server);
-            server.is_some_and(|server| server.is_live)
-        });
+        let panes = self.panes.iter();
+        let panes = panes.filter(|(id, _)| self.is_heard(id.server));
         let panes = panes.filter_map(|(id, entry)| waiting(entry, Place::Pane(*id)));
         let tabs = self.tabs.iter();
         let tabs = tabs.filter(|(id, _)| self.drawn.counted.contains(id));
         let tabs = tabs.filter_map(|(id, entry)| waiting(entry, Place::Tab(*id)));
         let mut all: Vec<_> = panes.chain(tabs).collect();
         // The same as `since - before`, but no moment can be before the start of the computer.
-        all.sort_by(|a, b| (a.since + b.before).cmp(&(b.since + a.before)));
+        all.sort_by(|a, b| {
+            let (one, other) = (a.question.since + b.before, b.question.since + a.before);
+            one.cmp(&other)
+        });
         all
+    }
+
+    /// Those that waited when their server was heard for the last time.
+    pub fn unheard(&self) -> Vec<Place> {
+        let panes = self.panes.iter();
+        let panes =
+            panes.filter(|(id, entry)| !self.is_heard(id.server) && entry.waits().is_some());
+        panes.map(|(id, _)| Place::Pane(*id)).collect()
     }
 
     /// Goes round: the one that waits longest of those that were not given yet.
     pub fn next_waiting(&mut self) -> Option<Place> {
         let all = self.waiting().into_iter();
-        let all: Vec<Visit> = all.map(|agent| (agent.place, agent.since)).collect();
+        let all: Vec<Visit> = all
+            .map(|agent| (agent.place, agent.question.since))
+            .collect();
         self.visited.retain(|visit| all.contains(visit));
         let next = all.iter().find(|visit| !self.visited.contains(visit));
         if next.is_none() {
@@ -78,12 +90,12 @@ impl Agents {
 }
 
 fn waiting(entry: &Entry, place: Place) -> Option<Waiting> {
-    let (since, before) = entry.waits()?;
+    let (question, before) = entry.waits()?;
     Some(Waiting {
         agent: entry.agent,
         place,
         is_answered: entry.is_answered(),
-        since,
+        question,
         before,
     })
 }
