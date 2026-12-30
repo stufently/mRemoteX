@@ -7,6 +7,7 @@ mod changes;
 mod choosing;
 mod folder;
 mod outcome;
+mod page;
 mod row;
 mod shown;
 mod view;
@@ -17,7 +18,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, FocusHandle, SharedString, Task, Window, px};
+use gpui_kit::{App, Context, Entity, FocusHandle, ScrollHandle, SharedString, Task, Window, px};
 use mrx_agent_setup::Goal;
 use mrx_agent_setup::find::Place;
 use mrx_core::{Account, Agent, NodeId};
@@ -66,6 +67,7 @@ pub struct AgentSetup {
     problem: Option<SharedString>,
     typing: Rc<Typing>,
     focus: FocusHandle,
+    scroll: ScrollHandle,
     dialog: Option<DialogId>,
     /// The program does not close in the middle of a change.
     guard: Option<QuestionGuard>,
@@ -119,6 +121,7 @@ pub fn open(
             problem: None,
             typing: Typing::watch(window, cx),
             focus: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
             dialog: None,
             guard: None,
             task: None,

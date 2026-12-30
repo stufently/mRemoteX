@@ -17,6 +17,16 @@ pub const NOTHING_WRITTEN: &str =
 pub const END_UNKNOWN: &str = "It is not known what was written. Look again as soon as the server \
      is connected.";
 
+/// For a screen reader. The text is safe to show.
+pub fn added_line(number: usize, text: &str) -> String {
+    format!("Added line {number}: {text}")
+}
+
+/// The same for the script.
+pub fn script_line(number: usize, text: &str) -> String {
+    format!("Script line {number}: {text}")
+}
+
 /// The name is safe to show. The server chooses the date.
 pub fn copy_of_file(name: &str) -> String {
     format!("Before that the file is copied to {name}{COPY}<date>.")

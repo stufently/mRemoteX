@@ -26,12 +26,15 @@ pub struct Line {
     pub text: SharedString,
     /// Belongs to the line above it.
     pub is_item: bool,
+    /// What a screen reader says in place of the text, if that alone does not tell what it is.
+    pub spoken: Option<SharedString>,
 }
 
 pub fn title(text: String) -> Line {
     Line {
         text: text.into(),
         is_item: false,
+        spoken: None,
     }
 }
 
@@ -39,6 +42,15 @@ pub fn item(text: String) -> Line {
     Line {
         text: text.into(),
         is_item: true,
+        spoken: None,
+    }
+}
+
+/// Like `item`, for a line of a file.
+pub fn spoken_item(text: String, spoken: String) -> Line {
+    Line {
+        spoken: Some(spoken.into()),
+        ..item(text)
     }
 }
 
@@ -123,7 +135,18 @@ fn row(lines: &[Line], index: usize) -> gpui_kit::AnyElement {
         .w_full()
         .line_height(rems(ROW))
         .when(line.is_item, |row| row.pl_4())
-        .child(Label::new(line.text.clone()).id(("line", index)))
+        .child(match &line.spoken {
+            Some(spoken) => div()
+                .id(("line", index))
+                .test_support()
+                .role(Role::Label)
+                .aria_value(spoken.clone())
+                .child(line.text.clone())
+                .into_any_element(),
+            None => Label::new(line.text.clone())
+                .id(("line", index))
+                .into_any_element(),
+        })
         .into_any_element()
 }
 

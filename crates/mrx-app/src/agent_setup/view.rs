@@ -10,6 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, TestSupportExt as _, Window, div};
 use mrx_agent_setup::Goal;
 
+use super::page::turn_page;
 use super::row::RowText;
 use super::{AgentSetup, Busy};
 use crate::check_box::with_enter;
@@ -27,9 +28,7 @@ impl Render for AgentSetup {
         let is_empty = self.shown.is_some() && rows.is_empty();
         let has_shown = self.shown.is_some();
         let content = v_flex()
-            .max_h(window.viewport_size().height * MOST_HEIGHT)
             .gap_3()
-            .overflow_y_scrollbar()
             .child(Label::new(strings::SETUP_TEXT).id("setup-text"))
             .child(self.goals(cx))
             .children(self.outcomes(cx))
@@ -37,10 +36,29 @@ impl Render for AgentSetup {
             .children(is_empty.then(|| Label::new(strings::NO_AGENTS).id("setup-empty")))
             .children(has_shown.then(|| self.folder_form(cx)))
             .children(has_shown.then(|| self.changes_box(cx)));
+        let content = div()
+            .relative()
+            .child(
+                div()
+                    .id("setup-content")
+                    .max_h(window.viewport_size().height * MOST_HEIGHT)
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(content),
+            )
+            .vertical_scrollbar(&self.scroll);
+        let scroll = self.scroll.clone();
         let form = v_flex()
             .id("agent-setup")
             .test_support()
             .track_focus(&self.focus)
+            // The list of the changes takes these keys itself while it has the keyboard.
+            .on_key_down(move |event, _, cx| {
+                if turn_page(&scroll, event) {
+                    cx.stop_propagation();
+                    cx.refresh_windows();
+                }
+            })
             .w_full()
             .gap_3()
             .text_sm()

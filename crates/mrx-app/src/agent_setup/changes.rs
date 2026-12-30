@@ -5,7 +5,7 @@ use mrx_agent_setup::write::HookScript;
 use mrx_agent_setup::{Goal, Row, State};
 
 use super::shown::{Key, Shown, Work, is_new, key};
-use crate::lines::{Line, item, title};
+use crate::lines::{Line, item, spoken_item, title};
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -22,7 +22,7 @@ pub fn changes(shown: &Shown, rows: &[Row], work: &Work) -> Vec<Line> {
         HookScript::Write => {
             lines.push(title(strings::SCRIPT_PATH.to_owned()));
             lines.push(item(strings::SCRIPT_COMES.to_owned()));
-            lines.extend(script::TEXT.lines().map(|line| item(visible_text(line))));
+            lines.extend(numbered(script::TEXT.lines(), strings::script_line));
         }
         HookScript::Remove => {
             lines.push(title(strings::SCRIPT_PATH.to_owned()));
@@ -33,6 +33,18 @@ pub fn changes(shown: &Shown, rows: &[Row], work: &Work) -> Vec<Line> {
         lines.push(title(strings::COPIES_STAY.to_owned()));
     }
     lines
+}
+
+/// With words for a screen reader, which does not see under which title they stand.
+fn numbered<'a>(
+    lines: impl Iterator<Item = &'a str>,
+    say: fn(usize, &str) -> String,
+) -> impl Iterator<Item = Line> {
+    (1..).zip(lines).map(move |(number, line)| {
+        let text = visible_text(line);
+        let spoken = say(number, text.trim_start());
+        spoken_item(text, spoken)
+    })
 }
 
 fn of_file(shown: &Shown, row: &Row, key: &Key, lines: &mut Vec<Line>) {
@@ -56,7 +68,10 @@ fn of_file(shown: &Shown, row: &Row, key: &Key, lines: &mut Vec<Line>) {
             strings::NEW_LINES
         };
         lines.push(item(text.to_owned()));
-        lines.extend(added.iter().map(|line| item(visible_text(line))));
+        lines.extend(numbered(
+            added.iter().map(String::as_str),
+            strings::added_line,
+        ));
     } else {
         lines.push(item(strings::LINES_GO.to_owned()));
     }

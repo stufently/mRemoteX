@@ -57,7 +57,12 @@ async fn nothing_is_written_before_the_button(cx: &mut TestAppContext) {
     fixture.click("setup-changes", cx);
     fixture.press("end", cx);
     let last = script::TEXT.lines().last().unwrap();
-    assert!(fixture.texts(cx).lines().any(|line| line == last));
+    assert!(
+        fixture
+            .texts(cx)
+            .lines()
+            .any(|line| line.ends_with(last.trim_start()))
+    );
 
     // The Enter or the click that has opened the window can still be on its way.
     fixture.press("enter", cx);

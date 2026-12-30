@@ -6,6 +6,7 @@ pub mod agent_host;
 mod agent_live;
 mod agent_setup;
 mod agent_setup_ends;
+mod agent_setup_reading;
 mod agent_setup_rows;
 mod agent_setup_words;
 mod agents;
