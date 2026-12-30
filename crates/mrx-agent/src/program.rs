@@ -26,6 +26,8 @@ pub enum ProgramEvent {
     /// The prompt of a shell, OSC 133;A, or a full reset of the terminal, ESC c: nothing that
     /// programs have said before counts any more.
     Prompt,
+    /// The terminal is back from the alternate screen to the ordinary one.
+    ScreenLeft,
 }
 
 /// The agent that calls itself so in its reports, if it is one of version 1. tmux passes the name

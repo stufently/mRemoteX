@@ -145,6 +145,11 @@ impl StreamFilter {
 
     fn pass(&mut self, piece: &[u8], output: &mut impl Parsed) {
         self.parser.advance(&mut self.last_printed, piece);
+        let was_alternate = output.is_alternate();
         output.advance(piece);
+        // A report ends the piece before it, so the two stay in their order.
+        if was_alternate && !output.is_alternate() {
+            self.reports.leave_screen();
+        }
     }
 }

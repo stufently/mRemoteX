@@ -10,6 +10,8 @@ pub(crate) trait Parsed {
     fn advance(&mut self, piece: &[u8]);
     /// How many marks the cell has that would get the next one.
     fn marks(&self) -> usize;
+    /// Whether it shows the alternate screen, as programs in the whole window use it.
+    fn is_alternate(&self) -> bool;
     /// An answer of the filter itself, after those to everything before.
     fn reply(&mut self, answer: &'static str);
 }

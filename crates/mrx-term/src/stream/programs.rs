@@ -1,5 +1,6 @@
 //! What programs say about themselves (OSC 7501), and what ends it: the prompt of the shell after
-//! them (OSC 133;A) or a full reset of the terminal (RIS). `mrx-agent` reads the reports.
+//! them (OSC 133;A) or a full reset of the terminal (RIS). For some the end of the alternate screen
+//! counts, too. `mrx-agent` reads the reports and knows for which.
 
 use std::collections::VecDeque;
 
@@ -101,10 +102,7 @@ impl Reports {
             Part::Report(report) if report == b"?" => return Some(ANSWER),
             Part::Report(mut report) if START.len() + report.len() + end.len() <= MAX_SEQUENCE => {
                 report.shrink_to_fit();
-                if self.events.len() == MAX_EVENTS {
-                    self.events.pop_front();
-                }
-                self.events.push_back(ProgramEvent::Report(report));
+                self.add(ProgramEvent::Report(report));
             }
             Part::Mark {
                 is_prompt: true, ..
@@ -120,6 +118,19 @@ impl Reports {
             self.events.clear();
             self.events.push_back(ProgramEvent::Prompt);
         }
+    }
+
+    pub(super) fn leave_screen(&mut self) {
+        if self.programs == Programs::Answer {
+            self.add(ProgramEvent::ScreenLeft);
+        }
+    }
+
+    fn add(&mut self, event: ProgramEvent) {
+        if self.events.len() == MAX_EVENTS {
+            self.events.pop_front();
+        }
+        self.events.push_back(event);
     }
 
     pub(super) fn forget(&mut self) {

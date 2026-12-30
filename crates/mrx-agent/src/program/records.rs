@@ -31,6 +31,7 @@ impl Records {
     pub fn apply(&mut self, event: ProgramEvent) -> bool {
         let report = match event {
             ProgramEvent::Prompt => return self.clear(),
+            ProgramEvent::ScreenLeft => return self.stays_after_its_end() && self.clear(),
             ProgramEvent::Report(report) => parse(&report),
         };
         let Some(Report {
@@ -63,6 +64,15 @@ impl Records {
     pub fn clear(&mut self) -> bool {
         let last = std::mem::take(self);
         last.root.is_some() || !last.startup.is_empty()
+    }
+
+    /// Qwen Code clears nothing at its exit if its last turn was done or failed, but it leaves the
+    /// alternate screen then. One that lives does so only for an editor, and reports again after it.
+    fn stays_after_its_end(&self) -> bool {
+        self.root.as_ref().is_some_and(|root| {
+            root.app.as_deref().and_then(agent) == Some(Agent::Qwen)
+                && matches!(root.status, Status::Done | Status::Error)
+        })
     }
 
     /// The report that counts now, if it is of an agent of version 1. A question at the start comes

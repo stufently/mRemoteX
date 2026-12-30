@@ -109,6 +109,10 @@ impl Parsed for Passed {
         0
     }
 
+    fn is_alternate(&self) -> bool {
+        false
+    }
+
     fn reply(&mut self, _: &'static str) {}
 }
 

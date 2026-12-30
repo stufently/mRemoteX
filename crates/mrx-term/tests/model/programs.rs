@@ -22,6 +22,7 @@ fn take(t: &mut TerminalModel) -> Vec<String> {
     let texts = events.map(|event| match event {
         ProgramEvent::Report(report) => String::from_utf8(report).unwrap(),
         ProgramEvent::Prompt => "prompt".into(),
+        ProgramEvent::ScreenLeft => "screen left".into(),
     });
     texts.collect()
 }
@@ -124,6 +125,38 @@ fn a_full_reset_leaves_no_agent() {
             let mut t = terminal(programs);
             t.feed(output);
             assert!(take(&mut t).is_empty(), "{programs:?}");
+        }
+    }
+}
+
+#[test]
+fn the_end_of_the_alternate_screen_comes_in_its_turn() {
+    let rows: [(&str, &[&str]); 6] = [
+        (
+            "\x1b[?1049h\x1b]7501;a=1\x07\x1b[?1049l",
+            &["a=1", "screen left"],
+        ),
+        // An editor: what the program says after it is newer.
+        (
+            "\x1b[?1049h\x1b]7501;a=1\x07\x1b[?1049l\x1b]7501;b=2\x07",
+            &["a=1", "screen left", "b=2"],
+        ),
+        (
+            "\x1b[?1049h\x1b]7501;a=1\x07\x1b[?25;1049l",
+            &["a=1", "screen left"],
+        ),
+        ("\x1b[?1049h\x1b]7501;a=1\x07\x1b[?2004l", &["a=1"]),
+        ("\x1b]7501;a=1\x07\x1b[?1049l", &["a=1"]),
+        ("\x1b]7501;a=1\x07\x1b[?1049h", &["a=1"]),
+    ];
+    for (output, expected) in rows {
+        let output = output.as_bytes();
+        for split in 0..=output.len() {
+            let mut t = terminal(Programs::Answer);
+            t.feed(&output[..split]);
+            t.feed(&output[split..]);
+            let what = String::from_utf8_lossy(output);
+            assert_eq!(take(&mut t), expected, "{what:?} split at {split}");
         }
     }
 }

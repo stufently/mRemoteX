@@ -1,6 +1,7 @@
 //! The way of the output into the terminal.
 
 use alacritty_terminal::Term;
+use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::Processor;
 
@@ -29,6 +30,10 @@ impl Parsed for Output<'_> {
             point.column.0 = point.column.saturating_sub(1);
         }
         grid[point].zerowidth().map_or(0, <[char]>::len)
+    }
+
+    fn is_alternate(&self) -> bool {
+        self.term.mode().contains(TermMode::ALT_SCREEN)
     }
 
     fn reply(&mut self, answer: &'static str) {

@@ -75,6 +75,29 @@ fn a_prompt_and_a_clear_leave_nothing() {
     }
 }
 
+/// By the protocol the end of the alternate screen clears nothing. Only Qwen needs it.
+#[test]
+fn only_an_ended_qwen_goes_with_the_screen() {
+    for app in [
+        "claude-code",
+        "codex",
+        "antigravity",
+        "qwen-code",
+        "opencode",
+    ] {
+        for state in ["idle", "working", "blocked", "done", "error"] {
+            let mut records = after(&[&format!("state={state}:app={app}")]);
+            let goes = app == "qwen-code" && matches!(state, "done" | "error");
+            assert_eq!(
+                records.apply(ProgramEvent::ScreenLeft),
+                goes,
+                "{app} {state}"
+            );
+            assert_eq!(now(&records).is_none(), goes, "{app} {state}");
+        }
+    }
+}
+
 #[test]
 fn a_question_at_the_start_counts() {
     let mut records = after(&[]);

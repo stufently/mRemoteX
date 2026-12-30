@@ -143,10 +143,38 @@ fn qwen_code() {
                 "\x1b]7501;state=error:app=qwen-code:msg=UmVxdWVzdCBmYWlsZWQ=\x1b\\",
                 Some(Error),
             ),
-            // /exit.
+            // An external editor in the whole window. Qwen says the same again after it.
             ("\x1b]7501;state=clear\x1b\\", None),
+            ("\x1b[?1049h\x1b[?1049l", None),
+            (
+                "\x1b]7501;state=error:app=qwen-code:msg=UmVxdWVzdCBmYWlsZWQ=\x1b\\",
+                Some(Error),
+            ),
         ],
     );
+}
+
+/// Qwen Code 0.35.0 and 0.26.9 up to the prompt of bash. Only without a turn it clears its status.
+#[test]
+fn qwen_code_ends() {
+    const START: &str = "\x1b[?1049h\x1b[?2004h\x1b]7501;state=idle:app=qwen-code\x1b\\";
+    const WORKING: &str = "\x1b]7501;state=working:app=qwen-code\x1b\\";
+    const DONE: &str = "\x1b]7501;state=done:app=qwen-code\x1b\\";
+    const ERROR: &str = "\x1b]7501;state=error:app=qwen-code:msg=UmVxdWVzdCBmYWlsZWQ=\x1b\\";
+    const END: &str = "\x1b[?2004l\x1b[?1049l\x1b]0;\x07\x1b]2;\x07\x1b[?2004h";
+    for (last, status) in [(DONE, Done), (ERROR, Error)] {
+        play(
+            Agent::Qwen,
+            &[
+                (START, Some(Idle)),
+                (WORKING, Some(Working)),
+                (last, Some(status)),
+                (END, None),
+            ],
+        );
+    }
+    let clear = format!("\x1b]7501;state=clear\x1b\\{END}");
+    play(Agent::Qwen, &[(START, Some(Idle)), (&clear, None)]);
 }
 
 /// Antigravity 1.6.6. Only the first step is recorded: the rest needs a login, so it has the form
