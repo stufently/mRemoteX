@@ -84,7 +84,7 @@ impl Probe {
 
     fn hear(&mut self, heard: Heard, window: &mut Window, cx: &mut Context<Self>) {
         match heard {
-            Heard::Problem(text) => self.note(&text, cx),
+            Heard::Problem(problem) => self.note(&strings::windows_error(&problem), cx),
             Heard::ButtonCreated { posted } => {
                 self.note(&strings::button_created(posted), cx);
                 // The new button has no number.

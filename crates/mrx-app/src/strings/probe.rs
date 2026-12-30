@@ -1,5 +1,7 @@
 //! The window that tries what Windows does with alerts. It goes away with `probe.rs`.
 
+use crate::probe::{Problem, Setting};
+
 pub const PROBE: &str = "mRemoteX probe";
 pub const PROBE_NOTE: &str = "This window only tries alerts, the number on the taskbar button and \
     a list of changes. It connects to nothing and reads none of your servers.";
@@ -30,8 +32,6 @@ pub const ALERTS_TAKEN_AWAY: &str = "Alerts taken away";
 pub const FLASH_COMES: &str = "The button flashes in 5 s: go to another window";
 pub const FLASHED: &str = "Asked Windows to flash the button once";
 pub const NO_FLASH: &str = "No flash: this window was active";
-/// Instead of a message that names a file or a folder.
-pub const PROBLEM_WITH_PATH: &str = "an error with the name of a file, which is left out";
 
 /// The labels of the result.
 pub mod probe_report {
@@ -69,7 +69,7 @@ pub fn alert_sent(number: u32, activator: bool, active: bool) -> String {
     )
 }
 
-pub fn alerts_kept(number: u32, kept: Result<u32, String>) -> String {
+pub fn alerts_kept(number: u32, kept: Result<u32, Problem>) -> String {
     match kept {
         Ok(kept) => format!("Some time after alert {number} Windows keeps {kept} of our alerts"),
         Err(error) => format!("Some time after alert {number}: no list of alerts: {error}"),
@@ -97,7 +97,7 @@ pub fn number_waiting(number: u32) -> String {
     format!("{number} agents are waiting")
 }
 
-pub fn number_set(number: Option<u32>, result: Result<(), String>) -> String {
+pub fn number_set(number: Option<u32>, result: Result<(), Problem>) -> String {
     let what = match number {
         Some(number) => format!("Number {number} on the button"),
         None => "No number on the button".to_owned(),
@@ -105,16 +105,16 @@ pub fn number_set(number: Option<u32>, result: Result<(), String>) -> String {
     done_or_error(&what, result)
 }
 
-pub fn activator_set(on: bool, result: Result<(), String>) -> String {
+pub fn activator_set(on: bool, result: Result<(), Problem>) -> String {
     let what = format!("CustomActivator in the registry: {}", on_or_off(on));
     done_or_error(&what, result)
 }
 
-pub fn not_cleaned(error: &str) -> String {
+pub fn not_cleaned(error: &Problem) -> String {
     format!("ERROR. Not removed from the registry: {error}")
 }
 
-fn done_or_error(what: &str, result: Result<(), String>) -> String {
+fn done_or_error(what: &str, result: Result<(), Problem>) -> String {
     match result {
         Ok(()) => format!("{what}: done"),
         Err(error) => format!("ERROR. {what}: {error}"),
@@ -145,19 +145,29 @@ pub mod user_state {
 pub const ANOTHER_VALUE: &str = "another value";
 pub const NOT_WATCHING: &str = "no news about the taskbar button will come";
 
-pub fn setting(value: &str, state: &str) -> String {
-    format!("{value}; state of the user: {state}")
+pub fn setting(setting: &Setting) -> String {
+    let (app, user) = (or_unknown(&setting.app), or_unknown(&setting.user));
+    format!("{app}; state of the user: {user}")
 }
 
-pub fn setting_now(setting: &str) -> String {
-    format!("Setting: {setting}")
+pub fn setting_now(setting: &Setting) -> String {
+    format!("Setting: {}", self::setting(setting))
 }
 
-pub fn unknown(why: &str) -> String {
-    format!("unknown ({why})")
+fn or_unknown(name: &Result<&'static str, Problem>) -> String {
+    match name {
+        Ok(name) => (*name).to_owned(),
+        Err(why) => format!("unknown ({why})"),
+    }
 }
 
-pub fn windows_error(text: &str) -> String {
+/// Instead of a message that names a file or a folder. `code` is the number of the error.
+pub fn problem_with_path(code: Option<&str>) -> String {
+    let code = code.map(|code| format!(" ({code})")).unwrap_or_default();
+    format!("an error with the name of a file, which is left out{code}")
+}
+
+pub fn windows_error(text: &Problem) -> String {
     format!("ERROR from Windows: {text}")
 }
 

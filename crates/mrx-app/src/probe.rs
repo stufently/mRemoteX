@@ -8,6 +8,7 @@ mod badge;
 mod changes;
 mod journal;
 mod listen;
+mod problem;
 mod registry;
 mod system;
 mod view;
@@ -21,6 +22,8 @@ use gpui_kit::{App, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions, 
 use tokio::sync::mpsc::unbounded_channel;
 
 use crate::{fatal, strings};
+pub use problem::Problem;
+pub use system::Setting;
 use system::Windows;
 use window::Probe;
 

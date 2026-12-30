@@ -15,7 +15,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 use windows_sys::w;
 
-use super::journal::safe_problem;
+use super::problem::Problem;
 use crate::strings;
 
 pub enum Heard {
@@ -24,8 +24,7 @@ pub enum Heard {
         /// Through the queue, and not straight to the window.
         posted: bool,
     },
-    /// Safe to show.
-    Problem(String),
+    Problem(Problem),
 }
 
 struct Watch {
@@ -57,7 +56,7 @@ fn watch(events: UnboundedSender<Heard>) -> Hooks {
     ];
     // Otherwise it would look as if Windows never says it.
     if message == 0 || hooks.iter().any(|hook| hook.is_null()) {
-        let _ = events.send(Heard::Problem(safe_problem(strings::NOT_WATCHING)));
+        let _ = events.send(Heard::Problem(Problem::new(strings::NOT_WATCHING)));
     }
     WATCH.with(|watch| {
         let _ = watch.set(Watch { message, events });
@@ -122,8 +121,8 @@ impl Log for Problems {
 
     fn log(&self, record: &Record) {
         if self.enabled(record.metadata()) {
-            let text = safe_problem(&record.args().to_string());
-            let _ = self.0.send(Heard::Problem(text));
+            let problem = Problem::new(record.args());
+            let _ = self.0.send(Heard::Problem(problem));
         }
     }
 

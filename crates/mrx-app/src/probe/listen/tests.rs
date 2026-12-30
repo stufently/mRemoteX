@@ -81,7 +81,7 @@ fn only_problems_of_the_window_library_are_heard() {
             .build();
         Problems(events).log(&record);
         let is_heard =
-            matches!(heard.try_recv(), Ok(Heard::Problem(text)) if text.contains("denied"));
+            matches!(heard.try_recv(), Ok(Heard::Problem(text)) if text.to_string() == "denied");
         assert_eq!(is_heard, expected, "{target} {level}");
     }
 }

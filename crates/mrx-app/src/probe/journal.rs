@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 use std::time::Instant;
 
+use super::system::Setting;
 use crate::strings::{self, probe_report as text};
 
 /// The oldest lines go first.
@@ -18,7 +19,7 @@ pub struct Journal {
 pub struct Facts {
     pub system: String,
     pub scale: f32,
-    pub setting: String,
+    pub setting: Setting,
     pub activator: bool,
 }
 
@@ -49,7 +50,7 @@ impl Journal {
             (text::BUILD, strings::build()),
             (text::SYSTEM, facts.system.clone()),
             (text::SCALE, strings::percent(facts.scale)),
-            (text::SETTING, facts.setting.clone()),
+            (text::SETTING, strings::setting(&facts.setting)),
             (
                 text::ACTIVATOR,
                 strings::on_or_off(facts.activator).to_owned(),
@@ -65,46 +66,11 @@ impl Journal {
     }
 }
 
-/// A message of Windows for the journal. One with a path could name the user.
-pub fn safe_problem(text: &str) -> String {
-    let has_path = text.contains(['\\', '/']);
-    let text = if has_path {
-        strings::PROBLEM_WITH_PATH
-    } else {
-        text
-    };
-    let line = text.replace(['\r', '\n'], " ");
-    strings::windows_error(&line.chars().take(200).collect::<String>())
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
     use super::*;
-
-    #[test]
-    fn a_problem_never_brings_a_path() {
-        for (text, expected) in [
-            (
-                "Access is denied. (0x80070005)",
-                "Access is denied. (0x80070005)",
-            ),
-            (
-                "cannot read C:\\Users\\somebody\\x",
-                strings::PROBLEM_WITH_PATH,
-            ),
-            (
-                "cannot read C:/Users/somebody/x",
-                strings::PROBLEM_WITH_PATH,
-            ),
-            ("two\r\nlines", "two  lines"),
-        ] {
-            assert_eq!(safe_problem(text), strings::windows_error(expected));
-        }
-        let long = safe_problem(&"я".repeat(1000));
-        assert_eq!(long.matches('я').count(), 200);
-    }
 
     #[test]
     fn a_long_journal_keeps_the_newest_lines() {

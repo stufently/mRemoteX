@@ -15,20 +15,28 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{self, HSTRING, PCWSTR};
 
+use super::problem::Problem;
 use super::{badge, registry};
 use crate::{clipboard, strings};
 
+/// Each part is a name, or why Windows does not say it.
+pub struct Setting {
+    /// Whether Windows shows the alerts of the program, in the words of its documentation.
+    pub app: Result<&'static str, Problem>,
+    /// Whether the user can be disturbed now: a game, a presentation and the like.
+    pub user: Result<&'static str, Problem>,
+}
+
 /// Tests have another one: they must not leave alerts on a computer.
 pub trait System {
-    /// Whether Windows shows the alerts of the program, in the words of its documentation.
-    fn setting(&self) -> String;
+    fn setting(&self) -> Setting;
     /// How many alerts are in the notification center.
-    fn kept(&self) -> Result<u32, String>;
-    fn show_number(&self, number: Option<u32>, scale: f32) -> Result<(), String>;
+    fn kept(&self) -> Result<u32, Problem>;
+    fn show_number(&self, number: Option<u32>, scale: f32) -> Result<(), Problem>;
     fn is_in_front(&self) -> bool;
     fn has_activator(&self) -> bool;
-    fn set_activator(&self, on: bool) -> Result<(), String>;
-    fn clean(&self) -> Result<(), String>;
+    fn set_activator(&self, on: bool) -> Result<(), Problem>;
+    fn clean(&self) -> Result<(), Problem>;
 }
 
 pub struct Windows {
@@ -60,22 +68,23 @@ impl Windows {
 }
 
 impl System for Windows {
-    fn setting(&self) -> String {
-        let setting = self.setting_name().map(str::to_owned);
-        let setting = setting.unwrap_or_else(|error| strings::unknown(&error.to_string()));
-        strings::setting(&setting, &user_state())
+    fn setting(&self) -> Setting {
+        Setting {
+            app: self.setting_name().map_err(Problem::new),
+            user: user_state().map_err(Problem::new),
+        }
     }
 
-    fn kept(&self) -> Result<u32, String> {
+    fn kept(&self) -> Result<u32, Problem> {
         let app = HSTRING::from(self.app);
         let kept = ToastNotificationManager::History()
             .and_then(|history| history.GetHistoryWithId(&app))
             .and_then(|alerts| alerts.Size());
-        kept.map_err(|error| error.to_string())
+        kept.map_err(Problem::new)
     }
 
-    fn show_number(&self, number: Option<u32>, scale: f32) -> Result<(), String> {
-        show_number(self.window, number, scale).map_err(|error| error.to_string())
+    fn show_number(&self, number: Option<u32>, scale: f32) -> Result<(), Problem> {
+        show_number(self.window, number, scale).map_err(Problem::new)
     }
 
     fn is_in_front(&self) -> bool {
@@ -87,25 +96,21 @@ impl System for Windows {
         registry::has_activator(self.app)
     }
 
-    fn set_activator(&self, on: bool) -> Result<(), String> {
-        registry::set_activator(self.app, on).map_err(|error| error.to_string())
+    fn set_activator(&self, on: bool) -> Result<(), Problem> {
+        registry::set_activator(self.app, on).map_err(Problem::new)
     }
 
-    fn clean(&self) -> Result<(), String> {
-        registry::clean(self.app).map_err(|error| error.to_string())
+    fn clean(&self) -> Result<(), Problem> {
+        registry::clean(self.app).map_err(Problem::new)
     }
 }
 
-/// Whether the user can be disturbed now: a game, a presentation and the like.
-fn user_state() -> String {
+fn user_state() -> core::Result<&'static str> {
     use strings::user_state as state;
 
     // SAFETY: the function takes nothing.
-    let now = match unsafe { SHQueryUserNotificationState() } {
-        Ok(state) => state,
-        Err(error) => return strings::unknown(&error.to_string()),
-    };
-    let name = match now {
+    let now = unsafe { SHQueryUserNotificationState() }?;
+    Ok(match now {
         QUNS_ACCEPTS_NOTIFICATIONS => state::ACCEPTS,
         QUNS_APP => state::APP,
         QUNS_BUSY => state::BUSY,
@@ -114,8 +119,7 @@ fn user_state() -> String {
         QUNS_QUIET_TIME => state::QUIET_TIME,
         QUNS_RUNNING_D3D_FULL_SCREEN => state::GAME,
         _ => strings::ANOTHER_VALUE,
-    };
-    name.to_owned()
+    })
 }
 
 /// COM is ready: GPUI has begun it on the thread of the window.

@@ -20,28 +20,32 @@ struct TestSystem {
     activator: Cell<bool>,
     numbers: RefCell<Vec<Option<u32>>>,
     cleaned: Cell<bool>,
-    refuses: Cell<bool>,
+    /// What Windows answers to everything.
+    error: Cell<Option<&'static str>>,
 }
 
 impl TestSystem {
-    fn result(&self) -> Result<(), String> {
-        match self.refuses.get() {
-            true => Err("refused".to_owned()),
-            false => Ok(()),
+    fn result<T>(&self, value: T) -> Result<T, Problem> {
+        match self.error.get() {
+            Some(error) => Err(Problem::new(error)),
+            None => Ok(value),
         }
     }
 }
 
 impl System for TestSystem {
-    fn setting(&self) -> String {
-        strings::setting("DisabledForUser", "busy")
+    fn setting(&self) -> Setting {
+        Setting {
+            app: self.result("DisabledForUser"),
+            user: self.result("busy"),
+        }
     }
-    fn kept(&self) -> Result<u32, String> {
-        Ok(7)
+    fn kept(&self) -> Result<u32, Problem> {
+        self.result(7)
     }
-    fn show_number(&self, number: Option<u32>, _: f32) -> Result<(), String> {
+    fn show_number(&self, number: Option<u32>, _: f32) -> Result<(), Problem> {
         self.numbers.borrow_mut().push(number);
-        self.result()
+        self.result(())
     }
     fn is_in_front(&self) -> bool {
         true
@@ -49,12 +53,13 @@ impl System for TestSystem {
     fn has_activator(&self) -> bool {
         self.activator.get()
     }
-    fn set_activator(&self, on: bool) -> Result<(), String> {
+    fn set_activator(&self, on: bool) -> Result<(), Problem> {
+        self.result(())?;
         self.activator.set(on);
         Ok(())
     }
-    fn clean(&self) -> Result<(), String> {
-        self.result()?;
+    fn clean(&self) -> Result<(), Problem> {
+        self.result(())?;
         self.activator.set(false);
         self.cleaned.set(true);
         Ok(())

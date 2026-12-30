@@ -54,7 +54,7 @@ async fn a_new_taskbar_button_gets_its_number_again(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(numbers(), [Some(3), Some(12), Some(12)]);
     opened.says("TaskbarButtonCreated came (posted)", cx);
-    opened.system.refuses.set(true);
+    opened.system.error.set(Some("refused"));
     opened.click("no-number", cx);
     assert_eq!(numbers().last(), Some(&None));
     opened.says("ERROR. No number on the button: refused", cx);
@@ -69,11 +69,11 @@ async fn nothing_is_written_after_the_registry_is_clean(cx: &mut TestAppContext)
     opened.says("CustomActivator: on", cx);
     // One that is on its way.
     opened.click("alert-later", cx);
-    opened.system.refuses.set(true);
+    opened.system.error.set(Some("refused"));
     opened.click("clean", cx);
     opened.says("Not removed from the registry: refused", cx);
     // It can be tried again.
-    opened.system.refuses.set(false);
+    opened.system.error.set(None);
     opened.click("clean", cx);
     assert!(opened.system.cleaned.get());
     assert!(cx.delivered_system_notifications().is_empty());
@@ -89,7 +89,7 @@ async fn the_result_has_the_setting_and_the_journal(cx: &mut TestAppContext) {
     let opened = Opened::new(cx).await;
     opened.click("alert-now", cx);
     opened.wait(5, cx);
-    let problem = Heard::Problem(strings::windows_error("denied"));
+    let problem = Heard::Problem(Problem::new("denied"));
     opened.events.send(problem).ok().unwrap();
     cx.run_until_parked();
     opened.click("copy-result", cx);
@@ -103,6 +103,28 @@ async fn the_result_has_the_setting_and_the_journal(cx: &mut TestAppContext) {
         lines.contains(&"+5 s  ERROR from Windows: denied"),
         "{copied}"
     );
+}
+
+/// Whatever answers with an error, the tester sends no name of a folder. The number stays.
+#[gpui_kit::test]
+async fn no_error_brings_a_path_to_the_result(cx: &mut TestAppContext) {
+    let opened = Opened::new(cx).await;
+    let error = "cannot open C:\\Users\\somebody\\x (0x80070005)";
+    opened.system.error.set(Some(error));
+    for button in ["alert-now", "number-3", "activator", "setting", "clean"] {
+        opened.click(button, cx);
+    }
+    opened.wait(8, cx);
+    opened.click("copy-result", cx);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    let copied = copied.expect("nothing was copied");
+    let journal = opened.journal(cx);
+    for text in [&copied, &journal] {
+        assert!(!text.contains("somebody"), "{text}");
+        let errors = text.lines().filter(|line| line.contains("0x80070005"));
+        let setting = usize::from(text == &copied);
+        assert_eq!(errors.count(), 5 + setting, "{text}");
+    }
 }
 
 #[gpui_kit::test]
