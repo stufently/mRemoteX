@@ -36,12 +36,15 @@ async fn what_changes_nothing_is_not_written() {
             .await;
         // The bytes that the client has got: until there are no more for a while, and after that.
         let size = "size() { a=-1; b=$(stat -c %s $d/screen); while [ $a != $b ]; do a=$b; sleep 0.3; b=$(stat -c %s $d/screen); done; echo $b; }";
+        // The first screen can come late, but what is written again comes each time.
         let said = stand
             .job(
                 "claude",
                 &format!(
-                    "{size}\necho '{{}}' | {tool}; size\n\
-                     for i in 1 2 3; do echo '{{}}' | {tool}; done; size\n\
+                    "{size}\necho '{{}}' | {tool}\n\
+                     for try in 1 2 3 4 5; do a=$(size)\n\
+                     for i in 1 2 3; do echo '{{}}' | {tool}; done; b=$(size); [ $a != $b ] || break; done\n\
+                     echo $a; echo $b\n\
                      echo '{{}}' | {stop}; size; value; echo '{{}}' | {stop}; value"
                 ),
             )
