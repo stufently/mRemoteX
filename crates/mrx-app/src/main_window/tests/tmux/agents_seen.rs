@@ -6,6 +6,7 @@ use mrx_core::{Command, SeenEnd, SessionState};
 use super::super::restoring::{folder_with, saved};
 use super::listed::{PAUSE, listed};
 use super::*;
+use crate::agents::Mark;
 
 /// Two panes, both done, and our client shows the second one.
 fn done(shown: u32) -> Tmux {
@@ -56,6 +57,7 @@ async fn only_the_pane_on_the_screen_is_seen(cx: &mut TestAppContext) {
     fixture.update(cx, |main, window, cx| main.select_tab(1, window, cx));
     assert_eq!(fixture.statuses(cx), ["Claude: idle", "Codex: idle"]);
 
+    fixture.wait_until_saved(cx);
     let dir = fixture.quit(cx);
     assert_eq!(panes(&saved(dir.path())), [301, 300]);
 }
@@ -87,8 +89,15 @@ async fn a_seen_end_does_not_come_back(cx: &mut TestAppContext) {
     let wire = fixture.shell(id.unwrap(), cx);
     wire.find(&done(300), cx);
     assert_eq!(fixture.statuses(cx), ["Claude: idle", "Codex: done"]);
-
+    // When it was done stays under the pointer.
     let id = id.unwrap();
+    let hint = fixture.agents(cx).read_with(cx, |agents, _| {
+        let agents = agents.of_session(id, &crate::tmux::key(&billing(0)));
+        Mark::of(&agents[0].sign).hint
+    });
+    let ended = Duration::from_secs(1_798_300_180);
+    assert_eq!(hint, strings::agent_ended("Claude: idle", ended));
+
     fixture.run(Command::Remove { id }, cx);
     fixture.wait_until_saved(cx);
     let dir = fixture.quit(cx);
