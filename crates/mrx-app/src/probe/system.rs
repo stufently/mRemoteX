@@ -54,7 +54,7 @@ impl Windows {
             NotificationSetting::DisabledForUser => "DisabledForUser",
             NotificationSetting::DisabledByGroupPolicy => "DisabledByGroupPolicy",
             NotificationSetting::DisabledByManifest => "DisabledByManifest",
-            _ => "another value",
+            _ => strings::ANOTHER_VALUE,
         })
     }
 }
@@ -98,20 +98,22 @@ impl System for Windows {
 
 /// Whether the user can be disturbed now: a game, a presentation and the like.
 fn user_state() -> String {
+    use strings::user_state as state;
+
     // SAFETY: the function takes nothing.
-    let state = match unsafe { SHQueryUserNotificationState() } {
+    let now = match unsafe { SHQueryUserNotificationState() } {
         Ok(state) => state,
         Err(error) => return strings::unknown(&error.to_string()),
     };
-    let name = match state {
-        QUNS_ACCEPTS_NOTIFICATIONS => "accepts notifications",
-        QUNS_APP => "app in full screen",
-        QUNS_BUSY => "busy",
-        QUNS_NOT_PRESENT => "not present",
-        QUNS_PRESENTATION_MODE => "presentation",
-        QUNS_QUIET_TIME => "quiet time",
-        QUNS_RUNNING_D3D_FULL_SCREEN => "game in full screen",
-        _ => "another value",
+    let name = match now {
+        QUNS_ACCEPTS_NOTIFICATIONS => state::ACCEPTS,
+        QUNS_APP => state::APP,
+        QUNS_BUSY => state::BUSY,
+        QUNS_NOT_PRESENT => state::NOT_PRESENT,
+        QUNS_PRESENTATION_MODE => state::PRESENTATION,
+        QUNS_QUIET_TIME => state::QUIET_TIME,
+        QUNS_RUNNING_D3D_FULL_SCREEN => state::GAME,
+        _ => strings::ANOTHER_VALUE,
     };
     name.to_owned()
 }

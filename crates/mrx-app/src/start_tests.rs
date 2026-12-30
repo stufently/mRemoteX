@@ -103,6 +103,34 @@ fn the_whole_program() {
 }
 
 #[test]
+fn the_probe_opens_without_the_data() {
+    let program = TestProgram::copy_as(test_program::NAME);
+    let mut command = program.command("start_tests::the_whole_probe");
+    // After the dashes the test program does not take it for an argument of its own.
+    command.args(["--", "--probe-alerts"]);
+    test_program::run(command);
+}
+
+#[test]
+#[ignore = "the_probe_opens_without_the_data starts it"]
+fn the_whole_probe() {
+    if !is_started_by_a_test() {
+        return;
+    }
+    end_after(1);
+    let user = thread::spawn(|| {
+        with_window(
+            |window| title(window) == strings::probe_title(),
+            |window| post(window, WM_CLOSE, 0),
+        );
+    });
+    main();
+    user.join().unwrap();
+    let data = PathBuf::from(env::var_os("APPDATA").unwrap()).join("mRemoteX");
+    assert!(!data.exists(), "the probe opens the data folder");
+}
+
+#[test]
 fn the_file_dialog_opens() {
     let program = TestProgram::copy_as(test_program::NAME);
     test_program::run(program.command("start_tests::a_program_with_a_file_dialog"));

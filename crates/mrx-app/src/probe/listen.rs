@@ -16,6 +16,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use windows_sys::w;
 
 use super::journal::safe_problem;
+use crate::strings;
 
 pub enum Heard {
     /// The taskbar has made the button anew, and the number is gone.
@@ -50,13 +51,18 @@ pub fn start(events: UnboundedSender<Heard>) -> Hooks {
 fn watch(events: UnboundedSender<Heard>) -> Hooks {
     // SAFETY: the name ends with NUL.
     let message = unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) };
+    let hooks = [
+        hook(WH_GETMESSAGE, Some(on_posted)),
+        hook(WH_CALLWNDPROC, Some(on_sent)),
+    ];
+    // Otherwise it would look as if Windows never says it.
+    if message == 0 || hooks.iter().any(|hook| hook.is_null()) {
+        let _ = events.send(Heard::Problem(safe_problem(strings::NOT_WATCHING)));
+    }
     WATCH.with(|watch| {
         let _ = watch.set(Watch { message, events });
     });
-    Hooks([
-        hook(WH_GETMESSAGE, Some(on_posted)),
-        hook(WH_CALLWNDPROC, Some(on_sent)),
-    ])
+    Hooks(hooks)
 }
 
 fn hook(kind: WINDOWS_HOOK_ID, on_message: HOOKPROC) -> HHOOK {

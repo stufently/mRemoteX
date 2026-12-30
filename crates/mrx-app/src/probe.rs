@@ -49,7 +49,7 @@ pub fn run() {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, SIZE, cx)),
                 titlebar: Some(TitlebarOptions {
-                    title: Some(format!("{} ({})", strings::PROBE, strings::build()).into()),
+                    title: Some(strings::probe_title().into()),
                     ..Default::default()
                 }),
                 ..Default::default()

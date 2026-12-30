@@ -127,6 +127,24 @@ pub fn button_created(posted: bool) -> String {
     format!("TaskbarButtonCreated came ({way})")
 }
 
+pub fn probe_title() -> String {
+    format!("{PROBE} ({})", super::build())
+}
+
+/// What Windows says about the user, in its own order.
+pub mod user_state {
+    pub const NOT_PRESENT: &str = "not present";
+    pub const BUSY: &str = "busy";
+    pub const GAME: &str = "game in full screen";
+    pub const PRESENTATION: &str = "presentation";
+    pub const ACCEPTS: &str = "accepts notifications";
+    pub const QUIET_TIME: &str = "quiet time";
+    pub const APP: &str = "app in full screen";
+}
+
+pub const ANOTHER_VALUE: &str = "another value";
+pub const NOT_WATCHING: &str = "no news about the taskbar button will come";
+
 pub fn setting(value: &str, state: &str) -> String {
     format!("{value}; state of the user: {state}")
 }
