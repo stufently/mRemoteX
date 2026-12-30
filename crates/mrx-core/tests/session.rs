@@ -170,8 +170,10 @@ fn a_pane_has_one_seen_end_and_a_strange_one_goes() {
     let id = server(&mut document, None, "web");
     let later = "1798300200000000000";
     let bad = ["", "hunter2", "179830010000000000", "179830010000000000x"];
-    let mut state = SessionState::default();
-    state.seen = vec![seen(id, 4, STAMP), seen(id, 5, STAMP), seen(id, 4, later)];
+    let mut state = SessionState {
+        seen: vec![seen(id, 4, STAMP), seen(id, 5, STAMP), seen(id, 4, later)],
+        ..SessionState::default()
+    };
     state.seen.extend(bad.map(|bad| seen(id, 6, bad)));
     state.tidy();
     assert!(state.seen == [seen(id, 5, STAMP), seen(id, 4, later)]);
