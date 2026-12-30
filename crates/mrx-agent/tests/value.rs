@@ -15,6 +15,12 @@ fn every_state_of_every_agent_is_read() {
         ("claude:idle:none", Agent::Claude, Status::Idle, false),
         ("codex:working:none", Agent::Codex, Status::Working, false),
         (
+            "qwen:working:background",
+            Agent::Qwen,
+            Status::Working,
+            false,
+        ),
+        (
             "antigravity:done:none",
             Agent::Antigravity,
             Status::Done,

@@ -41,7 +41,7 @@ pub fn run(agent: Option<Agent>) -> &'static str {
 
 // In the settings.
 pub const LAUNCH: &str = "Commands for new tmux sessions";
-pub const LAUNCH_NOTE: &str = "Typed into the shell as they are. An empty field: the default.";
+pub const LAUNCH_NOTE: &str = "Run in the shell of the new session. An empty field: the default.";
 pub const LAUNCH_TOO_LONG: &str = "Not used: a command can have up to 4096 bytes.";
 
 /// For a screen reader.

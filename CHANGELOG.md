@@ -316,6 +316,10 @@
   the agents that surely wait, the one that waits longest first. If others see the session, the
   program asks before, because their screens change, too. Whoever types something for an agent that
   asks sees "maybe working" at once, until its next report.
+- 2026-12-30: The script in `mrx-agent` that the hooks of Claude Code, Codex, Antigravity and Qwen
+  Code will run on a server, and the table of their events. Nothing sets it up yet. It says in an
+  option of the pane of tmux what the agent does, never disturbs the agent and keeps nothing of what
+  a person has typed. `scripts/check-agents.sh` tries it with the real agents, without a network.
 
 ### Changed
 
@@ -371,6 +375,9 @@
   bad key or with two keys for one host is refused as a whole.
 - 2026-12-26: The form for a connection is one line now: `user@host:port`. It asks for the
   password or the key every time and saves nothing, unless "Save to the tree" is checked.
+- 2026-12-30: "New session…" with the default command `codex` starts Codex with `--no-daemon`, if
+  that Codex knows it (0.156 and newer): otherwise its windows share a process, and nobody can tell
+  which one waits. Any other command is typed as it is.
 
 ### Fixed
 

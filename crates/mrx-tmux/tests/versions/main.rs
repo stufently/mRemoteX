@@ -3,6 +3,7 @@
 mod again;
 mod agents;
 mod client;
+mod codex;
 #[path = "../../../mrx-ssh/tests/common/mod.rs"]
 mod common;
 mod copying;

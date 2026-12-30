@@ -4843,7 +4843,11 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "mrx-core",
+ "mrx-ssh",
+ "secrecy",
  "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

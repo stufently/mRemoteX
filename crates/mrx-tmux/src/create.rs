@@ -10,6 +10,11 @@ use crate::{Mark, Script, SessionKey};
 const MAX_NAME: usize = 100;
 /// Of an explanation of tmux.
 const MAX_REASON: usize = 300;
+/// Without `--no-daemon` all windows of Codex share a process, whose hooks do not know their panes.
+/// Only a newer Codex has it, and only the shell of the session knows which one it finds, so that
+/// shell asks. `sh` makes it one line for every shell, and `exec` runs Codex once, however it ends.
+const CODEX: &str = "sh -c 'codex --no-daemon -V >/dev/null 2>&1 </dev/null \
+                     && exec codex --no-daemon; exec codex'";
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct NewSession {
@@ -17,7 +22,8 @@ pub struct NewSession {
     /// Empty: the home folder. "~/" is the home folder, too, and so is the start of a path
     /// without a slash in front.
     pub folder: String,
-    /// Is typed into the shell of the session, without control characters. Empty: nothing.
+    /// Is typed into the shell of the session, without control characters. Empty: nothing. Only
+    /// "codex" becomes a line that also works without its background process.
     pub command: String,
 }
 
@@ -113,12 +119,14 @@ pub fn script(new: &NewSession, mark: &Mark) -> Result<Script, CreateProblem> {
     let name = sh(&argument(&no_format(&new.name)));
     let folder = sh(&new.folder);
     let command: String = new.command.chars().filter(|c| !c.is_control()).collect();
+    let typed = |text| {
+        let text = sh(&argument(text));
+        format!(r" \; send-keys -l -- {text} \; send-keys Enter")
+    };
     let typing = match command.as_str() {
         "" => String::new(),
-        text => format!(
-            r" \; send-keys -l -- {} \; send-keys Enter",
-            sh(&argument(text))
-        ),
+        "codex" => typed(CODEX),
+        text => typed(text),
     };
     let (errors_begin, errors_end) = (mark.errors_begin("R"), mark.errors_end());
     let body = format!(

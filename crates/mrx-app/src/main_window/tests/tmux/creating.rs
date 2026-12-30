@@ -102,7 +102,12 @@ async fn its_login_asks_as_one_of_a_person(cx: &mut TestAppContext) {
 async fn an_agent_begins_with_its_command(cx: &mut TestAppContext) {
     for (run, changed, typed) in [
         ("run-claude", None, "claude"),
-        ("run-codex", None, "codex"),
+        // With what it takes to have a status, see `mrx_tmux::create`.
+        (
+            "run-codex",
+            None,
+            r"sh -c '\''codex --no-daemon -V >/dev/null 2>&1 </dev/null && exec codex --no-daemon; exec codex'\''",
+        ),
         ("run-antigravity", None, "agy"),
         ("run-qwen", None, "qwen"),
         (

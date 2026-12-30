@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands before the real tmux for the hooks only: a state can last less than anybody could poll.
+/usr/bin/tmux "$@"
+result=$?
+/usr/bin/tmux show-options -pqv -t "$TMUX_PANE" @mremotex_status >>"/tmp/seen$TMUX_PANE"
+exit $result

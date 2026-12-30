@@ -1,2 +1,4 @@
 # As mRemoteNG has written them, with the line ends of Windows.
 /crates/mrx-import/tests/data/saved/*.xml -text
+# It runs on servers: a CR would break it.
+/crates/mrx-agent/src/hook/agent-status.sh text eol=lf
