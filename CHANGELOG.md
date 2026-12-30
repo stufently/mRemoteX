@@ -314,8 +314,8 @@
 - 2026-12-30: A double click on the row of an agent, Enter or "Open" brings its pane to the front, in
   the open tab or in a new one. "Next waiting agent" in the menu of the tree and Ctrl+Shift+J go round
   the agents that surely wait, the one that waits longest first. If others see the session, the
-  program asks before, because their screens change, too. Whoever types something for an agent that
-  asks sees "maybe working" at once, until its next report.
+  program asks before, because their screens change, too. An agent in tmux that asks through its hook
+  is "maybe working" as soon as somebody types something for it here, until its next report.
 - 2026-12-30: The script in `mrx-agent` that the hooks of Claude Code, Codex, Antigravity and Qwen
   Code will run on a server, and the table of their events. Nothing sets it up yet. It says in an
   option of the pane of tmux what the agent does, never disturbs the agent and keeps nothing of what
