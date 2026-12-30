@@ -312,6 +312,8 @@
   poll of the panes (also as `opencode2`) and in what a tab understands. OpenCode has no hooks, so
   `mrx-agent` has a plugin for its window that runs the same script. An error, a script that hangs
   or another version of OpenCode does not disturb the window. Nothing sets the plugin up yet.
+  What the plugin says counts more than what tmux 3.9 knows: OpenCode tells its terminal neither
+  the end of a turn nor an error.
 
 ### Changed
 
