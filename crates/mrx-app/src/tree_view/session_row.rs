@@ -109,8 +109,12 @@ pub fn menu_of_server(
         item(why, view, |_, _, _| {}).disabled(true)
     });
     let menu = menu.item(new);
-    match why {
+    let menu = match why {
         Some(why) => menu.item(why),
         None => menu,
-    }
+    };
+    let status = item(strings::AGENT_STATUS, view, move |_, _, cx| {
+        cx.emit(TreeRequest::AgentStatus(server));
+    });
+    menu.item(status)
 }

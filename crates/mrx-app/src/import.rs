@@ -5,7 +5,6 @@ mod apply;
 mod computer;
 mod file;
 mod keys;
-mod lines;
 mod password;
 mod passwords;
 mod preview;
@@ -26,13 +25,13 @@ use mrx_core::OriginSource;
 
 use crate::changes::QuestionGuard;
 use crate::double_click::Shown;
+use crate::lines::Lines;
 use crate::strings;
 use crate::workspace::Workspace;
 #[cfg(test)]
 pub use computer::Computer;
 #[cfg(not(test))]
 use computer::Computer;
-use lines::Lines;
 pub use reading::ReadError;
 use saving::Saving;
 use state::{Busy, Step};

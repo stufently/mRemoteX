@@ -20,6 +20,7 @@ getrandom = "=0.4.4"
 # Reads the settings of agents and says where in the text everything is.
 jsonc-parser = { version = "=0.35.0", default-features = false }
 mrx-agent = { path = "crates/mrx-agent" }
+mrx-agent-setup = { path = "crates/mrx-agent-setup" }
 mrx-core = { path = "crates/mrx-core" }
 mrx-import = { path = "crates/mrx-import" }
 mrx-local = { path = "crates/mrx-local" }

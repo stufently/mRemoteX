@@ -2,6 +2,7 @@
 //! an event, and not in a file that can be read. A copy of the test program lives through
 //! everything that can go wrong and prints what it shows and hears; this test reads all of it.
 
+mod agent_setup;
 mod connection;
 mod damage;
 mod dropped;
@@ -33,7 +34,7 @@ const VAULT: &str = "data-vault";
 const IMPORTED: &str = "data-imported";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 22] = [
+const STEPS: [&str; 23] = [
     "login",
     "tree",
     "ending",
@@ -41,6 +42,7 @@ const STEPS: [&str; 22] = [
     "creating",
     "tmux",
     "agents",
+    "agent setup",
     "copy",
     "server copies",
     "dropped",

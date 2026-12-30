@@ -1,4 +1,4 @@
-//! A box with lines out of a file. It does not grow with them: a long list scrolls, with the wheel
+//! A box with lines of a text. It does not grow with them: a long list scrolls, with the wheel
 //! and with the keyboard, and only what is seen is drawn.
 
 use std::rc::Rc;
@@ -8,11 +8,9 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, FocusHandle, KeyDownEvent, ListAlignment, ListOffset, ListState, Role,
+    App, FocusHandle, KeyDownEvent, ListAlignment, ListOffset, ListState, Role, SharedString,
     TestSupportExt as _, div, list, px, rems,
 };
-
-use super::report::Line;
 
 /// The box is as high as so many rows at most.
 const MOST_ROWS: usize = 11;
@@ -22,6 +20,27 @@ const LETTERS: usize = 60;
 const ROW: f32 = 1.25;
 const STEP: f32 = 24.;
 const PAGE: f32 = 200.;
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Line {
+    pub text: SharedString,
+    /// Belongs to the line above it.
+    pub is_item: bool,
+}
+
+pub fn title(text: String) -> Line {
+    Line {
+        text: text.into(),
+        is_item: false,
+    }
+}
+
+pub fn item(text: String) -> Line {
+    Line {
+        text: text.into(),
+        is_item: true,
+    }
+}
 
 pub struct Lines {
     id: &'static str,

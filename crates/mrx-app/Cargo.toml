@@ -15,6 +15,7 @@ path = "src/main.rs"
 getrandom.workspace = true
 gpui-kit.workspace = true
 mrx-agent.workspace = true
+mrx-agent-setup.workspace = true
 mrx-core.workspace = true
 mrx-import.workspace = true
 mrx-local.workspace = true
@@ -26,6 +27,7 @@ parking_lot.workspace = true
 secrecy.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 unicode-width.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
@@ -36,4 +38,3 @@ tempfile.workspace = true
 [target.'cfg(windows)'.dependencies]
 raw-window-handle.workspace = true
 windows-sys.workspace = true
-zeroize.workspace = true
