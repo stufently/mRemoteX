@@ -105,6 +105,17 @@ impl Place {
     }
 }
 
+impl Found {
+    /// Whether this folder is what the server has made of the typed one.
+    pub fn is_at(&self, place: &Place, folder: &str) -> bool {
+        let typed = place.folder.trim_end_matches('/');
+        match typed.strip_prefix('~') {
+            Some(rest) => folder.ends_with(rest),
+            None => typed == folder,
+        }
+    }
+}
+
 impl FoundAgent {
     /// Before anything is known.
     fn new(agent: Agent) -> Self {

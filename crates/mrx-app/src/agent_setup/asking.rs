@@ -104,8 +104,8 @@ impl AgentSetup {
             goal: self.goal,
             left_out: before.map(|shown| shown.left_out).unwrap_or_default(),
         });
-        if let (Some(shown), Some((agent, folder))) = (&mut self.shown, self.named.take()) {
-            shown.choose_only(agent, &folder);
+        if let (Some(shown), Some(place)) = (&mut self.shown, self.named.take()) {
+            shown.choose_only(&place);
         }
     }
 
@@ -116,17 +116,16 @@ impl AgentSetup {
         }
         cx.notify();
         let typed = self.folder.read(cx).text().to_string().trim().to_owned();
-        let agent = self.folder_agent;
-        let Some(place) = Place::new(agent, &typed) else {
+        let Some(place) = Place::new(self.folder_agent, &typed) else {
             self.folder_problem = Some(strings::BAD_FOLDER);
             return;
         };
         self.folder_problem = None;
         self.outcomes.clear();
         if !self.typed.contains(&place) {
-            self.typed.push(place);
+            self.typed.push(place.clone());
         }
-        self.named = Some((agent, typed));
+        self.named = Some(place);
         self.look(window, cx);
     }
 

@@ -56,7 +56,7 @@ pub struct AgentSetup {
     /// Folders that the person has named.
     typed: Vec<Place>,
     /// The last of them, until it is found.
-    named: Option<(Agent, String)>,
+    named: Option<Place>,
     folder: Entity<InputState>,
     folder_agent: Agent,
     folder_problem: Option<&'static str>,

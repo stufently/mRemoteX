@@ -118,6 +118,8 @@ async fn the_folder_of_a_running_agent_is_found() {
         let typed = [
             Place::new(Agent::Qwen, "~/typed/").unwrap(),
             Place::new(Agent::Claude, "~/second").unwrap(),
+            // Only ends like the first one.
+            Place::new(Agent::Qwen, "/srv/other/typed").unwrap(),
         ];
         let found = stand.try_find(&typed).await.unwrap();
         stand.sh(r#"kill $(cat "$d/pids")"#).await;
@@ -133,6 +135,17 @@ async fn the_folder_of_a_running_agent_is_found() {
             assert_eq!(name, end, "{shell}");
         }
         let home = stand.home();
+        for (place, name) in typed.iter().zip(["typed", "second"]) {
+            let agents = found
+                .agents
+                .iter()
+                .filter(|found| found.agent == place.agent);
+            let folders = agents.map(|agent| agent.folder.as_str());
+            let named: Vec<_> = folders
+                .filter(|folder| found.is_at(place, folder))
+                .collect();
+            assert_eq!(named, [format!("{home}/{name}")], "{shell}");
+        }
         let folders = found.agents.iter().filter_map(|found| {
             let folder = found.folder.strip_prefix(&home)?;
             Some((found.agent, folder))

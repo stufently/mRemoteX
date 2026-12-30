@@ -105,6 +105,7 @@ impl Host {
                 writeln!(out, "{n}V{agent}{n}p/usr/bin/{agent}{n}v{version}").unwrap();
             }
         }
+        write!(out, "{n}H/home/ann").unwrap();
         out.push_str(&match &self.script {
             Some(text) => format!("{n}S{n}kfile{n}c{text}"),
             None => format!("{n}S{n}kmissing"),

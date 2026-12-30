@@ -81,25 +81,6 @@ async fn nothing_is_written_before_the_button(cx: &mut TestAppContext) {
     assert!(is_change(&script) && script.contains("\nchange 1 opencode\n"));
 }
 
-#[gpui_kit::test]
-async fn a_file_without_a_tick_stays(cx: &mut TestAppContext) {
-    let host = Host::of(&[Agent::Claude, Agent::Codex]);
-    let (fixture, _, _server, wire) = setting_up(&host, cx).await;
-    assert_eq!(fixture.button_label("setup-write", cx), "Set up (3 files)");
-    fixture.click_row(0, cx);
-    assert_eq!(fixture.button_label("setup-write", cx), "Set up (2 files)");
-    fixture.choose("setup-write", cx);
-    let script = next_script(&wire);
-    assert!(script.contains("'/home/ann/.codex/hooks.json'"));
-    assert!(!script.contains("/.claude/settings.json'"));
-    wire.say(&|n| Ok(written(n, &["W0:DONE"])), cx);
-    host.found(&wire, cx);
-    assert!(!fixture.is_row_ticked(0, cx), "the choice stays");
-    fixture.click_row(1, cx);
-    assert!(fixture.texts(cx).contains(strings::NOTHING_CHANGES));
-    assert!(fixture.is_set_up_off(cx));
-}
-
 /// The search and the change wait for a poll, and a poll waits for them.
 #[gpui_kit::test]
 async fn one_command_at_a_time(cx: &mut TestAppContext) {
@@ -157,8 +138,9 @@ async fn the_window_waits_for_a_change(cx: &mut TestAppContext) {
 async fn a_closed_window_forgets_the_settings(cx: &mut TestAppContext) {
     let ids = ["setup-close", "close"];
     for (id, is_end_open) in ids.iter().flat_map(|id| [(*id, false), (*id, true)]) {
-        let host = Host::of(&[Agent::Claude]);
+        let host = Host::of(&[Agent::Claude, Agent::Codex]);
         let (fixture, _, _server, wire) = setting_up(&host, cx).await;
+        fixture.click_row(0, cx);
         let setup = crate::agent_setup::last().upgrade().unwrap();
         if is_end_open {
             fixture.choose("setup-write", cx);

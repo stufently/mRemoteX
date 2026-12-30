@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use mrx_agent_setup::edit::Setup;
-use mrx_agent_setup::find::{Content, FileFound, Found, ScriptFound};
+use mrx_agent_setup::find::{Content, FileFound, Found, Place, ScriptFound};
 use mrx_agent_setup::write::{HookScript, Step};
 use mrx_agent_setup::{Goal, Row, State, rows};
 use mrx_core::Agent;
@@ -123,10 +123,11 @@ impl Shown {
     }
 
     /// A person has named this folder, so the others of the same agent are not meant.
-    pub fn choose_only(&mut self, agent: Agent, folder: &str) {
+    pub fn choose_only(&mut self, place: &Place) {
         let rows = rows(&self.found, self.goal);
-        let of_agent = || rows.iter().filter(|row| row.agent == agent);
-        let is_named = |row: &&Row| row.folders.iter().any(|found| is_same(folder, found));
+        let of_agent = || rows.iter().filter(|row| row.agent == place.agent);
+        let found = &self.found;
+        let is_named = |row: &&Row| row.folders.iter().any(|folder| found.is_at(place, folder));
         if of_agent().any(|row| is_named(&row)) {
             for row in of_agent() {
                 match is_named(&row) {
@@ -142,15 +143,6 @@ fn rows_with_entries(found: &Found) -> Vec<Key> {
     let rows = rows(found, Goal::Remove);
     let with = rows.iter().filter(|row| row.has_step());
     with.map(key).collect()
-}
-
-/// The server has put its home folder in the place of `~`.
-fn is_same(typed: &str, found: &str) -> bool {
-    let typed = typed.trim_end_matches('/');
-    match typed.strip_prefix('~') {
-        Some(rest) => found.ends_with(rest),
-        None => typed == found,
-    }
 }
 
 /// Of the file itself, whatever the version of the agent is. None: it is not among them.

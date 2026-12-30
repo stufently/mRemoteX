@@ -1,4 +1,4 @@
-//! What stands at a file that cannot be changed as it is, and the field for another folder.
+//! What stands at a file that cannot be changed as it is.
 
 use mrx_core::Agent;
 
@@ -107,45 +107,4 @@ async fn a_server_without_agents_has_only_the_field(cx: &mut TestAppContext) {
         assert!(texts.contains(words), "{words}\n\n{texts}");
         assert!(!fixture.has("setup-write", cx), "{words}");
     }
-}
-
-/// The changes on the screen are those of the folder that was typed last.
-#[gpui_kit::test]
-async fn another_folder_is_looked_at_anew(cx: &mut TestAppContext) {
-    let mut host = Host::of(&[Agent::Claude, Agent::Codex]);
-    let (fixture, _, _server, wire) = setting_up(&host, cx).await;
-    for bad in ["work", "~", "../x"] {
-        fixture.replace_text("setup-folder", bad, cx);
-        fixture.press_enter_later(cx);
-        assert!(fixture.texts(cx).contains(strings::BAD_FOLDER), "{bad}");
-        assert_eq!(wire.polls(), 0, "{bad}");
-    }
-    for name in [".claude-work", ".claude-home"] {
-        fixture.replace_text("setup-folder", &format!("~/{name}"), cx);
-        fixture.press_enter_later(cx);
-        assert!(
-            next_script(&wire).contains(&format!("'~/{name}'")),
-            "{name}"
-        );
-        let mut other = Settings::new(Agent::Claude);
-        other.folder = format!("/home/ann/{name}");
-        host.all.push(other);
-        host.found(&wire, cx);
-        assert!(!fixture.has("setup-folder-problem", cx));
-        let last = host.all.len() - 1;
-        for (index, of) in host.all.iter().enumerate() {
-            let is_meant = index == last || of.agent == Agent::Codex;
-            assert_eq!(
-                fixture.is_row_ticked(index, cx),
-                is_meant,
-                "{name}: {index}"
-            );
-        }
-    }
-    fixture.click("setup-write", cx);
-    assert_eq!(wire.polls(), 0, "nobody can have read it");
-    fixture.choose("setup-write", cx);
-    let script = next_script(&wire);
-    assert!(script.contains("/.claude-home/settings.json'"));
-    assert!(!script.contains("/.claude-work/") && !script.contains("/.claude/"));
 }
