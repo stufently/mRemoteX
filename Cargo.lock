@@ -4841,6 +4841,7 @@ dependencies = [
 name = "mrx-agent"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "mrx-core",
  "serde_json",
 ]
@@ -4852,6 +4853,7 @@ dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.4",
  "gpui-kit",
+ "mrx-agent",
  "mrx-core",
  "mrx-import",
  "mrx-local",
@@ -4946,6 +4948,8 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "base64 0.23.1",
+ "mrx-agent",
+ "mrx-core",
  "unicode-width",
 ]
 

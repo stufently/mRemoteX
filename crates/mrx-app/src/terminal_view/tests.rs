@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::{MouseButton, Point, ScrollDelta, ScrollEvent, TestAppContext};
 use mrx_ssh::{SessionEvent, SessionSink};
-use mrx_term::TerminalModel;
+use mrx_term::{Offers, TerminalModel};
 
 use super::grid::grid_size;
 use super::paint::Cursor;
@@ -31,7 +31,11 @@ fn grid_size_rounds_down_and_clamps() {
 
 #[test]
 fn sink_marks_dirty_and_returns_replies() {
-    let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(80, 24), 100, false));
+    let shared = SharedTerminal::new(TerminalModel::new(
+        GridSize::new(80, 24),
+        100,
+        Offers::default(),
+    ));
     let (mut sink, mut events) = ViewSink::new(shared.clone());
 
     let reply = sink.on_output(b"\x1b[c");
@@ -47,7 +51,11 @@ fn sink_marks_dirty_and_returns_replies() {
 
 #[test]
 fn flood_lets_the_window_look_at_the_model() {
-    let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(120, 40), 1000, false));
+    let shared = SharedTerminal::new(TerminalModel::new(
+        GridSize::new(120, 40),
+        1000,
+        Offers::default(),
+    ));
     let (mut sink, _events) = ViewSink::<SessionEvent>::new(shared.clone());
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();

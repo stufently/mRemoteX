@@ -3,11 +3,15 @@
 use alacritty_terminal::vte::Perform;
 use unicode_width::UnicodeWidthChar;
 
+use super::taken::{Fits, Taken};
+
 /// The terminal behind the filter.
 pub(crate) trait Parsed {
     fn advance(&mut self, piece: &[u8]);
     /// How many marks the cell has that would get the next one.
     fn marks(&self) -> usize;
+    /// An answer of the filter itself, after those to everything before.
+    fn reply(&mut self, answer: &'static str);
 }
 
 /// Where the parser is, as far as the limits need to know.
@@ -26,11 +30,11 @@ pub(super) enum State {
     Osc {
         /// How many bytes it already has.
         len: usize,
-        /// They are how a text for the clipboard begins.
-        is_52: bool,
+        /// What it can be by its beginning.
+        fits: Fits,
     },
-    /// Inside a text for the clipboard.
-    Osc52,
+    /// Inside a string that does not go to the parser.
+    Taken(Taken),
 }
 
 /// Whether the last printed character, which REP repeats, is a combining mark or

@@ -9,7 +9,7 @@ use gpui_kit::{
     WindowOptions, px,
 };
 use mrx_ssh::PtySize;
-use mrx_term::TerminalModel;
+use mrx_term::{Offers, TerminalModel};
 
 use super::*;
 
@@ -53,7 +53,11 @@ impl Fixture {
     };
 
     pub(super) async fn new(cx: &mut TestAppContext) -> Self {
-        let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(80, 24), 100, false));
+        let shared = SharedTerminal::new(TerminalModel::new(
+            GridSize::new(80, 24),
+            100,
+            Offers::default(),
+        ));
         let remote = Recorder::default();
         let session: Rc<dyn Remote> = Rc::new(remote.clone());
         let model = shared.clone();

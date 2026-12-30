@@ -7,9 +7,12 @@ mod screen;
 mod selection;
 mod stream;
 
+/// What `TerminalModel::take_programs` gives.
+pub use mrx_agent::program::ProgramEvent;
+
 pub use input::{KeyPress, encode_key, encode_paste, paste_needs_confirmation};
 pub use model::{GridSize, InputMode, TerminalModel};
 pub use mouse::{MouseAction, MouseButton, MouseEvent, MouseMode, encode_mouse};
 pub use screen::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, RunStyle, Screen};
 pub use selection::SelectionKind;
-pub use stream::Copied;
+pub use stream::{Copied, Offers, Programs};

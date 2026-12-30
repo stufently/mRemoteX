@@ -1,0 +1,26 @@
+//! What programs tell their terminal about themselves: the Program Status Protocol, OSC 7501.
+//!
+//! Everything here comes from a server. The message can have the text of a command, so nothing with
+//! it has a `Debug`.
+
+mod records;
+mod report;
+
+pub use records::Records;
+pub use report::{Report, parse};
+
+/// Bytes of a whole sequence, from its ESC to its end. Of a longer one nothing counts.
+pub const MAX_SEQUENCE: usize = 4096;
+
+/// The answer to a program that asks whether the terminal understands the reports.
+pub const ANSWER: &str = "\x1b]7501;?:states=idle,working,done,blocked,error\
+    :kinds=permission,question,auth\x1b\\";
+
+/// What the terminal has found in the output.
+#[derive(Clone, PartialEq, Eq)]
+pub enum ProgramEvent {
+    /// The text of a report after `7501;`, as it has come.
+    Report(Vec<u8>),
+    /// The prompt of a shell, OSC 133;A: no program of before is there any more.
+    Prompt,
+}

@@ -85,17 +85,4 @@ impl SessionTab {
         let line = strings::try_again_line(&reason);
         self.end(reason.into(), &line, cx);
     }
-
-    /// The title that a program has set. A console begins with the path of the shell, and
-    /// the name says more in less room.
-    pub(super) fn program_title(&self, title: &str) -> Option<String> {
-        let rest = self.program.as_ref().and_then(|program| {
-            let (start, rest) = title.split_at_checked(program.len())?;
-            start.eq_ignore_ascii_case(program).then_some(rest)
-        });
-        match rest {
-            Some(rest) => tab_title(&format!("{}{rest}", self.origin.name)),
-            None => tab_title(title),
-        }
-    }
 }

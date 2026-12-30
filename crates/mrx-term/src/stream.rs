@@ -15,19 +15,44 @@
 mod characters;
 mod limit;
 mod osc52;
+mod programs;
 mod state;
+mod taken;
 
 use alacritty_terminal::vte::Parser;
+use mrx_agent::program::ProgramEvent;
 
 use characters::partial_suffix_len;
 pub use osc52::Copied;
 use osc52::Osc52;
+pub use programs::Programs;
+use programs::Reports;
 pub(crate) use state::Parsed;
 use state::{LastPrinted, State};
+use taken::Taken;
 
 /// Longest OSC string (title, hyperlink, colors) passed on, in bytes. A text for the clipboard is
-/// not passed on: `osc52` keeps it.
+/// not passed on: `osc52` keeps it. Neither are the reports of programs: see `taken`.
 pub(crate) const MAX_OSC_LEN: usize = 4096;
+
+/// What a session may do besides drawing. By default nothing.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Offers {
+    /// `take_copied` gives the text that the server wants on the clipboard.
+    pub clipboard: bool,
+    /// `take_programs` gives what programs say about themselves.
+    pub programs: Programs,
+}
+
+/// Only the clipboard. The tests of `mrx-tmux` still say it so.
+impl From<bool> for Offers {
+    fn from(clipboard: bool) -> Self {
+        Self {
+            clipboard,
+            programs: Programs::Ignore,
+        }
+    }
+}
 
 /// Most repeats of characters in one chunk of output: this many, or this many
 /// screens if that is more.
@@ -45,14 +70,16 @@ pub(crate) struct StreamFilter {
     /// How many repeats the current chunk may still make.
     repeats: usize,
     osc52: Osc52,
+    reports: Reports,
+    /// The last byte was an ESC, which can end this string.
+    ending: Option<Taken>,
     /// Start of a character whose end has not arrived yet.
     partial: [u8; 4],
     partial_len: usize,
 }
 
 impl StreamFilter {
-    /// `clipboard`: whether the server may offer text for it.
-    pub(crate) fn new(clipboard: bool) -> Self {
+    pub(crate) fn new(offers: Offers) -> Self {
         Self {
             state: State::Other,
             parser: Parser::new(),
@@ -60,7 +87,9 @@ impl StreamFilter {
             screen: 0,
             columns: 0,
             repeats: 0,
-            osc52: Osc52::new(clipboard),
+            osc52: Osc52::new(offers.clipboard),
+            reports: Reports::new(offers.programs),
+            ending: None,
             partial: [0; 4],
             partial_len: 0,
         }
@@ -112,6 +141,16 @@ impl StreamFilter {
     /// The last text for the clipboard since the last call.
     pub(crate) fn take_copied(&mut self) -> Option<Copied> {
         self.osc52.take()
+    }
+
+    /// What programs have said since the last call.
+    pub(crate) fn take_programs(&mut self) -> Vec<ProgramEvent> {
+        self.reports.take()
+    }
+
+    /// What nobody has taken yet is gone.
+    pub(crate) fn set_programs(&mut self, programs: Programs) {
+        self.reports = Reports::new(programs);
     }
 
     fn pass(&mut self, piece: &[u8], output: &mut impl Parsed) {

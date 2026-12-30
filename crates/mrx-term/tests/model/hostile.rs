@@ -64,6 +64,11 @@ fn hostile_output_does_not_panic() {
         "\x1b]11;#",
         "\x1b]8;;x",
         "\x1b]52;c;",
+        "\x1b]7501;",
+        "\x1b]7501;?",
+        "\x1b]7501;state=idle",
+        "\x1b]133;A",
+        "\x1b\\",
         "\r",
         "\n",
         "\t",
@@ -87,7 +92,10 @@ fn hostile_output_does_not_panic() {
         let mut t = TerminalModel::new(
             GridSize::new(next(12) as u16, next(6) as u16),
             next(20),
-            next(2) == 0,
+            Offers {
+                clipboard: next(2) == 0,
+                programs: [Programs::Answer, Programs::Drop, Programs::Ignore][next(3)],
+            },
         );
         for _ in 0..200 {
             let mut chunk = Vec::new();

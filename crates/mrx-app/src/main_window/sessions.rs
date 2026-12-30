@@ -9,6 +9,7 @@ use gpui_kit::{Context, Window};
 use mrx_ssh::{ConnectRequest, SessionEvent};
 
 use super::MainWindow;
+use super::agents::hear;
 use super::listen::listen;
 use super::tmux::failure;
 use crate::logins::Who;
@@ -25,7 +26,8 @@ impl MainWindow {
     ) -> u64 {
         self.last_tab += 1;
         let id = self.last_tab;
-        let tab = SessionTab::new(id, origin, self.grid, cx);
+        let mut tab = SessionTab::new(id, origin, self.grid, cx);
+        tab.agent_news = Some(hear(&tab, cx));
         cx.subscribe(&tab.view, |main, _, GridChanged(size), cx| {
             main.grid_changed(*size, cx);
         })

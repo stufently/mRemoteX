@@ -32,6 +32,7 @@ impl SessionTab {
             tmux.end(cx.background_executor().now());
         }
         self.shared.write_line(line);
+        self.forget_agent();
         self.attach(None, cx);
     }
 

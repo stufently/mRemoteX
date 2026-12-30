@@ -292,6 +292,11 @@
 - 2026-12-30: The states of AI agents in the new crate `mrx-agent`, not in the window yet: what is
   shown of the reports of an agent, when it is only a guess, since when an agent waits for a person
   and which finished turns were seen.
+- 2026-12-30: A tab with a shell on a server understands what agents say about themselves (OSC 7501),
+  also in the background; the window does not show it yet. Claude Code, Codex, Qwen Code and
+  Antigravity do so by themselves, and Claude Code and Antigravity only after the answer that the
+  terminal gives now. The prompt of a shell (OSC 133;A) and the end of the connection mean that there
+  is no agent any more. Tabs of tmux and local shells give no answer and take no reports.
 
 ### Changed
 

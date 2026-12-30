@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use mrx_ssh::{SessionEvent, SshError};
-use mrx_term::{GridSize, TerminalModel};
+use mrx_term::{GridSize, Offers, TerminalModel};
 use mrx_tmux::Mark;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -23,7 +23,11 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(80, 24), 100, false));
+        let shared = SharedTerminal::new(TerminalModel::new(
+            GridSize::new(80, 24),
+            100,
+            Offers::default(),
+        ));
         let (view, events) = ViewSink::new(shared.clone());
         let client = Arc::new(Client::default());
         let sink = ClientSink {

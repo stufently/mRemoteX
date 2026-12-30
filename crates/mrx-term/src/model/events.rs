@@ -28,6 +28,14 @@ pub(super) struct Events {
     pub(super) log: Vec<Event>,
 }
 
+impl Events {
+    pub(super) fn reply(&mut self, reply: Reply) {
+        if self.replies.len() < MAX_REPLIES {
+            self.replies.push(reply);
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Listener(Arc<Mutex<Events>>);
 
@@ -55,9 +63,7 @@ impl EventListener for Listener {
             }
             _ => return,
         };
-        if events.replies.len() < MAX_REPLIES {
-            events.replies.push(reply);
-        }
+        events.reply(reply);
     }
 }
 

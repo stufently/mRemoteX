@@ -1,13 +1,15 @@
 mod copied;
 mod hostile;
 mod limits;
+mod programs;
+mod recorded;
 mod replies;
 mod screen;
 
-use mrx_term::{GridSize, Rgb, SelectionKind, TerminalModel};
+use mrx_term::{GridSize, Offers, Programs, Rgb, SelectionKind, TerminalModel};
 
 fn term() -> TerminalModel {
-    TerminalModel::new(GridSize::new(80, 24), 10_000, false)
+    TerminalModel::new(GridSize::new(80, 24), 10_000, Offers::default())
 }
 
 #[test]
@@ -53,7 +55,7 @@ fn tiny_size_is_clamped() {
 #[test]
 fn size_built_without_new_is_clamped() {
     let zero = GridSize { cols: 0, rows: 0 };
-    let mut t = TerminalModel::new(zero, 10, false);
+    let mut t = TerminalModel::new(zero, 10, Offers::default());
     assert_eq!(t.size(), GridSize::new(2, 1));
     t.resize(GridSize::new(80, 24));
     t.resize(zero);

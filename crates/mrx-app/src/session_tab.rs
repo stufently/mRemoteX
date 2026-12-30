@@ -1,6 +1,7 @@
 //! One tab: a terminal, its session and what has become of it. The terminal stays when the
 //! session ends, and the next session goes on under its output.
 
+mod agent;
 mod copying;
 mod events;
 mod kinds;
@@ -8,6 +9,7 @@ mod local;
 mod state;
 #[cfg(test)]
 mod test_screen;
+mod title;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -15,7 +17,8 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, Task};
-use mrx_core::{Account, SavedTab};
+use mrx_agent::Raw;
+use mrx_core::{Account, Agent};
 use mrx_ssh::{
     Begin, ConnectRequest, HostId, HostKeyPrompt, HostKeyStore, SessionEvent, SessionSink,
     spawn_session,
@@ -57,6 +60,10 @@ pub struct SessionTab {
     /// Until the user has chosen what this connection is for.
     pub choosing: Option<Choosing>,
     pub from_server: FromServer,
+    /// What it has said last, see `agent`.
+    agent: Option<(Agent, Raw)>,
+    /// Passes the reports of the agent to the window.
+    pub agent_news: Option<Task<()>>,
     /// Typed when the shell of this connection starts.
     pub command: Option<String>,
     /// The program of a local shell. Windows makes it the title.
@@ -69,8 +76,8 @@ impl SessionTab {
     /// Without a connection.
     pub fn new(id: u64, origin: Origin, size: GridSize, cx: &mut App) -> Self {
         let scrollback = settings::current(cx).scrollback as usize;
-        let is_remote = !matches!(origin.saved, SavedTab::Local(_));
-        let shared = SharedTerminal::new(TerminalModel::new(size, scrollback, is_remote));
+        let offers = agent::offers(&origin.saved);
+        let shared = SharedTerminal::new(TerminalModel::new(size, scrollback, offers));
         Self {
             id,
             title: tab_title(&origin.name).unwrap_or_default().into(),
@@ -87,6 +94,8 @@ impl SessionTab {
             account: None,
             choosing: None,
             from_server: FromServer::default(),
+            agent: None,
+            agent_news: None,
             command: None,
             program: None,
             shared,
@@ -176,16 +185,6 @@ impl SessionTab {
     pub fn measure(&self) -> (usize, GridSize) {
         let model = self.shared.model.lock();
         (model.history_len(), model.size())
-    }
-
-    /// Takes over the title that the server or the shell has set.
-    pub fn update_title(&mut self) {
-        let title = {
-            let model = self.shared.model.lock();
-            model.title().and_then(|title| self.program_title(title))
-        };
-        let title = title.or_else(|| tab_title(&self.origin.name));
-        self.title = title.unwrap_or_default().into();
     }
 }
 

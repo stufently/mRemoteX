@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use gpui_kit::{TextSystem, WindowTextSystem, px};
-use mrx_term::{GridSize, SelectionKind, TerminalModel};
+use mrx_term::{GridSize, Offers, SelectionKind, TerminalModel};
 
 use super::metrics::{FONT_SIZE, installed_family, text_run};
 use super::painter::text_lines;
@@ -9,7 +9,7 @@ use super::pieces::{piece_at, pieces};
 use super::*;
 
 fn line(text: &str) -> Vec<Run> {
-    let mut model = TerminalModel::new(GridSize::new(80, 1), 0, false);
+    let mut model = TerminalModel::new(GridSize::new(80, 1), 0, Offers::default());
     model.feed(text.as_bytes());
     model.screen().lines.remove(0)
 }
@@ -70,7 +70,7 @@ fn lines_of_the_text_are_where_they_belong() {
 
 #[test]
 fn selected_text_has_colors_of_its_own() {
-    let mut model = TerminalModel::new(GridSize::new(80, 1), 0, false);
+    let mut model = TerminalModel::new(GridSize::new(80, 1), 0, Offers::default());
     // Inverse text and text in the color of the background.
     model.feed(b"\x1b[7mab\x1b[0;30;40mcd");
     model.select(1, 0, false, SelectionKind::Cells);

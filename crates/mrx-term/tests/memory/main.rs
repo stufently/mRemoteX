@@ -1,9 +1,11 @@
 //! Measures what a terminal keeps allocated, on every system in the same way.
 
+mod strings;
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use mrx_term::{GridSize, TerminalModel};
+use mrx_term::{GridSize, Offers, TerminalModel};
 
 /// Counts the bytes of each thread: the tests run at the same time. The number can be
 /// negative, because a thread also frees what another one has allocated.
@@ -49,7 +51,7 @@ const SCROLLBACK: usize = 10_000;
 /// allocated bytes before it was made.
 fn full(cols: u16, rows: u16, line: usize) -> (TerminalModel, isize) {
     let before = LIVE.get();
-    let mut model = TerminalModel::new(GridSize::new(cols, rows), SCROLLBACK, false);
+    let mut model = TerminalModel::new(GridSize::new(cols, rows), SCROLLBACK, Offers::default());
     let line = format!("{}\r\n", "7".repeat(line));
     for _ in 0..SCROLLBACK + 100 {
         model.feed(line.as_bytes());
@@ -153,46 +155,4 @@ fn the_main_screen_wastes_nothing_behind_the_alternate_one() {
     model.feed(b"\x1b[?1049l");
     assert_eq!(model.history_len(), SCROLLBACK);
     assert_no_waste(before, 120, 28, "closed");
-}
-
-/// What a server sends for the clipboard, up to a limit of one mebibyte for each text.
-#[test]
-fn copied_text_does_not_pile_up() {
-    const LIMIT: isize = 1024 * 1024;
-    let mebibyte = "QUFB".repeat(LIMIT as usize / 4);
-    let rows = [
-        // The text and the end, how often, and how much stays.
-        ("one that never ends", "", 100, LIMIT / 100),
-        (
-            "a new one for each that has no end",
-            "\x1b]52;c;",
-            20,
-            LIMIT,
-        ),
-        ("whole texts", "\x07\x1b]52;c;", 20, LIMIT),
-    ];
-    for (what, end, times, stays) in rows {
-        let mut model = TerminalModel::new(GridSize::new(80, 24), 0, true);
-        model.feed(b"\x1b]52;c;");
-        let before = LIVE.get();
-        PEAK.set(before);
-        for _ in 0..times {
-            model.feed(mebibyte.as_bytes());
-            model.feed(end.as_bytes());
-        }
-        let live = LIVE.get() - before;
-        assert!(live <= stays, "{what}: {live} bytes stay");
-        // The last text, the next one, and its copy while the buffer grows or is decoded.
-        let peak = PEAK.get() - before;
-        assert!(peak <= 3 * LIMIT, "{what}: {peak} bytes at once");
-    }
-    // The end of the connection.
-    let mut model = TerminalModel::new(GridSize::new(80, 24), 0, true);
-    let before = LIVE.get();
-    model.feed(b"\x1b]52;c;");
-    model.feed(mebibyte.as_bytes());
-    assert!(LIVE.get() - before >= LIMIT, "it is kept until then");
-    model.feed(b"\x18");
-    let live = LIVE.get() - before;
-    assert!(live <= LIMIT / 100, "{live} bytes stay");
 }

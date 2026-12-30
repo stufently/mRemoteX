@@ -95,7 +95,7 @@ fn triple_click_takes_a_line_with_its_wrapped_parts() {
 /// Looking through all of it would hold the terminal at every movement.
 #[test]
 fn a_word_that_fills_the_scrollback_is_cut() {
-    let mut t = TerminalModel::new(GridSize::new(80, 24), 10_000, false);
+    let mut t = TerminalModel::new(GridSize::new(80, 24), 10_000, Offers::default());
     t.feed("x".repeat(80 * 10_024).as_bytes());
     t.scroll_lines(5_000);
     let rows = |text: Option<String>| text.unwrap().len() as f32 / 80.;

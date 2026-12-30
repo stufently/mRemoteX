@@ -106,6 +106,7 @@ impl SessionTab {
         // It is for a shell.
         self.command = None;
         self.origin = origin;
+        self.leave_agents_to_tmux();
         self.update_title();
     }
 }

@@ -3,10 +3,10 @@ mod links;
 mod words;
 
 use mrx_term::SelectionKind::{Cells, Lines, Words};
-use mrx_term::{GridSize, SelectionKind, TerminalModel};
+use mrx_term::{GridSize, Offers, SelectionKind, TerminalModel};
 
 fn term(cols: u16, rows: u16, output: &str) -> TerminalModel {
-    let mut term = TerminalModel::new(GridSize::new(cols, rows), 100, false);
+    let mut term = TerminalModel::new(GridSize::new(cols, rows), 100, Offers::default());
     term.feed(output.as_bytes());
     term
 }
@@ -118,7 +118,7 @@ fn text_in_the_scrollback_is_selected_where_it_is_shown() {
 
 #[test]
 fn selection_survives_output_below_and_dies_with_its_lines() {
-    let mut t = TerminalModel::new(GridSize::new(10, 3), 5, false);
+    let mut t = TerminalModel::new(GridSize::new(10, 3), 5, Offers::default());
     t.feed(b"keep\r\nme\r\n");
     assert_eq!(drag(&mut t, (0, 0), (1, 1)).unwrap(), "keep\nme");
     for i in 0..4 {

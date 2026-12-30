@@ -3,7 +3,7 @@
 mod accounts;
 mod again;
 mod checking;
-mod choosing;
+pub mod choosing;
 mod choosing_again;
 mod choosing_ends;
 mod choosing_late;

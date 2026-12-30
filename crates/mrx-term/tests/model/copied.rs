@@ -10,7 +10,11 @@ use super::*;
 const MOST: usize = 1024 * 1024;
 
 fn clipboard_term() -> TerminalModel {
-    TerminalModel::new(GridSize::new(80, 24), 100, true)
+    let offers = Offers {
+        clipboard: true,
+        programs: Programs::Answer,
+    };
+    TerminalModel::new(GridSize::new(80, 24), 100, offers)
 }
 
 fn sequence(buffers: &str, text: &str) -> String {

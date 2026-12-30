@@ -26,7 +26,7 @@ fn combining_marks_are_not_repeated() {
     ] {
         let output = format!("e\u{301}{between}\x1b[50b").into_bytes();
         for split in 0..=output.len() {
-            let mut model = TerminalModel::new(GridSize::new(80, 24), 100, false);
+            let mut model = TerminalModel::new(GridSize::new(80, 24), 100, Offers::default());
             model.feed(&output[..split]);
             model.feed(&output[split..]);
             assert_eq!(marks(&model), 1, "{between:?} split at {split}");
@@ -36,7 +36,7 @@ fn combining_marks_are_not_repeated() {
 
 #[test]
 fn combining_marks_in_text_are_kept() {
-    let mut model = TerminalModel::new(GridSize::new(80, 24), 100, false);
+    let mut model = TerminalModel::new(GridSize::new(80, 24), 100, Offers::default());
     let text = format!("e{0}漢{0}", "\u{301}".repeat(16));
     model.feed(text.as_bytes());
     assert_eq!(marks(&model), 32);
@@ -46,9 +46,9 @@ fn combining_marks_in_text_are_kept() {
 #[test]
 fn marks_on_one_cell_are_limited() {
     let output = format!("e{}x", "\u{301}".repeat(1_000_000));
-    let mut whole = TerminalModel::new(GridSize::new(80, 24), 100, false);
+    let mut whole = TerminalModel::new(GridSize::new(80, 24), 100, Offers::default());
     whole.feed(output.as_bytes());
-    let mut bytes = TerminalModel::new(GridSize::new(80, 24), 100, false);
+    let mut bytes = TerminalModel::new(GridSize::new(80, 24), 100, Offers::default());
     for byte in output.as_bytes() {
         bytes.feed(&[*byte]);
     }
@@ -73,7 +73,7 @@ fn a_cell_does_not_get_more_marks_later() {
         // The last column: the next letter would wrap.
         ("\x1b[80Ge", "\x1b7\x1b[Hx\x1b8"),
     ] {
-        let mut model = TerminalModel::new(GridSize::new(80, 24), 100, false);
+        let mut model = TerminalModel::new(GridSize::new(80, 24), 100, Offers::default());
         model.feed(text.as_bytes());
         for _ in 0..5 {
             model.feed(few.as_bytes());

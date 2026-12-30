@@ -39,7 +39,7 @@ fn repeats_in_one_chunk_are_bounded() {
 
 #[test]
 fn a_chunk_may_fill_a_large_screen_several_times() {
-    let mut t = TerminalModel::new(GridSize::new(400, 100), 10_000, false);
+    let mut t = TerminalModel::new(GridSize::new(400, 100), 10_000, Offers::default());
     t.feed(format!("a{}", "\x1b[40000b".repeat(9)).as_bytes());
     // Eight screens of 100 lines, not nine.
     assert_eq!(t.history_len(), 8 * 100 - 99);

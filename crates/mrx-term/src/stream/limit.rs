@@ -2,13 +2,11 @@
 
 use super::characters::{self, mark_len};
 use super::state::State;
+use super::taken::Fits;
 use super::{MAX_OSC_LEN, Parsed, StreamFilter};
 
 /// Most combining marks in one cell. No writing needs more.
 const MAX_MARKS: usize = 16;
-
-/// How the OSC string begins that writes to the clipboard.
-const OSC_52: &[u8] = b"52;";
 
 impl StreamFilter {
     /// Passes everything on, except the part of an OSC string above the limit and
@@ -22,30 +20,34 @@ impl StreamFilter {
     /// A line has at most as many tab stops as columns, so a CBT for more of them is
     /// cut to that without a difference.
     ///
-    /// Of a text for the clipboard the parser gets only the beginning and the end, which mean
-    /// nothing to it.
+    /// Of the strings in `taken.rs` the parser gets only the beginning and the end.
     pub(super) fn limit(&mut self, bytes: &[u8], output: &mut impl Parsed) {
         let mut start = 0;
         for (i, &byte) in bytes.iter().enumerate() {
-            self.osc52.after_escape(byte);
+            // An ESC ends a string only together with this byte.
+            match self.ending.take() {
+                Some(taken) if byte == b'\\' => self.finish(taken, b"\x1b\\", output),
+                Some(taken) => self.forget(taken),
+                None => {}
+            }
             self.state = match (self.state, byte) {
-                (State::Osc52, 0x1b) => {
-                    self.osc52.escape();
+                (State::Taken(taken), 0x1b) => {
+                    self.ending = Some(taken);
                     State::Escape
                 }
-                (State::Osc52, 0x07) => {
-                    self.osc52.finish();
+                (State::Taken(taken), 0x07) => {
+                    self.finish(taken, b"\x07", output);
                     State::Other
                 }
-                // What is cut off is not copied.
-                (State::Osc52, 0x18 | 0x1a) => {
-                    self.osc52.forget();
+                // What is cut off does not count.
+                (State::Taken(taken), 0x18 | 0x1a) => {
+                    self.forget(taken);
                     State::Other
                 }
-                (State::Osc52, _) => {
-                    self.osc52.push(byte);
+                (State::Taken(taken), _) => {
+                    self.keep(taken, byte);
                     start = i + 1;
-                    State::Osc52
+                    State::Taken(taken)
                 }
                 (_, 0x1b) => State::Escape,
                 (State::Other, 0xc0..) => {
@@ -62,7 +64,7 @@ impl StreamFilter {
                 (State::Other, _) | (_, 0x18 | 0x1a) => State::Other,
                 (State::Escape, b']') => State::Osc {
                     len: 0,
-                    is_52: self.osc52.is_on(),
+                    fits: self.takes(),
                 },
                 (State::Escape, b'[') => State::Csi {
                     count: 0,
@@ -106,24 +108,24 @@ impl StreamFilter {
                 // vte executes control characters here and stays in the sequence.
                 (state @ (State::Escape | State::Csi { .. }), 0x00..=0x1f | 0x7f..) => state,
                 (State::Escape, _) | (State::Osc { .. }, 0x07) => State::Other,
-                (State::Osc { len, is_52: true }, _) if OSC_52.get(len) == Some(&byte) => {
-                    if len + 1 < OSC_52.len() {
-                        State::Osc {
-                            len: len + 1,
-                            is_52: true,
+                (State::Osc { len, fits }, _) if fits.after(len, byte).is_any() => {
+                    let fits = fits.after(len, byte);
+                    let len = len + 1;
+                    match fits.whole(len) {
+                        Some(taken) => {
+                            self.pass(&bytes[start..=i], output);
+                            start = i + 1;
+                            self.begin(taken);
+                            State::Taken(taken)
                         }
-                    } else {
-                        self.pass(&bytes[start..=i], output);
-                        start = i + 1;
-                        self.osc52.begin();
-                        State::Osc52
+                        None => State::Osc { len, fits },
                     }
                 }
                 // A letter cut in two would make the whole title invalid.
                 (State::Osc { len, .. }, _) if len + characters::len(byte) <= MAX_OSC_LEN => {
                     State::Osc {
                         len: len + 1,
-                        is_52: false,
+                        fits: Fits::NONE,
                     }
                 }
                 (State::Osc { .. }, _) => {
@@ -133,7 +135,7 @@ impl StreamFilter {
                     start = i + 1;
                     State::Osc {
                         len: MAX_OSC_LEN,
-                        is_52: false,
+                        fits: Fits::NONE,
                     }
                 }
             };

@@ -1,6 +1,6 @@
 //! The last picture of a program whose connection is lost.
 
-use mrx_term::InputMode;
+use mrx_term::{InputMode, Offers};
 
 use super::*;
 
@@ -13,7 +13,11 @@ fn lines(shared: &SharedTerminal) -> Vec<String> {
 
 /// A program that has drawn three lines and a line of its own in the last row.
 fn drawn() -> Arc<SharedTerminal> {
-    let shared = SharedTerminal::new(TerminalModel::new(GridSize::new(40, 6), 100, false));
+    let shared = SharedTerminal::new(TerminalModel::new(
+        GridSize::new(40, 6),
+        100,
+        Offers::default(),
+    ));
     shared.feed(b"before\r\n");
     shared.feed(b"\x1b[?1049h\x1b[?1000;1002;1006;2004;1h\x1b[2;4r\x1b[31m");
     shared.feed(b"\x1b[1;1Hone\x1b[2;1Htwo\x1b[3;1Hthree\x1b[6;1Hstatus\x1b[2;2H");

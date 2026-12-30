@@ -1,6 +1,7 @@
 //! The window: connects the form, the tabs, the host key questions and the load
 //! test.
 
+mod agents;
 mod calm;
 mod clipboard;
 mod closing;

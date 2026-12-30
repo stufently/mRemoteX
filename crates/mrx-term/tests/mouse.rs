@@ -1,6 +1,6 @@
 use mrx_term::MouseButton::{Left, Middle, Right};
 use mrx_term::{
-    GridSize, InputMode, MouseAction, MouseButton, MouseEvent, MouseMode, TerminalModel,
+    GridSize, InputMode, MouseAction, MouseButton, MouseEvent, MouseMode, Offers, TerminalModel,
     encode_mouse,
 };
 
@@ -157,7 +157,7 @@ fn movement_is_sent_only_when_asked() {
 
 #[test]
 fn programs_choose_the_mode() {
-    let mut t = TerminalModel::new(GridSize::new(80, 24), 100, false);
+    let mut t = TerminalModel::new(GridSize::new(80, 24), 100, Offers::default());
     let mut after = |output: &str| {
         t.feed(output.as_bytes());
         t.input_mode()
@@ -177,7 +177,7 @@ fn programs_choose_the_mode() {
 /// Only where the wheel has nothing to scroll.
 #[test]
 fn the_wheel_sends_arrows_only_on_the_alternate_screen() {
-    let mut t = TerminalModel::new(GridSize::new(80, 24), 100, false);
+    let mut t = TerminalModel::new(GridSize::new(80, 24), 100, Offers::default());
     let mut after = |output: &str| {
         t.feed(output.as_bytes());
         t.input_mode().alternate_scroll

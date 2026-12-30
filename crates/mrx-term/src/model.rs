@@ -9,10 +9,11 @@ use alacritty_terminal::Term;
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::term::{Config, MIN_COLUMNS, MIN_SCREEN_LINES, Osc52};
 use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb};
+use mrx_agent::program::ProgramEvent;
 
 use crate::screen::{self, Screen};
 use crate::selection::FirstWord;
-use crate::stream::{Copied, StreamFilter};
+use crate::stream::{Copied, Offers, Programs, StreamFilter};
 use events::{Listener, NoSyncBuffering, Reply};
 pub use mode::InputMode;
 use output::Output;
@@ -62,9 +63,8 @@ pub struct TerminalModel {
 }
 
 impl TerminalModel {
-    /// `scrollback` is the number of lines kept above the visible part. `clipboard`: whether
-    /// `take_copied` gives what the server wants there.
-    pub fn new(size: GridSize, scrollback: usize, clipboard: bool) -> Self {
+    /// `scrollback` is the number of lines kept above the visible part.
+    pub fn new(size: GridSize, scrollback: usize, offers: impl Into<Offers>) -> Self {
         let size = GridSize::new(size.cols, size.rows);
         let config = Config {
             scrolling_history: scrollback,
@@ -77,7 +77,7 @@ impl TerminalModel {
             term: Term::new(config, &size, listener.clone()),
             first_word: None,
             parser: Processor::new(),
-            filter: StreamFilter::new(clipboard),
+            filter: StreamFilter::new(offers.into()),
             listener,
             title: None,
             size,
@@ -91,10 +91,16 @@ impl TerminalModel {
             term,
             parser,
             filter,
+            listener,
             ..
         } = self;
         let grid = (term.columns(), term.screen_lines());
-        filter.push(bytes, grid, &mut Output { term, parser });
+        let mut output = Output {
+            term,
+            parser,
+            listener,
+        };
+        filter.push(bytes, grid, &mut output);
         // Scrolling a region while the view is scrolled back can move the view
         // above the oldest line, where the grid panics. This clamps it again.
         if term.grid().display_offset() > term.grid().history_size() {
@@ -126,6 +132,17 @@ impl TerminalModel {
     /// The last text for the clipboard since the last call.
     pub fn take_copied(&mut self) -> Option<Copied> {
         self.filter.take_copied()
+    }
+
+    /// What programs have said about themselves since the last call, the oldest first. Of too much
+    /// only the newest is there.
+    pub fn take_programs(&mut self) -> Vec<ProgramEvent> {
+        self.filter.take_programs()
+    }
+
+    /// The terminal is for something else from now on, such as a session of tmux.
+    pub fn set_programs(&mut self, programs: Programs) {
+        self.filter.set_programs(programs);
     }
 
     pub fn resize(&mut self, size: GridSize) {

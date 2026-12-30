@@ -11,10 +11,12 @@ mod pace;
 mod paint;
 mod paste;
 mod picture;
+mod programs;
 mod remote;
 mod render;
 mod selection;
 mod shared;
+mod sink;
 mod wheel;
 
 use std::rc::Rc;
@@ -39,8 +41,10 @@ use crate::input_order::last_scan_code;
 #[cfg(test)]
 pub use frame::COPY_PAUSE;
 pub use grid::future_grid;
+pub use programs::REPORT_PAUSE;
 pub use remote::{Reconnect, Remote};
-pub use shared::{SharedTerminal, ViewSink};
+pub use shared::SharedTerminal;
+pub use sink::ViewSink;
 
 const KEY_CONTEXT: &str = "Terminal";
 

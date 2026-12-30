@@ -4,12 +4,13 @@ use alacritty_terminal::Term;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::Processor;
 
-use super::events::{Listener, NoSyncBuffering};
+use super::events::{Listener, NoSyncBuffering, Reply};
 use crate::stream::Parsed;
 
 pub(super) struct Output<'a> {
     pub(super) term: &'a mut Term<Listener>,
     pub(super) parser: &'a mut Processor<NoSyncBuffering>,
+    pub(super) listener: &'a Listener,
 }
 
 impl Parsed for Output<'_> {
@@ -28,5 +29,9 @@ impl Parsed for Output<'_> {
             point.column.0 = point.column.saturating_sub(1);
         }
         grid[point].zerowidth().map_or(0, <[char]>::len)
+    }
+
+    fn reply(&mut self, answer: &'static str) {
+        self.listener.events().reply(Reply::Text(answer.to_owned()));
     }
 }

@@ -3,14 +3,12 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use mrx_local::{LocalEnd, LocalSink};
-use mrx_ssh::{SessionEvent, SessionSink};
-use mrx_term::{GridSize, TerminalModel};
+use mrx_term::{GridSize, Programs, TerminalModel};
 use parking_lot::Mutex;
-use tokio::sync::mpsc;
 
 use super::copies::Copies;
 use super::picture::Picture;
+use super::programs::AgentReports;
 
 /// The end of an unfinished sequence and of a frame that is held back.
 const FRAME_ENDS: &[u8] = b"\x18\x1b[?2026l\x18";
@@ -30,6 +28,7 @@ pub struct SharedTerminal {
     /// The model has changed since the window last looked at it.
     pub dirty: AtomicBool,
     pub copies: Copies,
+    pub agent: AgentReports,
     /// A session has written since the last `new_screen`.
     written: AtomicBool,
     /// Until a session writes again. Always locked after the model.
@@ -42,6 +41,7 @@ impl SharedTerminal {
             model: Mutex::new(model),
             dirty: AtomicBool::new(false),
             copies: Copies::default(),
+            agent: AgentReports::default(),
             written: AtomicBool::new(false),
             picture: Mutex::default(),
         })
@@ -57,9 +57,16 @@ impl SharedTerminal {
         if let Some(copied) = model.take_copied() {
             self.copies.add(copied);
         }
+        self.agent.add(model.take_programs());
         self.written.store(true, Ordering::Relaxed);
         self.dirty.store(true, Ordering::Release);
         reply
+    }
+
+    /// A session of tmux comes to this terminal. The poll knows its agents.
+    pub fn is_for_tmux(&self) {
+        self.model.lock().set_programs(Programs::Drop);
+        self.agent.clear();
     }
 
     /// The connection is lost. What the program has drawn on the whole screen stays in view until
@@ -150,41 +157,4 @@ fn to_free_line(model: &mut TerminalModel) {
 fn begin(model: &mut TerminalModel) {
     model.forget_title();
     model.scroll_to_bottom();
-}
-
-/// Parses the output of a session into a `SharedTerminal` and passes its events, `E`, to the
-/// window. It never waits for the window, only for the model: a local shell cannot be closed
-/// while the sink is busy.
-pub struct ViewSink<E> {
-    shared: Arc<SharedTerminal>,
-    events: mpsc::UnboundedSender<E>,
-}
-
-impl<E> ViewSink<E> {
-    /// The receiver works on the GUI thread: it needs no runtime.
-    pub fn new(shared: Arc<SharedTerminal>) -> (Self, mpsc::UnboundedReceiver<E>) {
-        let (events, receiver) = mpsc::unbounded_channel();
-        (Self { shared, events }, receiver)
-    }
-}
-
-impl LocalSink for ViewSink<LocalEnd> {
-    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
-        self.shared.feed(bytes)
-    }
-
-    fn on_end(&mut self, end: LocalEnd) {
-        let _ = self.events.send(end);
-    }
-}
-
-impl SessionSink for ViewSink<SessionEvent> {
-    fn on_output(&mut self, bytes: &[u8]) -> Vec<u8> {
-        self.shared.feed(bytes)
-    }
-
-    fn on_event(&mut self, event: SessionEvent) {
-        // Without a receiver the tab is closed, and nobody needs the event.
-        let _ = self.events.send(event);
-    }
 }

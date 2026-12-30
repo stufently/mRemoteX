@@ -13,6 +13,8 @@ A new module or rule adds its line here.
   since when an agent waits, `rules/event.rs` has the pauses and limits: they depend on the `Source`
   of the report. Time is a parameter, and the age of an event is by the clock of the server.
   `seen.rs` remembers which ends a person has seen. The message of an agent is cut, not cleaned.
+  `program.rs` is the protocol of OSC 7501: `program/report.rs` reads one report, `program/records.rs`
+  keeps what counts of them for one terminal. No `Debug` shows a message.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;
@@ -35,7 +37,8 @@ A new module or rule adds its line here.
   nothing in it about a server, user or folder; the one file without `replace` and a copy. A new
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
-  strings, `stream/osc52.rs` takes text for the clipboard out), `model.rs` keeps the terminal,
+  strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
+  clipboard, `stream/programs.rs` the reports of programs and the prompt of a shell), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
@@ -68,7 +71,10 @@ A new module or rule adds its line here.
   looks up the answer for the login each time; `terminal_view/copies.rs` keeps the last text, and only
   while the tab is watched, `clipboard/from_server.rs` the question of a tab,
   `main_window/render/clipboard_bar.rs` shows it. No event and no `Debug` has that text. Call
-  `watch_tabs` after each change of the tab on the screen. `input_order.rs` keeps typed letters before the next key (a message hook on
+  `watch_tabs` after each change of the tab on the screen. Reports of an agent go another way, because
+  they count for hidden tabs, too: `terminal_view/programs.rs` keeps them on the thread of the session,
+  `main_window/agents.rs` waits for them, and `SessionTab::agent` has the last one. Only a tab with a
+  shell on a server takes them: a terminal that gets a session of tmux needs `leave_agents_to_tmux`. `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
   the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also while it

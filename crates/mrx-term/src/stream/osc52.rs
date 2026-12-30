@@ -32,8 +32,6 @@ enum Part {
 pub(super) struct Osc52 {
     is_on: bool,
     part: Part,
-    /// The last byte was an ESC, which ends the sequence only together with the next one.
-    is_escaped: bool,
     /// Only the last one: nobody can use the others.
     copied: Option<Copied>,
 }
@@ -43,7 +41,6 @@ impl Osc52 {
         Self {
             is_on,
             part: Part::Nothing,
-            is_escaped: false,
             copied: None,
         }
     }
@@ -81,20 +78,6 @@ impl Osc52 {
             Part::Text(text) if text.len() == MAX_LEN => self.part = Part::TooLong,
             Part::Text(text) => text.push(byte),
             Part::TooLong | Part::Nothing => {}
-        }
-    }
-
-    pub(super) fn escape(&mut self) {
-        self.is_escaped = true;
-    }
-
-    /// Call it for every byte.
-    pub(super) fn after_escape(&mut self, byte: u8) {
-        if std::mem::take(&mut self.is_escaped) {
-            match byte {
-                b'\\' => self.finish(),
-                _ => self.forget(),
-            }
         }
     }
 
