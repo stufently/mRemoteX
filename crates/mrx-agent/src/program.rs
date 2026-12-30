@@ -21,6 +21,7 @@ pub const ANSWER: &str = "\x1b]7501;?:states=idle,working,done,blocked,error\
 pub enum ProgramEvent {
     /// The text of a report after `7501;`, as it has come.
     Report(Vec<u8>),
-    /// The prompt of a shell, OSC 133;A: no program of before is there any more.
+    /// The prompt of a shell, OSC 133;A, or a full reset of the terminal, ESC c: nothing that
+    /// programs have said before counts any more.
     Prompt,
 }

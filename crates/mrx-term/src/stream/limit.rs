@@ -66,6 +66,11 @@ impl StreamFilter {
                     len: 0,
                     fits: self.takes(),
                 },
+                // A full reset.
+                (State::Escape, b'c') => {
+                    self.reports.reset();
+                    State::Other
+                }
                 (State::Escape, b'[') => State::Csi {
                     count: 0,
                     done: false,

@@ -96,6 +96,38 @@ fn only_whole_sequences_count() {
     }
 }
 
+/// A full reset, RIS, also ends the string that it comes in, as it does for the parser.
+#[test]
+fn a_full_reset_leaves_no_agent() {
+    let rows: [(&str, &[&str]); 9] = [
+        ("\x1bc", &["prompt"]),
+        ("\x1b]7501;a=1\x07\x1bc", &["prompt"]),
+        ("\x1bc\x1b]7501;a=1\x07", &["prompt", "a=1"]),
+        ("\x1b]7501;a=1\x07\x1b]7501;b=2\x1bc", &["prompt"]),
+        ("\x1b]2;title\x1bc", &["prompt"]),
+        // A soft reset, a character set, a letter, and an ESC that was cut off.
+        ("\x1b]7501;a=1\x07\x1b[!p", &["a=1"]),
+        ("\x1b]7501;a=1\x07\x1b(c", &["a=1"]),
+        ("\x1b]7501;a=c\x07c\r", &["a=c"]),
+        ("\x1b]7501;a=1\x07\x1b\x18c\r", &["a=1"]),
+    ];
+    for (output, expected) in rows {
+        let output = output.as_bytes();
+        for split in 0..=output.len() {
+            let mut t = terminal(Programs::Answer);
+            t.feed(&output[..split]);
+            t.feed(&output[split..]);
+            let what = String::from_utf8_lossy(output);
+            assert_eq!(take(&mut t), expected, "{what:?} split at {split}");
+        }
+        for programs in [Programs::Drop, Programs::Ignore] {
+            let mut t = terminal(programs);
+            t.feed(output);
+            assert!(take(&mut t).is_empty(), "{programs:?}");
+        }
+    }
+}
+
 /// tmux 3.9 passes on what its active pane says if it gets an answer, and the poll has it already.
 #[test]
 fn tmux_and_local_shells_get_no_answer() {
@@ -145,6 +177,8 @@ fn a_prompt_ends_the_agent() {
     for (output, is_there) in [
         ("\x1b]7501;state=done:app=codex\x07", true),
         ("Killed\r\n\x1b]133;A\x07$ ", false),
+        ("\x1b]7501;state=idle:app=codex\x07", true),
+        ("\x1bc", false),
         ("\x1b]7501;state=idle:app=codex\x07", true),
         ("\x1b]7501;state=working:app=codex\x07\x1b]133;A\x07", false),
     ] {

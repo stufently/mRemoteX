@@ -1,5 +1,5 @@
-//! What programs say about themselves (OSC 7501), and the prompt of the shell after them
-//! (OSC 133;A). `mrx-agent` reads the reports.
+//! What programs say about themselves (OSC 7501), and what ends it: the prompt of the shell after
+//! them (OSC 133;A) or a full reset of the terminal (RIS). `mrx-agent` reads the reports.
 
 use std::collections::VecDeque;
 
@@ -108,14 +108,18 @@ impl Reports {
             }
             Part::Mark {
                 is_prompt: true, ..
-            } => {
-                // Nothing of before counts any more.
-                self.events.clear();
-                self.events.push_back(ProgramEvent::Prompt);
-            }
+            } => self.reset(),
             Part::Report(_) | Part::Mark { .. } | Part::Nothing => {}
         }
         None
+    }
+
+    /// Nothing of before counts any more.
+    pub(super) fn reset(&mut self) {
+        if self.programs == Programs::Answer {
+            self.events.clear();
+            self.events.push_back(ProgramEvent::Prompt);
+        }
     }
 
     pub(super) fn forget(&mut self) {

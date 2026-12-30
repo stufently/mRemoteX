@@ -295,8 +295,9 @@
 - 2026-12-30: A tab with a shell on a server understands what agents say about themselves (OSC 7501),
   also in the background; the window does not show it yet. Claude Code, Codex, Qwen Code and
   Antigravity do so by themselves, and Claude Code and Antigravity only after the answer that the
-  terminal gives now. The prompt of a shell (OSC 133;A) and the end of the connection mean that there
-  is no agent any more. Tabs of tmux and local shells give no answer and take no reports.
+  terminal gives now. The prompt of a shell (OSC 133;A), a full reset of the terminal (ESC c) and
+  the end of the connection mean that there is no agent any more. Tabs of tmux and local shells give
+  no answer and take no reports.
 
 ### Changed
 
