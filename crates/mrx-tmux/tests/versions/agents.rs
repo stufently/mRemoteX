@@ -16,7 +16,7 @@ pub const WAIT: &str = "-c 'read -r line; :'";
 
 /// `~/t/agent <number>` reports as a hook does and goes on as "claude". The number is that of
 /// a file with a name that is hard to read in `/proc`.
-const AGENT: &str = r#"cat >~/t/names <<'END'
+pub const AGENT: &str = r#"cat >~/t/names <<'END'
 names=(plain 'a b' ') (' 'x) S 1 2' $'a\nb' '(((' ')')
 END
 cat >~/t/agent <<'END'

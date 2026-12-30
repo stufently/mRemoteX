@@ -1,6 +1,6 @@
 //! Which agent is in a pane, and what it has reported.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use mrx_agent::hook::value::{self, Value};
 use mrx_agent::{Raw, Reason, Source, Status};
@@ -13,9 +13,9 @@ use crate::mark::number;
 const PTS_MAJOR: u32 = 136;
 /// tmux cuts it already, but this program does not have to believe that.
 const MAX_MESSAGE: usize = 300;
-/// tmux 3.9 keeps what a program has reported also after its end. A shell in the foreground
-/// means that it is gone.
-const SHELLS: [&str; 14] = [
+/// In the foreground they can wait for an agent that they have started. Otherwise it is gone, but
+/// tmux 3.9 keeps what it has reported.
+pub(super) const SHELLS: [&str; 14] = [
     "ash", "bash", "busybox", "csh", "dash", "elvish", "fish", "ksh", "mksh", "nu", "pwsh", "sh",
     "tcsh", "zsh",
 ];
@@ -25,8 +25,8 @@ const SHELLS: [&str; 14] = [
 #[derive(Default)]
 pub(super) struct Statuses {
     hooks: BTreeMap<u32, Hook>,
-    /// Where node runs qwen.
-    qwen: BTreeSet<u32>,
+    /// The agents behind a shell or node in the foreground.
+    behind: BTreeMap<u32, Agent>,
 }
 
 /// A report whose process is alive.
@@ -45,8 +45,13 @@ impl Statuses {
         }
     }
 
-    pub fn qwen(&mut self, text: &str) {
-        self.qwen.extend(number::<u32>(text));
+    /// `<pane>:<command of the agent>`.
+    pub fn behind(&mut self, text: &str) {
+        if let Some((pane, command)) = text.split_once(':')
+            && let (Some(pane), Some(agent)) = (number(pane), by_command(command))
+        {
+            self.behind.insert(pane, agent);
+        }
     }
 
     /// The agent without a report is one that is only seen in the foreground.
@@ -54,15 +59,12 @@ impl Statuses {
         if pane.dead {
             return (None, None);
         }
-        let running = match pane.command {
-            "claude" => Some(Agent::Claude),
-            "codex" => Some(Agent::Codex),
-            "agy" => Some(Agent::Antigravity),
-            "qwen" => Some(Agent::Qwen),
-            _ => self.qwen.contains(&pane.pane).then_some(Agent::Qwen),
-        };
-        if !SHELLS.contains(&pane.command)
-            && let Some((agent, raw)) = told(&pane.program, running)
+        let behind = || self.behind.get(&pane.pane).copied();
+        let running = by_command(pane.command).or_else(behind);
+        // Behind a shell the report can be of an agent that ran there before.
+        let is_shell = SHELLS.contains(&pane.command);
+        if let Some((agent, raw)) = told(&pane.program, running)
+            && (!is_shell || running == Some(agent))
         {
             return (Some(agent), Some(raw));
         }
@@ -78,6 +80,16 @@ impl Statuses {
             _ => (running, None),
         }
     }
+}
+
+fn by_command(command: &str) -> Option<Agent> {
+    Some(match command {
+        "claude" => Agent::Claude,
+        "codex" => Agent::Codex,
+        "agy" => Agent::Antigravity,
+        "qwen" => Agent::Qwen,
+        _ => return None,
+    })
 }
 
 /// None: the process has ended, or its number belongs to another one.

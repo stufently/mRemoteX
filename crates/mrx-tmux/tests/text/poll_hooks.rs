@@ -97,11 +97,11 @@ fn a_line_that_does_not_fit_spoils_nothing() {
     let version = VALUE.replacen('1', "2", 1);
     for hook in [
         // The pane has gone, or has come after the list of the panes.
-        format!("~A6:{VALUE}:S:{PTS_5}:99\n~Q6\n"),
+        format!("~A6:{VALUE}:S:{PTS_5}:99\n~F6:claude\n"),
         format!("~A5:{version}:S:{PTS_5}:99\n"),
         format!("~A:{VALUE}:S:{PTS_5}:99\n"),
         format!("~A5:{VALUE}\n"),
-        "~A\n~Q\n~A5\n~Qx\n".to_owned(),
+        "~A\n~F\n~A5\n~F5\n~Fx:claude\n".to_owned(),
     ] {
         assert_eq!(seen(&pane, &hook), [(None, None)], "{hook}");
     }

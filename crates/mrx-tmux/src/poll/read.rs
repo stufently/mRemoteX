@@ -59,8 +59,8 @@ impl<'a> Answer<'a> {
             once(&mut self.clients_status, number(text)?)?;
         } else if let Some(text) = line(part, "A") {
             self.statuses.hook(text);
-        } else if let Some(text) = line(part, "Q") {
-            self.statuses.qwen(text);
+        } else if let Some(text) = line(part, "F") {
+            self.statuses.behind(text);
         } else if let Some(text) = line(part, "T") {
             // No reason to lose the sessions if there is no time.
             once(&mut self.server_now, number(text).unwrap_or_default())?;

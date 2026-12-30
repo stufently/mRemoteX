@@ -52,7 +52,9 @@ A new module or rule adds its line here.
   separates our output from the noise of a login shell. Text of a person gets into a script only
   through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
   as it is: clean it for the screen. `poll/script.rs` has the text of a poll: its shell loop reads
-  `/proc` without a process for each pane, and prints of an option only what a hook can write.
+  `/proc` without a process for each pane, and prints of an option only what a hook can write. Behind a shell or
+  node in the foreground it looks for an agent in the same process group; of its command only the name
+  of the agent gets into the answer.
   `poll/status.rs` alone decides which agent is in a pane and whether a report counts: its process
   must be alive, the same one and on the terminal of the pane. `watch.rs` says when
   to poll a server and over which connection, `retry.rs` when a tab connects again, `queue.rs` which tab is next and whether a saved

@@ -38,12 +38,12 @@ fn an_agent_is_known_by_its_program() {
 }
 
 #[test]
-fn node_is_qwen_only_where_the_server_says_so() {
+fn an_agent_behind_node_is_known_only_where_the_server_says_so() {
     let nodes = [5, 6].map(|pane| {
         format!("~<812~1798300000~$3~1798300100~1~@4~%{pane}~0~/dev/pts/{pane}~node~~~~~0~x~>\n")
     });
     let stdout = String::from_utf8(answer(&nodes.concat().replace('~', N), "")).unwrap();
-    let stdout = stdout.replace(&format!("{N}T"), &format!("{N}Q6\n{N}T"));
+    let stdout = stdout.replace(&format!("{N}T"), &format!("{N}F6:qwen\n{N}T"));
     let panes = only(found(stdout.as_bytes(), "")).panes;
     let agents: Vec<_> = panes.iter().map(|pane| pane.agent).collect();
     assert_eq!(agents, [None, Some(Agent::Qwen)]);
@@ -123,6 +123,33 @@ fn tmux_counts_more_than_a_hook_but_not_behind_a_shell() {
     }
     let gone = pane("0~/dev/pts/5~zsh~done~~claude-code~");
     assert_eq!((gone.agent, gone.raw), (None, None));
+}
+
+/// A shell that waits for its agent. tmux 3.9 may still have the state of the one before.
+#[test]
+fn an_agent_behind_a_shell_has_the_report_of_tmux() {
+    let line =
+        |state| format!("~<812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~{state}~0~x~>\n");
+    let claude = Some(Agent::Claude);
+    for (state, behind, agent, status) in [
+        ("~~~", "F5:claude", claude, None),
+        (
+            "done~~claude-code~",
+            "F5:claude",
+            claude,
+            Some(Status::Done),
+        ),
+        ("done~~~", "F5:claude", claude, Some(Status::Done)),
+        ("done~~codex~", "F5:claude", claude, None),
+        ("done~~claude-code~", "F6:claude", None, None),
+        ("done~~claude-code~", "F5:vim", None, None),
+    ] {
+        let stdout = String::from_utf8(answer(&line(state).replace('~', N), "")).unwrap();
+        let stdout = stdout.replace(&format!("{N}T"), &format!("{N}{behind}\n{N}T"));
+        let pane = only(found(stdout.as_bytes(), "")).panes.remove(0);
+        let raw = pane.raw.map(|raw| raw.status);
+        assert_eq!((pane.agent, raw), (agent, status), "{state} {behind}");
+    }
 }
 
 /// A group of sessions and a window that is linked twice give the same line again.
