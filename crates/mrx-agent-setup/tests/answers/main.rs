@@ -1,11 +1,11 @@
 //! What is made of the text that comes back, when a connection or a script ends too early.
 
+mod steps;
+
 use mrx_agent::hook::script;
-use mrx_agent_setup::edit::{Refused, Setup, Warning};
+use mrx_agent_setup::edit::{Refused, Warning};
 use mrx_agent_setup::find::{self, Found, Program, ScriptFound, SetupProblem};
-use mrx_agent_setup::write::{self, HookScript, Written};
 use mrx_agent_setup::{Goal, State, rows};
-use mrx_core::Agent;
 use mrx_tmux::Mark;
 
 fn mark() -> Mark {
@@ -102,33 +102,6 @@ fn a_folder_that_cannot_be_shown_is_left_out() {
     assert!(found.agents.is_empty());
 }
 
-#[test]
-fn entries_without_the_script_are_not_set_up() {
-    let missing = claude(&["r/x", "kmissing"]);
-    let step = rows(&missing, Goal::SetUp).remove(0).into_step().unwrap();
-    let steps = [step];
-    let text = write::script(&steps, HookScript::Keep, &[], &mark()).stdin;
-    assert!(!text.is_empty());
-    assert_eq!(
-        HookScript::of(&missing, &steps, Goal::SetUp),
-        HookScript::Write
-    );
-
-    let plan = mrx_agent_setup::edit::plan(Agent::Claude, None).unwrap();
-    let new = format!("c{}", std::str::from_utf8(&plan.new.unwrap()).unwrap());
-    let found = claude(&["r/x", "kfile", &new]);
-    assert_eq!(found.script, ScriptFound::Missing);
-    let row = rows(&found, Goal::SetUp).remove(0);
-    let State::Known { setup, .. } = row.state else {
-        panic!("{row:?}");
-    };
-    assert_eq!(
-        (setup, HookScript::of(&found, &[], Goal::SetUp)),
-        (Setup::NeedsUpdate, HookScript::Write)
-    );
-    assert_eq!(write::check(&steps, &found)[0].1, Written::Done);
-}
-
 /// Another computer can have a newer program. Its script does all that ours does.
 #[test]
 fn only_an_older_script_is_replaced() {
@@ -157,33 +130,4 @@ fn a_foreign_script_is_told_for_every_agent() {
     let row = rows(&found, Goal::SetUp).remove(0);
     assert!(!row.has_step());
     assert!(matches!(row.state, State::Refused(Refused::ForeignScript)));
-}
-
-#[test]
-fn a_step_without_an_answer_is_not_done() {
-    let found = claude(&["r/x", "kmissing"]);
-    let step = || rows(&found, Goal::SetUp).remove(0).into_step().unwrap();
-    let steps = [step(), step()];
-    let read = |text: &[u8]| {
-        let written = write::read(&steps, &mark(), text);
-        written
-            .into_iter()
-            .map(|(_, written)| written)
-            .collect::<Vec<_>>()
-    };
-    for (parts, expected) in [
-        (
-            &["W0:DONE\n", "W1:CHANGED\n"][..],
-            [Written::Done, Written::Changed],
-        ),
-        (&["W1:DONE\n"], [Written::Failed, Written::Done]),
-        (&["BUSY\n"], [Written::Busy, Written::Busy]),
-        (&[], [Written::Failed, Written::Failed]),
-    ] {
-        assert_eq!(read(&answer(parts)), expected, "{parts:?}");
-    }
-    let whole = answer(&["W0:DONE\n"]);
-    let end = whole.len() - "END\n".len();
-    assert_eq!(read(&whole[..end]), [Written::Done, Written::Unknown]);
-    assert_eq!(read(b""), [Written::Unknown, Written::Unknown]);
 }
