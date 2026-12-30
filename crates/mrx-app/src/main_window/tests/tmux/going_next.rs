@@ -4,6 +4,7 @@ use super::super::agents::ASKS;
 use super::going::{OURS, on_screen, two};
 use super::listed::{PAUSE, listed};
 use super::*;
+use crate::main_window::NextAgent;
 
 const NEXT: &str = "ctrl-shift-j";
 const NOBODY: &str = "No agent is waiting for you.";
@@ -43,6 +44,17 @@ async fn the_key_goes_round_those_that_wait(cx: &mut TestAppContext) {
         assert_eq!(wire.wanted_pane(), Some(pane));
         wire.pane_is_shown(cx);
     }
+}
+
+/// The same key has a second name for a Russian layout. A menu must not show that one.
+#[gpui_kit::test]
+async fn the_menu_shows_the_latin_key(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    let key = fixture.window(cx, |window, _| {
+        let shown = window.highest_precedence_binding_for_action(&NextAgent);
+        shown.unwrap().keystrokes()[0].key().to_owned()
+    });
+    assert_eq!(key, "j");
 }
 
 #[gpui_kit::test]

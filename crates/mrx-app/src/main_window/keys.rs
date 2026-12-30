@@ -12,8 +12,9 @@ pub fn init(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PreviousTab, None),
-        KeyBinding::new("ctrl-shift-j", NextAgent, None),
-        // The same key, if the system names it by a Russian layout.
+        // The next key, if the system names it by a Russian layout. A menu shows the last one of an
+        // action, so this is first.
         KeyBinding::new("ctrl-shift-о", NextAgent, None),
+        KeyBinding::new("ctrl-shift-j", NextAgent, None),
     ]);
 }
