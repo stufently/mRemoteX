@@ -82,11 +82,14 @@ fn application_keys_do_not_reach_the_program() {
         (ALT, "f4"),
         (CTRL, "tab"),
         (CTRL_SHIFT, "tab"),
+        (CTRL_SHIFT, "j"),
+        (CTRL_SHIFT, "О"),
         (Modifiers::windows(), "up"),
     ] {
         assert!(matches!(action(modifiers, key, None), KeyAction::Pass));
     }
     assert!(sent(Modifiers::none(), "tab").is_some());
+    assert_eq!(sent(CTRL, "j").as_deref(), Some(&b"\n"[..]));
     assert!(sent(Modifiers::none(), "f4").is_some());
 }
 

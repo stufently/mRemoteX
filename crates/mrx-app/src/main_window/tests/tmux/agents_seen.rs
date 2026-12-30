@@ -26,7 +26,7 @@ fn panes(session: &SessionState) -> Vec<u32> {
 
 impl Fixture {
     /// Of each agent in the only session.
-    fn statuses(&self, cx: &mut TestAppContext) -> Vec<String> {
+    pub fn statuses(&self, cx: &mut TestAppContext) -> Vec<String> {
         let rows = self.rows(cx).into_iter();
         let agents = rows.filter(|row| row.contains(", pane %"));
         agents

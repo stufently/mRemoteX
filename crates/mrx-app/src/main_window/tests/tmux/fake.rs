@@ -27,6 +27,8 @@ pub struct Tmux {
     pub now: u64,
     /// Panes that a client shows, by its process. Without it: the first one of its session.
     pub screens: Vec<(u32, u32)>,
+    /// A pane that is in another window by now, and that window.
+    pub moved: Option<(u32, u32)>,
     /// The sessions are one group: all have the windows of this one.
     pub group: Option<u32>,
     /// What the script finds out about agents, without its mark.
@@ -48,6 +50,7 @@ impl Tmux {
             created: 1_798_300_100,
             now: 1_798_300_200,
             screens: Vec::new(),
+            moved: None,
             group: None,
             statuses: Vec::new(),
             programs: Vec::new(),
@@ -87,11 +90,13 @@ impl Tmux {
             windows.map(move |window| (session, first + window))
         });
         let panes = windows.map(|((id, name), pane)| {
+            let moved = self.moved.filter(|(moved, _)| *moved == pane);
+            let window = moved.map_or(pane, |(_, window)| window);
             let attached = self.clients.iter().filter(|(_, shown)| shown == id).count();
             let told = self.programs.iter().find(|(of, _)| *of == pane);
             let told = told.map_or("\n\n\n", |(_, told)| told).replace('\n', n);
             format!(
-                "{n}<812{n}{start}{n}${id}{n}{created}{n}{attached}{n}@{pane}{n}%{pane}{n}0{n}/dev/pts/{pane}{n}bash{n}{told}{n}{destroy}{n}{name}{n}>\n"
+                "{n}<812{n}{start}{n}${id}{n}{created}{n}{attached}{n}@{window}{n}%{pane}{n}0{n}/dev/pts/{pane}{n}bash{n}{told}{n}{destroy}{n}{name}{n}>\n"
             )
         });
         let panes: String = panes.collect();
