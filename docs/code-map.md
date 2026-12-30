@@ -135,6 +135,8 @@ A new module or rule adds its line here.
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
   text from outside safe to show, `readable.rs` is for what a screen reader must find,
   `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+  `probe.rs` is another window, only with `--probe-alerts`: it tries the alerts, the taskbar and the
+  list of changes on a real Windows. It is temporary, and nothing else may use it.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
 to twice the memory. `MainWindow` does this for all tabs.

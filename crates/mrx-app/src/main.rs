@@ -22,6 +22,8 @@ mod main_window;
 mod memory;
 mod new_session;
 mod password_clipboard;
+#[cfg(windows)]
+mod probe;
 mod properties;
 mod question;
 mod quick_connect;
@@ -62,6 +64,10 @@ fn main() {
     if let Err(error) = only_system_dlls {
         fatal::show_error(&strings::no_dll_rule(error));
         std::process::exit(1);
+    }
+    #[cfg(windows)]
+    if probe::is_wanted(std::env::args_os()) {
+        return probe::run();
     }
     let folder = match system::own_data_dir() {
         Ok(dir) => Some(dir.path),

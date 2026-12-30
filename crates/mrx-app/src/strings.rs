@@ -14,6 +14,8 @@ mod login;
 mod master;
 mod new_session;
 mod paste;
+#[cfg(windows)]
+mod probe;
 mod properties;
 mod saving;
 mod session;
@@ -41,6 +43,8 @@ pub use login::*;
 pub use master::*;
 pub use new_session::*;
 pub use paste::*;
+#[cfg(windows)]
+pub use probe::*;
 pub use properties::*;
 pub use saving::*;
 pub use session::*;
