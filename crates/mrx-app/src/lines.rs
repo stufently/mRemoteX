@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use gpui_kit::component::label::Label;
-use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -13,11 +13,11 @@ use gpui_kit::{
 };
 
 /// The box is as high as so many rows at most.
-const MOST_ROWS: usize = 11;
+pub const MOST_ROWS: usize = 11;
 /// About as many letters fit into a row.
 const LETTERS: usize = 60;
 /// In rem.
-const ROW: f32 = 1.25;
+pub const ROW: f32 = 1.25;
 const STEP: f32 = 24.;
 const PAGE: f32 = 200.;
 
@@ -94,7 +94,12 @@ impl Lines {
     }
 
     pub fn render(&self, cx: &App) -> impl IntoElement + use<> {
-        let rows = self.rows();
+        self.render_low(MOST_ROWS, cx)
+    }
+
+    /// Not higher than so many rows, for a window with little room.
+    pub fn render_low(&self, most_rows: usize, cx: &App) -> impl IntoElement + use<> {
+        let rows = self.rows().min(most_rows);
         let (lines, state) = (self.lines.clone(), self.list.clone());
         let ring = cx.theme().ring;
         div()
@@ -111,7 +116,9 @@ impl Lines {
             })
             .relative()
             .w_full()
-            .px_2()
+            .pl_2()
+            // The scrollbar lies over the lines.
+            .pr(Scrollbar::width())
             .py(rems(ROW / 2.))
             .border_1()
             .border_color(cx.theme().border)
@@ -121,7 +128,7 @@ impl Lines {
             .child(
                 list(self.list.clone(), move |index, _, _| row(&lines, index))
                     .w_full()
-                    .h(rems(ROW * rows.min(MOST_ROWS) as f32)),
+                    .h(rems(ROW * rows as f32)),
             )
             .vertical_scrollbar(&self.list)
     }

@@ -4,20 +4,38 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, TestSupportExt as _, Window, div};
+use gpui_kit::{Context, Div, Pixels, TestSupportExt as _, Window, div, px};
 use mrx_agent_setup::Goal;
 
 use super::page::turn_page;
 use super::row::RowText;
 use super::{AgentSetup, Busy};
 use crate::check_box::with_enter;
+use crate::lines::{MOST_ROWS, ROW};
 use crate::strings;
 
-/// Of the height of the window: the buttons under it stay on the screen.
+/// Of the height of the window, for the agents and the changes: the buttons under them stay on the
+/// screen, and the changes stay next to the buttons.
 const MOST_HEIGHT: f32 = 0.6;
+/// Of that height, for the changes at most.
+const CHANGES: f32 = 0.5;
+/// In rem: their label and what is around the lines.
+const AROUND_LINES: f32 = 2.75;
+/// In rem: what the program says over the buttons, in two lines.
+const NOTICE: f32 = 3.25;
+const FEWEST_ROWS: usize = 3;
+
+/// How high the agents and the changes are together, and how many rows the changes have.
+fn room(window: &Window, has_notice: bool) -> (Pixels, usize) {
+    let rem = window.rem_size();
+    let notice = if has_notice { rem * NOTICE } else { px(0.) };
+    let room = window.viewport_size().height * MOST_HEIGHT - notice;
+    let rows = ((room * CHANGES - rem * AROUND_LINES) / (rem * ROW)).floor() as usize;
+    (room, rows.clamp(FEWEST_ROWS, MOST_ROWS))
+}
 
 impl Render for AgentSetup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -27,26 +45,36 @@ impl Render for AgentSetup {
             .collect();
         let is_empty = self.shown.is_some() && rows.is_empty();
         let has_shown = self.shown.is_some();
+        let (height, most_rows) = room(window, self.busy.is_some() || self.problem.is_some());
         let content = v_flex()
             .gap_3()
+            // The scrollbar lies over it.
+            .pr(Scrollbar::width())
             .child(Label::new(strings::SETUP_TEXT).id("setup-text"))
             .child(self.goals(cx))
             .children(self.outcomes(cx))
             .children(rows)
             .children(is_empty.then(|| Label::new(strings::NO_AGENTS).id("setup-empty")))
-            .children(has_shown.then(|| self.folder_form(cx)))
-            .children(has_shown.then(|| self.changes_box(cx)));
-        let content = div()
+            .children(has_shown.then(|| self.folder_form(cx)));
+        let content = v_flex()
             .relative()
+            .min_h_0()
             .child(
                 div()
                     .id("setup-content")
-                    .max_h(window.viewport_size().height * MOST_HEIGHT)
+                    .test_support()
+                    .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
                     .child(content),
             )
             .vertical_scrollbar(&self.scroll);
+        // Only the agents get lower if there is too little room.
+        let content = v_flex()
+            .max_h(height)
+            .gap_3()
+            .child(content)
+            .children(has_shown.then(|| self.changes_box(most_rows, cx).flex_shrink_0()));
         let scroll = self.scroll.clone();
         let form = v_flex()
             .id("agent-setup")
@@ -141,12 +169,12 @@ impl AgentSetup {
             .child(v_flex().pl_6().gap_1().children(places).children(notes))
     }
 
-    fn changes_box(&self, cx: &Context<Self>) -> Div {
+    fn changes_box(&self, most_rows: usize, cx: &Context<Self>) -> Div {
         let content = match self.changes.is_empty() {
             true => Label::new(strings::NOTHING_CHANGES)
                 .id("setup-nothing")
                 .into_any_element(),
-            false => self.changes.render(cx).into_any_element(),
+            false => self.changes.render_low(most_rows, cx).into_any_element(),
         };
         v_flex()
             .gap_1()
