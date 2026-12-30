@@ -1,5 +1,6 @@
 //! What the window says after a change. The files decide, not the answer.
 
+use mrx_agent::hook::script;
 use mrx_agent_setup::edit::Setup;
 use mrx_core::{Agent, Command};
 
@@ -46,15 +47,30 @@ async fn each_agent_has_its_next_step(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn after_a_break_the_files_are_read_again(cx: &mut TestAppContext) {
     let host = Host::of(&[Agent::Claude]);
-    for error in [ExecError::Lost, ExecError::Timeout, ExecError::TooLong] {
+    // None: the connection goes without a word.
+    for error in [
+        Some(ExecError::Lost),
+        Some(ExecError::Timeout),
+        Some(ExecError::TooLong),
+        None,
+    ] {
+        let end = |wire: &Wire, cx: &mut TestAppContext| match error {
+            Some(error) => wire.say(&|_| Err(error), cx),
+            None => {
+                wire.polls.borrow_mut().clear();
+                cx.run_until_parked();
+            }
+        };
         let (fixture, _, _server, wire) = sent(&host, cx).await;
-        wire.say(&|_| Err(error), cx);
+        end(&wire, cx);
+        // Also if no agent names the folder any more.
+        assert!(next_script(&wire).contains("'/home/ann/.claude'"));
         host.clone().with_all().found(&wire, cx);
         assert!(fixture.texts(cx).contains("Claude is set up."));
 
         // Nobody can look now.
         let (fixture, _, _server, wire) = sent(&host, cx).await;
-        wire.say(&|_| Err(error), cx);
+        end(&wire, cx);
         wire.say(&|_| Err(ExecError::Lost), cx);
         assert!(fixture.texts(cx).contains(strings::END_UNKNOWN));
         assert!(!fixture.has("setup-write", cx));
@@ -74,6 +90,15 @@ async fn a_change_that_never_ran_says_so(cx: &mut TestAppContext) {
     assert!(fixture.texts(cx).contains(strings::NOTHING_WRITTEN));
     assert_eq!(wire.polls(), 0);
     assert!(!fixture.is_set_up_off(cx), "it can be tried again");
+
+    // What is on the screen is from another login.
+    let (fixture, id, _server, _) = setting_up(&host, cx).await;
+    fixture.set(id, cx, |own| own.user = Some("root".into()));
+    let wire = fixture.shell(id, cx);
+    wire.find(&Tmux::new(&[(3, "billing")]), cx);
+    fixture.choose("setup-write", cx);
+    assert_eq!(wire.polls(), 0, "root would be set up");
+    assert!(fixture.texts(cx).contains(strings::NOTHING_WRITTEN));
 }
 
 #[gpui_kit::test]
@@ -145,4 +170,14 @@ async fn a_missing_script_comes_back(cx: &mut TestAppContext) {
     wire.say(&|n| Ok(written(n, &[])), cx);
     host.with_all().found(&wire, cx);
     assert!(fixture.texts(cx).contains("Claude is set up."));
+
+    // The only answer is about the other agent.
+    let mut host = Host::of(&[Agent::Claude, Agent::Codex]);
+    host.all[0].set_up();
+    let (fixture, _, _server, wire) = sent(&host, cx).await;
+    wire.say(&|n| Ok(written(n, &["W0:FAILED"])), cx);
+    host.script = Some(script::TEXT.into());
+    host.found(&wire, cx);
+    let texts = fixture.texts(cx);
+    assert!(texts.contains("Claude is set up.") && texts.contains("could not write the file"));
 }
