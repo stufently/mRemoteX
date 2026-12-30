@@ -78,7 +78,7 @@ async fn nothing_is_written_before_the_button(cx: &mut TestAppContext) {
     assert_eq!(wire.polls(), 0, "something was sent");
     fixture.choose("setup-write", cx);
     let script = next_script(&wire);
-    assert!(is_change(&script) && script.contains("change 1\n"));
+    assert!(is_change(&script) && script.contains("\nchange 1 opencode\n"));
 }
 
 #[gpui_kit::test]

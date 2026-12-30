@@ -141,7 +141,7 @@ async fn a_missing_script_comes_back(cx: &mut TestAppContext) {
     assert_eq!(fixture.button_label("setup-write", cx), "Set up (1 file)");
     fixture.choose("setup-write", cx);
     let script = next_script(&wire);
-    assert!(script.contains("\nput_script ") && !script.contains("\nchange 0\n"));
+    assert!(script.contains("\nput_script ") && !script.contains("\nchange 0 "));
     wire.say(&|n| Ok(written(n, &[])), cx);
     host.with_all().found(&wire, cx);
     assert!(fixture.texts(cx).contains("Claude is set up."));
