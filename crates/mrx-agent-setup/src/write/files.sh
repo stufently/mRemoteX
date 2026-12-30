@@ -165,9 +165,18 @@ is_our_script() {
   is_plain "$script" && head -n 1 "$script" | grep -q '^# mRemoteX, revision [0-9]*\.'
 }
 
+# One that is not the script $new to the last byte can have something of a person in it.
+keep_script() {
+  real=$script
+  same "$new" "$script" && return
+  rm -f "$script$new_end" && cp -p "$script" "$script$new_end" && cmp -s "$script" "$script$new_end" || return 1
+  to_disk "$script$new_end"
+  put_aside "$script$new_end"
+}
+
 put_script() {
   if [ -e "$script" ] || [ -L "$script" ]; then
-    is_our_script || return 1
+    is_our_script && keep_script || return 1
   fi
   rm -f "$script$new_end"
   printf '%s' "$new" >"$script$new_end" && chmod 700 "$script$new_end" &&
@@ -178,7 +187,7 @@ put_script() {
 
 # After the entries: an agent that still has one of them finds nothing and goes on.
 remove_script() {
-  [ -z "$failed" ] && is_our_script && is_mine && rm -f "$script"
+  [ -z "$failed" ] && is_our_script && keep_script && is_mine && rm -f "$script"
 }
 
 # The states that hooks have left on the panes. An agent that has kept an entry still has its hooks,

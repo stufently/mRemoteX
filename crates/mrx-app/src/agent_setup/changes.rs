@@ -25,12 +25,14 @@ pub fn changes(shown: &Shown, rows: &[Row], work: &Work) -> Vec<Line> {
         HookScript::Keep => {}
         HookScript::Write => {
             lines.push(title(strings::SCRIPT_PATH.to_owned()));
+            lines.push(item(strings::SCRIPT_BECOMES_COPY.to_owned()));
             lines.push(item(strings::SCRIPT_COMES.to_owned()));
             lines.extend(numbered(script::TEXT.lines(), strings::script_line));
         }
         HookScript::Remove => {
             lines.push(title(strings::SCRIPT_PATH.to_owned()));
             lines.push(item(strings::SCRIPT_GOES.to_owned()));
+            lines.push(item(strings::SCRIPT_BECOMES_COPY.to_owned()));
         }
     }
     if shown.goal == Goal::Remove && !lines.is_empty() {

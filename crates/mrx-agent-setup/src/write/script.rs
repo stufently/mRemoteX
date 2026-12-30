@@ -20,8 +20,9 @@ pub fn script(steps: &[Step], hook: HookScript, forget: &[Agent], mark: &Mark) -
     add(include_str!("lock.sh").to_owned());
     add(include_str!("files.sh").to_owned());
     add("if begin; then\n".to_owned());
+    let ours = format!("new={}\n", quote::sh(hook::TEXT));
     if hook == HookScript::Write {
-        add(format!("new={}\n", quote::sh(hook::TEXT)));
+        add(ours.clone());
         add("put_script 2>/dev/null || ready=\n".to_owned());
     }
     for (index, step) in steps.iter().enumerate() {
@@ -48,6 +49,7 @@ pub fn script(steps: &[Step], hook: HookScript, forget: &[Agent], mark: &Mark) -
         add(format!("forget '{}' 2>/dev/null\n", agents.join(" ")));
     }
     if hook == HookScript::Remove {
+        add(ours);
         add("remove_script 2>/dev/null\n".to_owned());
     }
     add("finish 2>/dev/null\nfi\n}".to_owned());

@@ -75,6 +75,7 @@ async fn the_window_names_every_file(cx: &mut TestAppContext) {
         for text in [
             path.as_str(),
             strings::SCRIPT_PATH,
+            strings::SCRIPT_BECOMES_COPY,
             strings::OWN_FILES,
             strings::LOCK,
             strings::NEW_NAME,

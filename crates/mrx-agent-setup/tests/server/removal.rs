@@ -109,6 +109,43 @@ async fn what_a_person_has_written_is_never_lost() {
     }
 }
 
+/// The same for our script, also when a new version takes its place.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn a_changed_script_leaves_a_copy() {
+    let rows = [
+        ("", Goal::Remove, ""),
+        ("$a # mine", Goal::Remove, "a copy\n"),
+        (
+            "1s/revision [0-9]*/revision 0/",
+            Goal::SetUp,
+            "a copy\nthe script\n",
+        ),
+    ];
+    for shell in SHELLS {
+        for (edit, goal, expected) in rows {
+            let stand = Stand::new(shell).await;
+            stand.sh(AGENTS).await;
+            assert_eq!(stand.go(Agent::Claude, Goal::SetUp).await, Written::Done);
+            let spoil = format!(
+                r#"cd "$HOME/.mremotex"; sed -i '{edit}' agent-status.sh; cp agent-status.sh "$d/was""#
+            );
+            stand.sh(&spoil).await;
+            let agent = match goal {
+                Goal::SetUp => Agent::Codex,
+                Goal::Remove => Agent::Claude,
+            };
+            assert_eq!(stand.go(agent, goal).await, Written::Done, "{shell} {edit}");
+            let look = r#"cd "$HOME"
+                for copy in .mremotex/agent-status.sh.mremotex-*; do
+                  if [ -e "$copy" ]; then cmp "$copy" "$d/was"; echo a copy; fi
+                done
+                [ ! -e .mremotex/agent-status.sh ] || echo the script"#;
+            assert_eq!(stand.sh(look).await, expected, "{shell} {edit}");
+        }
+    }
+}
+
 /// The entries are still there, so the script has to be, too.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]

@@ -13,6 +13,8 @@ pub const FILE_GOES: &str = "The whole file goes away, and no copy stays: this p
 pub const COPIES_STAY: &str = "Copies from before stay on the server.";
 pub const SCRIPT_COMES: &str = "The script that these entries run:";
 pub const SCRIPT_GOES: &str = "The script goes away: no agent needs it any more.";
+pub const SCRIPT_BECOMES_COPY: &str = "If one is there that somebody has changed, or one of another \
+     version, it stays as agent-status.sh.mremotex-<date>.";
 pub const OWN_FILES: &str = "What the program needs for this work:";
 pub const FOLDERS_COME: &str = "~/.mremotex/folders: the list of the folders that it makes for new \
      files. It is only there if one of them was missing.";
