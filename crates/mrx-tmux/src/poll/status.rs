@@ -63,22 +63,26 @@ impl Statuses {
         let running = by_command(pane.command).or_else(behind);
         // Behind a shell the report can be of an agent that ran there before.
         let is_shell = SHELLS.contains(&pane.command);
-        if let Some((agent, raw)) = told(&pane.program, running)
-            && (!is_shell || running == Some(agent))
-        {
-            return (Some(agent), Some(raw));
+        let told =
+            told(&pane.program, running).filter(|(agent, _)| !is_shell || running == Some(*agent));
+        let hook = self.hook_of(pane);
+        // OpenCode tells its terminal neither the end of a turn nor an error. Its plugin does.
+        let is_better = |(agent, _): &(Agent, Raw)| {
+            *agent != Agent::OpenCode || hook.as_ref().is_none_or(|(hook, _)| hook != agent)
+        };
+        match told.filter(is_better).or(hook) {
+            Some((agent, raw)) => (Some(agent), Some(raw)),
+            None => (running, None),
         }
+    }
+
+    /// What the hook has said, if its agent has not ended.
+    fn hook_of(&self, pane: &Pane) -> Option<(Agent, Raw)> {
+        let hook = self.hooks.get(&pane.pane)?;
         // An option of the window counts for all its panes, and a program can write anything.
-        let hook = self.hooks.get(&pane.pane);
-        let hook = hook.filter(|hook| Some(hook.terminal) == terminal(pane.terminal));
-        match hook.map(|hook| &hook.value) {
-            Some(Value {
-                agent,
-                raw: Some(raw),
-                ..
-            }) => (Some(*agent), Some(raw.clone())),
-            _ => (running, None),
-        }
+        let is_here = Some(hook.terminal) == terminal(pane.terminal);
+        let raw = hook.value.raw.clone().filter(|_| is_here)?;
+        Some((hook.value.agent, raw))
     }
 }
 

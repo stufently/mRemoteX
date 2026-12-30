@@ -107,6 +107,69 @@ fn a_line_that_does_not_fit_spoils_nothing() {
     }
 }
 
+/// OpenCode tells its terminal only idle, working and blocked, so tmux 3.9 does not know its Done
+/// and its Error. The plugin does.
+#[test]
+fn the_plugin_of_opencode_counts_more_than_tmux() {
+    let open = Some(Agent::OpenCode);
+    let claude = Some(Agent::Claude);
+    let (done, idle) = (Status::Done, Status::Idle);
+    for (tmux, hook, process, expected) in [
+        (
+            "opencode",
+            "opencode:done",
+            "S:34821:99",
+            (open, Some(done)),
+        ),
+        (
+            "opencode",
+            "opencode:error",
+            "S:34821:99",
+            (open, Some(Status::Error)),
+        ),
+        // Its process has ended, is on another terminal or is the one of another agent.
+        (
+            "opencode",
+            "opencode:done",
+            "Z:34821:99",
+            (open, Some(idle)),
+        ),
+        (
+            "opencode",
+            "opencode:done",
+            "S:34822:99",
+            (open, Some(idle)),
+        ),
+        (
+            "opencode",
+            "opencode:gone",
+            "S:34821:99",
+            (open, Some(idle)),
+        ),
+        ("opencode", "codex:done", "S:34821:99", (open, Some(idle))),
+        // The others tell tmux all that they know.
+        (
+            "claude-code",
+            "claude:done",
+            "S:34821:99",
+            (claude, Some(idle)),
+        ),
+        (
+            "claude-code",
+            "opencode:done",
+            "S:34821:99",
+            (claude, Some(idle)),
+        ),
+    ] {
+        let pane = line(5, "/dev/pts/5", "node").replace(
+            &format!("node{}", N.repeat(4)),
+            &format!("node{N}idle{N}{N}{tmux}{N}"),
+        );
+        let hook = format!("~A5:1:1798300123000000000:{hook}:none:4711:99:{process}\n");
+        assert_eq!(seen(&pane, &hook), [expected], "{tmux} {hook}");
+    }
+}
+
 /// The agent may still end, or a new one is there without a hook.
 #[test]
 fn an_agent_that_has_ended_has_no_report() {

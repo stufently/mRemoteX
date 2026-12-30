@@ -19,16 +19,26 @@ pub struct Script {
 impl Script {
     pub(crate) fn new(mark: &Mark, body: &str) -> Self {
         let n = mark.as_str();
-        let text = format!(
-            "{PATH}\n\
-             printf '%s\\n' {n}BEGIN\n\
-             command -v tmux >/dev/null 2>&1 || {{ echo {n}NOTMUX; exit 0; }}\n\
-             {body}\n\
-             echo {n}END\n"
-        );
+        let check = format!("command -v tmux >/dev/null 2>&1 || {{ echo {n}NOTMUX; exit 0; }}\n");
+        Self::plain(mark, &[&check, body])
+    }
+
+    /// The same without a look for tmux. The parts stand one behind the other.
+    pub fn plain(mark: &Mark, body: &[&str]) -> Self {
+        let n = mark.as_str();
+        let begin = format!("{PATH}\nprintf '%s\\n' {n}BEGIN\n");
+        let end = format!("\necho {n}END\n");
+        // In one piece: a text that grows leaves copies in the memory.
+        let length: usize = body.iter().map(|part| part.len()).sum();
+        let mut stdin = Vec::with_capacity(begin.len() + length + end.len());
+        stdin.extend_from_slice(begin.as_bytes());
+        for part in body {
+            stdin.extend_from_slice(part.as_bytes());
+        }
+        stdin.extend_from_slice(end.as_bytes());
         Self {
             command: SHELL,
-            stdin: text.into_bytes(),
+            stdin,
         }
     }
 }

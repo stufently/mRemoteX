@@ -26,6 +26,17 @@ A new module or rule adds its line here.
   is in `try`, and it never waits: an error there stops the screen of a person. It has a `REVISION` of
   its own. `tests/hook` runs the script in the containers of `tests/fixture`, `tests/agents` with the
   real agents.
+- `mrx-agent-setup/src`: `edit.rs` (`plan`, `remove`) alone decides what becomes of a file with
+  settings. It works on bytes: `edit/json.rs` finds the places, `insert.rs` and `cut.rs` change only
+  there, `ours.rs` says which hook is ours, `plugin.rs` is the file of OpenCode. Any doubt is a
+  `Refused`, not a try. `find.rs` has the script that looks for agents (`find/agents.sh`,
+  `settings.sh`) and reads its answer, `rows.rs` makes one row of each file, also if several folders
+  lead to it. `write.rs` has the script that alone changes files (`write/lock.sh`, `files.sh`): a new
+  text gets a name next to the file and then takes its place, and a file that a person has not seen
+  like this stays. `paths.sh` is in both. The settings are secret and not to be trusted: they are only
+  in `Zeroizing`, on stdin, in variables of the shell and on pipes, never in an argument of a program,
+  in `Debug` or in a file of this computer. `tests/server` runs both in three shells, and ends the
+  writing at each program that it calls.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;

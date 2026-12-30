@@ -1,6 +1,7 @@
 """What a person does with each agent, and the states that its hooks have to give."""
 
 import os
+import pathlib
 import signal
 import sys
 import time
@@ -139,7 +140,16 @@ def antigravity():
         pane.end()
 
 
+def others(name):
+    """The hook of somebody else in the same file still runs. OpenCode has a file of its own for us."""
+    good = pathlib.Path.home().joinpath("other-" + name).exists()
+    print("%-4s %-12s the hook of somebody else" % ("ok" if good else "FAIL", name))
+    Pane.failed += not good
+
+
 if __name__ == "__main__":
     for name in sys.argv[1:] or ["claude", "codex", "qwen", "antigravity", "opencode"]:
         globals()[name]()
+        if name != "opencode":
+            others(name)
     finish()

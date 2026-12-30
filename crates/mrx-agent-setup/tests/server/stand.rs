@@ -1,0 +1,179 @@
+//! A user with a folder of its own on the server, and the tools of one shell.
+
+use std::hash::{BuildHasher, Hasher, RandomState};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use mrx_agent_setup::find::{self, Found, Place, SetupProblem};
+use mrx_agent_setup::write::{self, HookScript, Step, Written};
+use mrx_agent_setup::{Goal, Row, rows};
+use mrx_core::Agent;
+use mrx_ssh::{Begin, ExecLimits, ExecOutput, SessionEvent};
+use mrx_tmux::{Mark, Script};
+
+use super::common::{PATIENCE, TestSession, TrustAll, new_store, password, request};
+
+/// The last one also has the tools of busybox.
+pub const SHELLS: [&str; 3] = ["dash", "bash --posix", "busybox sh"];
+const PORT: u16 = 2222;
+
+/// `agent <name> <version>` puts a program there. The folder has what a shell could take for its own.
+const SETUP: &str = r#"rm -rf "$d"; mkdir -p "$d/bb" "$d/fake" "$HOME/.local/bin"
+for name in $(busybox --list); do
+  case $name in tmux | sh | bash | busybox) ;; *) ln -s "$(command -v busybox)" "$d/bb/$name" ;; esac
+done"#;
+const HELPERS: &str = r#"agent() {
+  printf '#!/bin/sh\necho "%s"\n' "$2" >"$HOME/.local/bin/$1"
+  chmod 755 "$HOME/.local/bin/$1"
+}
+"#;
+
+pub struct Stand {
+    pub shell: &'static str,
+    /// For a shell: in quotes.
+    folder: String,
+    session: TestSession,
+}
+
+impl Stand {
+    pub async fn new(shell: &'static str) -> Self {
+        Self::on(shell, PORT, "mrx").await
+    }
+
+    /// The settings of an agent that runs count for all homes of its user. So each test with one has a
+    /// user of its own: `mrx-fish` or `mrx-tcsh`.
+    pub async fn of(shell: &'static str, user: &str) -> Self {
+        Self::on(shell, PORT, user).await
+    }
+
+    pub async fn on(shell: &'static str, port: u16, user: &str) -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let (_file, keys) = new_store();
+        let mut request = request("sshd", port, password());
+        request.begin = Begin::Wait;
+        user.clone_into(&mut request.user);
+        let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
+        let event = session.event().await;
+        assert!(matches!(event, SessionEvent::LoggedIn), "{event:?}");
+        let stand = Self {
+            shell,
+            folder: format!("/home/{user}/set up-{number}"),
+            session,
+        };
+        stand.sh(SETUP).await;
+        stand
+    }
+
+    /// The home of the user, with all that a shell can stumble over.
+    pub fn home(&self) -> String {
+        format!("{}/it's \"$(touch pwned)\" `x` щ", self.folder)
+    }
+
+    fn start(&self) -> String {
+        let quoted = |text: &str| text.replace('\'', r"'\''");
+        let (d, home) = (quoted(&self.folder), quoted(&self.home()));
+        let tools = match self.shell {
+            "busybox sh" => "$d/bb:",
+            _ => "",
+        };
+        format!(
+            "d='{d}'; HOME='{home}'; TMUX_TMPDIR=$d; PATH=\"$d/fake:{tools}/usr/bin:/bin\"; \
+             export HOME TMUX_TMPDIR PATH\n"
+        )
+    }
+
+    /// Runs a script of the test itself. It must not fail.
+    pub async fn sh(&self, script: &str) -> String {
+        let start = self.start();
+        let text = format!("{start}{HELPERS}set -e\n{script}\n").into_bytes();
+        let output = self.exec("/bin/sh", text).await;
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status, Some(0), "{}: {errors}", self.shell);
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    /// Runs a script of the program.
+    pub async fn run(&self, script: Script) -> ExecOutput {
+        assert_eq!(script.command, "/bin/sh");
+        let mut text = self.start().into_bytes();
+        text.extend_from_slice(&script.stdin);
+        self.exec(self.shell, text).await
+    }
+
+    async fn exec(&self, command: &'static str, stdin: Vec<u8>) -> ExecOutput {
+        let limits = ExecLimits {
+            time: PATIENCE * 10,
+            bytes: find::MAX_ANSWER,
+        };
+        let answer = self.session.handle.exec(command, stdin, limits);
+        answer.await.unwrap().unwrap()
+    }
+
+    pub async fn try_find(&self, typed: &[Place]) -> Result<Found, SetupProblem> {
+        let mark = mark();
+        let output = self.run(find::script(typed, &mark)).await;
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(errors, "", "{}", self.shell);
+        find::read(&mark, output.stdout.into())
+    }
+
+    /// Other tests run agents of the same user at the same time: only what is in this home counts.
+    pub async fn find(&self) -> Found {
+        let mut found = self.try_find(&[]).await.unwrap();
+        let home = self.home();
+        found.agents.retain(|agent| agent.folder.starts_with(&home));
+        found
+    }
+
+    pub async fn rows(&self, goal: Goal) -> Vec<Row> {
+        rows(&self.find().await, goal)
+    }
+
+    /// The row of the only folder of an agent.
+    pub async fn row(&self, agent: Agent, goal: Goal) -> Row {
+        let mut rows = self.rows(goal).await;
+        rows.retain(|row| row.agent == agent);
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        rows.remove(0)
+    }
+
+    pub async fn step(&self, agent: Agent, goal: Goal) -> Step {
+        let row = self.row(agent, goal).await;
+        let shown = format!("{row:?}");
+        row.into_step().unwrap_or_else(|| panic!("{shown}"))
+    }
+
+    pub async fn write(&self, steps: &[Step], hook: HookScript) -> Vec<Written> {
+        self.write_all(steps, hook, &[]).await
+    }
+
+    pub async fn write_all(
+        &self,
+        steps: &[Step],
+        hook: HookScript,
+        forget: &[Agent],
+    ) -> Vec<Written> {
+        let mark = mark();
+        let output = self.run(write::script(steps, hook, forget, &mark)).await;
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(errors, "", "{}", self.shell);
+        let written = write::read(steps, &mark, &output.stdout);
+        written.into_iter().map(|(_, written)| written).collect()
+    }
+
+    /// Finds, agrees and writes for one agent.
+    pub async fn go(&self, agent: Agent, goal: Goal) -> Written {
+        let found = self.find().await;
+        let mut rows = rows(&found, goal);
+        rows.retain(|row| row.agent == agent);
+        let steps: Vec<_> = rows.into_iter().filter_map(Row::into_step).collect();
+        assert_eq!(steps.len(), 1);
+        let hook = HookScript::of(&found, &steps, goal);
+        self.write(&steps, hook).await[0]
+    }
+}
+
+pub fn mark() -> Mark {
+    Mark::new(RandomState::new().build_hasher().finish().to_be_bytes())
+}

@@ -9,7 +9,7 @@ impl Mark {
         Self(format!("MRX{:016x}", u64::from_be_bytes(random)))
     }
 
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 

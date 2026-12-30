@@ -24,6 +24,9 @@ services:
     volumes:
       - ${MRX_FIXTURE_DIR:?}/public:/keys:ro
       - logs:/logs
+    # A disk that is soon full, for mrx-agent-setup.
+    tmpfs:
+      - /small:size=64k,mode=1777
     healthcheck:
       test:
         - CMD
