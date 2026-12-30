@@ -1,7 +1,7 @@
-//! Prints the settings with our hooks for every agent, for `scripts/check-agents.sh`.
+//! Prints the files with our hooks for every agent, for `scripts/check-agents.sh`.
 
 use mrx_agent::hook::events::{self, HookEvent};
-use mrx_agent::hook::script;
+use mrx_agent::hook::{plugin, script};
 use mrx_core::Agent;
 use serde_json::{Map, Value, json};
 
@@ -10,12 +10,13 @@ fn main() {
     let qwen = json!({"hooks": groups(Agent::Qwen)});
     let codex = json!({"hooks": groups(Agent::Codex)});
     let antigravity = json!({"mremotex": groups(Agent::Antigravity)});
-    let all = json!({
+    let mut all = json!({
         ".claude/settings.json": claude,
         ".qwen/settings.json": qwen,
         ".codex/hooks.json": codex,
         ".gemini/config/hooks.json": antigravity,
     });
+    all[format!(".config/opencode/{}", plugin::PATH)] = plugin::TEXT.into();
     println!("{all:#}");
 }
 

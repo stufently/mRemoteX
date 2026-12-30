@@ -258,7 +258,7 @@
   Enter asks for another one. Tabs without tmux connect only when the user wants it, as before.
 - 2026-12-28: "New session…" in the menu of a server, over the tree and in the tab of a session that
   is gone creates a session of tmux: a name, a folder (the last ten of the server are in a list)
-  and what to start there: only the shell, Claude, Codex, Antigravity or Qwen. The tab creates it
+  and what to start there: only the shell, Claude, Codex, Antigravity or Qwen (since 2026-12-30 also OpenCode). The tab creates it
   over its own connection and then shows it. If the name is taken, the folder is missing or tmux
   refuses, the window comes back with what was typed and says why. If the connection is lost or
   the answer does not come in time, the tab says that nobody knows whether the session was
@@ -320,6 +320,10 @@
   Code will run on a server, and the table of their events. Nothing sets it up yet. It says in an
   option of the pane of tmux what the agent does, never disturbs the agent and keeps nothing of what
   a person has typed. `scripts/check-agents.sh` tries it with the real agents, without a network.
+- 2026-12-30: OpenCode is the fifth agent: in "New session…", in the settings of the commands, in the
+  poll of the panes (also as `opencode2`) and in what a tab understands. OpenCode has no hooks, so
+  `mrx-agent` has a plugin for its window that runs the same script. An error, a script that hangs
+  or another version of OpenCode does not disturb the window. Nothing sets the plugin up yet.
 
 ### Changed
 

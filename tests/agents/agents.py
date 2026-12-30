@@ -6,6 +6,7 @@ import sys
 import time
 
 from drive import Pane, finish
+from opencode import opencode
 
 PERMISSION, QUESTION, MAYBE = "blocked:permission", "blocked:question", "blocked:maybe"
 JOB = "working:background"
@@ -139,6 +140,6 @@ def antigravity():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["claude", "codex", "qwen", "antigravity"]:
+    for name in sys.argv[1:] or ["claude", "codex", "qwen", "antigravity", "opencode"]:
         globals()[name]()
     finish()

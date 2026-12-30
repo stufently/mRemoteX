@@ -32,11 +32,8 @@ fields() {
 is_agent() {
   words=$(tr '\0' '\n' <"/proc/$1/cmdline")
   x=${words%%"$line"*}
-  case ${x##*/} in
-  "$program") return 0 ;;
-  node | nodejs | bun) ;;
-  *) return 1 ;;
-  esac
+  case " $names " in *" ${x##*/} "*) return 0 ;; esac
+  case ${x##*/} in node | nodejs | bun) ;; *) return 1 ;; esac
   while :; do
     case $words in
     *"$line"*) words=${words#*"$line"} ;;
@@ -47,8 +44,8 @@ is_agent() {
     -e | --eval) return 1 ;;
     -*) ;;
     *)
-      [ "${x##*/}" = "$program" ]
-      return
+      case " $names " in *" ${x##*/} "*) return 0 ;; esac
+      return 1
       ;;
     esac
   done
@@ -94,11 +91,13 @@ END {
 }'
 }
 
-program=$agent
+names=$agent
 case $agent in
 claude | codex | qwen) ;;
+# Its server, which knows no pane, is "opencode.exe".
+opencode) names='opencode opencode2' ;;
 antigravity)
-  program=agy
+  names=agy
   # An answer that decides nothing: the agent still asks when it has to.
   case $word in
   question) echo '{"decision":"allow"}' ;;
@@ -159,7 +158,7 @@ case $terminal:$start in :* | *: | *[!0123456789:]*) end ;; esac
 terminal=/dev/pts/$((terminal & 255 | terminal >> 12 & 1048320))
 
 case $agent:$word in
-codex:end) ;;
+codex:end | opencode:*) ;;
 codex:* | antigravity:* | *:stop)
   flags=" $(read_event) "
   case $flags in *' read '*) ;; *) end ;; esac

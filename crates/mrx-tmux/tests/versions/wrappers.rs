@@ -28,7 +28,7 @@ read -r line
 END
 chmod +x ~/t/wrap ~/t/waits ~/t/own-group
 for name in qwen qwen-server server.js scripts/codex; do cp ~/t/waits ~/t/$name; done
-for name in claude node; do cp /bin/bash ~/t/$name; done"#;
+for name in claude node opencode opencode2 opencode.exe; do cp /bin/bash ~/t/$name; done"#;
 
 impl Stand {
     /// Waits until so many programs have said that they run.
@@ -55,6 +55,10 @@ async fn an_agent_is_found_behind_the_script_that_waits_for_it() {
         ("~/t/wrap ~/t/wrap ~/t/wrap ~/t/claude ~/t/waits", claude),
         ("~/t/wrap ~/t/node ~/t/qwen", Some(Agent::Qwen)),
         ("~/t/wrap ~/t/node ~/t/qwen claude", Some(Agent::Qwen)),
+        ("~/t/wrap ~/t/opencode ~/t/waits", Some(Agent::OpenCode)),
+        ("~/t/wrap ~/t/opencode2 ~/t/waits", Some(Agent::OpenCode)),
+        // Its server.
+        ("~/t/wrap ~/t/opencode.exe ~/t/waits", None),
         // Too deep, only a word of a prompt, a script with the name, and another group.
         (
             "~/t/wrap ~/t/wrap ~/t/wrap ~/t/wrap ~/t/claude ~/t/waits",

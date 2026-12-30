@@ -68,6 +68,7 @@ enum AgentJson {
     Codex,
     Antigravity,
     Qwen,
+    OpenCode,
 }
 
 /// May this login write to the clipboard?

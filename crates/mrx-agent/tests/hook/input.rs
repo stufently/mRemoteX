@@ -162,8 +162,9 @@ async fn a_text_cannot_look_like_a_field() {
             let name = super::cells::agent_name(*agent);
             let job = format!(
                 "before 1700000000000000000:{name} blocked:question\n\
-                 from=$(date +%s%3N); {hook} <$d/input.{number} >/dev/null; code=$?\n\
-                 echo $code $(($(date +%s%3N) - from)) $(value)"
+                 TIMEFORMAT='%U %S'\n\
+                 {{ time {hook} <$d/input.{number} >/dev/null; }} 2>$d/time; code=$?\n\
+                 echo $code $(awk '{{ print int(($1 + $2) * 1000) }}' $d/time) $(value)"
             );
             let said = stand.job(program(*agent), &job).await;
             let [code, time, option] = said.split_whitespace().collect::<Vec<_>>()[..] else {
@@ -174,7 +175,8 @@ async fn a_text_cannot_look_like_a_field() {
                 option.contains(&format!(":{name}:{state}:")),
                 "{shell} {number} {agent:?} {word}: {option}"
             );
-            // The agent waits for it. Usually these are 20 ms, and for a megabyte 100.
+            // The agent waits for it. Usually these are 20 ms, and for a megabyte 100. Of the
+            // processor, because the other tests run at the same time.
             if time.parse::<i64>().expect(&said) > 2000 {
                 writeln!(slow, "{shell} {number}: {time} ms").unwrap();
             }

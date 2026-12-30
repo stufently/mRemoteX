@@ -22,6 +22,7 @@ pub fn agent_name(agent: Agent) -> &'static str {
         Agent::Codex => "Codex",
         Agent::Antigravity => "Antigravity",
         Agent::Qwen => "Qwen",
+        Agent::OpenCode => "OpenCode",
     }
 }
 

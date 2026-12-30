@@ -2,9 +2,10 @@
 # image is ever published, some of the agents are not free.
 FROM node:26.15.1-trixie-slim AS agents
 
-ARG CLAUDE QWEN CODEX
+ARG CLAUDE QWEN CODEX OPENCODE
 RUN npm install --global --no-audit --no-fund \
-        "@anthropic-ai/claude-code@$CLAUDE" "@qwen-code/qwen-code@$QWEN" "@openai/codex@$CODEX"
+        "@anthropic-ai/claude-code@$CLAUDE" "@qwen-code/qwen-code@$QWEN" "@openai/codex@$CODEX" \
+        "@opencode/cli@$OPENCODE"
 
 FROM node:26.15.1-trixie-slim
 

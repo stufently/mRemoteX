@@ -17,7 +17,13 @@ pub struct Value {
     pub start: u64,
 }
 
-const AGENTS: [Agent; 4] = [Agent::Claude, Agent::Codex, Agent::Antigravity, Agent::Qwen];
+const AGENTS: [Agent; 5] = [
+    Agent::Claude,
+    Agent::Codex,
+    Agent::Antigravity,
+    Agent::Qwen,
+    Agent::OpenCode,
+];
 
 /// What the script is told and writes.
 pub(super) fn name(agent: Agent) -> &'static str {
@@ -26,6 +32,7 @@ pub(super) fn name(agent: Agent) -> &'static str {
         Agent::Codex => "codex",
         Agent::Antigravity => "antigravity",
         Agent::Qwen => "qwen",
+        Agent::OpenCode => "opencode",
     }
 }
 

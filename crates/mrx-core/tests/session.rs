@@ -74,6 +74,7 @@ fn only_a_changed_command_is_kept() {
     set(&mut state, "claude --continue");
     assert_eq!(state.launch_command(Agent::Claude), "claude --continue");
     assert_eq!(state.launch_command(Agent::Antigravity), "agy");
+    assert_eq!(state.launch_command(Agent::OpenCode), "opencode");
     // A command that cannot be used does not take the place of a good one.
     for bad in ["", "a\nb", "a\u{2028}b", &"x".repeat(4097)] {
         set(&mut state, bad);

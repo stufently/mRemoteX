@@ -2,3 +2,4 @@
 /crates/mrx-import/tests/data/saved/*.xml -text
 # It runs on servers: a CR would break it.
 /crates/mrx-agent/src/hook/agent-status.sh text eol=lf
+/crates/mrx-agent/src/hook/opencode.ts text eol=lf

@@ -27,6 +27,7 @@ fn every_state_of_every_agent_is_read() {
             false,
         ),
         ("qwen:error:none", Agent::Qwen, Status::Error, false),
+        ("opencode:done:none", Agent::OpenCode, Status::Done, false),
         (
             "claude:blocked:permission",
             Agent::Claude,

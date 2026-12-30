@@ -58,16 +58,16 @@ words() {
 y=$(tr '\0' '\n' 2>/dev/null </proc/$1/cmdline)
 x=${y%%"$z"*}
 case ${x##*/} in node) y=${y#*"$z"}; x=${y%%"$z"*};; esac
-case ${x##*/} in claude|codex|agy|qwen) f=${x##*/};; esac
+case ${x##*/} in claude|codex|agy|qwen|opencode|opencode2) f=${x##*/};; esac
 }
 name() {
 case $2 in
-claude|codex|agy|qwen|node|*MainThread) ;;
+claude|codex|agy|qwen|opencode|opencode2|node|*MainThread) ;;
 *) return;;
 esac
 x=
 { IFS= read -r x </proc/$1/cmdline; } 2>/dev/null
-case $x in *claude*|*codex*|*agy*|*qwen*) ;; *) return;; esac
+case $x in *claude*|*codex*|*agy*|*qwen*|*opencode*) ;; *) return;; esac
 case $2 in
 node|*MainThread)
 case $x in
@@ -76,7 +76,7 @@ case $x in
 esac;;
 *) case $x in "$2"*) f=$2; return;; esac;;
 esac
-for j in claude codex agy qwen; do
+for j in claude codex agy qwen opencode opencode2; do
 y=${x%%/"$j"*}/$j
 [ -f "$y" ] || continue
 [ "$x" != "$y" ] || { f=$j; return; }

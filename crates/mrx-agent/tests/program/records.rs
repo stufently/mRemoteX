@@ -30,6 +30,7 @@ fn the_name_says_which_agent_it_is() {
         ("codex", Some(Agent::Codex)),
         ("antigravity", Some(Agent::Antigravity)),
         ("qwen-code", Some(Agent::Qwen)),
+        ("opencode", Some(Agent::OpenCode)),
         ("claude", None),
         ("Codex", None),
         ("make", None),

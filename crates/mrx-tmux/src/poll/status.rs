@@ -88,6 +88,8 @@ fn by_command(command: &str) -> Option<Agent> {
         "codex" => Agent::Codex,
         "agy" => Agent::Antigravity,
         "qwen" => Agent::Qwen,
+        // Its server is "opencode.exe", which is never in a pane.
+        "opencode" | "opencode2" => Agent::OpenCode,
         _ => return None,
     })
 }

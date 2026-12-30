@@ -1,7 +1,7 @@
 //! Every cell of the table of events, with events as the agents have sent them. Texts, paths and
 //! numbers in them are made up, and those with `docs` come from the documentation.
 
-use mrx_agent::hook::{events, value};
+use mrx_agent::hook::{events, plugin, value};
 use mrx_core::Agent;
 use serde_json::Value;
 
@@ -13,6 +13,7 @@ fn recorded(agent: Agent) -> &'static str {
         Agent::Codex => include_str!("../events/codex.jsonl"),
         Agent::Antigravity => include_str!("../events/antigravity.jsonl"),
         Agent::Qwen => include_str!("../events/qwen.jsonl"),
+        Agent::OpenCode => "",
     }
 }
 
@@ -25,8 +26,32 @@ struct Case {
     answer: &'static str,
 }
 
+/// All words of the plugin of OpenCode, which says nothing else.
+const PLUGIN: [(&str, &str, &str); 9] = [
+    ("start", "gone:none", "idle:none"),
+    ("prompt", "blocked:permission", "working:none"),
+    ("permission", "working:none", "blocked:permission"),
+    ("question", "working:none", "blocked:question"),
+    ("stop", "working:none", "done:none"),
+    ("fail", "working:none", "error:none"),
+    ("interrupt", "blocked:question", "idle:none"),
+    ("end", "working:none", "gone:none"),
+    // Nothing changes, so nothing is written.
+    ("prompt", "working:none", "working:none"),
+];
+
 /// With the words that the agent finds by the table. Every entry of the table has a case.
 fn cases(agent: Agent) -> Vec<Case> {
+    if agent == Agent::OpenCode {
+        let case = |(word, after, gives): (_, &str, &str)| Case {
+            word: Some(word),
+            after: after.to_owned(),
+            gives: gives.to_owned(),
+            input: Value::Null,
+            answer: "",
+        };
+        return PLUGIN.map(case).into();
+    }
     let table = events::of(agent);
     let mut used = vec![false; table.len()];
     let mut cases = Vec::new();
@@ -69,6 +94,13 @@ fn cases(agent: Agent) -> Vec<Case> {
 fn an_agent_runs_the_hooks_of_the_table() {
     for agent in AGENTS {
         cases(agent);
+    }
+}
+
+#[test]
+fn the_plugin_says_every_word() {
+    for (word, ..) in PLUGIN {
+        assert!(plugin::TEXT.contains(&format!("\"{word}\"")), "{word}");
     }
 }
 

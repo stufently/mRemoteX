@@ -104,22 +104,26 @@ const ANTIGRAVITY: &[HookEvent] = &[
     all("Stop", "stop"),
 ];
 
+/// Of OpenCode: none, see `plugin`.
 pub fn of(agent: Agent) -> &'static [HookEvent] {
     match agent {
         Agent::Claude => CLAUDE,
         Agent::Codex => CODEX,
         Agent::Antigravity => ANTIGRAVITY,
         Agent::Qwen => QWEN,
+        Agent::OpenCode => &[],
     }
 }
 
-/// The first version with all these events. No hooks are set up for an older one.
+/// The first version with all that we need. Nothing is set up for an older one.
 pub fn oldest(agent: Agent) -> Version {
     let (major, minor, patch) = match agent {
         Agent::Claude => (2, 1, 335),
         Agent::Codex => (0, 165, 0),
         Agent::Antigravity => (1, 5, 30),
         Agent::Qwen => (0, 26, 9),
+        // The first one that tells a plugin of the jobs in the background.
+        Agent::OpenCode => (2, 4, 0),
     };
     Version {
         major,

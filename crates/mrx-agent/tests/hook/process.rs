@@ -20,7 +20,7 @@ async fn the_process_is_the_agent_and_not_the_script_around_it() {
     for host in SERVERS {
         let stand = Stand::empty(host).await;
         stand
-            .sh("mkdir $d/bin; for name in claude codex agy qwen; do\n\
+            .sh("mkdir $d/bin; for name in claude codex agy qwen opencode; do\n\
                  printf '#!/bin/bash\\n\"$@\" <&0 &\\nwait\\n' >$d/bin/$name; done; chmod +x $d/bin/*")
             .await;
         for agent in AGENTS {
@@ -50,6 +50,28 @@ async fn the_process_is_the_agent_and_not_the_script_around_it() {
         }
         stand.stop().await;
     }
+}
+
+/// The package has its program under two names. Its server is a third one, and a window can be
+/// around it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn open_code_has_two_names() {
+    let stand = Stand::empty("sshd").await;
+    for name in ["opencode2", "opencode.exe"] {
+        let command = format!("{0}/{name} {0}/serve {name}", stand.folder);
+        let [_, pid, start] = stand.open(name, &command).await;
+        for shell in SHELLS {
+            let hook = stand.hook(shell, Agent::OpenCode, "stop");
+            let expected = match name {
+                "opencode2" => format!(":opencode:done:none:{pid}:{start}\n"),
+                _ => String::new(),
+            };
+            let option = written(&stand, name, &hook).await;
+            assert_eq!(option.get(21..).unwrap_or(""), expected, "{shell} {name}");
+        }
+    }
+    stand.stop().await;
 }
 
 /// The hook of a program that is no agent itself, although a script with that name is around it.

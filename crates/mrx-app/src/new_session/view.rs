@@ -18,12 +18,13 @@ use crate::strings;
 use crate::visible::short_text;
 
 /// The id of each choice, and what it starts.
-const RUNS: [(&str, Option<Agent>); 5] = [
+const RUNS: [(&str, Option<Agent>); 6] = [
     ("run-shell", None),
     ("run-claude", Some(Agent::Claude)),
     ("run-codex", Some(Agent::Codex)),
     ("run-antigravity", Some(Agent::Antigravity)),
     ("run-qwen", Some(Agent::Qwen)),
+    ("run-opencode", Some(Agent::OpenCode)),
 ];
 
 impl NewSession {
