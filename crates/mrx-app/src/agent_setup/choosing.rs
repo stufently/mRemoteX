@@ -38,6 +38,7 @@ impl AgentSetup {
             return;
         }
         self.goal = goal;
+        self.left_out.clear();
         if let Some(shown) = &mut self.shown {
             shown.goal = goal;
             shown.left_out.clear();

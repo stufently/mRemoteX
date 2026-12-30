@@ -12,6 +12,7 @@ mod row;
 mod shown;
 mod view;
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
@@ -31,7 +32,7 @@ use crate::tmux::Sessions;
 use crate::workspace::Workspace;
 use outcome::{Outcome, Sent};
 use row::RowText;
-use shown::Shown;
+use shown::{Key, Shown};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Busy {
@@ -48,6 +49,8 @@ pub struct AgentSetup {
     goal: Goal,
     /// None: nothing was found yet, or it is out of date.
     shown: Option<Shown>,
+    /// What the person has left out, while nothing is shown.
+    left_out: BTreeSet<Key>,
     /// The same for the screen.
     rows: Vec<RowText>,
     changes: Lines,
@@ -107,6 +110,7 @@ pub fn open(
             workspace: workspace.clone(),
             goal: Goal::SetUp,
             shown: None,
+            left_out: BTreeSet::new(),
             rows: Vec::new(),
             changes: Lines::new("setup-changes", strings::SETUP_CHANGES, cx),
             files: 0,
@@ -159,6 +163,7 @@ impl AgentSetup {
         self.typing.stop();
         (self.task, self.busy, self.dialog) = (None, None, None);
         (self.shown, self.sent, self.guard) = (None, None, None);
+        self.left_out.clear();
         self.rows.clear();
         self.outcomes.clear();
     }
@@ -177,6 +182,9 @@ impl AgentSetup {
     /// Nothing of the server is left.
     #[cfg(test)]
     pub fn is_empty(&self) -> bool {
-        self.shown.is_none() && self.sent.is_none() && self.task.is_none()
+        self.shown.is_none()
+            && self.left_out.is_empty()
+            && self.sent.is_none()
+            && self.task.is_none()
     }
 }

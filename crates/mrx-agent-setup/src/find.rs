@@ -39,6 +39,8 @@ pub enum SetupProblem {
 }
 
 pub struct Found {
+    /// None: it is not text, and then no folder in it is, either.
+    home: Option<String>,
     pub script: ScriptFound,
     /// One for each folder with settings.
     pub agents: Vec<FoundAgent>,
@@ -108,11 +110,12 @@ impl Place {
 impl Found {
     /// Whether this folder is what the server has made of the typed one.
     pub fn is_at(&self, place: &Place, folder: &str) -> bool {
-        let typed = place.folder.trim_end_matches('/');
-        match typed.strip_prefix('~') {
-            Some(rest) => folder.ends_with(rest),
-            None => typed == folder,
-        }
+        let whole = match (place.folder.strip_prefix('~'), &self.home) {
+            (Some(rest), Some(home)) => format!("{home}{rest}"),
+            (Some(_), None) => return false,
+            (None, _) => place.folder.clone(),
+        };
+        whole.trim_end_matches('/') == folder
     }
 }
 

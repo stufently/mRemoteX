@@ -55,6 +55,7 @@ enum About {
 #[derive(Default)]
 struct Reader {
     about: About,
+    home: Option<String>,
     programs: Vec<(Agent, Program)>,
     script: Option<ScriptFound>,
     agents: Vec<FoundAgent>,
@@ -88,6 +89,10 @@ impl Reader {
                 self.close();
                 self.about = About::Script;
                 self.script = Some(ScriptFound::Foreign);
+                return;
+            }
+            b'H' => {
+                self.home = std::str::from_utf8(value).ok().map(str::to_owned);
                 return;
             }
             _ => {}
@@ -178,6 +183,7 @@ impl Reader {
             found.program = oldest.map(|(_, program)| program.clone());
         }
         Ok(Found {
+            home: self.home,
             script,
             agents: self.agents,
         })

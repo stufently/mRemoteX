@@ -143,6 +143,7 @@ find_all() {
 
   # Nobody else may print into the middle of a file.
   wait
+  say "H$HOME"
   say S
   path=$base/agent-status.sh
   if [ -L "$base" ] || [ -L "$path" ]; then

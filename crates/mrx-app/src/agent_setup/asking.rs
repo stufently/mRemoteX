@@ -83,8 +83,10 @@ impl AgentSetup {
         match found {
             Ok(found) => self.take(found),
             Err(problem) => {
-                // What is on the screen can be out of date.
-                self.shown = None;
+                // What is on the screen can be out of date, but not what the person wants.
+                if let Some(shown) = self.shown.take() {
+                    self.left_out = shown.left_out;
+                }
                 self.problem = Some(match self.sent {
                     Some(_) => format!("{} {problem}", strings::END_UNKNOWN).into(),
                     None => problem.into(),
@@ -98,11 +100,14 @@ impl AgentSetup {
         if let Some(sent) = self.sent.take() {
             self.outcomes = sent.outcomes(&found);
         }
-        let before = self.shown.take();
+        let left_out = match self.shown.take() {
+            Some(before) => before.left_out,
+            None => std::mem::take(&mut self.left_out),
+        };
         self.shown = Some(Shown {
             found,
             goal: self.goal,
-            left_out: before.map(|shown| shown.left_out).unwrap_or_default(),
+            left_out,
         });
         if let (Some(shown), Some(place)) = (&mut self.shown, self.named.take()) {
             shown.choose_only(&place);
