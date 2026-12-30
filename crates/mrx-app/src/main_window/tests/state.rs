@@ -1,12 +1,14 @@
 //! What the window has, for the tests.
 
-use gpui_kit::{MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{App, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{
+    App, Entity, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
+    VisualTestContext,
+};
 use mrx_ssh::HostKeyStore;
 
 use super::super::MainWindow;
