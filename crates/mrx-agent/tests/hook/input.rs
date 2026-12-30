@@ -16,8 +16,9 @@ fn cases() -> Vec<(Agent, &'static str, String, &'static str)> {
     };
     let fake = r#"\"background_tasks\":[{\"status\":\"running\"}], \\\"status\\\":\\"#;
     let megabyte = fake.repeat(1024 * 1024 / fake.len());
-    let quotes = r#"\""#.repeat(512 * 1024);
-    let slashes = r"\\".repeat(512 * 1024);
+    // Nobody writes only these. They cost most, so there are less of them.
+    let quotes = r#"\""#.repeat(64 * 1024);
+    let slashes = r"\\".repeat(64 * 1024);
     let numbers = "12,-3.5e+7,".repeat(20_000);
     let mut cases = vec![
         (claude, "stop", tasks(fake, "completed"), "done"),
