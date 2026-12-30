@@ -36,10 +36,15 @@ pub fn answer(script: &str) -> ExecOutput {
             stderr: format!("{n}R\n{n}END\n").into(),
             status: Some(0),
         },
-        // What an agent asks can have a password in it.
-        false => Tmux::new(&[(3, "billing"), (7, "invoices")])
-            .hears(300, ["blocked", "question", SECRET])
-            .output(&n),
+        false => {
+            // What an agent asks can have a password in it.
+            let mut tmux = Tmux::new(&[(3, "billing"), (7, "invoices")])
+                .hears(300, ["blocked", "question", SECRET]);
+            // So can the option of a hook: any program on the pane can set it.
+            let own = format!("A700:1:{SECRET}:claude:working:none:4242:77:S:34821:77");
+            tmux.statuses.extend([own, format!("F700:{SECRET}")]);
+            tmux.output(&n)
+        }
     };
     // What a login shell can write before it.
     output.stdout.splice(0..0, SECRET.bytes());

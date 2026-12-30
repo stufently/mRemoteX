@@ -350,6 +350,10 @@
   program to the registry of the user, also with `portable.txt`. What a crash has left in the
   notification center goes at the next start. Clicks and numbers were tried on Windows 11 with a
   probe, not with this build yet.
+- 2026-12-30: Checklist for stage 4, the states of agents, on a real Windows: `docs/stage4-check.md`.
+  The text of a test release names the states and what going back to test.12 needs. The update to
+  this build and the way back were tried on Linux with both programs. The search for a password in
+  everything that leaves the program also covers the option of a hook and the folders with settings.
 
 ### Changed
 

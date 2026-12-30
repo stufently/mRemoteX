@@ -2,6 +2,7 @@
 
 mod accounts;
 mod again;
+mod agent_gone;
 pub mod agent_host;
 mod agent_live;
 mod agent_setup;

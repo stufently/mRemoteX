@@ -35,6 +35,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     log_in(&fixture, &good, cx);
     tmux::list(&fixture, cx);
     agent_setup::run(&fixture, cx);
+    agent_setup::in_a_folder(&fixture, cx);
     be_refused(&fixture, &bad, cx);
     tmux::create(&fixture, &good, cx);
     tmux::run(&fixture, &good, cx);
