@@ -5,6 +5,7 @@ use std::rc::Rc;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Focusable as _, Window};
 use mrx_core::{Command, NodeId, NodeKind};
+use mrx_tmux::pane::PaneTarget;
 
 use super::branches::RowId;
 use super::drag::{self, Drop};
@@ -72,6 +73,15 @@ impl TreeView {
             RowId::Node(id) => id,
             RowId::Session(server, key) => {
                 return cx.emit(TreeRequest::OpenSession(server, key));
+            }
+            RowId::Agent(server, key, pane) => {
+                let mut agents = self.agents.read(cx).of_session(server, &key).iter();
+                if let Some(agent) = agents.find(|agent| agent.pane == pane) {
+                    let window = agent.window;
+                    let target = PaneTarget { window, pane };
+                    cx.emit(TreeRequest::OpenAgent(server, key, target));
+                }
+                return;
             }
         };
         let node = self.workspace.read(cx).document.tree.get(id);

@@ -14,7 +14,8 @@ pub fn is_vault(name: &&str) -> bool {
 #[test]
 fn master_password_leaves_no_old_copy() {
     // Turned on.
-    for (version, saved_before) in [(1, false), (1, true), (2, false), (2, true)] {
+    let cases = PROGRAMS.map(|program| [(program, false), (program, true)]);
+    for (version, saved_before) in cases.into_iter().flatten() {
         let (files, document) = open_files(version);
         let disk = share(FailingDisk::new(files));
         let mut store = store(&disk);
@@ -22,7 +23,7 @@ fn master_password_leaves_no_old_copy() {
             let known_hosts = document.known_hosts.clone();
             store.save(Part::KnownHosts(known_hosts)).unwrap();
             let after = files_of(&disk);
-            assert!(after.contains_key("session.json.v1"));
+            assert!(after.contains_key(copy_of_tabs(version)));
             assert_eq!(after.contains_key("connections.json.v1"), version == 1);
         }
         assert_eq!(turn_on(&mut store, &[]).unwrap(), []);
@@ -34,7 +35,7 @@ fn master_password_leaves_no_old_copy() {
     }
 
     // Changed: nobody is asked about a copy that is not there.
-    for version in [1, 2] {
+    for version in PROGRAMS {
         let (files, document) = vault_files(version);
         let disk = share(FailingDisk::new(files));
         let mut store = store(&disk);

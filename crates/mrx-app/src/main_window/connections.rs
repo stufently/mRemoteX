@@ -7,6 +7,8 @@ use mrx_core::NodeId;
 use mrx_ssh::HostId;
 
 use super::MainWindow;
+use super::agents::AgentTarget;
+use crate::agents::Agents;
 use crate::login_target::Target;
 use crate::properties::Properties;
 use crate::readable;
@@ -22,6 +24,8 @@ pub(super) struct Side {
     pub properties: Entity<Properties>,
     /// What the servers have.
     pub sessions: Entity<Sessions>,
+    /// What the agents there do.
+    pub agents: Entity<Agents>,
 }
 
 impl Side {
@@ -35,7 +39,13 @@ impl Side {
             main.on_sessions_event(event, window, cx);
         })
         .detach();
-        let tree = cx.new(|cx| TreeView::new(workspace.clone(), sessions.clone(), window, cx));
+        let agents = cx.new(|cx| Agents::new(sessions.clone(), workspace.clone(), cx));
+        // The tabs show them.
+        cx.observe(&agents, |_, _, cx| cx.notify()).detach();
+        let tree = cx.new(|cx| {
+            let (workspace, sessions) = (workspace.clone(), sessions.clone());
+            TreeView::new(workspace, sessions, agents.clone(), window, cx)
+        });
         let properties = cx.new(|cx| Properties::new(workspace.clone(), window, cx));
         cx.subscribe_in(
             &tree,
@@ -45,6 +55,9 @@ impl Side {
                 TreeRequest::ReplaceKey(id) => main.replace_key_of(id, window, cx),
                 TreeRequest::OpenSession(server, key) => {
                     main.open_found_session(server, &key, window, cx);
+                }
+                TreeRequest::OpenAgent(server, key, pane) => {
+                    main.go_to_agent(AgentTarget::Pane(server, key, pane), window, cx);
                 }
                 TreeRequest::EndSession(server, key) => main.ask_to_end(server, key, window, cx),
                 TreeRequest::NewSession(server) => main.new_session(server, window, cx),
@@ -64,6 +77,7 @@ impl Side {
             tree,
             properties,
             sessions,
+            agents,
         }
     }
 }

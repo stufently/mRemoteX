@@ -62,7 +62,7 @@ impl EntityInputHandler for TerminalView {
             cx.notify();
         }
         if !text.is_empty() {
-            self.send(text.as_bytes().to_vec());
+            self.send(text.as_bytes().to_vec(), cx);
         }
     }
 

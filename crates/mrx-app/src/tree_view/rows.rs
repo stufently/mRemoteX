@@ -4,9 +4,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
+use mrx_agent::{Status, most_important};
 use mrx_core::{NodeId, NodeKind, Tree};
 
+use super::agent_row;
 use super::branches::{Branch, RowId};
+use super::count::below;
+use crate::agents::Mark;
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -52,6 +56,8 @@ pub struct Rows {
     pub items: Vec<TreeItem>,
     /// The library names its rows with texts.
     pub nodes: HashMap<SharedString, RowId>,
+    /// The most important status of the agents that no row under this one shows.
+    pub marks: HashMap<NodeId, (Status, bool)>,
 }
 
 /// What is under the servers.
@@ -75,7 +81,13 @@ impl Rows {
             below,
         };
         let items = builder.items(None, false, &mut nodes);
-        Self { items, nodes }
+        let ids = nodes.values().filter_map(|row| row.only_node());
+        let marks = ids.filter_map(|id| Some((id, builder.mark(id)?)));
+        Self {
+            marks: marks.collect(),
+            items,
+            nodes,
+        }
     }
 }
 
@@ -116,6 +128,10 @@ impl Builder<'_> {
                 },
                 NodeKind::Folder => name,
             };
+            let label = match self.mark(id).map(Mark::of_all) {
+                Some(mark) => strings::row_with_caption(&label, &mark.words),
+                None => label,
+            };
             let key = RowId::Node(id).key();
             nodes.insert(key.clone(), RowId::Node(id));
             let (is_open, children) = match node.kind {
@@ -141,16 +157,41 @@ impl Builder<'_> {
         self.below.branches.get(&server)
     }
 
+    /// None: there are no agents under it, or their own rows can be seen.
+    fn mark(&self, id: NodeId) -> Option<(Status, bool)> {
+        let is_folder = self.tree.get(id)?.kind == NodeKind::Folder;
+        match is_folder {
+            true if self.open.contains(&id) => None,
+            true => {
+                let inside = below(self.tree, id).into_iter();
+                most_important(inside.filter_map(|id| self.branch(id)?.agents))
+            }
+            false if self.below.folded.contains(&id) => self.branch(id)?.agents,
+            false => self.branch(id)?.without_row,
+        }
+    }
+
     fn sessions(&self, server: NodeId, nodes: &mut HashMap<SharedString, RowId>) -> Vec<TreeItem> {
         let sessions = self.branch(server).into_iter().flat_map(|b| &b.sessions);
         let items = sessions.map(|session| {
             let row = RowId::Session(server, session.key);
             nodes.insert(row.key(), row);
-            let label = match session.caption {
-                Some(caption) => strings::row_with_caption(&session.name, caption).into(),
-                None => session.name.clone(),
-            };
+            let mark = Mark::of_session(&session.agents).map(|mark| mark.words);
+            let captions = mark.into_iter().chain(session.caption.map(Into::into));
+            let label = captions.fold(session.name.clone(), |label, caption| {
+                strings::row_with_caption(&label, &caption).into()
+            });
+            // One agent is in the row of the session.
+            let several = session.agents.iter().filter(|_| session.agents.len() > 1);
+            let agents = several.map(|agent| {
+                let row = RowId::Agent(server, session.key, agent.pane);
+                nodes.insert(row.key(), row);
+                TreeItem::new(row.key(), agent_row::label(agent))
+            });
+            let agents: Vec<_> = agents.collect();
             TreeItem::new(row.key(), label)
+                .expanded(true)
+                .children(agents)
         });
         items.collect()
     }

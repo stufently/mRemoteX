@@ -8,6 +8,7 @@ mod closing;
 mod connect;
 mod connections;
 mod consent;
+mod keys;
 mod listen;
 mod logged_in;
 mod logins;
@@ -26,9 +27,7 @@ mod tmux;
 use std::time::Duration;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    App, Context, Entity, KeyBinding, ScrollHandle, SharedString, Task, Window, actions,
-};
+use gpui_kit::{Context, Entity, ScrollHandle, SharedString, Task, Window};
 use mrx_term::GridSize;
 use tokio::runtime::Handle;
 
@@ -47,6 +46,7 @@ use crate::tabs::TabList;
 use calm::Calm;
 use closing::Closing;
 pub use connect::ConnectProblem;
+pub use keys::{NextAgent, init};
 use stage::Stage;
 
 /// The size of a terminal before the window is laid out for the first time.
@@ -55,17 +55,6 @@ const FIRST_GRID: GridSize = GridSize {
     rows: 30,
 };
 const TICK: Duration = Duration::from_secs(1);
-
-actions!(mremotex, [NextTab, PreviousTab]);
-
-/// Call it once, after `gpui_kit::init`.
-pub fn init(cx: &mut App) {
-    settings::init(cx);
-    cx.bind_keys([
-        KeyBinding::new("ctrl-tab", NextTab, None),
-        KeyBinding::new("ctrl-shift-tab", PreviousTab, None),
-    ]);
-}
 
 pub struct MainWindow {
     runtime: Handle,
@@ -144,8 +133,10 @@ impl MainWindow {
         })
         .detach();
         let stage = Stage::start(start, window, cx);
-        cx.observe_window_activation(window, |main, window, _| main.watch_tabs(window))
-            .detach();
+        cx.observe_window_activation(window, |main, window, cx| {
+            main.watch_tabs(window, cx);
+        })
+        .detach();
 
         let (prompt, of_keys) = WindowPrompt::new();
         let (logins, of_logins) = Logins::new();

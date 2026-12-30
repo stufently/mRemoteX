@@ -60,6 +60,7 @@ impl Render for MainWindow {
             .text_color(foreground)
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::previous_tab))
+            .on_action(cx.listener(Self::next_agent))
             .child(self.with_side(sessions, cx))
             .into_any_element()
     }

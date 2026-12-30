@@ -28,7 +28,7 @@ fn newer_document_inside_the_vault() {
     for (part, version) in [
         ("connections", 3),
         ("known_hosts", 2),
-        ("session", 3),
+        ("session", 4),
         ("secrets", 2),
     ] {
         let start = current.find(&format!("\"{part}\": {{")).unwrap();

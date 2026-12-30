@@ -26,7 +26,6 @@ impl SessionTab {
     /// The last report of the agent. None: there is no agent, or the tab shows a session of tmux.
     /// Only `MainWindow::agent_reported` brings a new one: `mrx_agent::Pane::update` is for that
     /// moment, not for each look.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing shows it yet"))]
     pub fn agent(&self) -> Option<&(Agent, Raw)> {
         self.agent.as_ref()
     }

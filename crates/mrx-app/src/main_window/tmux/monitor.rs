@@ -31,6 +31,10 @@ impl MainWindow {
             SessionsEvent::OpenOwn(server) => self.open_own(*server, window, cx),
             SessionsEvent::Found(server, found) => {
                 self.follow_sessions(*server, found, window, cx);
+                self.sync_agents(window, cx);
+                if let Some(agents) = self.stage.agents() {
+                    agents.update(cx, |agents, cx| agents.updated(*server, found, cx));
+                }
             }
         }
     }
@@ -61,6 +65,7 @@ impl MainWindow {
         let sessions = sessions.read(cx);
         let own = |server| sessions.own_number(server);
         self.logins.refusals.drop_own(own);
+        self.sync_agents(window, cx);
         self.start_waiting(window, cx);
     }
 

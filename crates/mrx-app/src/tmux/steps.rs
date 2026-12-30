@@ -110,7 +110,8 @@ impl SessionTab {
         if !is_first {
             return self.end(strings::DETACHED.into(), strings::DETACHED_LINE, cx);
         }
-        let losing = Losing::of(&found, session);
+        let wanted = self.tmux.as_mut().map(|tmux| tmux.find_wanted(session));
+        let losing = Losing::of(&found, session, wanted == Some(true));
         if losing.is_within(agreed) {
             self.start_client(found.version, cx);
         } else if let Some(tmux) = &mut self.tmux {
@@ -119,9 +120,9 @@ impl SessionTab {
     }
 
     /// The user has to agree to this before the client starts.
-    pub fn asks(&self) -> Option<&'static str> {
+    pub fn asks(&self) -> Option<Vec<&'static str>> {
         match self.tmux.as_ref()?.step {
-            Step::Asking(losing) => Some(losing.text()),
+            Step::Asking(losing) => Some(losing.texts()),
             _ => None,
         }
     }
@@ -149,9 +150,9 @@ impl SessionTab {
         };
         tmux.step = Step::Shown;
         tmux.client.expect(&mark);
-        remote.start(Program::Command(attach::command(
-            &key, None, &version, &mark,
-        )));
+        let pane = tmux.send_wanted();
+        let command = attach::command(&key, pane, &version, &mark);
+        remote.start(Program::Command(command));
     }
 
     /// Ends with this reason, which is a sentence, and leaves the next step to a person.

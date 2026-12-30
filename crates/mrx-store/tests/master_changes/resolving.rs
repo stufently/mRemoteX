@@ -89,7 +89,7 @@ fn a_conflict_that_is_gone_is_not_answered() {
 #[test]
 fn open_files_of_a_newer_program_are_not_chosen() {
     let (dir, document, _) = returned();
-    let newer = r#"{"version": 3, "future": []}"#;
+    let newer = r#"{"version": 4, "future": []}"#;
     fs::write(dir.path().join("session.json"), newer).unwrap();
     let before = files(dir.path());
     let waiting = conflict(start(dir.path()));
@@ -99,7 +99,7 @@ fn open_files_of_a_newer_program_are_not_chosen() {
             failure,
             UnlockFailure::Newer {
                 file: DataFile::Session,
-                version: 3
+                version: 4
             }
         ),
         "{failure:?}"

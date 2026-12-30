@@ -1,5 +1,6 @@
 //! Every user-visible string of the application lives here and in `strings/`, by topic.
 
+mod agents;
 mod choose_session;
 mod clipboard;
 mod data;
@@ -27,6 +28,7 @@ use std::fmt::Display;
 
 use mrx_term::GridSize;
 
+pub use agents::*;
 pub use choose_session::*;
 pub use clipboard::*;
 pub use data::*;

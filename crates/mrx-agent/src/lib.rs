@@ -13,4 +13,4 @@ mod status;
 
 pub use rules::Pane;
 pub use seen::{PaneId, Seen};
-pub use status::{Raw, Reason, Shown, Source, Stamp, Status, summary};
+pub use status::{Raw, Reason, Shown, Source, Stamp, Status, most_important, summary};

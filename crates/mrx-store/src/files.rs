@@ -48,7 +48,8 @@ impl DataFile {
     /// encrypted files it is the version of what is inside.
     pub(crate) fn version(self) -> u32 {
         match self {
-            Self::Connections | Self::Session => 2,
+            Self::Session => 3,
+            Self::Connections => 2,
             Self::KnownHosts | Self::Secrets | Self::Vault => 1,
         }
     }

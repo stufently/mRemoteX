@@ -2,7 +2,8 @@
 
 use gpui_kit::{Context, Focusable as _, Window};
 
-use crate::main_window::{MainWindow, NextTab, PreviousTab};
+use crate::main_window::MainWindow;
+use crate::main_window::keys::{NextTab, PreviousTab};
 use crate::session_tab::TabState;
 
 impl MainWindow {
@@ -69,7 +70,7 @@ impl MainWindow {
             tab.view
                 .update(cx, |view, cx| view.set_visible(visible, cx));
         }
-        self.watch_tabs(window);
+        self.watch_tabs(window, cx);
         self.focus_active(window, cx);
         self.show_questions(window, cx);
         self.remember_tabs(cx);

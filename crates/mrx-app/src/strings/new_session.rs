@@ -4,7 +4,7 @@ use mrx_core::Agent;
 use mrx_tmux::create::{BadName, CreateProblem};
 use mrx_tmux::poll::PollProblem;
 
-use super::no_sessions;
+use super::{agent_name, no_sessions};
 use crate::tmux::Unknown;
 use crate::visible::{visible, visible_text};
 
@@ -35,11 +35,7 @@ pub fn new_session_on(server: &str) -> String {
 pub fn run(agent: Option<Agent>) -> &'static str {
     match agent {
         None => "Shell",
-        Some(Agent::Claude) => "Claude",
-        Some(Agent::Codex) => "Codex",
-        Some(Agent::Antigravity) => "Antigravity",
-        Some(Agent::Qwen) => "Qwen",
-        Some(Agent::OpenCode) => "OpenCode",
+        Some(agent) => agent_name(agent),
     }
 }
 

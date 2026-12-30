@@ -1,4 +1,5 @@
-//! The question before a client of tmux starts, when the session can end with it.
+//! The question before a client of tmux starts, when the session can end with it or others see what
+//! it changes.
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
@@ -9,7 +10,7 @@ use crate::question::{self, Question};
 use crate::strings;
 
 impl MainWindow {
-    /// Brings the question about settings of tmux in line with the tabs. It waits until nothing
+    /// Brings the question before a client starts in line with the tabs. It waits until nothing
     /// else is open: what the user types there must not answer it.
     pub(super) fn show_consent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((id, attempt, _)) = &self.consent {
@@ -25,7 +26,7 @@ impl MainWindow {
             return;
         }
         let mut tabs = self.tabs.iter().filter(|tab| self.may_ask(tab));
-        let Some((tab, text)) = tabs.find_map(|tab| Some((tab, tab.asks()?))) else {
+        let Some((tab, texts)) = tabs.find_map(|tab| Some((tab, tab.asks()?))) else {
             return;
         };
         let SavedTab::Tmux { session, .. } = &tab.origin.saved else {
@@ -34,7 +35,7 @@ impl MainWindow {
         let (id, attempt) = (tab.id, tab.attempt);
         let question = Question {
             title: strings::SHOW_SESSION_TITLE.into(),
-            text: vec![text.into()],
+            text: texts.into_iter().map(Into::into).collect(),
             names: vec![strings::session_on(session)],
             agree: ("tmux-agree", strings::CONNECT),
         };

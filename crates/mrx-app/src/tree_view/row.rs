@@ -5,41 +5,27 @@ mod dragged;
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::tree::TreeEntry;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, ClickEvent, Context, DragMoveEvent, MouseButton, SharedString, TestSupportExt as _,
-    Window, div, px,
-};
-use mrx_core::NodeId;
+use gpui_kit::{AnyElement, ClickEvent, Context, DragMoveEvent, MouseButton, Window, div, px};
 
 use super::TreeView;
 use super::branches::RowId;
 use super::drag::{Drop, drop_target};
+use super::parts::{STEP, caption};
+use crate::agents::icon::icon;
 use crate::strings;
 use dragged::DragLabel;
 pub use dragged::Dragged;
-
-/// How far each level is moved to the right.
-pub const STEP: f32 = 14.;
-
-/// At the end of a row.
-pub fn caption(text: SharedString) -> impl IntoElement {
-    div()
-        .id("caption")
-        .test_support()
-        .flex_shrink_0()
-        .max_w(px(96.))
-        .truncate()
-        .text_xs()
-        .child(text)
-}
 
 impl TreeView {
     pub(super) fn row(&self, index: usize, entry: &TreeEntry, cx: &Context<Self>) -> AnyElement {
         let found = match self.nodes.get(&entry.item().id).copied() {
             Some(RowId::Session(server, key)) => {
                 return self.session_row(index, (server, key), entry, cx);
+            }
+            Some(RowId::Agent(server, key, pane)) => {
+                return self.agent_row(index, (server, key, pane), entry, cx);
             }
             Some(RowId::Node(id)) => {
                 let look = self.look(id, entry.is_expanded(), cx);
@@ -81,6 +67,10 @@ impl TreeView {
                 Icon::new(look.icon)
                     .small()
                     .text_color(theme.muted_foreground),
+            )
+            .children(
+                look.mark
+                    .map(|mark| icon(("agent-status", index), &mark, cx)),
             )
             .when_some(look.color, |row, color| row.text_color(color));
         let content = match self.renaming.as_ref().filter(|renaming| renaming.id == id) {
@@ -141,30 +131,6 @@ impl TreeView {
             .when(drop == Some(Drop::Before(id)), |row| row.child(line(true)))
             .when(drop == Some(Drop::After(id)), |row| row.child(line(false)))
             .into_any_element()
-    }
-
-    fn chevron(
-        &self,
-        index: usize,
-        id: NodeId,
-        entry: &TreeEntry,
-        cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let icon = match entry.is_expanded() {
-            true => IconName::ChevronDown,
-            false => IconName::ChevronRight,
-        };
-        div()
-            .id(("chevron", index))
-            .size_4()
-            .flex_shrink_0()
-            .when(entry.is_folder(), |this| {
-                this.child(Icon::new(icon).small())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.toggle(id, cx);
-                    }))
-            })
     }
 
     pub(super) fn on_row_click(

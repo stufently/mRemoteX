@@ -22,7 +22,7 @@ fn unfinished_copy_is_removed() {
         assert_eq!(names(&files_of(&disk)), [VAULT]);
     }
 
-    for (part, version) in [(1, 1), (2, 1), (1, 2), (2, 2)] {
+    for (part, version) in [(1, 1), (2, 1), (1, 2), (2, 2), (1, 3), (2, 3)] {
         let (files, document) = vault_files(version);
         let copy = copy_of_vault(version);
         let new = format!("{copy}.new");

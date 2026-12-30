@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
-use mrx_core::{Account, Agent, NodeId, SavedSession, SavedTab, SessionState};
+use mrx_core::{Account, Agent, NodeId, SavedSession, SavedTab, SeenEnd, SessionState};
 use mrx_ssh::{
     AuthMethod, Begin, ConnectRequest, ExecLimits, ExecOutput, HostId, HostKeyPrompt,
     HostKeyQuestion, HostKeyStore, LoginPrompt, LoginQuestion, Program, PtySize, Refused,
@@ -156,11 +156,19 @@ pub fn remembered(server: NodeId) {
         user: text(),
     };
     tell("event", format!("{session:?} {account:?}"));
+    let seen = SeenEnd {
+        server,
+        pid: 1,
+        start: 2,
+        pane: 3,
+        stamp: text(),
+    };
     let state = SessionState {
         tabs: vec![SavedTab::Tmux { server, session }],
         folders: [(server, vec![text()])].into(),
         launch: [(Agent::Claude, text())].into(),
         clipboard: vec![(account, true)],
+        seen: vec![seen],
         ..SessionState::default()
     };
     tell("event", format!("{state:?}"));

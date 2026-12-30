@@ -15,11 +15,12 @@ struct TooLong;
 
 impl MainWindow {
     /// Call it after each change of the tab on the screen and of the active window.
-    pub(super) fn watch_tabs(&self, window: &Window) {
+    pub(super) fn watch_tabs(&self, window: &Window, cx: &mut Context<Self>) {
         let on_screen = self.on_screen().filter(|_| window.is_window_active());
         for tab in self.tabs.iter() {
             tab.watch(on_screen == Some(tab.id));
         }
+        self.sync_agents(window, cx);
     }
 
     pub(super) fn server_has_copied(
