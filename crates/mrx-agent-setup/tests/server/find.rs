@@ -107,8 +107,11 @@ async fn the_folder_of_a_running_agent_is_found() {
         stand
             .sh(r#"mkdir -p "$HOME/second" "$HOME/xdg/opencode" "$HOME/.claude" "$HOME/typed"
                 for name in claude opencode; do cp /bin/bash "$d/$name"; done
+                # Codex by node: that says a version, too, but its own one.
+                cp /bin/bash "$d/node"; ln -s node "$d/codex"; mkdir "$HOME/cx"
                 wait='while :; do sleep 0.5; done'
-                KEY=hunter2 CLAUDE_CONFIG_DIR="$HOME/second" "$d/claude" -c "$wait" >/dev/null 2>&1 & echo $! >"$d/pids"
+                CODEX_HOME="$HOME/cx" "$d/codex" -c "$wait" >/dev/null 2>&1 & echo $! >"$d/pids"
+                KEY=hunter2 CLAUDE_CONFIG_DIR="$HOME/second" "$d/claude" -c "$wait" >/dev/null 2>&1 & echo $! >>"$d/pids"
                 XDG_CONFIG_HOME="$HOME/xdg" "$d/opencode" -c "$wait" >/dev/null 2>&1 & echo $! >>"$d/pids"
                 sleep 0.3"#)
             .await;
@@ -138,6 +141,7 @@ async fn the_folder_of_a_running_agent_is_found() {
         folders.sort_by_key(|(_, folder)| *folder);
         let expected = [
             (Agent::Claude, "/.claude"),
+            (Agent::Codex, "/cx"),
             (Agent::Claude, "/second"),
             (Agent::Qwen, "/typed"),
             (Agent::OpenCode, "/xdg/opencode"),
