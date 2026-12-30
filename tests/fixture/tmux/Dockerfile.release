@@ -14,7 +14,7 @@ RUN cd /src \
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libevent-core-2.1-7t64 libncursesw6 libtinfo6 openssh-server \
+    && apt-get install -y --no-install-recommends busybox libevent-core-2.1-7t64 libncursesw6 libtinfo6 openssh-server \
     && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
     && mkdir -p /run/sshd \
     && useradd --create-home --shell /bin/bash mrx \

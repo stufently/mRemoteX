@@ -5,6 +5,7 @@ use std::time::Instant;
 use mrx_ssh::{ExecError, ExecLimits};
 use mrx_tmux::poll::{self, Found};
 
+use super::client::shown;
 use super::common::{PATIENCE, TestSession};
 use super::stand::{SERVERS, Stand, log_in, mark};
 
@@ -34,7 +35,7 @@ async fn the_list_and_the_client_take_turns() {
     // The connection only for the list, while the client runs.
     let own = log_in("sshd", ONE_CHANNEL, "mrx").await;
     let start = Instant::now();
-    while list(&own).await.unwrap().clients != Some(vec![(pid, key.id)]) {
+    while shown(&list(&own).await.unwrap()) != Some(vec![(pid, key.id)]) {
         assert!(start.elapsed() < PATIENCE, "no client");
     }
 

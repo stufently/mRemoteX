@@ -298,6 +298,12 @@
   terminal gives now. The prompt of a shell (OSC 133;A), a full reset of the terminal (ESC c) and
   the end of the connection mean that there is no agent any more. Tabs of tmux and local shells give
   no answer and take no reports.
+- 2026-12-30: Poll of the panes in `mrx-tmux`: which agent is in each pane, and what it has reported
+  through the option of a hook or through the fields of tmux 3.9. A report counts only while its
+  process is alive on the terminal of that pane. An agent is also found behind a script that has
+  started it and waits for it. `pane.rs` brings a pane to the front, and
+  `attach.rs` can begin at one. The window does not show any of it yet. The tests also run with a
+  commit of the main branch of tmux.
 
 ### Changed
 

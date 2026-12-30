@@ -7,9 +7,12 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+mrx-agent.workspace = true
+mrx-core.workspace = true
+
 # For the helpers of the tests of mrx-ssh.
 [dev-dependencies]
-mrx-core.workspace = true
 mrx-ssh.workspace = true
 mrx-store.workspace = true
 mrx-term.workspace = true

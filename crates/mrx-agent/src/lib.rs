@@ -5,6 +5,7 @@
 //! Unknown. The message of an agent comes from outside: it is cut, not cleaned for the screen, and
 //! no `Debug` shows it.
 
+pub mod hook;
 pub mod program;
 mod rules;
 mod seen;

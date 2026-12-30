@@ -97,14 +97,14 @@ impl Tmux {
         let panes = windows.map(|((id, name), pane)| {
             let attached = self.clients.iter().filter(|(_, shown)| shown == id).count();
             format!(
-                "{n}<812{n}{start}{n}${id}{n}{created}{n}{attached}{n}@{pane}{n}%{pane}{n}{destroy}{n}{name}{n}>\n"
+                "{n}<812{n}{start}{n}${id}{n}{created}{n}{attached}{n}@{pane}{n}%{pane}{n}0{n}/dev/pts/{pane}{n}bash{n}{n}{n}{n}{n}{destroy}{n}{name}{n}>\n"
             )
         });
         let panes: String = panes.collect();
-        let clients = self
-            .clients
-            .iter()
-            .map(|(pid, id)| format!("{n}[812{n}{start}{n}{pid}{n}${id}{n}]\n"));
+        let clients = self.clients.iter().map(|(pid, id)| {
+            let pane = id * 100;
+            format!("{n}[812{n}{start}{n}{pid}{n}${id}{n}@{pane}{n}%{pane}{n}]\n")
+        });
         let clients: String = clients.collect();
         let exit = self.exit_unattached;
         let (status, error) = match self.sessions.is_empty() {
@@ -112,7 +112,7 @@ impl Tmux {
             false => (0, ""),
         };
         let stdout = format!(
-            "{n}BEGIN\n{n}Vtmux 3.4\n{panes}{n}P{status}\n{clients}{n}C{status}\n{n}X{exit}\n{n}END\n"
+            "{n}BEGIN\n{n}Vtmux 3.4\n{panes}{n}P{status}\n{clients}{n}C{status}\n{n}X{exit}\n{n}T1798300200\n{n}END\n"
         );
         let stderr = format!("{n}P\n{error}{n}C\n{error}{n}X\n");
         ExecOutput {

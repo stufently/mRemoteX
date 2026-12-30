@@ -16,7 +16,7 @@ fn problem(stdout: &[u8], stderr: &str) -> PollProblem {
 /// tmux 3.0 and newer without a server: every call fails.
 fn nothing(exit_unattached: &str) -> Vec<u8> {
     marked(&format!(
-        "~BEGIN\n~Vtmux 3.6\n~P1\n~C1\n~X{exit_unattached}\n~END\n"
+        "~BEGIN\n~Vtmux 3.6\n~P1\n~C1\n~X{exit_unattached}\n~T1798300200\n~END\n"
     ))
 }
 
@@ -81,7 +81,7 @@ fn errors_of_tmux() {
 #[test]
 fn a_part_that_comes_twice_spoils_the_answer() {
     let whole = String::from_utf8(answer(&pane("x"), "")).unwrap();
-    for part in ["Vtmux 3.4", "P0", "C0", "Xoff"] {
+    for part in ["Vtmux 3.4", "P0", "C0", "Xoff", "T1798300200"] {
         let part = format!("{N}{part}\n");
         let twice = whole.replace(&part, &part.repeat(2));
         assert_ne!(twice, whole);
@@ -131,7 +131,7 @@ fn no_tmux_or_an_old_one() {
 
 #[test]
 fn an_answer_that_was_cut_says_nothing() {
-    let client = marked("~[812~1798300000~900~$3~]\n");
+    let client = marked("~[812~1798300000~900~$3~@4~%5~]\n");
     let whole = answer(&pane("x"), &String::from_utf8(client).unwrap());
     for length in 0..whole.len() {
         assert_eq!(
@@ -145,21 +145,22 @@ fn an_answer_that_was_cut_says_nothing() {
 
 #[test]
 fn a_part_that_does_not_fit_spoils_the_answer() {
-    let good = "<812~1798300000~$3~1798300100~1~@4~%5~0~x~>\n";
+    let good = "<812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~>\n";
     for bad in [
         // One field less, one more.
-        "<812~1798300000~$3~1798300100~1~@4~%5~0~>\n",
-        "<812~1798300000~$3~1798300100~1~@4~%5~0~x~y~>\n",
-        "<812~1798300000~$3~1798300100~1~@4~%5~0~x~y\n",
-        "[812~1798300000~900~$3~y\n",
+        "<812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~>\n",
+        "<812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~y~>\n",
+        "<812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~y\n",
+        "[812~1798300000~900~$3~@4~%5~y\n",
+        "[812~1798300000~900~$3~]\n",
         // Not numbers, or without their sign.
-        "<+812~1798300000~$3~1798300100~1~@4~%5~0~x~>\n",
-        "<~1798300000~$3~1798300100~1~@4~%5~0~x~>\n",
-        "<99999999999~1798300000~$3~1798300100~1~@4~%5~0~x~>\n",
-        "<812~1798300000~3~1798300100~1~@4~%5~0~x~>\n",
+        "<+812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~>\n",
+        "<~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~>\n",
+        "<99999999999~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~>\n",
+        "<812~1798300000~3~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~>\n",
         // The same number with another creation, and another server.
-        "<812~1798300000~$3~1798300101~1~@4~%5~0~x~>\n",
-        "<813~1798300000~$4~1798300100~1~@4~%5~0~x~>\n",
+        "<812~1798300000~$3~1798300101~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~>\n",
+        "<813~1798300000~$4~1798300100~1~@4~%5~0~/dev/pts/5~bash~~~~~0~x~>\n",
         "SOMETHING\n",
     ] {
         let bad = bad.replace('~', N);

@@ -4,7 +4,7 @@ FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5
 # entrypoint.sh makes new ones in each container.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        fish htop libpam-google-authenticator openssh-server putty-tools tcsh tmux vim \
+        busybox fish htop libpam-google-authenticator openssh-server putty-tools tcsh tmux vim \
     && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
     && mkdir -p /run/sshd \
     && useradd --create-home --shell /bin/bash mrx \

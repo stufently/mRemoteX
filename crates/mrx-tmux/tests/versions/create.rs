@@ -2,6 +2,7 @@
 
 use mrx_tmux::create::CreateProblem;
 
+use super::client::shown;
 use super::stand::{SERVERS, Stand};
 
 #[tokio::test(flavor = "multi_thread")]
@@ -25,7 +26,7 @@ async fn a_new_session_is_shown_over_the_same_connection() {
         // The answer alone says which one it is.
         let pid = stand.attached(&created.key).await;
         let found = stand.poll().await;
-        assert_eq!(found.clients, Some(vec![(pid, created.key.id)]));
+        assert_eq!(shown(&found), Some(vec![(pid, created.key.id)]));
         let session = found.sessions.iter().find(|s| s.key == created.key);
         assert_eq!(session.unwrap().name, "it's #{pid}", "{version:?}");
         stand.detach().await;

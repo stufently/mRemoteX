@@ -103,7 +103,7 @@ async fn without_an_answer_nothing_starts(cx: &mut TestAppContext) {
         ),
         (
             Box::new(says(
-                "~BEGIN\n~Vtmux 3.4\n~P1\n~C1\n~X\n~END\n",
+                "~BEGIN\n~Vtmux 3.4\n~P1\n~C1\n~X\n~T1798300200\n~END\n",
                 "~P\nerror connecting to /tmp/x (Permission denied)\n~C\n~X\n",
             )),
             "This user may not use tmux on this server.",

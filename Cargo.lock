@@ -4957,6 +4957,7 @@ dependencies = [
 name = "mrx-tmux"
 version = "0.1.0"
 dependencies = [
+ "mrx-agent",
  "mrx-core",
  "mrx-ssh",
  "mrx-store",

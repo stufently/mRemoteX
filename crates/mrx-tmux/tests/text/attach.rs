@@ -2,12 +2,13 @@
 
 use mrx_tmux::Version;
 use mrx_tmux::attach::{FirstLine, command};
+use mrx_tmux::pane::PaneTarget;
 
 use super::{KEY, N, OTHER, mark};
 
 #[test]
 fn the_command_names_the_session_by_all_its_numbers() {
-    let command = |minor| command(&KEY, &Version { major: 3, minor }, &mark());
+    let command = |minor| command(&KEY, None, &Version { major: 3, minor }, &mark());
     let text = command(4);
     for part in [
         "'attach-session -t $3'",
@@ -23,6 +24,20 @@ fn the_command_names_the_session_by_all_its_numbers() {
     // An error in the versions that do not know it.
     for (minor, colors) in [(0, false), (2, false), (3, true), (9, true)] {
         assert_eq!(command(minor).contains(" -T RGB "), colors, "3.{minor}");
+    }
+}
+
+/// The checks are those of `pane::script`, and without a pane nothing of it is there.
+#[test]
+fn a_pane_comes_before_the_session() {
+    let target = PaneTarget { window: 4, pane: 5 };
+    let command = |pane| command(&KEY, pane, &Version { major: 3, minor: 4 }, &mark());
+    let (plain, text) = (command(None), command(Some(target)));
+    assert!(!plain.contains("select-"), "{plain}");
+    let place = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part}"));
+    assert!(place("\"$7\"") < place("\"$1\""));
+    for part in ["'select-pane -t $3:@4.%5'", "'select-window -t $3:@4'"] {
+        place(part);
     }
 }
 

@@ -50,6 +50,11 @@ services:
     build:
       context: tmux
       dockerfile: Dockerfile.release
+  tmux-next:
+    <<: *tmux
+    build:
+      context: tmux
+      dockerfile: Dockerfile.next
 
 networks:
   default:
