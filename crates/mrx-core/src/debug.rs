@@ -5,7 +5,7 @@ use std::fmt::{Debug, Formatter, Result};
 
 use crate::address::Address;
 use crate::document::HostRecord;
-use crate::session::{Account, SavedSession, SavedTab, SessionState};
+use crate::session::{Account, SavedSession, SavedTab, SeenEnd, SessionState};
 use crate::tree::NodeKind;
 
 impl Debug for NodeKind {
@@ -47,13 +47,19 @@ impl Debug for SavedSession {
     }
 }
 
+impl Debug for SeenEnd {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        f.write_str("SeenEnd")
+    }
+}
+
 impl Debug for Account {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         f.write_str("Account")
     }
 }
 
-/// Of folders and commands only how many there are.
+/// Of folders, commands and so on only how many there are.
 impl Debug for SessionState {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         f.debug_struct("SessionState")
@@ -63,6 +69,7 @@ impl Debug for SessionState {
             .field("folders", &self.folders.len())
             .field("launch", &self.launch.len())
             .field("clipboard", &self.clipboard.len())
+            .field("seen", &self.seen.len())
             .finish()
     }
 }

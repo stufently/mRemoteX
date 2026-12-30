@@ -1,0 +1,56 @@
+//! What agents are doing.
+
+use std::time::{Duration, UNIX_EPOCH};
+
+use mrx_agent::{Reason, Status};
+use mrx_core::Agent;
+
+use crate::system::local_time;
+
+pub fn agent_name(agent: Agent) -> &'static str {
+    match agent {
+        Agent::Claude => "Claude",
+        Agent::Codex => "Codex",
+        Agent::Antigravity => "Antigravity",
+        Agent::Qwen => "Qwen",
+    }
+}
+
+fn status(status: Status, guess: bool) -> &'static str {
+    match (status, guess) {
+        (Status::NeedsInput(_), true) => "maybe waiting",
+        (Status::NeedsInput(None), false) => "needs your answer",
+        (Status::NeedsInput(Some(Reason::Permission)), false) => "needs your answer (permission)",
+        (Status::NeedsInput(Some(Reason::Question)), false) => "needs your answer (question)",
+        (Status::NeedsInput(Some(Reason::Auth)), false) => "needs your answer (login)",
+        (Status::Error, false) => "stopped by an error",
+        (Status::Error, true) => "maybe stopped by an error",
+        (Status::Working, false) => "working",
+        (Status::Working, true) => "maybe working",
+        (Status::Done, false) => "done",
+        (Status::Done, true) => "maybe done",
+        (Status::Idle, false) => "idle",
+        (Status::Idle, true) => "maybe idle",
+        (Status::Unknown, _) => "status unknown",
+    }
+}
+
+pub fn agent_is(agent: Agent, now: Status, guess: bool) -> String {
+    format!("{}: {}", agent_name(agent), status(now, guess))
+}
+
+/// The most important status of several.
+pub fn agents_are(now: Status, guess: bool) -> String {
+    format!("agents: {}", status(now, guess))
+}
+
+/// `since_1970` is by the clock of the server.
+pub fn agent_ended(text: &str, since_1970: Duration) -> String {
+    let time = local_time(UNIX_EPOCH + since_1970);
+    format!("{text}, finished {time}")
+}
+
+/// A row under a session, with the numbers that tmux takes.
+pub fn agent_in_pane(agent: &str, window: u32, pane: u32) -> String {
+    format!("{agent}, window @{window}, pane %{pane}")
+}

@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use gpui_kit::{Context, Task};
-use mrx_core::{Account, Agent, Document, NodeId, SavedTab, SessionState};
+use mrx_core::{Account, Agent, Document, NodeId, SavedTab, SeenEnd, SessionState};
 
 use super::Workspace;
 
@@ -55,6 +55,12 @@ impl Workspace {
     /// None: the default command again.
     pub fn set_launch(&mut self, agent: Agent, command: Option<String>, cx: &mut Context<Self>) {
         self.document.session.set_launch(agent, command);
+        self.save_session_soon(cx);
+    }
+
+    /// The ends of agents that somebody has seen.
+    pub fn set_seen(&mut self, seen: Vec<SeenEnd>, cx: &mut Context<Self>) {
+        self.document.session.seen = seen;
         self.save_session_soon(cx);
     }
 
@@ -137,4 +143,5 @@ pub(super) fn retain_known(document: &mut Document) {
     let (tree, session) = (&document.tree, &mut document.session);
     session.expanded.retain(|id| tree.get(*id).is_some());
     session.folders.retain(|id, _| tree.get(*id).is_some());
+    session.seen.retain(|end| tree.get(end.server).is_some());
 }

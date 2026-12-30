@@ -40,7 +40,7 @@ pub fn of_row(
     let tree = tree.read(cx);
     let id = match tree.nodes.get(key) {
         Some(&RowId::Node(id)) => id,
-        Some(&RowId::Session(server, key)) => {
+        Some(&(RowId::Session(server, key) | RowId::Agent(server, key, _))) => {
             return session_row::menu(menu, (server, key), view, tree, cx);
         }
         None => return menu,

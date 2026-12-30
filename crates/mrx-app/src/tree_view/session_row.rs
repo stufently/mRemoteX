@@ -13,8 +13,10 @@ use mrx_tmux::watch::Rows;
 
 use super::branches::RowId;
 use super::menu::item;
-use super::row::{Dragged, STEP, caption};
+use super::parts::{STEP, caption};
+use super::row::Dragged;
 use super::{TreeRequest, TreeView};
+use crate::agents::{Mark, icon::icon};
 use crate::strings;
 
 impl TreeView {
@@ -25,12 +27,7 @@ impl TreeView {
         entry: &TreeEntry,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let branch = self.branches.get(&server);
-        let session = branch.and_then(|branch| {
-            let mut sessions = branch.sessions.iter();
-            sessions.find(|session| session.key == key)
-        });
-        let Some(session) = session else {
+        let Some(session) = self.session(server, &key) else {
             return div().into_any_element();
         };
         let (grey, row) = (cx.theme().muted_foreground, RowId::Session(server, key));
@@ -45,7 +42,13 @@ impl TreeView {
             .text_sm()
             .when(session.is_old, |this| this.text_color(grey))
             .child(div().size_4().flex_shrink_0())
-            .child(Icon::new(IconName::Frame).small().text_color(grey))
+            .child(match Mark::of_session(&session.agents) {
+                Some(mark) => icon(("agent-status", index), &mark, cx).into_any_element(),
+                None => Icon::new(IconName::Frame)
+                    .small()
+                    .text_color(grey)
+                    .into_any_element(),
+            })
             .child(
                 div()
                     .flex_1()
@@ -53,6 +56,7 @@ impl TreeView {
                     .truncate()
                     .child(session.name.clone()),
             )
+            .children(session.only_agent().map(|name| caption(name.into())))
             .children(session.caption.map(|text| caption(text.into())))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();

@@ -1,9 +1,12 @@
 //! What the window opens again and remembers, with its limits.
 
+mod seen;
+
 use std::collections::BTreeMap;
 
 use crate::address::{is_control_or_break, normal_host};
 use crate::tree::{MAX_TEXT_BYTES, NodeId};
+pub use seen::SeenEnd;
 
 /// Folders of one server.
 const MAX_FOLDERS: usize = 10;
@@ -24,6 +27,8 @@ pub struct SessionState {
     pub launch: BTreeMap<Agent, String>,
     /// Whether a server may write to the clipboard, the last answer at the end.
     pub clipboard: Vec<(Account, bool)>,
+    /// The oldest one first.
+    pub seen: Vec<SeenEnd>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -161,6 +166,7 @@ impl SessionState {
         self.launch
             .retain(|agent, command| is_command(command) && command != agent.default_command());
         self.drop_old_answers();
+        seen::tidy(&mut self.seen);
     }
 
     fn drop_old_answers(&mut self) {

@@ -4,11 +4,13 @@
 use std::collections::BTreeMap;
 
 use gpui_kit::{Context, SharedString};
+use mrx_agent::Status;
 use mrx_core::NodeId;
 use mrx_tmux::SessionKey;
 use mrx_tmux::watch::Rows;
 
 use super::TreeView;
+use crate::agents::{Agents, InPane};
 use crate::strings;
 use crate::tmux::{Sessions, State, known_sessions};
 use crate::visible::visible_text;
@@ -19,6 +21,8 @@ pub enum RowId {
     Node(NodeId),
     /// On this server. Not its name: that can change.
     Session(NodeId, SessionKey),
+    /// In this pane of the session.
+    Agent(NodeId, SessionKey, u32),
 }
 
 impl RowId {
@@ -35,20 +39,31 @@ impl RowId {
                 } = key;
                 format!("{server}/{server_pid}-{server_start}-{id}-{created}").into()
             }
+            Self::Agent(server, key, pane) => {
+                format!("{}/{pane}", Self::Session(server, key).key()).into()
+            }
+        }
+    }
+
+    /// The row to select when this one has gone.
+    pub fn session(self) -> Option<Self> {
+        match self {
+            Self::Agent(server, key, _) => Some(Self::Session(server, key)),
+            Self::Node(_) | Self::Session(..) => None,
         }
     }
 
     /// The node itself, or the server of the session.
     pub fn node(self) -> NodeId {
         match self {
-            Self::Node(id) | Self::Session(id, _) => id,
+            Self::Node(id) | Self::Session(id, _) | Self::Agent(id, ..) => id,
         }
     }
 
     pub fn only_node(self) -> Option<NodeId> {
         match self {
             Self::Node(id) => Some(id),
-            Self::Session(..) => None,
+            Self::Session(..) | Self::Agent(..) => None,
         }
     }
 }
@@ -59,6 +74,10 @@ pub struct Branch {
     pub sessions: Vec<SessionRow>,
     /// Of the server itself, when there is no row that could say it.
     pub caption: Option<&'static str>,
+    /// The most important status here, and whether it is a guess.
+    pub agents: Option<(Status, bool)>,
+    /// Only of the agents that have no row: in tabs without tmux.
+    pub without_row: Option<(Status, bool)>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -69,10 +88,21 @@ pub struct SessionRow {
     pub caption: Option<&'static str>,
     /// Nobody knows whether it is still there.
     pub is_old: bool,
+    pub agents: Vec<InPane>,
+}
+
+impl SessionRow {
+    /// One agent has no row for itself.
+    pub fn only_agent(&self) -> Option<&'static str> {
+        match self.agents.as_slice() {
+            [only] => Some(strings::agent_name(only.sign.shown.agent)),
+            _ => None,
+        }
+    }
 }
 
 /// Only the servers with something to show.
-pub fn branches(sessions: &Sessions) -> BTreeMap<NodeId, Branch> {
+pub fn branches(sessions: &Sessions, agents: &Agents) -> BTreeMap<NodeId, Branch> {
     let branches = sessions.servers().map(|server| {
         let rows = sessions.rows(server);
         let old = match rows {
@@ -93,11 +123,17 @@ pub fn branches(sessions: &Sessions) -> BTreeMap<NodeId, Branch> {
                     })
                 }),
                 is_old: old.is_some(),
+                agents: agents.of_session(server, &session.key).to_vec(),
             })
             .collect();
         let caption = old.filter(|_| known.is_empty());
-        let sessions = known;
-        (server, Branch { sessions, caption })
+        let branch = Branch {
+            sessions: known,
+            caption,
+            agents: agents.of_server(server),
+            without_row: agents.without_row(server),
+        };
+        (server, branch)
     });
     branches
         .filter(|(_, branch)| *branch != Branch::default())
@@ -105,9 +141,14 @@ pub fn branches(sessions: &Sessions) -> BTreeMap<NodeId, Branch> {
 }
 
 impl TreeView {
-    /// The sessions of the servers have been asked for again.
+    pub(super) fn session(&self, server: NodeId, key: &SessionKey) -> Option<&SessionRow> {
+        let mut sessions = self.branches.get(&server)?.sessions.iter();
+        sessions.find(|session| session.key == *key)
+    }
+
+    /// The sessions of the servers have been asked for again, or an agent does something else.
     pub(super) fn follow_sessions(&mut self, cx: &mut Context<Self>) {
-        let now = branches(self.sessions.read(cx));
+        let now = branches(self.sessions.read(cx), self.agents.read(cx));
         if self.branches != now {
             self.branches = now;
             self.rebuild(cx);

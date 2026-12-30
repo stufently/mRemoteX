@@ -7,6 +7,7 @@ use mrx_core::NodeId;
 use mrx_ssh::HostId;
 
 use super::MainWindow;
+use crate::agents::Agents;
 use crate::login_target::Target;
 use crate::properties::Properties;
 use crate::readable;
@@ -22,6 +23,8 @@ pub(super) struct Side {
     pub properties: Entity<Properties>,
     /// What the servers have.
     pub sessions: Entity<Sessions>,
+    /// What the agents there do.
+    pub agents: Entity<Agents>,
 }
 
 impl Side {
@@ -35,7 +38,13 @@ impl Side {
             main.on_sessions_event(event, window, cx);
         })
         .detach();
-        let tree = cx.new(|cx| TreeView::new(workspace.clone(), sessions.clone(), window, cx));
+        let agents = cx.new(|cx| Agents::new(sessions.clone(), workspace.clone(), cx));
+        // The tabs show them.
+        cx.observe(&agents, |_, _, cx| cx.notify()).detach();
+        let tree = cx.new(|cx| {
+            let (workspace, sessions) = (workspace.clone(), sessions.clone());
+            TreeView::new(workspace, sessions, agents.clone(), window, cx)
+        });
         let properties = cx.new(|cx| Properties::new(workspace.clone(), window, cx));
         cx.subscribe_in(
             &tree,
@@ -64,6 +73,7 @@ impl Side {
             tree,
             properties,
             sessions,
+            agents,
         }
     }
 }

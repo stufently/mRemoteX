@@ -1,8 +1,11 @@
 //! What the agents in the tabs say about themselves.
 
-use gpui_kit::{Context, Task};
+use gpui_kit::{Context, Task, Window};
 
 use super::MainWindow;
+use super::tmux::server_of;
+use crate::agents::{Mark, Open, TabNow};
+use crate::login_target::Target;
 use crate::session_tab::SessionTab;
 use crate::terminal_view::REPORT_PAUSE;
 
@@ -13,7 +16,7 @@ pub(super) fn hear(tab: &SessionTab, cx: &Context<MainWindow>) -> Task<()> {
     cx.spawn(async move |main, cx| {
         loop {
             terminal.agent.news().await;
-            let update = main.update(cx, |main, _| main.agent_reported(id));
+            let update = main.update(cx, |main, cx| main.agent_reported(id, cx));
             if update.is_err() {
                 return;
             }
@@ -24,9 +27,47 @@ pub(super) fn hear(tab: &SessionTab, cx: &Context<MainWindow>) -> Task<()> {
 
 impl MainWindow {
     /// The agent of this tab has said something, perhaps the same as before, or it is gone.
-    fn agent_reported(&mut self, id: u64) {
-        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
-            tab.take_report();
+    fn agent_reported(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
+            return;
+        };
+        tab.take_report();
+        let report = tab.agent().cloned();
+        if let Some(agents) = self.stage.agents() {
+            agents.update(cx, |agents, cx| agents.tab(id, report, cx));
         }
+    }
+
+    /// Call it after each change of the tabs, of the one on the screen and of the active window.
+    pub(super) fn sync_agents(&self, window: &Window, cx: &mut Context<Self>) {
+        let (Some(workspace), Some(agents)) = (self.stage.workspace(), self.stage.agents()) else {
+            return;
+        };
+        let document = &workspace.read(cx).document;
+        let tabs = self.tabs.iter().filter(|tab| tab.is_connected());
+        let tabs = tabs.map(|tab| TabNow {
+            id: tab.id,
+            // The server can have got another address since the login.
+            server: server_of(tab).filter(|server| {
+                let target = Target::of(document, *server);
+                target.map(|target| target.account()) == tab.account
+            }),
+            client: tab.client_pid(),
+            has_agent: tab.agent().is_some(),
+        });
+        let open = Open {
+            tabs: tabs.collect(),
+            on_screen: self.on_screen().filter(|_| window.is_window_active()),
+        };
+        agents.update(cx, |agents, cx| agents.sync(open, cx));
+    }
+
+    /// None: no agent, or the tab has no connection that could say something.
+    pub(super) fn agent_mark(&self, tab: &SessionTab, cx: &Context<Self>) -> Option<Mark> {
+        let agents = self.stage.agents().filter(|_| tab.is_connected())?;
+        let session = tab
+            .shows()
+            .and_then(|(key, _)| Some((server_of(tab)?, key)));
+        agents.read(cx).of_tab(tab.id, session)
     }
 }

@@ -1,0 +1,103 @@
+//! One agent, in a pane of tmux or in a tab.
+
+use std::collections::btree_map;
+use std::time::{Duration, Instant};
+
+use mrx_agent::{Pane, Raw, Shown, Stamp, Status};
+use mrx_core::Agent;
+
+pub struct Entry {
+    pub agent: Agent,
+    pane: Pane,
+    /// The stamp of the last report, if that was an end.
+    end: Option<Stamp>,
+    /// When it was found.
+    found: Instant,
+    /// How long it had already waited for a person then, by the clock of the server.
+    waited: Duration,
+}
+
+/// What is drawn of it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Sign {
+    pub shown: Shown,
+    /// When it was done, by the clock of the server.
+    pub ended: Option<Stamp>,
+}
+
+impl Entry {
+    fn new(agent: Agent, now: Instant) -> Self {
+        Self {
+            agent,
+            pane: Pane::new(agent),
+            end: None,
+            found: now,
+            waited: Duration::ZERO,
+        }
+    }
+
+    /// Another agent in the same place begins anew.
+    pub fn of<K: Ord>(
+        place: btree_map::Entry<'_, K, Self>,
+        agent: Agent,
+        now: Instant,
+    ) -> &mut Self {
+        let entry = place.or_insert_with(|| Self::new(agent, now));
+        if entry.agent != agent {
+            *entry = Self::new(agent, now);
+        }
+        entry
+    }
+
+    /// `server_now`: seconds, 0 if nobody knows.
+    pub fn update(&mut self, raw: Option<Raw>, server_now: u64, now: Instant) {
+        let stamp = raw.as_ref().and_then(|raw| raw.stamp.clone());
+        let is_end = raw.as_ref().is_some_and(|raw| raw.status == Status::Done);
+        if self.found == now
+            && let Some(stamp) = &stamp
+        {
+            let server_now = Duration::from_secs(server_now);
+            self.waited = server_now.saturating_sub(since_1970(stamp));
+        }
+        self.end = stamp.filter(|_| is_end);
+        self.pane.update(raw, server_now, now);
+    }
+
+    pub fn end(&self) -> Option<&Stamp> {
+        self.end.as_ref()
+    }
+
+    /// A person sees it. Gives the end that nobody had seen.
+    pub fn look(&mut self) -> Option<Stamp> {
+        self.pane.looked_at()
+    }
+
+    pub fn sign(&self, now: Instant) -> Option<Sign> {
+        let shown = self.pane.shown(now)?;
+        // Idle: somebody has seen the end.
+        let is_over = matches!(shown.status, Status::Done | Status::Idle);
+        Some(Sign {
+            ended: self.end.clone().filter(|_| is_over),
+            shown,
+        })
+    }
+
+    pub fn next_change(&self) -> Option<Instant> {
+        self.pane.next_change()
+    }
+
+    /// Since when it surely waits for a person, and how long it had waited before that.
+    pub fn waits(&self) -> Option<(Instant, Duration)> {
+        let since = self.pane.waiting_since()?;
+        let before = match since == self.found {
+            true => self.waited,
+            false => Duration::ZERO,
+        };
+        Some((since, before))
+    }
+}
+
+pub fn since_1970(stamp: &Stamp) -> Duration {
+    // 19 digits fit.
+    Duration::from_nanos(stamp.as_str().parse().unwrap_or_default())
+}

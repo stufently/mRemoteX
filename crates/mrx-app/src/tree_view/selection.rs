@@ -21,8 +21,11 @@ impl TreeView {
     }
 
     pub(super) fn set_open(&mut self, key: &SharedString, open: bool, cx: &mut Context<Self>) {
-        let Some(&RowId::Node(id)) = self.nodes.get(key) else {
-            return;
+        let id = match self.nodes.get(key) {
+            Some(&RowId::Node(id)) => id,
+            // The agents of a session are always there.
+            Some(RowId::Session(..) | RowId::Agent(..)) => return self.rebuild(cx),
+            None => return,
         };
         let node = self.workspace.read(cx).document.tree.get(id);
         if node.is_some_and(|node| node.kind != NodeKind::Folder) {

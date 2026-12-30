@@ -81,7 +81,12 @@ A new module or rule adds its line here.
   `watch_tabs` after each change of the tab on the screen. Reports of an agent go another way, because
   they count for hidden tabs, too: `terminal_view/programs.rs` keeps them on the thread of the session,
   `main_window/agents.rs` waits for them, and `SessionTab::agent` has the last one. Only a tab with a
-  shell on a server takes them: a terminal that gets a session of tmux needs `leave_agents_to_tmux`. `input_order.rs` keeps typed letters before the next key (a message hook on
+  shell on a server takes them: a terminal that gets a session of tmux needs `leave_agents_to_tmux`.
+  `agents.rs` (`Agents`, one for the window) has the agents of all panes and tabs and alone tells the tree
+  and the tabs what to show. `agents/drawn.rs` is that picture and says which tab counts, `agents/seen.rs`
+  what a person has seen, `agents/waiting.rs` who waits, `agents/mark.rs` the words. It gets the
+  tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call.
+  `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
   the data folder, `start.rs` opens it and `saver.rs` owns the `Store` on one thread, also while it
@@ -130,7 +135,7 @@ A new module or rule adds its line here.
   `Typing::again`: what is drawn already has the old `Typing`. Call `Typing::stop` with the answer, and close such a
   window from outside with `Guarded::close`: otherwise it takes keys while it fades away.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
-  `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu.
+  `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause
   (`tmux/again.rs`), the saved tabs after the start and the connection only for the list. Each of them
   waits in the queue of `Refusals`, and only `start_waiting` begins it; `sync_sessions` calls that after

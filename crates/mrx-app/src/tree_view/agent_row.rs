@@ -1,0 +1,71 @@
+//! An agent under its session, if the session has several.
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::h_flex;
+use gpui_kit::component::scroll::Scrollbar;
+use gpui_kit::component::tree::TreeEntry;
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, ClickEvent, Context, MouseButton, div, px};
+use mrx_core::NodeId;
+use mrx_tmux::SessionKey;
+
+use super::TreeView;
+use super::branches::RowId;
+use super::parts::STEP;
+use super::row::Dragged;
+use crate::agents::{InPane, Mark, icon::icon};
+use crate::strings;
+
+/// What a screen reader says.
+pub fn label(agent: &InPane) -> String {
+    strings::agent_in_pane(&Mark::of(&agent.sign).words, agent.window, agent.pane)
+}
+
+impl TreeView {
+    pub(super) fn agent_row(
+        &self,
+        index: usize,
+        (server, key, pane): (NodeId, SessionKey, u32),
+        entry: &TreeEntry,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let session = self.session(server, &key);
+        let agent = session.and_then(|session| {
+            let mut agents = session.agents.iter();
+            agents.find(|agent| agent.pane == pane)
+        });
+        let Some(agent) = agent else {
+            return div().into_any_element();
+        };
+        let row = RowId::Agent(server, key, pane);
+        let name = strings::agent_name(agent.sign.shown.agent);
+        let place = strings::agent_in_pane(name, agent.window, agent.pane);
+        h_flex()
+            .id(("agent", index))
+            .w_full()
+            .h(px(26.))
+            .gap_1()
+            .pl(px(4. + STEP * entry.depth() as f32))
+            // The scrollbar lies over the rows.
+            .pr(Scrollbar::width())
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(div().size_4().flex_shrink_0())
+            .child(icon(("agent-status", index), &Mark::of(&agent.sign), cx))
+            .child(div().flex_1().min_w_0().truncate().child(place))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                cx.stop_propagation();
+                this.on_row_click(row, event, window, cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, _, cx| this.select(row, cx)),
+            )
+            // Otherwise it would go to the room under the rows.
+            .on_drop(cx.listener(|this, _: &Dragged, _, cx| {
+                this.drop = None;
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+}

@@ -9,7 +9,7 @@ use crate::Stamp;
 const MAX_SEEN: usize = 1000;
 
 /// A pane of tmux. The numbers of tmux begin anew with its server, so that counts, too.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct PaneId {
     pub server: NodeId,
     /// Of the server of tmux.
@@ -37,6 +37,11 @@ impl Seen {
     pub fn has(&self, pane: &PaneId, stamp: &Stamp) -> bool {
         self.iter()
             .any(|(other, seen)| other == pane && seen == stamp)
+    }
+
+    /// Forgets the panes of all other servers.
+    pub fn retain_servers(&mut self, is_known: impl Fn(NodeId) -> bool) {
+        self.0.retain(|(pane, _)| is_known(pane.server));
     }
 
     /// The oldest one first: `remember` in this order gives the same again.

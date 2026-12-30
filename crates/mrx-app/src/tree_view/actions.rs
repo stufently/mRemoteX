@@ -70,7 +70,7 @@ impl TreeView {
     pub(super) fn open(&mut self, row: RowId, cx: &mut Context<Self>) {
         let id = match row {
             RowId::Node(id) => id,
-            RowId::Session(server, key) => {
+            RowId::Session(server, key) | RowId::Agent(server, key, _) => {
                 return cx.emit(TreeRequest::OpenSession(server, key));
             }
         };

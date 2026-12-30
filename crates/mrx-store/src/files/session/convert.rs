@@ -1,6 +1,68 @@
 //! Between the types of the file and those of `mrx-core`.
 
-use super::{Agent, AgentJson, SavedSession, SavedTab, TabJson};
+use super::{
+    Account, Agent, AgentJson, AnswerJson, DataFile, FoldersJson, SavedSession, SavedTab, SeenEnd,
+    SeenJson, SessionJson, SessionState, TabJson,
+};
+
+impl From<&SessionState> for SessionJson {
+    fn from(session: &SessionState) -> Self {
+        let folders = session.folders.iter().map(|(&server, paths)| FoldersJson {
+            server,
+            paths: paths.clone(),
+        });
+        let launch = session.launch.iter();
+        let answers = session.clipboard.iter().cloned();
+        Self {
+            version: DataFile::Session.version(),
+            tabs: session.tabs.iter().cloned().map(TabJson::from).collect(),
+            active: session.active,
+            expanded: session.expanded.clone(),
+            folders: folders.collect(),
+            launch: launch
+                .map(|(&agent, command)| (agent.into(), command.clone()))
+                .collect(),
+            clipboard: answers
+                .map(|(Account { host, port, user }, allow)| AnswerJson {
+                    host,
+                    port,
+                    user,
+                    allow,
+                })
+                .collect(),
+            seen: session.seen.iter().cloned().map(SeenJson::from).collect(),
+        }
+    }
+}
+
+impl From<SessionJson> for SessionState {
+    fn from(file: SessionJson) -> Self {
+        let folders = file.folders.into_iter();
+        let launch = file.launch.into_iter();
+        let answers = file.clipboard.into_iter().map(|answer| {
+            let AnswerJson {
+                host,
+                port,
+                user,
+                allow,
+            } = answer;
+            (Account { host, port, user }, allow)
+        });
+        let mut session = Self {
+            tabs: file.tabs.into_iter().map(SavedTab::from).collect(),
+            active: file.active,
+            expanded: file.expanded,
+            folders: folders.map(|of| (of.server, of.paths)).collect(),
+            launch: launch
+                .map(|(agent, command)| (agent.into(), command))
+                .collect(),
+            clipboard: answers.collect(),
+            seen: file.seen.into_iter().map(SeenEnd::from).collect(),
+        };
+        session.tidy();
+        session
+    }
+}
 
 impl From<SavedTab> for TabJson {
     fn from(tab: SavedTab) -> Self {
@@ -86,6 +148,44 @@ impl From<AgentJson> for Agent {
             AgentJson::Codex => Self::Codex,
             AgentJson::Antigravity => Self::Antigravity,
             AgentJson::Qwen => Self::Qwen,
+        }
+    }
+}
+
+impl From<SeenEnd> for SeenJson {
+    fn from(end: SeenEnd) -> Self {
+        let SeenEnd {
+            server,
+            pid,
+            start,
+            pane,
+            stamp,
+        } = end;
+        Self {
+            server,
+            pid,
+            start,
+            pane,
+            stamp,
+        }
+    }
+}
+
+impl From<SeenJson> for SeenEnd {
+    fn from(end: SeenJson) -> Self {
+        let SeenJson {
+            server,
+            pid,
+            start,
+            pane,
+            stamp,
+        } = end;
+        Self {
+            server,
+            pid,
+            start,
+            pane,
+            stamp,
         }
     }
 }

@@ -1,6 +1,7 @@
 //! The tree of folders and servers. It exists only while the data is open.
 
 mod actions;
+mod agent_row;
 mod branches;
 mod clipboard_menu;
 mod count;
@@ -9,6 +10,7 @@ mod drag;
 mod look;
 mod menu;
 mod new_server;
+mod parts;
 mod rename;
 mod row;
 mod rows;
@@ -23,10 +25,12 @@ use gpui_kit::{
     App, Context, Entity, EventEmitter, Focusable as _, KeyBinding, SharedString, Subscription,
     Window, actions,
 };
+use mrx_agent::Status;
 use mrx_core::{NodeId, Tree};
 use mrx_tmux::SessionKey;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use crate::agents::Agents;
 use crate::strings;
 use crate::tmux::Sessions;
 use crate::workspace::Workspace;
@@ -68,7 +72,10 @@ pub struct TreeView {
     workspace: Entity<Workspace>,
     list: Entity<TreeState>,
     sessions: Entity<Sessions>,
+    agents: Entity<Agents>,
     nodes: HashMap<SharedString, RowId>,
+    /// The agents that have no row of their own now.
+    marks: HashMap<NodeId, (Status, bool)>,
     /// What the rows were made from.
     shown: (Tree, Vec<NodeId>),
     branches: BTreeMap<NodeId, Branch>,
@@ -80,7 +87,7 @@ pub struct TreeView {
     renaming: Option<Renaming>,
     /// Where the dragged row would go.
     drop: Option<Drop>,
-    _events: [Subscription; 5],
+    _events: [Subscription; 6],
 }
 
 impl EventEmitter<TreeRequest> for TreeView {}
@@ -90,6 +97,7 @@ impl TreeView {
     pub fn new(
         workspace: Entity<Workspace>,
         sessions: Entity<Sessions>,
+        agents: Entity<Agents>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -98,6 +106,7 @@ impl TreeView {
         let events = [
             cx.observe(&workspace, |this, _, cx| this.follow(cx)),
             cx.observe(&sessions, |this, _, cx| this.follow_sessions(cx)),
+            cx.observe(&agents, |this, _, cx| this.follow_sessions(cx)),
             cx.observe(&list, |this, _, cx| this.take_selection(cx)),
             cx.subscribe(&list, |this, _, event, cx| match event {
                 TreeEvent::Expanded(key) => this.set_open(key, true, cx),
@@ -113,7 +122,9 @@ impl TreeView {
             workspace,
             list,
             sessions,
+            agents,
             nodes: HashMap::new(),
+            marks: HashMap::new(),
             shown: Default::default(),
             branches: BTreeMap::new(),
             folded: BTreeSet::new(),
@@ -153,11 +164,12 @@ impl TreeView {
         // ended.
         let around = self.selected.into_iter().flat_map(|row| {
             let nodes = std::iter::once(row.node()).chain(folders_of(tree, row.node()));
-            std::iter::once(row).chain(nodes.map(RowId::Node))
+            let sessions = std::iter::once(row).chain(row.session());
+            sessions.chain(nodes.map(RowId::Node))
         });
         let around: Vec<_> = around.map(RowId::key).collect();
         self.shown = (tree.clone(), expanded.clone());
-        self.nodes = rows.nodes;
+        (self.nodes, self.marks) = (rows.nodes, rows.marks);
         self.list.update(cx, |list, cx| {
             list.set_items(rows.items, cx);
             let index = around.iter().find_map(|key| list.index_of(key));

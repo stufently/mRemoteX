@@ -119,6 +119,10 @@ impl Status {
 /// The most important status and whether it is a guess, for a row that stands for several agents.
 /// Of two equal ones the confirmed one wins. Leave out what is disconnected or has no data.
 pub fn summary<'a>(shown: impl Iterator<Item = &'a Shown>) -> Option<(Status, bool)> {
-    let first = shown.min_by_key(|shown| (shown.status.rank(), shown.guess))?;
-    Some((first.status, first.guess))
+    most_important(shown.map(|shown| (shown.status, shown.guess)))
+}
+
+/// The same of several summaries.
+pub fn most_important(all: impl Iterator<Item = (Status, bool)>) -> Option<(Status, bool)> {
+    all.min_by_key(|(status, guess)| (status.rank(), *guess))
 }

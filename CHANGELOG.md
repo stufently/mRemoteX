@@ -304,9 +304,19 @@
   started it and waits for it. `pane.rs` brings a pane to the front, and
   `attach.rs` can begin at one. The window does not show any of it yet. The tests also run with a
   commit of the main branch of tmux.
+- 2026-12-30: The tree and the tabs show what AI agents do. One agent is in the row of its session,
+  several have a row each with the window and the pane; a folded server and a closed folder show the
+  most important status under them. A tab with an agent has its status instead of the dot. The icons
+  differ in shape, a guess is pale, and the pointer brings the words, the message of the agent and
+  when it finished; a screen reader hears the words. "Done" becomes "idle" when the pane of the agent
+  is on the screen of the window in use, also after a restart. Without data from the server no status
+  is shown.
 
 ### Changed
 
+- 2026-12-30: `session.json` has version 3, with the finished turns that somebody has seen (1000 at
+  most). Before the first save the file of version 2 is kept as `session.json.v2`, or the vault as
+  `vault.mrx.v3`. An older program does not open the new files.
 - 2026-12-29: "End" for a session looks once more at what goes with it. If it has more windows or
   more other connections than the question has said, nothing ends and the question comes again with
   the new numbers. A click or a key for the first question does not answer the second one.

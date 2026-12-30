@@ -69,7 +69,7 @@ impl MainWindow {
             tab.view
                 .update(cx, |view, cx| view.set_visible(visible, cx));
         }
-        self.watch_tabs(window);
+        self.watch_tabs(window, cx);
         self.focus_active(window, cx);
         self.show_questions(window, cx);
         self.remember_tabs(cx);

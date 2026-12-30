@@ -85,12 +85,14 @@ pub fn vault_from_json(json: &[u8]) -> Result<(Document, Sums), FileError> {
 
 /// The number for the copy of a vault that was read, if a part of it has an older version. Each
 /// update that changed a part counts one more, so a copy does not take the name of an earlier one:
-/// in 1 the connections had version 1, in 2 only the session.
+/// in 1 the connections and the session had version 1, in 2 only the session, and in 3 the session
+/// had version 2.
 pub(crate) fn older_vault(json: &[u8]) -> Option<u32> {
     let parts: Versions = serde_json::from_slice(json).ok()?;
     match (parts.connections.version, parts.session.version) {
         (1, _) => Some(1),
         (_, 1) => Some(2),
+        (_, 2) => Some(3),
         _ => None,
     }
 }
