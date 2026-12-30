@@ -4842,7 +4842,11 @@ name = "mrx-agent"
 version = "0.1.0"
 dependencies = [
  "mrx-core",
+ "mrx-ssh",
+ "secrecy",
  "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

@@ -1,0 +1,139 @@
+//! The script never disturbs the agent and never keeps what a person has typed.
+
+use mrx_core::Agent;
+
+use super::stand::{AGENTS, SERVERS, SHELLS, Stand, program};
+
+const PROMPT: &str = "Bait4711";
+
+/// Runs a hook with an event that has a text, and returns its code and what it has printed.
+fn run(hook: &str) -> String {
+    format!("echo '{{\"prompt\":\"{PROMPT}\"}}' | {hook}; echo \"=$?\"")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn nothing_goes_wrong_for_the_agent() {
+    // What is not there, or does not work, before the hook runs. {} is the hook.
+    let troubles = [
+        (
+            "tmux fails",
+            "printf '#!/bin/sh\\necho no; echo no >&2; exit 1\\n' >$d/fake/tmux; chmod +x $d/fake/tmux",
+            "{}",
+        ),
+        (
+            "tmux hangs",
+            "printf '#!/bin/sh\\nexec sleep 30\\n' >$d/fake/tmux; chmod +x $d/fake/tmux",
+            "{}",
+        ),
+        (
+            "awk fails",
+            "printf '#!/bin/sh\\necho read; echo no >&2; exit 1\\n' >$d/fake/awk; chmod +x $d/fake/awk",
+            "{}",
+        ),
+        (
+            "no programs",
+            "sed -i '1i PATH=/none' $d/home/.mremotex/agent-status.sh",
+            "{}",
+        ),
+        (
+            "no /proc",
+            "sed -i 's|/proc/|/none/|g' $d/home/.mremotex/agent-status.sh",
+            "{}",
+        ),
+        ("no script", "rm $d/home/.mremotex/agent-status.sh", "{}"),
+        ("closed input", ":", "{} <&-"),
+        ("closed output", ":", "{} >&-"),
+        ("everything closed", ":", "{} <&- >&- 2>&-"),
+        ("full disk", ":", "{} >/dev/full"),
+        ("no such word", ":", "{}x"),
+    ];
+    let stand = Stand::new("sshd").await;
+    stand
+        .sh("cp $d/home/.mremotex/agent-status.sh $d/good")
+        .await;
+    for (what, trouble, form) in troubles {
+        for (shell, agent) in SHELLS
+            .iter()
+            .flat_map(|shell| AGENTS.map(|agent| (shell, agent)))
+        {
+            stand.sh(trouble).await;
+            let hook = form.replace("{}", &stand.hook(shell, agent, "stop"));
+            // The word is inside of the quotes of the command.
+            let hook = hook.replace("stop'x", "stopx'");
+            let job = format!("SECONDS=0\n{}\necho $((SECONDS < 4))", run(&hook));
+            let said = stand.job(program(agent), &job).await;
+            let is_silent =
+                agent != Agent::Antigravity || what == "no script" || form.contains('>');
+            let answer = if is_silent { "" } else { "{}\n" };
+            assert_eq!(
+                said,
+                format!("{answer}=0\n1\n"),
+                "{what}: {shell} {agent:?}"
+            );
+            stand
+                .sh("rm -f $d/fake/*; cp $d/good $d/home/.mremotex/agent-status.sh")
+                .await;
+        }
+    }
+    stand.stop().await;
+}
+
+/// The agent writes the event into a pipe, and a pipe with no reader is an error for it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn every_event_is_read_to_its_end() {
+    let stand = Stand::new("sshd").await;
+    stand
+        .sh("head -c 1000000 /dev/zero | tr '\\0' x >$d/long")
+        .await;
+    for shell in SHELLS {
+        for (agent, word, variables) in [
+            (Agent::Claude, "tool", ""),
+            (Agent::Claude, "stop", ""),
+            (Agent::Claude, "unknown", ""),
+            (Agent::Claude, "tool", "TMUX="),
+            (Agent::Claude, "tool", "TMUX_PANE=x"),
+            (Agent::Codex, "tool", ""),
+            (Agent::Codex, "tool", "TMUX="),
+            (Agent::Codex, "end", ""),
+        ] {
+            let hook = stand.hook(shell, agent, word);
+            let job = format!("cat $d/long | {variables} {hook}; echo ${{PIPESTATUS[@]}}");
+            let said = stand.job(program(agent), &job).await;
+            assert_eq!(said, "0 0\n", "{shell} {agent:?} {word} {variables}");
+        }
+    }
+    stand.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn no_text_of_a_person_stays_on_the_server() {
+    for host in SERVERS {
+        let stand = Stand::new(host).await;
+        let files = "find $d /tmp /var/tmp /home/mrx -path '/home/mrx/hook-*' ! -path \"$d/*\" -prune \
+                     -o -newer $d/begin -type f ! -name '*.job' ! -name '*.said' -print 2>/dev/null || true";
+        for (shell, agent) in SHELLS
+            .iter()
+            .flat_map(|shell| AGENTS.map(|agent| (shell, agent)))
+        {
+            let words = [
+                "start", "prompt", "tool", "question", "response", "stop", "end",
+            ];
+            let hooks: Vec<_> = words
+                .map(|word| run(&stand.hook(shell, agent, word)))
+                .into();
+            stand.sh("touch $d/begin; sleep 0.02").await;
+            let said = stand.job(program(agent), &hooks.join("\n")).await;
+            assert!(!said.contains(PROMPT), "{host} {shell} {agent:?}: {said}");
+            assert_eq!(stand.sh(files).await, "", "{host} {shell} {agent:?}");
+        }
+        let kept = stand
+            .tmux("show-options -g; tmux -L $(basename $d) list-panes -a -F '#{@mremotex_status}'; tmux -L $(basename $d) show-messages 2>/dev/null || true; tmux -L $(basename $d) list-buffers")
+            .await;
+        assert!(kept.contains(":gone:none:"), "{kept}");
+        assert!(!kept.contains(PROMPT), "{host}: {kept}");
+        stand.stop().await;
+    }
+}

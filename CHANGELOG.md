@@ -298,6 +298,10 @@
   started it and waits for it. `pane.rs` brings a pane to the front, and
   `attach.rs` can begin at one. The window does not show any of it yet. The tests also run with a
   commit of the main branch of tmux.
+- 2026-12-30: The script in `mrx-agent` that the hooks of Claude Code, Codex, Antigravity and Qwen
+  Code will run on a server, and the table of their events. Nothing sets it up yet. It says in an
+  option of the pane of tmux what the agent does, never disturbs the agent and keeps nothing of what
+  a person has typed. `scripts/check-agents.sh` tries it with the real agents, without a network.
 
 ### Changed
 

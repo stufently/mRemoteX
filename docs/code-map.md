@@ -13,7 +13,14 @@ A new module or rule adds its line here.
   since when an agent waits, `rules/event.rs` has the pauses and limits: they depend on the `Source`
   of the report. Time is a parameter, and the age of an event is by the clock of the server.
   `seen.rs` remembers which ends a person has seen. The message of an agent is cut, not cleaned.
-  `hook/value.rs` alone reads the option `@mremotex_status` that a hook sets on its pane.
+  `hook/value.rs` alone reads the option `@mremotex_status` that a hook sets on its pane, and
+  `hook/agent-status.sh` alone writes it: it runs on the servers of others at each step of an agent,
+  so it always ends with 0, waits for nothing and writes no text of a person anywhere. After a change
+  raise `REVISION` in `hook/script.rs` once it was released. `hook/events.rs` has the events of each
+  agent: another agent is a table there, a name in `value.rs` and in the script, and its recorded
+  events in `tests/events`. The command in `script.rs` stays as it is: a person has trusted it in
+  Codex. `tests/hook` runs the script in the containers of `tests/fixture`, `tests/agents` with the
+  real agents.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;

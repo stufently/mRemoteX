@@ -10,5 +10,10 @@ publish.workspace = true
 [dependencies]
 mrx-core.workspace = true
 
+# For the helpers of the tests of mrx-ssh.
 [dev-dependencies]
+mrx-ssh.workspace = true
+secrecy.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
