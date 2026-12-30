@@ -16,13 +16,19 @@ is_old() {
   [ "$seconds" -gt 60 ] || [ "$seconds" -lt -60 ]
 }
 
+# Behind a link are files of somebody else.
+is_folder() {
+  [ -d "$1" ] && [ ! -L "$1" ]
+}
+
 take_lock() {
   if ! mkdir "$lock" 2>/dev/null; then
+    is_folder "$lock" || return 1
     is_old "$lock" || return 1
     # Of two that see the old lock one moves it away. The other one could move the new lock then.
     mv "$lock" "$lock-$n" 2>/dev/null || return 1
-    if ! is_old "$lock-$n"; then
-      [ -e "$lock" ] || mv "$lock-$n" "$lock"
+    if ! is_folder "$lock-$n" || ! is_old "$lock-$n"; then
+      [ -e "$lock" ] || [ -L "$lock" ] || mv "$lock-$n" "$lock"
       return 1
     fi
     rm -f "$lock-$n/owner"
@@ -35,7 +41,7 @@ take_lock() {
 
 # Also says that the lock is still in use.
 is_mine() {
-  [ -n "$held" ] && [ "$(cat "$lock/owner" 2>/dev/null)" = "$n" ] && touch "$lock"
+  [ -n "$held" ] && is_folder "$lock" && [ "$(cat "$lock/owner" 2>/dev/null)" = "$n" ] && touch "$lock"
 }
 
 leave() {

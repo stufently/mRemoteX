@@ -65,6 +65,8 @@ type Case = (Option<&'static str>, Goal);
 const CHANGE: Case = (Some(r#"{"key": "hunter2"}"#), Goal::SetUp);
 const CREATE: Case = (None, Goal::SetUp);
 const REMOVE: Case = (Some(r#"{"key": "hunter2"}"#), Goal::Remove);
+/// The whole file is ours.
+const REMOVE_FILE: Case = (None, Goal::Remove);
 
 async fn interrupt(shell: &'static str, how: &str, (before, goal): Case) {
     let stand = Stand::new(shell).await;
@@ -128,6 +130,9 @@ async fn a_write_that_ends_anywhere_leaves_whole_files() {
         }
         all.spawn(interrupt("dash", how, CREATE));
         all.spawn(interrupt("dash", how, REMOVE));
+        for shell in SHELLS {
+            all.spawn(interrupt(shell, how, REMOVE_FILE));
+        }
     }
     all.join_all().await;
 }

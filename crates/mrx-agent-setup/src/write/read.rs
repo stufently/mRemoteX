@@ -53,6 +53,10 @@ pub fn check(steps: &[Step], found: &Found) -> Vec<(Agent, Written)> {
     let written = |step: &Step| {
         let mut agents = found.agents.iter();
         let same = agents.find(|found| found.agent == step.agent && found.file.path == step.path);
+        // A link leads to another file now, and nobody has looked at the one that was agreed to.
+        if same.is_some_and(|found| found.file.real != step.real) {
+            return Written::Changed;
+        }
         let now = match same.map(|found| &found.file.content) {
             Some(Content::Text(text)) => Some(text.as_slice()),
             Some(Content::Missing | Content::Shared(_)) => None,

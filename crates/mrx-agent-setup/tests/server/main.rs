@@ -10,6 +10,7 @@ mod interrupted;
 mod leaks;
 mod links;
 mod locks;
+mod names;
 mod removal;
 mod stand;
 mod switches;

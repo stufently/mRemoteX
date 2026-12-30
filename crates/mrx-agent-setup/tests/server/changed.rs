@@ -46,7 +46,25 @@ async fn a_file_that_was_changed_since_then_stays() {
     }
 }
 
-/// The agent saves its settings while the script works: at the call number so and so of a tool.
+/// The agent saves its settings while the script works: at the call number so and so of a tool, which
+/// then does its work. `script` runs in the folder of the settings.
+async fn meddle(stand: &Stand, tool: &str, call: u32, script: &str) {
+    stand
+        .sh(&format!(
+            r#"echo {call} >"$d/calls-{tool}"; real=$(command -v {tool})
+            cat >"$d/fake/{tool}" <<END
+#!/bin/sh
+read -r left <"$d/calls-{tool}"; echo \$((left - 1)) >"$d/calls-{tool}"
+[ \$left != 1 ] || (cd "\$HOME/.claude"; {script})
+exec "$real" "\$@"
+END
+            chmod 755 "$d/fake/{tool}""#
+        ))
+        .await;
+}
+
+const EMPTY: &str = r#"rm -rf "$HOME/.claude" "$d/fake"; mkdir "$HOME/.claude" "$d/fake""#;
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn a_change_in_the_last_moment_is_not_lost() {
@@ -62,19 +80,10 @@ async fn a_change_in_the_last_moment_is_not_lost() {
             (":", "mv", 1),
         ] {
             stand
-                .sh(&format!(
-                    r#"rm -rf "$HOME/.claude" "$d/fake"; mkdir "$HOME/.claude" "$d/fake"; cd "$HOME/.claude"; {before}
-                    echo {call} >"$d/calls"; real=$(command -v {tool})
-                    cat >"$d/fake/{tool}" <<END
-#!/bin/sh
-read -r left <"$d/calls"; echo \$((left - 1)) >"$d/calls"
-[ \$left != 1 ] || printf 9 >"\$HOME/.claude/settings.json"
-exec "$real" "\$@"
-END
-                    chmod 755 "$d/fake/{tool}""#
-                ))
+                .sh(&format!(r#"{EMPTY}; cd "$HOME/.claude"; {before}"#))
                 .await;
             let step = stand.step(Agent::Claude, Goal::SetUp).await;
+            meddle(&stand, tool, call, "printf 9 >settings.json").await;
             let written = stand.write(&[step], HookScript::Keep).await;
             assert_eq!(
                 written,
@@ -85,6 +94,42 @@ END
             let now = r#"cd "$HOME/.claude"; ls -A; cat settings.json"#;
             let left = stand.sh(now).await;
             assert_eq!(left, "settings.json\n9", "{shell} {before} {tool} {call}");
+        }
+    }
+}
+
+/// The same when the whole file is ours and goes away.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn a_change_just_before_the_removal_is_not_lost() {
+    let look = r#"cd "$HOME/.claude"; ls -A | sed 's/-[0-9].*/-DATE/'; cat settings.json*"#;
+    let edit = "printf 9 >settings.json";
+    // After the file was moved away the agent makes another one.
+    let anew = "[ -e settings.json ] || printf 8 >settings.json";
+    let both = "settings.json\nsettings.json.mremotex-DATE\n89";
+    for shell in SHELLS {
+        let stand = Stand::new(shell).await;
+        stand.sh(CLAUDE).await;
+        for (meddling, left) in [
+            (&[("touch", 1, edit)][..], "settings.json\n9"),
+            (
+                &[("touch", 1, "rm settings.json; ln -s ../other settings.json")],
+                "settings.json\n7",
+            ),
+            (&[("touch", 1, edit), ("cmp", 2, anew)], both),
+            (&[("cmp", 2, anew)], "settings.json\n8"),
+        ] {
+            stand
+                .sh(&format!(r#"{EMPTY}; printf 7 >"$HOME/other""#))
+                .await;
+            assert_eq!(stand.go(Agent::Claude, Goal::SetUp).await, Written::Done);
+            let step = stand.step(Agent::Claude, Goal::Remove).await;
+            for (tool, call, script) in meddling {
+                meddle(&stand, tool, *call, script).await;
+            }
+            let written = stand.write(&[step], HookScript::Keep).await;
+            assert_eq!(stand.sh(look).await, left, "{shell} {meddling:?}");
+            assert_eq!(written, [Written::Changed], "{shell} {meddling:?}");
         }
     }
 }
