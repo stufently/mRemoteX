@@ -16,6 +16,7 @@ use super::super::{Client, Unknown};
 use super::ending::Job;
 use super::own::{Own, OwnEnd};
 use super::shown::{Shown, others};
+use super::switching::Switch;
 use crate::terminal_view::Remote;
 
 /// A connection to a server. Another connection of a tab is another attempt.
@@ -57,7 +58,9 @@ pub struct Server {
     /// By the last answer.
     pub(super) ends_unattached: bool,
     pub(super) jobs: VecDeque<Job>,
-    pub(super) ending: Option<Task<()>>,
+    pub(super) switches: VecDeque<Switch>,
+    /// Runs for one of the jobs or switches.
+    pub(super) command: Option<Task<()>>,
     pub shown: Shown,
 }
 
@@ -76,7 +79,8 @@ impl Server {
             others: BTreeMap::new(),
             ends_unattached: false,
             jobs: VecDeque::new(),
-            ending: None,
+            switches: VecDeque::new(),
+            command: None,
             shown: Shown::default(),
         }
     }

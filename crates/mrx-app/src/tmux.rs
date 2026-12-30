@@ -12,6 +12,7 @@ mod own;
 mod sink;
 mod steps;
 mod tab;
+mod wanted;
 
 use std::time::Duration;
 
@@ -29,6 +30,7 @@ pub use monitor::{
 pub use own::{OwnLine, Silent};
 pub use sink::{Client, ClientSink};
 pub use tab::TmuxTab;
+pub use wanted::Wanted;
 
 /// For the list of the sessions.
 pub const POLL_LIMITS: ExecLimits = ExecLimits {

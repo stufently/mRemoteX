@@ -80,6 +80,11 @@ pub struct Reconnect;
 
 impl EventEmitter<Reconnect> for TerminalView {}
 
+/// The session has got input of a person: keys, text or a paste, and not the mouse.
+pub struct Typed;
+
+impl EventEmitter<Typed> for TerminalView {}
+
 impl TerminalView {
     /// The size goes to this session from now on, and the input after `take_input`. None: it has
     /// ended.
@@ -100,10 +105,13 @@ impl TerminalView {
         self.takes_input = true;
     }
 
-    pub(super) fn transmit(&self, bytes: Vec<u8>) {
-        if let Some(session) = self.session.as_ref().filter(|_| self.takes_input) {
+    /// `false`: nobody takes it.
+    pub(super) fn transmit(&self, bytes: Vec<u8>) -> bool {
+        let session = self.session.as_ref().filter(|_| self.takes_input);
+        if let Some(session) = session {
             session.send(bytes);
         }
+        session.is_some()
     }
 
     /// Not the Enter that was meant for the program a moment ago, nor one that is still held.

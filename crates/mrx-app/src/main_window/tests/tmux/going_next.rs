@@ -8,14 +8,15 @@ use super::*;
 const NEXT: &str = "ctrl-shift-j";
 const NOBODY: &str = "No agent is waiting for you.";
 
-fn three() -> Tmux {
+/// The one that has waited longest is in this state now.
+fn three(longest: &str) -> Tmux {
     let tmux = Tmux {
         windows: 5,
         clients: vec![(OURS, 3)],
         ..Tmux::new(&[(3, "billing")])
     };
     tmux.hook(300, "claude", "blocked:question", 60)
-        .hook(301, "qwen", "blocked:permission", 90_000)
+        .hook(301, "qwen", longest, 90_000)
         .hook(302, "claude", "blocked:permission", 20)
         // These do not surely wait.
         .hook(303, "codex", "blocked:maybe", 100_000)
@@ -24,7 +25,7 @@ fn three() -> Tmux {
 
 #[gpui_kit::test]
 async fn the_key_goes_round_those_that_wait(cx: &mut TestAppContext) {
-    let (fixture, _, _server, [wire, client]) = on_screen(&three(), cx).await;
+    let (fixture, _, _server, [wire, client]) = on_screen(&three("blocked:permission"), cx).await;
     for (key, pane) in [(NEXT, 301), (NEXT, 300), ("ctrl-shift-о", 302), (NEXT, 301)] {
         fixture.press(key, cx);
         assert_eq!(wire.wanted_pane(), Some(pane), "{key}");
@@ -33,14 +34,9 @@ async fn the_key_goes_round_those_that_wait(cx: &mut TestAppContext) {
     // Nothing of it goes to the program in the terminal.
     assert_eq!((wire.sent(), client.sent()), (String::new(), String::new()));
 
-    // The last one has got its answer. The round goes on after it.
-    let answered = three().hook(301, "qwen", "working:none", 0);
-    let answered = Tmux {
-        statuses: answered.statuses[..].iter().rev().cloned().collect(),
-        ..answered
-    };
+    // The last one has got its answer.
     fixture.wait(PAUSE, cx);
-    wire.find(&answered, cx);
+    wire.find(&three("working:none"), cx);
     for pane in [300, 302, 300] {
         fixture.click("tree-menu", cx);
         fixture.choose_item("Next waiting agent", cx);

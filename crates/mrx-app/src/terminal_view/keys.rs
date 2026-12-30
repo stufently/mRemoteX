@@ -33,6 +33,10 @@ pub(super) fn key_action(
         return KeyAction::Pass;
     }
     let key = us_key(&keystroke.key).unwrap_or(&keystroke.key);
+    // The next waiting agent.
+    if modifiers.control && modifiers.shift && !modifiers.alt && matches!(key, "j" | "J") {
+        return KeyAction::Pass;
+    }
     // Ctrl+Shift+V and Shift+Insert.
     let paste = if modifiers.control { "v" } else { "insert" };
     if modifiers.shift && !modifiers.alt && key == paste {

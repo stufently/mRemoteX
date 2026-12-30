@@ -8,6 +8,7 @@ use super::branches::RowId;
 use super::{TreeRequest, TreeView, clipboard_menu, session_row};
 use crate::clipboard::{self, Attempt};
 use crate::import;
+use crate::main_window::NextAgent;
 use crate::password_clipboard::CopyError;
 use crate::question::{self, Question};
 use crate::strings;
@@ -40,8 +41,8 @@ pub fn of_row(
     let tree = tree.read(cx);
     let id = match tree.nodes.get(key) {
         Some(&RowId::Node(id)) => id,
-        Some(&(RowId::Session(server, key) | RowId::Agent(server, key, _))) => {
-            return session_row::menu(menu, (server, key), view, tree, cx);
+        Some(&row @ (RowId::Session(server, key) | RowId::Agent(server, key, _))) => {
+            return session_row::menu(menu, row, (server, key), view, tree, cx);
         }
         None => return menu,
     };
@@ -114,6 +115,7 @@ pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupM
             OriginSource::SshConfig,
         ))
         .separator()
+        .item(PopupMenuItem::new(strings::NEXT_AGENT).action(Box::new(NextAgent)))
         .item(item(strings::SEARCH, view, |view, window, cx| {
             view.find(window, cx);
         }))

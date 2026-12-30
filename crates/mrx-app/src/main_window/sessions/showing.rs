@@ -2,7 +2,8 @@
 
 use gpui_kit::{Context, Focusable as _, Window};
 
-use crate::main_window::{MainWindow, NextTab, PreviousTab};
+use crate::main_window::MainWindow;
+use crate::main_window::keys::{NextTab, PreviousTab};
 use crate::session_tab::TabState;
 
 impl MainWindow {

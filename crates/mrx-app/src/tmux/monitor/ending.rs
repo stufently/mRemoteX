@@ -34,10 +34,6 @@ pub struct Job {
 }
 
 impl Server {
-    pub fn is_ending(&self) -> bool {
-        self.ending.is_some()
-    }
-
     /// The connection for the poll of the next session that is to end. What was asked before the
     /// consent does not count, so this waits for that answer.
     pub fn next_check(&mut self) -> Option<Conn> {
@@ -122,7 +118,7 @@ impl Sessions {
             let answer = remote.exec(script.command, script.stdin, POLL_LIMITS);
             (mark, answer)
         });
-        server.ending = Some(cx.spawn(async move |this, cx| {
+        server.command = Some(cx.spawn(async move |this, cx| {
             let ending = match sent {
                 None => Ending::NotEnded,
                 Some((mark, answer)) => match answer.await.unwrap_or(Err(ExecError::Lost)) {
@@ -137,12 +133,7 @@ impl Sessions {
                 },
             };
             let _ = job.done.send(ending);
-            let _ = this.update(cx, |this, cx| {
-                if let Some(server) = this.servers.get_mut(&id) {
-                    server.ending = None;
-                    this.go_on(id, cx);
-                }
-            });
+            let _ = this.update(cx, |this, cx| this.command_is_over(id, cx));
         }));
     }
 }

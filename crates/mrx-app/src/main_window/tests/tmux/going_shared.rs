@@ -70,8 +70,10 @@ async fn somebody_who_came_meanwhile_counts(cx: &mut TestAppContext) {
         assert!(fixture.is_asked_to_switch(cx));
         assert_eq!(client.programs(), 0);
         if !agrees {
+            crate::double_click::let_time_pass();
             fixture.press("escape", cx);
             assert_eq!(client.programs(), 0);
+            assert!(client.closed.get());
             assert_eq!(fixture.state(1, cx), "ended");
             continue;
         }
@@ -100,4 +102,17 @@ async fn the_session_opens_without_that_question(cx: &mut TestAppContext) {
     let (_, client) = fixture.client(&row, OURS, &tmux, cx);
     assert!(!fixture.has_dialog(cx));
     assert_eq!(client.pane_of_client(), None);
+}
+
+/// Much can change while the question is open.
+#[gpui_kit::test]
+async fn another_login_switches_nothing(cx: &mut TestAppContext) {
+    let (fixture, id, _server, [wire, client]) = on_screen(&with_others(two()), cx).await;
+    fixture.double_click_row(CODEX, cx);
+    fixture.set(id, cx, |own| own.user = Some("root".into()));
+    let other = fixture.shell(id, cx);
+    other.find(&with_others(two()), cx);
+    fixture.choose("agent-agree", cx);
+    assert_eq!((wire.polls(), client.polls(), other.polls()), (0, 0, 0));
+    assert!(fixture.is_told("The pane of the agent was not shown", cx));
 }

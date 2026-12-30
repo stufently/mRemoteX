@@ -4,14 +4,17 @@ use std::time::{Duration, Instant};
 
 use mrx_agent::PaneId;
 use mrx_core::Agent;
+use mrx_tmux::SessionKey;
+use mrx_tmux::pane::PaneTarget;
 
 use super::{Agents, entry::Entry};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing counts them yet"))]
 pub struct Waiting {
     pub agent: Agent,
     pub place: Place,
+    /// A person already types an answer.
+    pub is_answered: bool,
     since: Instant,
     /// How long it had already waited then.
     before: Duration,
@@ -19,16 +22,17 @@ pub struct Waiting {
 
 /// Where the agent is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing goes there yet"))]
 pub enum Place {
     Pane(PaneId),
     /// Without tmux.
     Tab(u64),
 }
 
+/// An agent and since when it waits: later it can wait again for something else.
+pub type Visit = (Place, Instant);
+
 impl Agents {
     /// The one that waits longest comes first. No guesses, and nothing without data.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing counts them yet"))]
     pub fn waiting(&self) -> Vec<Waiting> {
         let panes = self.panes.iter().filter(|(id, _)| {
             let server = self.drawn.servers.get(&id.server);
@@ -43,14 +47,42 @@ impl Agents {
         all.sort_by(|a, b| (a.since + b.before).cmp(&(b.since + a.before)));
         all
     }
+
+    /// Goes round: the one that waits longest of those that were not given yet.
+    pub fn next_waiting(&mut self) -> Option<Place> {
+        let all = self.waiting().into_iter();
+        let all: Vec<Visit> = all.map(|agent| (agent.place, agent.since)).collect();
+        self.visited.retain(|visit| all.contains(visit));
+        let next = all.iter().find(|visit| !self.visited.contains(visit));
+        if next.is_none() {
+            self.visited.clear();
+        }
+        let next = next.or(all.first())?;
+        self.visited.push(*next);
+        Some(next.0)
+    }
+
+    /// The live sessions that have an agent in this pane, and where it is.
+    pub fn sessions_with(&self, pane: PaneId) -> impl Iterator<Item = (SessionKey, PaneTarget)> {
+        let server = self.drawn.servers.get(&pane.server);
+        let sessions = server.into_iter().flat_map(|server| &server.sessions);
+        let sessions = sessions.filter(move |(key, _)| {
+            (key.server_pid, key.server_start) == (pane.server_pid, pane.server_start)
+        });
+        sessions.filter_map(move |(key, panes)| {
+            let found = panes.iter().find(|found| found.pane == pane.pane)?;
+            let (window, pane) = (found.window, found.pane);
+            Some((*key, PaneTarget { window, pane }))
+        })
+    }
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing counts them yet"))]
 fn waiting(entry: &Entry, place: Place) -> Option<Waiting> {
     let (since, before) = entry.waits()?;
     Some(Waiting {
         agent: entry.agent,
         place,
+        is_answered: entry.is_answered(),
         since,
         before,
     })

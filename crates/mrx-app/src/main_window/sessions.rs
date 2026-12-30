@@ -14,7 +14,7 @@ use super::listen::listen;
 use super::tmux::failure;
 use crate::logins::Who;
 use crate::session_tab::{Login, Origin, SessionTab};
-use crate::terminal_view::{GridChanged, HasCopied, Reconnect};
+use crate::terminal_view::{GridChanged, HasCopied, Reconnect, Typed};
 
 impl MainWindow {
     /// Without a connection.
@@ -30,6 +30,10 @@ impl MainWindow {
         tab.agent_news = Some(hear(&tab, cx));
         cx.subscribe(&tab.view, |main, _, GridChanged(size), cx| {
             main.grid_changed(*size, cx);
+        })
+        .detach();
+        cx.subscribe(&tab.view, move |main, _, _: &Typed, cx| {
+            main.typed_into(id, cx);
         })
         .detach();
         cx.subscribe_in(
@@ -145,6 +149,7 @@ impl MainWindow {
             self.look_for_session(id, window, cx);
         }
         self.sync_sessions(window, cx);
+        self.show_wanted_pane(id, window, cx);
         self.show_questions(window, cx);
         cx.notify();
     }

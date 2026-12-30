@@ -7,6 +7,7 @@ mod entry;
 pub mod icon;
 mod mark;
 mod refresh;
+mod screen;
 mod seen;
 pub mod waiting;
 
@@ -25,6 +26,7 @@ use drawn::Drawn;
 pub use drawn::InPane;
 use entry::Entry;
 pub use mark::Mark;
+use waiting::Visit;
 
 /// A tab with a connection that works.
 pub struct TabNow {
@@ -58,9 +60,13 @@ pub struct Agents {
     workspace: Entity<Workspace>,
     panes: BTreeMap<PaneId, Entry>,
     clients: BTreeMap<NodeId, Vec<Client>>,
+    /// By tab: what this program has brought to the front since that answer.
+    brought: BTreeMap<u64, PaneId>,
     /// Of the tabs without tmux.
     tabs: BTreeMap<u64, Entry>,
     open: Open,
+    /// Those that wait and were gone to in this round.
+    visited: Vec<Visit>,
     seen: Seen,
     drawn: Drawn,
     /// For the next change without a report.
@@ -90,8 +96,10 @@ impl Agents {
             workspace,
             panes: BTreeMap::new(),
             clients: BTreeMap::new(),
+            brought: BTreeMap::new(),
             tabs: BTreeMap::new(),
             open: Open::default(),
+            visited: Vec::new(),
             seen,
             drawn: Drawn::default(),
             timer: None,
@@ -118,18 +126,7 @@ impl Agents {
         }
         self.panes
             .retain(|id, _| id.server != server || there.contains(id));
-        let tmux = found.sessions.first().map(|session| session.key);
-        let clients = tmux.into_iter().flat_map(|tmux| {
-            let clients = found.clients.iter().flatten();
-            clients.map(move |client| (client.pid, pane_id(server, &tmux, client.pane)))
-        });
-        let clients = clients.map(|(pid, pane)| Client {
-            pid,
-            pane,
-            is_ours: self.is_open(pid, server),
-        });
-        let clients = clients.collect();
-        self.clients.insert(server, clients);
+        self.follow_clients(server, found);
         self.look(cx);
         self.refresh(cx);
     }
@@ -154,6 +151,10 @@ impl Agents {
         self.tabs.retain(|id, _| {
             let mut tabs = open.tabs.iter();
             tabs.any(|tab| tab.id == *id && tab.has_agent)
+        });
+        self.brought.retain(|id, _| {
+            let mut tabs = open.tabs.iter();
+            tabs.any(|tab| tab.id == *id)
         });
         self.open = open;
         self.look(cx);
@@ -184,10 +185,5 @@ impl Agents {
             Some((server, session)) => Mark::of_session(self.of_session(server, &session)),
             None => self.drawn.tabs.get(&tab).map(Mark::of),
         }
-    }
-
-    fn is_open(&self, client: u32, server: NodeId) -> bool {
-        let mut tabs = self.open.tabs.iter();
-        tabs.any(|tab| tab.client == Some(client) && tab.server == Some(server))
     }
 }

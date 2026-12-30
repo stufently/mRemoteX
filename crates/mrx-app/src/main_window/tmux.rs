@@ -24,7 +24,7 @@ use crate::login_target::Target;
 use crate::logins::Who;
 use crate::session_tab::{Login, Origin, SessionTab, TabState};
 use crate::strings;
-use crate::tmux::{self, account, key};
+use crate::tmux::{self, Wanted, account, key};
 use crate::visible::visible_text;
 
 impl MainWindow {
@@ -51,6 +51,18 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.open_session_at(server, session, None, window, cx);
+    }
+
+    /// The same with a pane. None: the session stays as it is.
+    pub(super) fn open_session_at(
+        &mut self,
+        server: NodeId,
+        session: SavedSession,
+        wanted: Option<Wanted>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.notify();
         // The window shows the reason all the time.
         if self.stage.keys().is_none() {
@@ -59,7 +71,7 @@ impl MainWindow {
         let again = {
             let session = session.clone();
             move |main: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                main.open_session(server, session, window, cx);
+                main.open_session_at(server, session, wanted, window, cx);
             }
         };
         if self.finish_typing_for(server, again, window, cx) {
@@ -73,6 +85,9 @@ impl MainWindow {
             None => self.add_tab(session_origin(server, session.clone()), window, cx),
         };
         self.connect_tmux(id, server, Some(&session), Begins::ByPerson, window, cx);
+        if let Some(wanted) = wanted {
+            self.show_pane(id, server, &session, wanted, window, cx);
+        }
         self.show_new_tab(window, cx);
     }
 

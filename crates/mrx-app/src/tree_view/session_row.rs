@@ -77,6 +77,7 @@ impl TreeView {
 
 pub fn menu(
     menu: PopupMenu,
+    row: RowId,
     (server, key): (NodeId, SessionKey),
     view: &WeakEntity<TreeView>,
     tree: &TreeView,
@@ -84,9 +85,7 @@ pub fn menu(
 ) -> PopupMenu {
     // Without an answer of the server nobody knows what would end.
     let is_live = matches!(tree.sessions.read(cx).rows(server), Rows::Live(_));
-    let open = item(strings::OPEN, view, move |_, _, cx| {
-        cx.emit(TreeRequest::OpenSession(server, key));
-    });
+    let open = item(strings::OPEN, view, move |view, _, cx| view.open(row, cx));
     let end = item(strings::END_SESSION, view, move |_, _, cx| {
         cx.emit(TreeRequest::EndSession(server, key));
     });

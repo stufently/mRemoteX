@@ -5,7 +5,6 @@ use mrx_agent::{PaneId, Seen, Stamp};
 use mrx_core::SeenEnd;
 
 use super::Agents;
-use super::drawn::live;
 use super::entry::Entry;
 
 pub fn read(saved: &[SeenEnd]) -> Seen {
@@ -34,15 +33,9 @@ impl Agents {
         if let Some(entry) = self.tabs.get_mut(&tab.id) {
             entry.look();
         }
-        // An old answer does not tell what is on the screen now.
-        let server = tab.server;
-        let server = server.filter(|id| live(self.sessions.read(cx), *id).is_some());
-        let clients = server.and_then(|server| self.clients.get(&server));
-        let mut clients = clients.into_iter().flatten();
-        let Some(client) = clients.find(|client| Some(client.pid) == tab.client) else {
+        let Some(pane) = self.pane_in(tab, cx) else {
             return;
         };
-        let pane = client.pane;
         if let Some(end) = self.panes.get_mut(&pane).and_then(Entry::look) {
             self.seen.remember(pane, end);
             self.save_seen(cx);

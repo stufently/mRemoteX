@@ -84,8 +84,13 @@ A new module or rule adds its line here.
   shell on a server takes them: a terminal that gets a session of tmux needs `leave_agents_to_tmux`.
   `agents.rs` (`Agents`, one for the window) has the agents of all panes and tabs and alone tells the tree
   and the tabs what to show. `agents/drawn.rs` is that picture and says which tab counts, `agents/seen.rs`
-  what a person has seen, `agents/waiting.rs` who waits, `agents/mark.rs` the words. It gets the
-  tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call.
+  what a person has seen, `agents/waiting.rs` who waits and who is next, `agents/screen.rs` which pane a tab shows and that a
+  person types there, `agents/mark.rs` the words. It gets the
+  tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call. Everything that
+  leads to an agent calls `go_to_agent` (`main_window/agents/going.rs`), which asks if others see the
+  session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first
+  answer; for an open one `tmux/monitor/switching.rs` sends the command.
+  `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
   `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
@@ -104,7 +109,7 @@ A new module or rule adds its line here.
   `workspace/session.rs` saves them in silence. A tab of tmux goes its own way from the login to the
   client: `main_window/tmux.rs` compares the login with the one that has found the session and asks
   for the sessions, `tmux/steps.rs` says what comes next, `tmux/sink.rs` takes the first line of the
-  client out of the output, `main_window/consent.rs` asks when a session can end with its window.
+  client out of the output, `main_window/consent.rs` asks when a session can end with its window or others would see another pane.
   A new session: `main_window/tmux/asking.rs` opens the window (`new_session.rs`, which only asks),
   and `main_window/tmux/creating.rs` sends the script over the connection of the new tab.
   `tmux/creating.rs` has its steps: the script leaves the tab when it is sent, so nothing can send
@@ -119,7 +124,7 @@ A new module or rule adds its line here.
   session) comes only from `check_questions`, and only if `main_window/calm.rs` finds nobody typing.
   `settings/launch.rs` has the commands for the agents, which are in `session.json`.
   `tmux/monitor.rs` (`Sessions`) has the sessions of all servers in the tree and alone polls for
-  them and ends them, one command for a server at a time; `Watch` says when. `main_window/tmux/` gives it
+  them, ends them and switches their panes, one command for a server at a time; `Watch` says when. `main_window/tmux/` gives it
   the tabs that are logged in to the account of now (`monitor.rs`), opens the connection only for
   the list (`own.rs`, with `tmux/own.rs`, which refuses every question) and asks before an end
   (`ending.rs`). After the consent `tmux/monitor/ending.rs` polls once more and sends the command only

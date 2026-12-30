@@ -7,6 +7,7 @@ use mrx_core::NodeId;
 use mrx_ssh::HostId;
 
 use super::MainWindow;
+use super::agents::AgentTarget;
 use crate::agents::Agents;
 use crate::login_target::Target;
 use crate::properties::Properties;
@@ -54,6 +55,9 @@ impl Side {
                 TreeRequest::ReplaceKey(id) => main.replace_key_of(id, window, cx),
                 TreeRequest::OpenSession(server, key) => {
                     main.open_found_session(server, &key, window, cx);
+                }
+                TreeRequest::OpenAgent(server, key, pane) => {
+                    main.go_to_agent(AgentTarget::Pane(server, key, pane), window, cx);
                 }
                 TreeRequest::EndSession(server, key) => main.ask_to_end(server, key, window, cx),
                 TreeRequest::NewSession(server) => main.new_session(server, window, cx),

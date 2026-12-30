@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
 use mrx_ssh::ExecError;
 use mrx_tmux::poll::Found;
@@ -10,6 +11,7 @@ use mrx_tmux::retry::Failure;
 use super::monitor::server_of;
 use crate::main_window::MainWindow;
 use crate::tmux::{self, Unknown};
+use crate::{readable, strings};
 
 /// A command is lost a moment before its connection says why.
 pub(super) const REASON_LIMIT: Duration = Duration::from_secs(2);
@@ -85,6 +87,9 @@ impl MainWindow {
             };
             let failure = (is_slow && !tab.is_checking()).then_some(Failure::Network);
             tab.on_sessions(found, cx);
+            if tab.has_lost_pane() {
+                window.push_notification(readable::error(strings::AGENT_PANE_GONE), cx);
+            }
             if tab.is_over() {
                 self.tab_is_over(id, failure, window, cx);
             }

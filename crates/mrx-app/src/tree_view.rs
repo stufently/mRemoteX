@@ -28,6 +28,7 @@ use gpui_kit::{
 use mrx_agent::Status;
 use mrx_core::{NodeId, Tree};
 use mrx_tmux::SessionKey;
+use mrx_tmux::pane::PaneTarget;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::agents::Agents;
@@ -61,6 +62,7 @@ pub enum TreeRequest {
     Open(NodeId),
     ReplaceKey(NodeId),
     OpenSession(NodeId, SessionKey),
+    OpenAgent(NodeId, SessionKey, PaneTarget),
     EndSession(NodeId, SessionKey),
     NewSession(NodeId),
 }

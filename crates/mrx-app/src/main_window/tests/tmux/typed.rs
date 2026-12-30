@@ -4,8 +4,8 @@ use gpui_kit::test::TestInput;
 use gpui_kit::{Bounds, ClipboardItem, ElementInputHandler, Focusable as _, MouseButton};
 
 use super::super::agents::ASKS;
-use super::going::{CODEX, OURS, on_screen, two};
-use super::listed::PAUSE;
+use super::going::{CODEX, OURS, alone, on_screen, two};
+use super::listed::{PAUSE, listed};
 use super::*;
 
 const CLAUDE_ASKS: &str = "Claude: needs your answer (permission)";
@@ -102,6 +102,17 @@ async fn the_answer_is_for_the_pane_on_the_screen(cx: &mut TestAppContext) {
     fixture.wait(PAUSE, cx);
     wire.find(&second.hook(302, "qwen", "done:none", 1), cx);
     assert_eq!(fixture.statuses(cx)[..2], [CLAUDE_ASKS, CODEX_GOES_ON]);
+    // The keys of tmux have brought the first one back.
+    fixture.wait(PAUSE, cx);
+    wire.find(&two(), cx);
+    fixture.window(cx, |window, cx| window.input("y", cx));
+    assert_eq!(fixture.statuses(cx), [CLAUDE_GOES_ON, CODEX_GOES_ON]);
+
+    // A new client has begun with the pane, and no poll knows it yet.
+    let (fixture, _, _server, _wire) = listed(&alone(), cx).await;
+    fixture.client(CODEX, OURS, &alone(), cx);
+    fixture.window(cx, |window, cx| window.input("y", cx));
+    assert_eq!(fixture.statuses(cx), [CLAUDE_ASKS, CODEX_GOES_ON]);
 }
 
 /// The same numbers of another user are another session.
@@ -116,7 +127,7 @@ async fn an_answer_does_not_go_to_another_login(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-async fn a_tab_without_tmux_guesses_too(cx: &mut TestAppContext) {
+async fn an_answer_in_a_tab_without_tmux_counts(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();
     let id = fixture.here(None, "web-01", port, cx);
@@ -126,5 +137,40 @@ async fn a_tab_without_tmux_guesses_too(cx: &mut TestAppContext) {
     let row = |status: &str| [format!("web-01, agents: {status}")];
     assert_eq!(fixture.rows(cx), row("needs your answer (question)"));
     fixture.window(cx, |window, cx| window.input("y", cx));
-    assert_eq!(fixture.rows(cx), row("maybe working"));
+    // Such an agent says at once that it goes on. This one does not, so nobody knows.
+    assert_eq!(fixture.rows(cx), row("needs your answer (question)"));
+    let agents = fixture.agents(cx);
+    assert!(agents.read_with(cx, |agents, _| agents.waiting().is_empty()));
+    fixture.wait(Duration::from_secs(10), cx);
+    assert_eq!(fixture.rows(cx), row("status unknown"));
+}
+
+/// tmux 3.9 says itself what the agent does, so nothing is guessed. But whoever wants to call a
+/// person can see that one is there already.
+#[gpui_kit::test]
+async fn tmux_says_when_a_question_is_over(cx: &mut TestAppContext) {
+    let tmux = Tmux {
+        clients: vec![(OURS, 3)],
+        ..Tmux::new(&[(3, "billing")])
+    };
+    let asks = |state| tmux.clone().hears(300, [state, "question", ""]);
+    let (fixture, _, _server, [wire, _]) = on_screen(&asks("blocked"), cx).await;
+    let agents = fixture.agents(cx);
+    let answered = |cx: &TestAppContext| -> Vec<bool> {
+        let waiting = agents.read_with(cx, |agents, _| agents.waiting());
+        waiting.iter().map(|agent| agent.is_answered).collect()
+    };
+    assert_eq!(answered(cx), [false]);
+    fixture.window(cx, |window, cx| window.input("y", cx));
+    assert_eq!(answered(cx), [true]);
+    for (state, expected) in [
+        ("blocked", &[true][..]),
+        ("working", &[]),
+        // Another question.
+        ("blocked", &[false]),
+    ] {
+        fixture.wait(PAUSE, cx);
+        wire.find(&asks(state), cx);
+        assert_eq!(answered(cx), expected, "{state}");
+    }
 }

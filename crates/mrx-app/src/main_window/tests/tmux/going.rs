@@ -101,11 +101,10 @@ async fn an_open_session_brings_the_pane_to_the_front(cx: &mut TestAppContext) {
         fixture.wait(PAUSE * 2, cx);
         assert_eq!(wire.polls(), 1);
         wire.pane_is_shown(cx);
-        fixture.wait(PAUSE, cx);
         assert_eq!(wire.wanted_pane(), None);
-        // And it waits for a poll.
         wire.find(&two(), cx);
     }
+    // And it waits for a poll.
     fixture.wait(PAUSE, cx);
     fixture.double_click_row(CODEX, cx);
     assert_eq!(wire.wanted_pane(), None);

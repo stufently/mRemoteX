@@ -41,7 +41,7 @@ impl TerminalView {
         let runs_at_once = paste_needs_confirmation(&text, mode);
         let large = text.len() > LARGE_PASTE;
         if !runs_at_once && !large {
-            self.send(encode_paste(&text, mode));
+            self.send(encode_paste(&text, mode), cx);
             return;
         }
         self.ask(text.into(), runs_at_once, window, cx);
@@ -81,7 +81,7 @@ impl TerminalView {
         if paste_needs_confirmation(&text, mode) && !warned {
             self.ask(text, true, window, cx);
         } else {
-            self.send(encode_paste(&text, mode));
+            self.send(encode_paste(&text, mode), cx);
         }
     }
 }

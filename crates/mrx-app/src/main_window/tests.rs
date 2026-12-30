@@ -73,10 +73,11 @@ use std::time::Instant;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AnyWindowHandle, TestAppContext, WindowOptions, px, size};
+use gpui_kit::{AnyWindowHandle, App, TestAppContext, WindowOptions, px, size};
 use mrx_ssh::{HostId, HostKeyPrompt as _, HostKeyQuestion, HostKeyStore, SessionEvent, SshError};
 use tokio::sync::oneshot;
 
+use super::keys::NextTab;
 use super::questions::QUESTION_TICK;
 use super::sizes::{RESIZE_DELAY, RESIZE_PAUSE};
 use super::*;

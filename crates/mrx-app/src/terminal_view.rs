@@ -42,7 +42,7 @@ use crate::input_order::last_scan_code;
 pub use frame::COPY_PAUSE;
 pub use grid::future_grid;
 pub use programs::REPORT_PAUSE;
-pub use remote::{Reconnect, Remote};
+pub use remote::{Reconnect, Remote, Typed};
 pub use shared::SharedTerminal;
 pub use sink::ViewSink;
 
@@ -135,8 +135,10 @@ impl TerminalView {
     }
 
     /// Sends user input and shows the last lines again.
-    fn send(&mut self, bytes: Vec<u8>) {
-        self.transmit(bytes);
+    fn send(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        if self.transmit(bytes) {
+            cx.emit(Typed);
+        }
         self.clear_selection();
         if self.scrolled_back {
             self.scrolled_back = false;
@@ -149,7 +151,7 @@ impl TerminalView {
         let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
         match key_action(&event.keystroke, shift, scan_code, self.current_mode()) {
             KeyAction::Send(_) if self.session.is_none() => self.on_key_without_session(event, cx),
-            KeyAction::Send(bytes) => self.send(bytes),
+            KeyAction::Send(bytes) => self.send(bytes, cx),
             KeyAction::Copy => self.copy_selection(window, cx),
             KeyAction::Paste => self.paste_clipboard(window, cx),
             KeyAction::Pass => return,

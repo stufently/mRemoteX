@@ -7,6 +7,15 @@ use mrx_core::Agent;
 
 use crate::system::local_time;
 
+pub const NEXT_AGENT: &str = "Next waiting agent";
+pub const NO_AGENT_WAITS: &str = "No agent is waiting for you.";
+pub const GO_TO_AGENT: &str = "Go to this agent?";
+pub const OTHERS_SEE_SESSION: &str =
+    "Other people see this session. Switch it to this agent for them, too?";
+pub const SWITCH_FOR_ALL: &str = "Switch";
+pub const AGENT_PANE_GONE: &str = "The pane of the agent is not there any more.";
+pub const AGENT_NOT_SHOWN: &str = "The pane of the agent was not shown: the server did not do it.";
+
 pub fn agent_name(agent: Agent) -> &'static str {
     match agent {
         Agent::Claude => "Claude",

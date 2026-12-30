@@ -311,6 +311,11 @@
   when it finished; a screen reader hears the words. "Done" becomes "idle" when the pane of the agent
   is on the screen of the window in use, also after a restart. Without data from the server no status
   is shown.
+- 2026-12-30: A double click on the row of an agent, Enter or "Open" brings its pane to the front, in
+  the open tab or in a new one. "Next waiting agent" in the menu of the tree and Ctrl+Shift+J go round
+  the agents that surely wait, the one that waits longest first. If others see the session, the
+  program asks before, because their screens change, too. Whoever types something for an agent that
+  asks sees "maybe working" at once, until its next report.
 
 ### Changed
 

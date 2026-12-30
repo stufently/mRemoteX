@@ -1,5 +1,10 @@
 //! What the agents in the tabs say about themselves.
 
+mod going;
+mod next;
+
+pub(super) use going::AgentTarget;
+
 use gpui_kit::{Context, Task, Window};
 use mrx_core::{Document, NodeId};
 
@@ -45,6 +50,13 @@ impl MainWindow {
         let report = tab.agent().cloned();
         if let Some(agents) = self.stage.agents() {
             agents.update(cx, |agents, cx| agents.tab(id, report, cx));
+        }
+    }
+
+    /// A person has typed something into this tab.
+    pub(super) fn typed_into(&self, id: u64, cx: &mut Context<Self>) {
+        if let Some(agents) = self.stage.agents() {
+            agents.update(cx, |agents, cx| agents.typed(id, cx));
         }
     }
 

@@ -15,6 +15,7 @@ pub struct Entry {
     found: Instant,
     /// How long it had already waited for a person then, by the clock of the server.
     waited: Duration,
+    typed: Option<Instant>,
 }
 
 /// What is drawn of it.
@@ -33,6 +34,7 @@ impl Entry {
             end: None,
             found: now,
             waited: Duration::ZERO,
+            typed: None,
         }
     }
 
@@ -70,6 +72,18 @@ impl Entry {
     /// A person sees it. Gives the end that nobody had seen.
     pub fn look(&mut self) -> Option<Stamp> {
         self.pane.looked_at()
+    }
+
+    /// A person has typed something into its terminal.
+    pub fn typed(&mut self, now: Instant) {
+        self.typed = Some(now);
+        self.pane.typed(now);
+    }
+
+    /// Somebody has typed since it waits. Only tmux 3.9 goes on to say that it does.
+    pub fn is_answered(&self) -> bool {
+        let since = self.pane.waiting_since();
+        since.is_some() && self.typed >= since
     }
 
     pub fn sign(&self, now: Instant) -> Option<Sign> {

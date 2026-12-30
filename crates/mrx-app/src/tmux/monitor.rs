@@ -7,6 +7,7 @@ mod own;
 mod server;
 mod shown;
 mod stake;
+mod switching;
 
 use std::collections::BTreeMap;
 
@@ -107,6 +108,13 @@ impl Sessions {
         }
     }
 
+    fn command_is_over(&mut self, id: NodeId, cx: &mut Context<Self>) {
+        if let Some(server) = self.servers.get_mut(&id) {
+            server.command = None;
+            self.go_on(id, cx);
+        }
+    }
+
     /// Does what this server needs next, and tells if it looks different now.
     fn go_on(&mut self, id: NodeId, cx: &mut Context<Self>) {
         let Some(server) = self.servers.get_mut(&id) else {
@@ -114,7 +122,9 @@ impl Sessions {
         };
         server.timer = None;
         // One command at a time: a server may give no more than one channel.
-        if server.is_ending() {
+        if server.command.is_some() {
+        } else if let Some((conn, switch)) = server.next_switch() {
+            self.switch_now(id, conn, switch, cx);
         } else if let Some(conn) = server.next_check() {
             self.ask(id, conn, cx);
         } else {
