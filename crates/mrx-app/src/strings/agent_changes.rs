@@ -7,11 +7,21 @@ use super::{SCRIPT_PATH, agent_name};
 
 pub const NEW_FILE: &str = "This file is new. It gets:";
 pub const NEW_LINES: &str = "These lines are added. Older ones of this program go away:";
-pub const LINES_GO: &str = "Only the entries of this program go away. A file that was made for \
-     them goes away, too.";
+pub const LINES_GO: &str = "Only the entries of this program go away.";
+pub const FILE_GOES: &str = "The whole file goes away, and no copy stays: this program has made \
+     it, and nobody has changed it since.";
 pub const COPIES_STAY: &str = "Copies from before stay on the server.";
 pub const SCRIPT_COMES: &str = "The script that these entries run:";
 pub const SCRIPT_GOES: &str = "The script goes away: no agent needs it any more.";
+pub const OWN_FILES: &str = "What the program needs for this work:";
+pub const FOLDERS_COME: &str = "~/.mremotex/folders: the list of the folders that it makes for new \
+     files. It is only there if one of them was missing.";
+pub const FOLDERS_GO: &str = "~/.mremotex/folders: the list of the folders that it has made. Those \
+     that are empty go away now, and the list goes with the last one.";
+pub const LOCK: &str = "~/.mremotex/lock: only while it writes, so that no other one does.";
+pub const NEW_NAME: &str = "<file>.mremotex-new: next to each file, only while it is written.";
+pub const NAME_FOR_A_MOMENT: &str = "<file>.mremotex-<date>: a file without a copy has this name \
+     for a moment before it goes away.";
 pub const NOTHING_WRITTEN: &str =
     "Nothing was written: no connection to this server can run the command.";
 pub const END_UNKNOWN: &str = "It is not known what was written. Look again as soon as the server \
@@ -30,6 +40,14 @@ pub fn script_line(number: usize, text: &str) -> String {
 /// The name is safe to show. The server chooses the date.
 pub fn copy_of_file(name: &str) -> String {
     format!("Before that the file is copied to {name}{COPY}<date>.")
+}
+
+/// The same for a file that goes away.
+pub fn file_becomes_copy(name: &str) -> String {
+    format!(
+        "The whole file goes away. This program has made it, but it was changed since, so it stays \
+         as {name}{COPY}<date>."
+    )
 }
 
 /// `real` is safe to show.

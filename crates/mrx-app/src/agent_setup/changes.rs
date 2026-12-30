@@ -1,7 +1,7 @@
 //! What the button would do, line by line: only our own text and safe paths.
 
 use mrx_agent::hook::script;
-use mrx_agent_setup::write::HookScript;
+use mrx_agent_setup::write::{HookScript, Step};
 use mrx_agent_setup::{Goal, Row, State};
 
 use super::shown::{Key, Shown, Work, is_new, key};
@@ -16,6 +16,10 @@ pub fn changes(shown: &Shown, rows: &[Row], work: &Work) -> Vec<Line> {
         if work.chosen.contains(&key) {
             of_file(shown, row, &key, &mut lines);
         }
+    }
+    // Before the script, which is long.
+    if !lines.is_empty() || work.hook != HookScript::Keep {
+        own_files(shown.goal, &work.steps, &mut lines);
     }
     match work.hook {
         HookScript::Keep => {}
@@ -33,6 +37,27 @@ pub fn changes(shown: &Shown, rows: &[Row], work: &Work) -> Vec<Line> {
         lines.push(title(strings::COPIES_STAY.to_owned()));
     }
     lines
+}
+
+/// What the script needs for itself. The button does not count these files: they are not there
+/// afterwards, but for the list of the folders.
+fn own_files(goal: Goal, steps: &[Step], lines: &mut Vec<Line>) {
+    lines.push(title(strings::OWN_FILES.to_owned()));
+    let mut add = |text: &str| lines.push(item(text.to_owned()));
+    if goal == Goal::SetUp && steps.iter().any(Step::is_creation) {
+        add(strings::FOLDERS_COME);
+    }
+    if steps.iter().any(Step::is_deletion) {
+        add(strings::FOLDERS_GO);
+    }
+    add(strings::LOCK);
+    add(strings::NEW_NAME);
+    if steps
+        .iter()
+        .any(|step| step.is_deletion() && !step.keeps_copy())
+    {
+        add(strings::NAME_FOR_A_MOMENT);
+    }
 }
 
 /// With words for a screen reader, which does not see under which title they stand.
@@ -56,10 +81,18 @@ fn of_file(shown: &Shown, row: &Row, key: &Key, lines: &mut Vec<Line>) {
         lines.push(item(strings::behind_link(&visible_text(&file.real))));
     }
     let is_new = is_new(file);
+    // The copy stands next to the real file.
+    let name = file.real.rsplit('/').next().unwrap_or_default();
+    let name = visible_text(name);
+    if let Some(step) = row.step().filter(|step| step.is_deletion()) {
+        lines.push(item(match step.keeps_copy() {
+            true => strings::file_becomes_copy(&name),
+            false => strings::FILE_GOES.to_owned(),
+        }));
+        return;
+    }
     if !is_new {
-        // The copy stands next to the real file.
-        let name = file.real.rsplit('/').next().unwrap_or_default();
-        lines.push(item(strings::copy_of_file(&visible_text(name))));
+        lines.push(item(strings::copy_of_file(&name)));
     }
     if let (Goal::SetUp, State::Known { added, .. }) = (shown.goal, &row.state) {
         let text = if is_new {
