@@ -626,6 +626,21 @@
   one before deleting. The program closed, and the change was lost without a word.
 - 2026-12-26: The questions about the key of a server, before closing and before a paste have
   their explanation as the description of the dialog again, besides the element inside.
+- 2026-12-30: The icon of Qwen in a tab without tmux goes away with Qwen. After an answer or an error
+  it does not say that it ends, so the end of its full screen counts. Without its full screen the
+  icon still stays until the shell reports a new prompt.
+- 2026-12-30: The menu over the tree shows Ctrl+Shift+J and not the key with the Russian letter.
+- 2026-12-30: The tooltip of a tab without tmux says when the agent was done, as with tmux: the time
+  when the program heard of it.
+- 2026-12-30: "Agent status…" shows its changes next to the button, also in the smallest window, and
+  no scrollbar covers a text. An agent that is set up has its tick.
+- 2026-12-30: "Agent status…" names every file that it makes, changes or deletes, also its own ones in
+  `~/.mremotex`. "Remove" deletes a file without a copy only if the program has made it and nobody has
+  changed it since, and says so. A file with anything else in it always leaves a copy. Before, a
+  whole file could go without the copy that the window had promised. The same holds for the script
+  `agent-status.sh`, also when a new version takes its place.
+- 2026-12-30: The row of an agent has the number and the name of its window and the number of its pane
+  as tmux shows them. It had the internal numbers of tmux.
 - 2026-12-30: Update of `zbus` (5.19.2 and 6.11.0) and `zvariant` (5.15.2) for RUSTSEC-2026-0740 and
   RUSTSEC-2026-0741. Only GPUI on Linux uses them, they are not in the Windows exe. The exception
   for RUSTSEC-2026-0724 is gone from `deny.toml`: both versions of `zbus` are corrected now.

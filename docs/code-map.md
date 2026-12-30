@@ -14,7 +14,8 @@ A new module or rule adds its line here.
   of the report. Time is a parameter, and the age of an event is by the clock of the server.
   `seen.rs` remembers which ends a person has seen. The message of an agent is cut, not cleaned.
   `program.rs` is the protocol of OSC 7501 and alone knows how agents call themselves in it: `program/report.rs` reads one report, `program/records.rs`
-  keeps what counts of them for one terminal. No `Debug` shows a message.
+  keeps what counts of them for one terminal; Qwen is silent when it ends after a turn, so there the end of the
+  alternate screen counts. No `Debug` shows a message.
   `hook/value.rs` alone reads the option `@mremotex_status` that a hook sets on its pane, and
   `hook/agent-status.sh` alone writes it: it runs on the servers of others at each step of an agent,
   so it always ends with 0, waits for nothing and writes no text of a person anywhere. After a change
@@ -33,7 +34,7 @@ A new module or rule adds its line here.
   `settings.sh`) and reads its answer, `rows.rs` makes one row of each file, also if several folders
   lead to it. `write.rs` has the script that alone changes files (`write/lock.sh`, `files.sh`): a new
   text gets a name next to the file and then takes its place, and a file that a person has not seen
-  like this stays. `paths.sh` is in both. The settings are secret and not to be trusted: they are only
+  like this stays. Only a file that is byte for byte ours goes without a copy (`Step::keeps_copy`). `paths.sh` is in both. The settings are secret and not to be trusted: they are only
   in `Zeroizing`, on stdin, in variables of the shell and on pipes, never in an argument of a program,
   in `Debug` or in a file of this computer. `tests/server` runs both in three shells, and ends the
   writing at each program that it calls.
@@ -60,7 +61,7 @@ A new module or rule adds its line here.
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
   strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
-  clipboard, `stream/programs.rs` the reports of programs and what ends them), `model.rs` keeps the terminal,
+  clipboard, `stream/programs.rs` the reports of programs and what ends them, also the end of the alternate screen), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
@@ -82,7 +83,8 @@ A new module or rule adds its line here.
   `poll/status.rs` alone decides which agent is in a pane and whether a report counts: its process
   must be alive, the same one and on the terminal of the pane. `watch.rs` says when
   to poll a server and over which connection, `retry.rs` when a tab connects again, `queue.rs` which tab is next and whether a saved
-  password may still be sent; the time is a parameter there. `tests/versions` runs the commands
+  password may still be sent; the time is a parameter there. The ids of a window and a pane are for commands, `Place` has what a person
+  sees. `tests/versions` runs the commands
   with tmux 3.0a, 3.4, 3.6a, 3.8a and a commit of the main branch (3.9 is not released yet:
   `Dockerfile.next`) in the containers of `tests/fixture/tmux`; never with the tmux
   of the host.
