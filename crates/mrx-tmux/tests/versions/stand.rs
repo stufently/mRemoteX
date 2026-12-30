@@ -35,11 +35,13 @@ const fn server(host: &'static str, minor: u32, release: &'static str) -> Server
 }
 
 /// The services of tests/fixture/compose.yml.
-pub static SERVERS: [Server; 4] = [
+pub static SERVERS: [Server; 5] = [
     server("tmux-3-0", 0, "3.0a"),
     server("tmux-3-4", 4, "3.4"),
     server("sshd", 6, "3.6a"),
     server("tmux-3-8", 8, "3.8a"),
+    // Not released yet: it calls itself "next-3.9".
+    server("tmux-next", 9, "3.9"),
 ];
 
 pub struct Stand {
@@ -89,7 +91,7 @@ impl Stand {
         self.server.host
     }
 
-    async fn exec(&self, script: Script) -> ExecOutput {
+    pub async fn exec(&self, script: Script) -> ExecOutput {
         let limits = ExecLimits {
             time: PATIENCE,
             bytes: 1024 * 1024,
@@ -121,7 +123,10 @@ impl Stand {
                  echo \"${package:-$(tmux -V)}\"",
             )
             .await;
-        let release = release.trim().trim_start_matches("tmux ");
+        let release = release
+            .trim()
+            .trim_start_matches("tmux ")
+            .trim_start_matches("next-");
         let release = release.split('-').next().unwrap();
         assert_eq!(release, self.server.release, "{}", self.server.host);
     }
@@ -145,8 +150,13 @@ impl Stand {
     }
 
     pub async fn poll(&self) -> Found {
-        let mark = mark();
-        let output = self.exec(poll::script(&mark)).await;
+        self.poll_by("/bin/sh", mark()).await
+    }
+
+    pub async fn poll_by(&self, shell: &'static str, mark: Mark) -> Found {
+        let mut script = poll::script(&mark);
+        script.command = shell;
+        let output = self.exec(script).await;
         let found = poll::read(&mark, &output.stdout, &output.stderr);
         found.unwrap_or_else(|problem| panic!("{}: {problem:?}", self.server.host))
     }

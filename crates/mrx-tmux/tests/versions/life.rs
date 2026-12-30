@@ -3,6 +3,7 @@
 use mrx_tmux::create::CreateProblem;
 use mrx_tmux::end::EndProblem;
 
+use super::client::shown;
 use super::stand::{SERVERS, Stand, WITH_PAM};
 
 async fn live_and_end(mut stand: Stand) {
@@ -32,7 +33,7 @@ async fn live_and_end(mut stand: Stand) {
 
     let pid = stand.attached(&key).await;
     let found = stand.poll().await;
-    assert_eq!(found.clients, Some(vec![(pid, key.id)]));
+    assert_eq!(shown(&found), Some(vec![(pid, key.id)]));
     assert_eq!(found.sessions[0].attached, 1);
     stand.detach().await;
     assert_eq!(stand.poll().await.sessions[0].attached, 0);

@@ -59,7 +59,7 @@ async fn the_end_of_one_session_can_end_all() {
             // Both clients are in their sessions before the setting comes.
             let mut second = log_in(stand.host(), WITHOUT_PAM, "mrx").await;
             if is_other_shown {
-                attach(&mut second, &other, version).await;
+                attach(&mut second, &other, None, version).await;
             }
             stand.attached(&key).await;
             let clients = 1 + usize::from(is_other_shown);

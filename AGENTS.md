@@ -25,7 +25,7 @@ in these lists never touch the sessions of others: `kill-session -t '=name'`, no
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
 | `crates/mrx-ssh` | host keys, authentication, connection and PTY | no |
-| `crates/mrx-tmux` | commands of tmux, the reading of its answers, when to ask and to connect again; whoever calls it runs them and has the clock | no |
+| `crates/mrx-tmux` | commands of tmux, the reading of its answers, also about the agents in the panes, when to ask and to connect again; whoever calls it runs them and has the clock | no |
 | `crates/mrx-local` | shells of this computer in a pseudo terminal | no |
 | `crates/mrx-app` | the window; builds the `mRemoteX` binary | yes |
 
@@ -41,7 +41,7 @@ it.
 
 - `scripts/test-linux.sh`: tests of the license check, formatting for the whole workspace, clippy
   and tests for all crates except `mrx-app`. Needs only Docker. Caches stay in `target/`.
-- The same script starts the sshd servers of `tests/fixture`, with four versions of tmux, for the
+- The same script starts the sshd servers of `tests/fixture`, with five versions of tmux, for the
   tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
   `ssh -G`. Keys and passwords are made for each run, no port is published, everything is removed.
 - `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs

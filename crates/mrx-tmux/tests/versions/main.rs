@@ -1,14 +1,18 @@
-//! The commands against real servers with four versions of tmux.
+//! The commands against real servers with five versions of tmux.
 
 mod again;
+mod agents;
 mod client;
 #[path = "../../../mrx-ssh/tests/common/mod.rs"]
 mod common;
 mod copying;
 mod create;
 mod life;
+mod many;
 mod names;
 mod one_channel;
+mod pane;
+mod programs;
 mod restart;
 mod settings;
 mod stand;

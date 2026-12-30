@@ -1,0 +1,29 @@
+# The main branch of tmux, until 3.9 is released: it is the first one that knows the states of
+# programs. The commit is of 2026-12-29.
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS build
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        autoconf automake bison gcc libc6-dev libevent-dev libncurses-dev make pkg-config
+ADD --checksum=sha256:9e48437c5bed6352929386b24f5716ad6358157071a7c7a5018cc3d7b52f6c09 \
+    https://github.com/tmux/tmux/archive/efd82186fa82c4f155ec535222c3ce94cca4aee3.tar.gz /src/tmux.tar.gz
+RUN cd /src \
+    && tar -xzf tmux.tar.gz --strip-components=1 \
+    && sh autogen.sh \
+    && ./configure --prefix=/usr/local \
+    && make -j "$(nproc)" install
+
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends busybox libevent-core-2.1-7t64 libncursesw6 libtinfo6 openssh-server \
+    && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
+    && mkdir -p /run/sshd \
+    && useradd --create-home --shell /bin/bash mrx \
+    && echo 'LANG=C.UTF-8' >/etc/default/locale
+
+COPY --from=build /usr/local/bin/tmux /usr/local/bin/
+COPY sshd_config /etc/ssh/sshd_fixture
+COPY --chmod=755 entrypoint.sh /usr/local/bin/
+
+ENTRYPOINT ["entrypoint.sh"]

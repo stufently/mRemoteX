@@ -292,6 +292,11 @@
 - 2026-12-30: The states of AI agents in the new crate `mrx-agent`, not in the window yet: what is
   shown of the reports of an agent, when it is only a guess, since when an agent waits for a person
   and which finished turns were seen.
+- 2026-12-30: Poll of the panes in `mrx-tmux`: which agent is in each pane, and what it has reported
+  through the option of a hook or through the fields of tmux 3.9. A report counts only while its
+  process is alive on the terminal of that pane. `pane.rs` brings a pane to the front, and
+  `attach.rs` can begin at one. The window does not show any of it yet. The tests also run with a
+  commit of the main branch of tmux.
 
 ### Changed
 

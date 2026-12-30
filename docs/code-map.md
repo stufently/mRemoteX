@@ -13,6 +13,7 @@ A new module or rule adds its line here.
   since when an agent waits, `rules/event.rs` has the pauses and limits: they depend on the `Source`
   of the report. Time is a parameter, and the age of an event is by the clock of the server.
   `seen.rs` remembers which ends a person has seen. The message of an agent is cut, not cleaned.
+  `hook/value.rs` alone reads the option `@mremotex_status` that a hook sets on its pane.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;
@@ -45,15 +46,19 @@ A new module or rule adds its line here.
   to show, and `visible.rs` cleans what the server writes. While the server waits for an answer
   russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
-- `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `create.rs` and `end.rs` do
-  what their names say; each has the text of its command and reads the answer. `key.rs` says which
+- `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `pane.rs` brings a pane to
+  the front, `create.rs` and `end.rs` do what their names say; each has the text of its command and reads the answer. `key.rs` says which
   session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
   through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
-  as it is: clean it for the screen. `watch.rs` says when to poll a server and over which
+  as it is: clean it for the screen. `poll/script.rs` has the text of a poll: its shell loop reads
+  `/proc` without a process for each pane, and prints of an option only what a hook can write.
+  `poll/status.rs` alone decides which agent is in a pane and whether a report counts: its process
+  must be alive, the same one and on the terminal of the pane. `watch.rs` says when to poll a server and over which
   connection, `retry.rs` when a tab connects again, `queue.rs` which tab is next and whether a saved
   password may still be sent; the time is a parameter there. `tests/versions` runs the commands
-  with tmux 3.0a, 3.4, 3.6a and 3.8a in the containers of `tests/fixture/tmux`; never with the tmux
+  with tmux 3.0a, 3.4, 3.6a, 3.8a and a commit of the main branch (3.9 is not released yet:
+  `Dockerfile.next`) in the containers of `tests/fixture/tmux`; never with the tmux
   of the host.
 - `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a shell on
   a thread of its own. `session/unix.rs` uses `alacritty_terminal` and is only for tests.

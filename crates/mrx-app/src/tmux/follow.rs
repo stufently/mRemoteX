@@ -16,14 +16,14 @@ impl SessionTab {
         };
         let pid = self.client_pid().filter(|_| self.is_connected());
         let mut clients = found.clients.iter().flatten();
-        let shown = clients.find(|(client, _)| Some(*client) == pid);
+        let shown = clients.find(|client| Some(client.pid) == pid);
         let now = found.sessions.iter().find(|session| {
             let key = &session.key;
             let is_same_tmux =
                 (key.server_pid, key.server_start) == (old.server_pid, old.server_start);
             match shown {
                 // A number means something only to its own tmux.
-                Some((_, id)) => is_same_tmux && key.id == *id,
+                Some(client) => is_same_tmux && key.id == client.session,
                 // Nobody knows what the client shows. Only the name can be new.
                 None => *key == old,
             }

@@ -149,7 +149,9 @@ impl SessionTab {
         };
         tmux.step = Step::Shown;
         tmux.client.expect(&mark);
-        remote.start(Program::Command(attach::command(&key, &version, &mark)));
+        remote.start(Program::Command(attach::command(
+            &key, None, &version, &mark,
+        )));
     }
 
     /// Ends with this reason, which is a sentence, and leaves the next step to a person.

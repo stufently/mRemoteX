@@ -11,6 +11,7 @@ pub mod create;
 pub mod end;
 mod key;
 mod mark;
+pub mod pane;
 pub mod poll;
 pub mod queue;
 mod quote;

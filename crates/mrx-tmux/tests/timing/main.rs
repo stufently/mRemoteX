@@ -26,6 +26,7 @@ fn session(id: u32) -> Session {
         attached: 0,
         windows: 1,
         destroy_unattached: false,
+        panes: Vec::new(),
     }
 }
 
@@ -35,6 +36,7 @@ fn found(ids: &[u32]) -> Found {
         sessions: ids.iter().copied().map(session).collect(),
         clients: None,
         exit_unattached: None,
+        server_now: 1_798_300_200,
     }
 }
 

@@ -1,12 +1,19 @@
-//! Which sessions there are.
+//! Which sessions there are, and what the agents in their panes do.
 
+mod panes;
 mod read;
+mod script;
+mod status;
 
 use std::fmt;
 
-use crate::{Mark, Script, SessionKey, Version};
-pub(crate) use read::key;
+use mrx_agent::Raw;
+use mrx_core::Agent;
+
+use crate::{SessionKey, Version};
+pub(crate) use panes::key;
 pub use read::read;
+pub use script::script;
 
 /// A name is only for the screen, so it is cut: a server may have one of any length.
 const MAX_NAME: usize = 256;
@@ -16,10 +23,12 @@ pub struct Found {
     pub version: Version,
     /// The oldest first.
     pub sessions: Vec<Session>,
-    /// The process of each client and the number of the session it shows. None: not known.
-    pub clients: Option<Vec<(u32, u32)>>,
+    /// None: not known.
+    pub clients: Option<Vec<ClientFound>>,
     /// Whether tmux ends with its last client. None: not known, as without a server.
     pub exit_unattached: Option<bool>,
+    /// Seconds since 1970, by the clock of the server. 0: it does not say.
+    pub server_now: u64,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -32,6 +41,28 @@ pub struct Session {
     pub windows: u32,
     /// Whether the session can end when its last client goes.
     pub destroy_unattached: bool,
+    /// Each one once. All sessions of a group have the same panes.
+    pub panes: Vec<PaneFound>,
+}
+
+/// The numbers are without the "@" and "%" that tmux writes before them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PaneFound {
+    pub window: u32,
+    pub pane: u32,
+    /// The one whose report this is, or the one in the foreground.
+    pub agent: Option<Agent>,
+    /// The process of a hook that says this was alive, and in this very pane.
+    pub raw: Option<Raw>,
+}
+
+/// A client and what it shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ClientFound {
+    pub pid: u32,
+    pub session: u32,
+    pub window: u32,
+    pub pane: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -56,42 +87,4 @@ impl fmt::Debug for Session {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Session ({:?})", self.key)
     }
-}
-
-/// Asks for all sessions. It never starts tmux.
-pub fn script(mark: &Mark) -> Script {
-    let n = mark.as_str();
-    let session = [
-        "pid",
-        "start_time",
-        "session_id",
-        "session_created",
-        "session_attached",
-        "window_id",
-        "pane_id",
-        "destroy-unattached",
-        "session_name",
-    ];
-    let client = ["pid", "start_time", "client_pid", "session_id"];
-    let format = |names: &[&str]| {
-        let fields: Vec<_> = names.iter().map(|name| format!("#{{{name}}}")).collect();
-        fields.join(n)
-    };
-    let (session, client) = (format(&session), format(&client));
-    let [panes_errors, clients_errors, exit_errors] =
-        ["P", "C", "X"].map(|kind| mark.errors_begin(kind));
-    Script::new(
-        mark,
-        &format!(
-            "echo \"{n}V$(tmux -V </dev/null)\"\n\
-             {panes_errors}\n\
-             tmux -u list-panes -a -F '{n}<{session}{n}>' </dev/null\n\
-             echo \"{n}P$?\"\n\
-             {clients_errors}\n\
-             tmux -u list-clients -F '{n}[{client}{n}]' </dev/null\n\
-             echo \"{n}C$?\"\n\
-             {exit_errors}\n\
-             echo \"{n}X$(tmux -u show-options -s -v exit-unattached </dev/null)\""
-        ),
-    )
 }

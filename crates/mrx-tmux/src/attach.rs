@@ -1,6 +1,7 @@
 //! Shows a session in a terminal.
 
 use crate::mark::number;
+use crate::pane::PaneTarget;
 use crate::script::PATH;
 use crate::{Mark, SessionKey, Version};
 
@@ -12,10 +13,16 @@ const SCREEN: &[u8] = b"\x1b[?1049h";
 /// A line for the login shell in a PTY. It has nothing but constants and numbers, so it means
 /// the same in every shell. `attach-session` alone would start tmux and could take another
 /// session; `if-shell` does neither. When the session is gone, the command ends at once
-/// with 0: only a poll tells that from a client that was detached.
+/// with 0: only a poll tells that from a client that was detached. With a pane that one comes to
+/// the front first, for all clients of the session. If it is gone, the session is shown as it is.
 ///
 /// tmux drops what the terminal has not sent yet, so the first line needs a moment before it.
-pub fn command(key: &SessionKey, version: &Version, mark: &Mark) -> String {
+pub fn command(
+    key: &SessionKey,
+    pane: Option<PaneTarget>,
+    version: &Version,
+    mark: &Mark,
+) -> String {
     let n = mark.as_str();
     let colors = if version.takes_features() {
         " -T RGB"
@@ -23,10 +30,24 @@ pub fn command(key: &SessionKey, version: &Version, mark: &Mark) -> String {
         ""
     };
     let (target, condition) = (key.target(), key.condition());
+    let (mut before, mut words) = (String::new(), String::new());
+    if let Some(pane) = pane {
+        let pane = pane.switch(key);
+        before = r#"if-shell -F -t "$5" "$6" "$7" ";" if-shell -F -t "$5" "$8" "$9" ";" "#.into();
+        words = [
+            pane.target,
+            pane.is_behind,
+            pane.select_pane,
+            pane.is_there,
+            pane.select_window,
+        ]
+        .map(|word| format!(" '{word}'"))
+        .concat();
+    }
     format!(
         "exec /bin/sh -c '{PATH}; printf \"{n}%s\\n\" \"$$\"; sleep 0.1; \
-         exec tmux -u{colors} if-shell -F -t \"$1\" \"$2\" \"$3\" \"$4\"' \
-         mrx '{target}' '{condition}' 'attach-session -t {target}' 'display-message -p \"\"'"
+         exec tmux -u{colors} {before}if-shell -F -t \"$1\" \"$2\" \"$3\" \"$4\"' \
+         mrx '{target}' '{condition}' 'attach-session -t {target}' 'display-message -p \"\"'{words}"
     )
 }
 

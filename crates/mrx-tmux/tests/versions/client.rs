@@ -4,15 +4,22 @@ use std::time::Instant;
 
 use mrx_ssh::{Program, SessionEvent};
 use mrx_tmux::attach::{self, FirstLine};
+use mrx_tmux::pane::PaneTarget;
+use mrx_tmux::poll::Found;
 use mrx_tmux::{SessionKey, Version};
 
 use super::common::{PATIENCE, TestSession};
 use super::stand::{Stand, mark};
 
 /// Starts a client in the terminal of this connection. Gives its process.
-pub async fn attach(session: &mut TestSession, key: &SessionKey, version: &Version) -> u32 {
+pub async fn attach(
+    session: &mut TestSession,
+    key: &SessionKey,
+    pane: Option<PaneTarget>,
+    version: &Version,
+) -> u32 {
     let mark = mark();
-    let command = attach::command(key, version, &mark);
+    let command = attach::command(key, pane, version, &mark);
     session.handle.start(Program::Command(command));
     session.connected().await;
     let mut line = FirstLine::new(&mark);
@@ -23,19 +30,30 @@ pub async fn attach(session: &mut TestSession, key: &SessionKey, version: &Versi
     }
 }
 
+/// The process and the session of each client.
+pub fn shown(found: &Found) -> Option<Vec<(u32, u32)>> {
+    let clients = found.clients.as_ref()?.iter();
+    Some(clients.map(|client| (client.pid, client.session)).collect())
+}
+
 impl Stand {
     pub async fn attach(&mut self, key: &SessionKey) -> u32 {
-        attach(&mut self.session, key, &self.server.version).await
+        attach(&mut self.session, key, None, &self.server.version).await
     }
 
     /// Waits until the client is in the session, or fails.
     pub async fn attached(&mut self, key: &SessionKey) -> u32 {
         let pid = self.attach(key).await;
+        self.arrives(pid, key).await;
+        pid
+    }
+
+    pub async fn arrives(&self, pid: u32, key: &SessionKey) {
         let start = Instant::now();
         while start.elapsed() < PATIENCE {
-            let clients = self.poll().await.clients;
+            let clients = shown(&self.poll().await);
             if clients.is_some_and(|clients| clients.contains(&(pid, key.id))) {
-                return pid;
+                return;
             }
         }
         panic!("tmux 3.{}: no client", self.server.version.minor);

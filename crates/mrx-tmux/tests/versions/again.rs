@@ -9,7 +9,7 @@ use mrx_tmux::SessionKey;
 use mrx_tmux::queue::Queue;
 use mrx_tmux::retry::{Decision, Failure, Retry};
 
-use super::client::attach;
+use super::client::{attach, shown};
 use super::common::TestSession;
 use super::common::relay::Relay;
 use super::stand::{SERVERS, Stand, WITHOUT_PAM, log_in};
@@ -79,13 +79,13 @@ impl Tabs {
             self.queue.logged_in(index);
             tab.retry.connected(now);
             let key = key(&tab.session);
-            let pid = attach(&mut line, &key, &stand.server.version).await;
+            let pid = attach(&mut line, &key, None, &stand.server.version).await;
             tab.line = Some((line, relay));
             done.push(index);
             // The client says its process a moment before it is in the session.
             let start = Instant::now();
             loop {
-                let clients = stand.poll().await.clients.unwrap();
+                let clients = shown(&stand.poll().await).unwrap();
                 if clients.contains(&(pid, key.id)) {
                     break;
                 }

@@ -80,7 +80,9 @@ pub fn others(found: &Found, open: &[(SessionKey, Arc<Client>)]) -> BTreeMap<Ses
         client.pid(),
         &found.clients,
     ) {
-        (Some(pid), Some(clients)) => clients.contains(&(pid, session.id)),
+        (Some(pid), Some(clients)) => clients
+            .iter()
+            .any(|client| (client.pid, client.session) == (pid, session.id)),
         _ => key == session,
     };
     let sessions = found.sessions.iter().map(|session| {
