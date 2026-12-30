@@ -55,6 +55,13 @@ fn a_command_is_one_line_as_typed() {
         ("echo 'a' #{pid};", r"'echo '\''a'\'' #{pid}\;'"),
         (r"find . -exec ls {} \;", r"'find . -exec ls {} \\;'"),
         ("a\nb\u{1b}c\0", "'abc'"),
+        // Only the default is more than it says. With anything else a person has a reason.
+        (
+            "codex",
+            r"'sh -c '\''codex --no-daemon -V >/dev/null 2>&1 </dev/null && exec codex --no-daemon; exec codex'\'''",
+        ),
+        ("codex ", "'codex '"),
+        ("codex --yolo", "'codex --yolo'"),
     ] {
         let script = script_of("x", "", typed);
         let keys = format!(r"send-keys -l -- {word} \; send-keys Enter");

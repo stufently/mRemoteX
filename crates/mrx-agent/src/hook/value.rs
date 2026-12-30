@@ -17,6 +17,18 @@ pub struct Value {
     pub start: u64,
 }
 
+const AGENTS: [Agent; 4] = [Agent::Claude, Agent::Codex, Agent::Antigravity, Agent::Qwen];
+
+/// What the script is told and writes.
+pub(super) fn name(agent: Agent) -> &'static str {
+    match agent {
+        Agent::Claude => "claude",
+        Agent::Codex => "codex",
+        Agent::Antigravity => "antigravity",
+        Agent::Qwen => "qwen",
+    }
+}
+
 /// Reads `1:<stamp>:<agent>:<state>:<reason>:<process>:<start>`. None: not written by a hook of
 /// this version.
 pub fn parse(text: &str) -> Option<Value> {
@@ -25,17 +37,11 @@ pub fn parse(text: &str) -> Option<Value> {
         return None;
     };
     let stamp = Stamp::new(stamp)?;
-    let agent = match agent {
-        "claude" => Agent::Claude,
-        "codex" => Agent::Codex,
-        "antigravity" => Agent::Antigravity,
-        "qwen" => Agent::Qwen,
-        _ => return None,
-    };
+    let agent = AGENTS.into_iter().find(|known| name(*known) == agent)?;
     let status = match (state, reason) {
         ("gone", "none") => None,
         ("idle", "none") => Some(Status::Idle),
-        ("working", "none") => Some(Status::Working),
+        ("working", "none" | "background") => Some(Status::Working),
         ("done", "none") => Some(Status::Done),
         ("error", "none") => Some(Status::Error),
         ("blocked", "none" | "maybe") => Some(Status::NeedsInput(None)),

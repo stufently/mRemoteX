@@ -15,7 +15,14 @@ A new module or rule adds its line here.
   `seen.rs` remembers which ends a person has seen. The message of an agent is cut, not cleaned.
   `program.rs` is the protocol of OSC 7501 and alone knows how agents call themselves in it: `program/report.rs` reads one report, `program/records.rs`
   keeps what counts of them for one terminal. No `Debug` shows a message.
-  `hook/value.rs` alone reads the option `@mremotex_status` that a hook sets on its pane.
+  `hook/value.rs` alone reads the option `@mremotex_status` that a hook sets on its pane, and
+  `hook/agent-status.sh` alone writes it: it runs on the servers of others at each step of an agent,
+  so it always ends with 0, waits for nothing and writes no text of a person anywhere. After a change
+  raise `REVISION` in `hook/script.rs` once it was released. `hook/events.rs` has the events of each
+  agent: another agent is a table there, a name in `value.rs` and in the script, and its recorded
+  events in `tests/events`. The command in `script.rs` stays as it is: a person has trusted it in
+  Codex. `tests/hook` runs the script in the containers of `tests/fixture`, `tests/agents` with the
+  real agents.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;
@@ -51,7 +58,7 @@ A new module or rule adds its line here.
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
 - `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `pane.rs` brings a pane to
   the front, `create.rs` and `end.rs` do what their names say; each has the text of
-  its command and reads the answer. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
+  its command and reads the answer. `create.rs` alone knows that the default `codex` needs an option. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
   through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
   as it is: clean it for the screen. `poll/script.rs` has the text of a poll: its shell loop reads

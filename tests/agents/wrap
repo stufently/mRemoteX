@@ -1,0 +1,5 @@
+#!/bin/bash
+# Starts an agent as many people do: from a script that waits for it. With a shell afterwards.
+"$@" <&0 &
+wait
+exec bash --norc
