@@ -120,7 +120,11 @@ impl Stand {
 
     /// Other tests run agents of the same user at the same time: only what is in this home counts.
     pub async fn find(&self) -> Found {
-        let mut found = self.try_find(&[]).await.unwrap();
+        self.find_with(&[]).await
+    }
+
+    pub async fn find_with(&self, typed: &[Place]) -> Found {
+        let mut found = self.try_find(typed).await.unwrap();
         let home = self.home();
         found.agents.retain(|agent| agent.folder.starts_with(&home));
         found

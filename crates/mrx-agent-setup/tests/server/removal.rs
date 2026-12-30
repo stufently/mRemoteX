@@ -1,7 +1,8 @@
 //! What goes away with the entries.
 
 use mrx_agent_setup::Goal;
-use mrx_agent_setup::write::{HookScript, Written};
+use mrx_agent_setup::find::Place;
+use mrx_agent_setup::write::{HookScript, Written, check};
 use mrx_core::Agent;
 
 use super::stand::{SHELLS, Stand};
@@ -18,6 +19,36 @@ async fn the_script_stays_as_long_as_an_agent_needs_it() {
             assert_eq!(stand.go(agent, Goal::SetUp).await, Written::Done);
         }
         let look = r#"cd "$HOME"; ls -A; [ ! -e .mremotex ] || ls .mremotex"#;
+        // Nobody can say what is in the file of Codex.
+        for (spoil, back) in [
+            ("chmod 0", "chmod 600"),
+            ("printf x >>", "/usr/bin/truncate -s -1"),
+        ] {
+            let file = r#""$HOME/.codex/hooks.json""#;
+            stand.sh(&format!("{spoil} {file}")).await;
+            assert_eq!(stand.go(Agent::Claude, Goal::Remove).await, Written::Done);
+            stand
+                .sh(r#"[ -e "$HOME/.mremotex/agent-status.sh" ]"#)
+                .await;
+            stand.sh(&format!("{back} {file}")).await;
+            assert_eq!(stand.go(Agent::Claude, Goal::SetUp).await, Written::Done);
+        }
+        // A second folder of Claude has entries, too.
+        stand.sh(r#"cp -r "$HOME/.claude" "$HOME/second""#).await;
+        let step = [stand.step(Agent::Claude, Goal::Remove).await];
+        let typed = [Place::new(Agent::Claude, "~/second").unwrap()];
+        let mut found = stand.find_with(&typed).await;
+        found.agents.retain(|found| found.agent == Agent::Claude);
+        assert_eq!(found.agents.len(), 2, "{shell}");
+        let hook = HookScript::of(&found, &step, Goal::Remove);
+        assert_eq!(hook, HookScript::Keep, "{shell}");
+        assert_eq!(stand.write(&step, hook).await, [Written::Done], "{shell}");
+        let [second] = typed;
+        let found = stand.find_with(&[second, step[0].place().unwrap()]).await;
+        assert_eq!(check(&step, &found)[0].1, Written::Done, "{shell}");
+        stand.sh(r#"rm -r "$HOME/second""#).await;
+        assert_eq!(stand.go(Agent::Claude, Goal::SetUp).await, Written::Done);
+
         assert_eq!(stand.go(Agent::Claude, Goal::Remove).await, Written::Done);
         let one = ".codex\n.local\n.mremotex\nagent-status.sh\nfolders\n";
         assert_eq!(stand.sh(look).await, one, "{shell}");

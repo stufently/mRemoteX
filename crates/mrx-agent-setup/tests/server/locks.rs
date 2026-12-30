@@ -79,6 +79,38 @@ async fn a_lock_that_was_left_behind_counts_for_a_minute() {
             };
             assert_eq!(left, expected, "{shell} {age}");
         }
+
+        // Somebody else was faster with the old lock and has a new one.
+        stand
+            .sh(r#"mkdir -p "$HOME/.mremotex/lock"; /usr/bin/touch -d '70 seconds ago' "$HOME/.mremotex/lock"
+                cat >"$d/fake/mv" <<'END'
+#!/bin/sh
+case $1 in */lock) rm -rf "$1"; mkdir "$1"; echo faster >"$1/owner"; rm "$0" ;; esac
+exec /usr/bin/mv "$@"
+END
+                chmod 755 "$d/fake/mv""#)
+            .await;
+        let step = [stand.step(Agent::Claude, Goal::SetUp).await];
+        let written = stand.write(&step, HookScript::Keep).await;
+        assert_eq!(written, [Written::Busy], "{shell}");
+        let owner = r#"cat "$HOME/.mremotex/lock/owner"; rm -r "$HOME/.mremotex/lock""#;
+        assert_eq!(stand.sh(owner).await, "faster\n", "{shell}");
+
+        // The disk is slow. The lock is a new one again before the change.
+        stand
+            .sh(r#"printf '#!/bin/sh\n/usr/bin/touch -d "50 seconds ago" "$HOME/.mremotex/lock"\n' >"$d/fake/sync"
+                cat >"$d/fake/mv" <<'END'
+#!/bin/sh
+date -r "$HOME/.mremotex/lock" +%s >"${0%/fake/mv}/then"
+exec /usr/bin/mv "$@"
+END
+                chmod 755 "$d/fake/sync" "$d/fake/mv""#)
+            .await;
+        let written = stand.write(&step, HookScript::Keep).await;
+        assert_eq!(written, [Written::Done], "{shell}");
+        stand
+            .sh(r#"[ $(($(date +%s) - $(cat "$d/then"))) -lt 40 ]"#)
+            .await;
     }
 }
 
@@ -102,6 +134,38 @@ END
         let look = r#"cd "$HOME"; cat .claude/settings.json .mremotex/lock/owner; ls .claude"#;
         let expected = "{\"a\": 1}\nother\nsettings.json\n";
         assert_eq!(stand.sh(look).await, expected, "{shell}");
+
+        let script = r#""$HOME/.mremotex/agent-status.sh""#;
+        let free = r#"rm -rf "$HOME/.mremotex/lock""#;
+        stand.sh(free).await;
+        stand.write(&[], HookScript::Write).await;
+        stand.sh(&format!("[ ! -e {script} ]")).await;
+
+        // The same for what goes away: just before it the script calls these two.
+        stand.sh(&format!(r#"{free}; rm "$d/fake/sync""#)).await;
+        assert_eq!(stand.go(Agent::Codex, Goal::SetUp).await, Written::Done);
+        let step = [stand.step(Agent::Codex, Goal::Remove).await];
+        for (tool, step, hook) in [
+            ("cmp", &step[..], HookScript::Keep),
+            ("head", &[], HookScript::Remove),
+        ] {
+            stand
+                .sh(&format!(
+                    r#"cat >"$d/fake/{tool}" <<'END'
+#!/bin/sh
+echo other >"$HOME/.mremotex/lock/owner"
+exec /usr/bin/{tool} "$@"
+END
+                    chmod 755 "$d/fake/{tool}""#
+                ))
+                .await;
+            let written = stand.write(step, hook).await;
+            assert!(written.iter().all(|written| *written == Written::Failed));
+            let left = format!(
+                r#"{free}; rm "$d/fake/{tool}"; [ -e "$HOME/.codex/hooks.json" ]; [ -e {script} ]"#
+            );
+            stand.sh(&left).await;
+        }
     }
 }
 

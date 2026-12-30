@@ -1,6 +1,6 @@
 //! Entries of an earlier version, and those that somebody has changed.
 
-use mrx_agent::hook::script;
+use mrx_agent::hook::{events, script};
 use mrx_agent_setup::edit::{Setup, Warning, plan};
 use mrx_core::Agent;
 
@@ -14,6 +14,8 @@ fn a_changed_entry_is_written_again() {
         let stop = commands(agent, &with, "Stop")[1].clone();
         let stop = serde_json::to_string(&stop).unwrap();
         let right = format!("{stop}, \"timeout\": 5");
+        let matcher = events::of(agent).iter().find_map(|event| event.matcher);
+        let matcher = format!("\"matcher\": \"{}\", ", matcher.unwrap());
         for (from, to) in [
             (right.clone(), format!("{stop}, \"timeout\": 50")),
             (right.clone(), stop.clone()),
@@ -21,6 +23,12 @@ fn a_changed_entry_is_written_again() {
             (
                 "\"matcher\": ".to_owned(),
                 "\"matcher\": \"x\", \"_\": ".to_owned(),
+            ),
+            (matcher.clone(), String::new()),
+            (matcher, "\"matcher\": null, ".to_owned()),
+            (
+                "\"type\": \"command\"".to_owned(),
+                "\"type\": \"prompt\"".to_owned(),
             ),
             // Something of the group that we do not know.
             (

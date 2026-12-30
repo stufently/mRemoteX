@@ -1,6 +1,7 @@
 //! Links in the folders of an agent.
 
 use mrx_agent_setup::edit::{Refused, Setup};
+use mrx_agent_setup::find::ScriptFound;
 use mrx_agent_setup::write::{HookScript, Written};
 use mrx_agent_setup::{Goal, State};
 use mrx_core::Agent;
@@ -71,6 +72,16 @@ async fn no_link_loses_its_file() {
         stand.sh(r#"cat "$HOME/.claude/settings.json""#).await,
         "{}\n"
     );
+
+    // The file of OpenCode cannot be an empty one.
+    stand.sh("agent opencode 'opencode v2.7.0'").await;
+    assert_eq!(stand.go(Agent::OpenCode, Goal::SetUp).await, Written::Done);
+    stand
+        .sh(r#"cd "$HOME/.config/opencode/plugins/mremotex"; mv tui.ts "$HOME/dotfiles/"; ln -s "$HOME/dotfiles/tui.ts" tui.ts"#)
+        .await;
+    let row = stand.row(Agent::OpenCode, Goal::Remove).await;
+    assert!(!row.has_step());
+    assert!(matches!(row.state, State::Refused(Refused::NotPlain)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -124,7 +135,14 @@ async fn a_file_that_cannot_be_replaced_as_it_is_stays() {
                 other => panic!("{shell} {make}: {other:?}"),
             }
         }
-        stand.sh(r#"chmod -R u+rwx "$HOME/.claude""#).await;
+        // Our own folder leads to another one.
+        stand
+            .sh(r#"chmod -R u+rwx "$HOME/.claude"; rm -rf "$HOME/.claude"
+                mkdir "$HOME/other"; ln -s other "$HOME/.mremotex""#)
+            .await;
+        assert_eq!(stand.find().await.script, ScriptFound::Foreign, "{shell}");
+        stand.write(&[], HookScript::Write).await;
+        assert_eq!(stand.sh(r#"ls -A "$HOME/other""#).await, "", "{shell}");
     }
 }
 

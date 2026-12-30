@@ -2,7 +2,7 @@
 
 use mrx_agent::hook::script;
 use mrx_agent_setup::edit::Setup;
-use mrx_agent_setup::find::{Content, ScriptFound};
+use mrx_agent_setup::find::{Content, Place, ScriptFound};
 use mrx_agent_setup::write::{HookScript, Written, check};
 use mrx_agent_setup::{Goal, State};
 use mrx_core::Agent;
@@ -100,9 +100,17 @@ async fn a_large_file_gets_through_every_shell() {
         let stand = Stand::new(shell).await;
         stand
             .sh(r#"agent claude '2.1.358 (Claude Code)'; mkdir "$HOME/.claude"
-                { printf '{"a": "'; yes "it's щ" | tr -d '\n' | head -c 999999 | iconv -c -t UTF-8 || :; printf '"}'; } >"$d/was"
-                cp "$d/was" "$HOME/.claude/settings.json""#)
+                { printf '{"a": "'; yes "it's щ" | tr -d '\n' | head -c 999999 | iconv -c -f UTF-8 -t UTF-8 || :; printf '"}'; } >"$d/was"
+                cp "$d/was" "$HOME/.claude/settings.json"
+                for x in 1 2 3 4; do mkdir "$HOME/$x"; cp "$d/was" "$HOME/$x/settings.json"; done"#)
             .await;
+        // All of them together would be more than the answer can have.
+        let typed = ["~/1", "~/2", "~/3", "~/4"];
+        let typed = typed.map(|folder| Place::new(Agent::Claude, folder).unwrap());
+        let found = stand.find_with(&typed).await;
+        let texts = found.agents.iter();
+        let texts = texts.filter(|found| matches!(found.file.content, Content::Text(_)));
+        assert_eq!((found.agents.len(), texts.count()), (5, 4), "{shell}");
         assert_eq!(
             stand.go(Agent::Claude, Goal::SetUp).await,
             Written::Done,
@@ -138,6 +146,7 @@ async fn a_foreign_script_stays_and_nothing_else_is_written() {
     let written = stand.write(&steps, HookScript::Write).await;
     assert_eq!(written[1], Written::Failed);
     assert_ne!(written[0], Written::Done);
+    stand.write(&[], HookScript::Remove).await;
     let look = r#"cat "$HOME/.mremotex/agent-status.sh"; ls -A "$HOME""#;
     assert_eq!(stand.sh(look).await, "mine\n.codex\n.local\n.mremotex\n");
     assert_eq!(stand.find().await.script, ScriptFound::Foreign);

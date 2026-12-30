@@ -54,6 +54,9 @@ fn an_answer_that_was_cut_is_no_answer() {
         let cut = find::read(&mark(), whole[..length].to_vec().into());
         assert_eq!(cut.err(), Some(SetupProblem::NoAnswer), "{length}");
     }
+    let turned = format!("{0}END\n{0}BEGIN\n", mark().as_str());
+    let turned = find::read(&mark(), turned.into_bytes().into());
+    assert_eq!(turned.err(), Some(SetupProblem::NoAnswer));
 }
 
 #[test]
@@ -78,6 +81,7 @@ fn the_oldest_program_counts() {
         (["Vclaude", "p/old", "v2.1.4"], "/old"),
         (["Vclaude", "p/new", "v2.1.400"], "/bin/claude"),
         (["Vclaude", "p/mute", "v"], "/mute"),
+        (["Vclaude", "p/preview", "v2.1.358-beta.1"], "/preview"),
         (["Vcodex", "p/other", "v0.1.0"], "/bin/claude"),
     ] {
         let parts: Vec<_> = others.into_iter().chain(CLAUDE).chain(real).collect();
@@ -93,13 +97,21 @@ fn a_warning_of_a_folder_comes_to_its_row() {
     let row = rows(&found, Goal::SetUp).remove(0);
     assert!(row.has_step());
     assert_eq!(row.warnings, [Warning::OnlyManagedHooks, Warning::HooksOff]);
+
+    // A link to nothing is not the same file as another one.
+    let second = ["Pclaude", "f/home/y", "n/home/y/settings.json", "kbroken"];
+    let parts: Vec<_> = ["kbroken"].into_iter().chain(second).collect();
+    assert_eq!(rows(&claude(&parts), Goal::SetUp).len(), 2);
 }
 
 /// The name of a folder is not always text, and a line end in it could change what is shown.
 #[test]
 fn a_folder_that_cannot_be_shown_is_left_out() {
-    let found = claude(&["r/x\ny", "kmissing"]);
-    assert!(found.agents.is_empty());
+    let next = ["Pqwen", "f/home/x/.qwen", "n/x", "r/x", "kmissing"];
+    let parts: Vec<_> = ["r/x\ny", "kmissing"].into_iter().chain(next).collect();
+    let found = claude(&parts);
+    let agents = found.agents.iter().map(|found| found.agent);
+    assert_eq!(agents.collect::<Vec<_>>(), [Agent::Qwen]);
 }
 
 #[test]
@@ -115,18 +127,29 @@ fn entries_without_the_script_are_not_set_up() {
     );
 
     let plan = mrx_agent_setup::edit::plan(Agent::Claude, None).unwrap();
-    let new = format!("c{}", std::str::from_utf8(&plan.new.unwrap()).unwrap());
-    let found = claude(&["r/x", "kfile", &new]);
-    assert_eq!(found.script, ScriptFound::Missing);
-    let row = rows(&found, Goal::SetUp).remove(0);
-    let State::Known { setup, .. } = row.state else {
-        panic!("{row:?}");
-    };
-    assert_eq!(
-        (setup, HookScript::of(&found, &[], Goal::SetUp)),
-        (Setup::NeedsUpdate, HookScript::Write)
-    );
-    assert_eq!(write::check(&steps, &found)[0].1, Written::Done);
+    let new = plan.new.unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&new).unwrap();
+    let new = format!("c{}", std::str::from_utf8(&new).unwrap());
+    // The agent has written it again in its own form.
+    let anew = format!("c{json}");
+    for script in [&["kmissing"][..], &["kfile", "c# mRemoteX, revision 0.\n"]] {
+        for text in [&new, &anew] {
+            let mut parts = CLAUDE.to_vec();
+            parts.splice(4..5, script.iter().copied());
+            parts.extend(["r/x", "kfile", text]);
+            let found = found(&parts).unwrap();
+            let row = rows(&found, Goal::SetUp).remove(0);
+            let State::Known { setup, .. } = row.state else {
+                panic!("{row:?}");
+            };
+            assert_eq!(
+                (setup, HookScript::of(&found, &[], Goal::SetUp)),
+                (Setup::NeedsUpdate, HookScript::Write),
+                "{script:?}"
+            );
+            assert_eq!(write::check(&steps, &found)[0].1, Written::Done);
+        }
+    }
 }
 
 /// Another computer can have a newer program. Its script does all that ours does.

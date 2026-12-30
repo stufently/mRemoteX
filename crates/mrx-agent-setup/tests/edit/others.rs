@@ -74,6 +74,18 @@ fn of_a_shared_group_only_ours_goes() {
         assert_eq!(removed(Agent::Claude, &file(&hooks)), Some(file(&left)));
         assert_eq!(removed(Agent::Codex, &file(&hooks)), Some(file(&hooks)));
     }
+
+    // Codex asks about the one behind ours again.
+    let ours = serde_json::to_string(&script::command(Agent::Codex, "stop")).unwrap();
+    let ours = hook(&ours);
+    for (first, second, warnings) in [
+        (&ours, &other, vec![Warning::AsksAgain]),
+        (&other, &ours, vec![]),
+    ] {
+        let file = format!(r#"{{"hooks":{{"Stop":[{{"hooks":[{first},{second}]}}]}}}}"#);
+        let without = remove(Agent::Codex, Some(file.as_bytes())).unwrap();
+        assert_eq!(without.warnings, warnings, "{file}");
+    }
 }
 
 const COMMENTED: &str = "// mine\n{\n  /* a */ \"model\": \"x\", // b\n  \"hooks\": { // c\n    \

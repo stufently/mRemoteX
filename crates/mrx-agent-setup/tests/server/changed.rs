@@ -14,20 +14,33 @@ async fn a_file_that_was_changed_since_then_stays() {
     for shell in SHELLS {
         let stand = Stand::new(shell).await;
         stand.sh(CLAUDE).await;
-        for (before, meanwhile) in [
-            ("printf '{}' >settings.json", "printf '{ }' >settings.json"),
-            ("printf '{}' >settings.json", "rm settings.json"),
+        let (changed, failed) = (Written::Changed, Written::Failed);
+        for (before, meanwhile, expected) in [
+            (
+                "printf '{}' >settings.json",
+                "printf '{ }' >settings.json",
+                changed,
+            ),
+            ("printf '{}' >settings.json", "rm settings.json", changed),
             (
                 "printf '{}' >settings.json",
                 "ln -sf settings.json.other settings.json",
+                changed,
+            ),
+            // The same text, but a new file would take it from the second name.
+            (
+                "printf '{}' >settings.json",
+                "ln settings.json second",
+                failed,
             ),
             // The same text, but in another file.
             (
                 "echo '{}' >a; echo '{}' >b; ln -s a settings.json",
                 "ln -sf b settings.json",
+                changed,
             ),
-            (":", "printf '{}' >settings.json"),
-            (":", "ln -s /nowhere settings.json"),
+            (":", "printf '{}' >settings.json", changed),
+            (":", "ln -s /nowhere settings.json", changed),
         ] {
             let folder = r#"cd "$HOME/.claude""#;
             stand
@@ -40,7 +53,7 @@ async fn a_file_that_was_changed_since_then_stays() {
             let look = format!("{folder}; ls -l; cat settings.json 2>/dev/null || :");
             let now = stand.sh(&look).await;
             let written = stand.write(&[step], HookScript::Keep).await;
-            assert_eq!(written, [Written::Changed], "{shell} {meanwhile}");
+            assert_eq!(written, [expected], "{shell} {meanwhile}");
             assert_eq!(stand.sh(&look).await, now, "{shell} {meanwhile}");
         }
     }
