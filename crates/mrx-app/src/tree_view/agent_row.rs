@@ -15,10 +15,17 @@ use super::parts::STEP;
 use super::row::Dragged;
 use crate::agents::{InPane, Mark, icon::icon};
 use crate::strings;
+use crate::visible::visible_text;
 
 /// What a screen reader says.
 pub fn label(agent: &InPane) -> String {
-    strings::agent_in_pane(&Mark::of(&agent.sign).words, agent.window, agent.pane)
+    at_its_place(&Mark::of(&agent.sign).words, agent)
+}
+
+fn at_its_place(text: &str, agent: &InPane) -> String {
+    let place = &agent.place;
+    // Any program in the window can give it a name.
+    strings::agent_in_pane(text, place.window, &visible_text(&place.name), place.pane)
 }
 
 impl TreeView {
@@ -39,7 +46,7 @@ impl TreeView {
         };
         let row = RowId::Agent(server, key, pane);
         let name = strings::agent_name(agent.sign.shown.agent);
-        let place = strings::agent_in_pane(name, agent.window, agent.pane);
+        let place = at_its_place(name, agent);
         h_flex()
             .id(("agent", index))
             .w_full()

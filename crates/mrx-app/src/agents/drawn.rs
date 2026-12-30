@@ -7,6 +7,7 @@ use std::time::Instant;
 use mrx_agent::{Status, summary};
 use mrx_core::{Agent, NodeId};
 use mrx_tmux::SessionKey;
+use mrx_tmux::poll::Place;
 use mrx_tmux::watch::Rows;
 
 use super::entry::Sign;
@@ -36,6 +37,8 @@ pub struct OfServer {
 pub struct InPane {
     pub window: u32,
     pub pane: u32,
+    /// Where a person finds it.
+    pub place: Place,
     pub sign: Sign,
 }
 
@@ -72,6 +75,7 @@ impl Agents {
                 Some(InPane {
                     window: pane.window,
                     pane: pane.pane,
+                    place: pane.place.clone(),
                     sign: entry.sign(now)?,
                 })
             });

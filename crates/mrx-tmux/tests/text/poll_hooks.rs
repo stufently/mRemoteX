@@ -15,7 +15,7 @@ const PTS_5: u32 = 34_821;
 
 /// The line of a pane: its number, its terminal and what runs there.
 fn line(pane: u32, terminal: &str, command: &str) -> String {
-    format!("~<812~1798300000~$3~1798300100~1~@4~%{pane}~0~{terminal}~{command}~~~~~0~x~>\n")
+    format!("~<812~1798300000~$3~1798300100~1~@4~%{pane}~0~{terminal}~{command}~~~~~0~x~1~0~sh~>\n")
         .replace('~', N)
 }
 

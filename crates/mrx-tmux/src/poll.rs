@@ -50,10 +50,22 @@ pub struct Session {
 pub struct PaneFound {
     pub window: u32,
     pub pane: u32,
+    /// The same for a person.
+    pub place: Place,
     /// The one whose report this is, or the one in the foreground.
     pub agent: Option<Agent>,
     /// The process of a hook that says this was alive, and in this very pane.
     pub raw: Option<Raw>,
+}
+
+/// A pane as tmux shows it to a person. Its numbers can change while the pane lives, and a session of
+/// the same group can have others.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub struct Place {
+    pub window: u32,
+    pub pane: u32,
+    /// Of the window. At most 256 characters, any of them.
+    pub name: String,
 }
 
 /// A client and what it shows.
@@ -80,6 +92,12 @@ pub enum PollProblem {
 impl fmt::Debug for Found {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Found ({} sessions)", self.sessions.len())
+    }
+}
+
+impl fmt::Debug for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Place ({}, {})", self.window, self.pane)
     }
 }
 

@@ -137,11 +137,17 @@ pub fn run(fixture: &Fixture, server: &Server, cx: &mut TestAppContext) {
     assert!(shown.contains("Detached."));
 
     let mark = new_mark().unwrap();
-    let output = Tmux::new(&[(7, SECRET)]).output(&{
+    let tmux = Tmux {
+        title: SECRET.into(),
+        ..Tmux::new(&[(7, SECRET)])
+    };
+    let output = tmux.output(&{
         let script = mrx_tmux::poll::script(&mark);
         mark_in(&String::from_utf8(script.stdin).unwrap())
     });
     let found = read(&mark, Ok(output)).unwrap();
+    assert_eq!(found.sessions[0].panes[0].place.name, SECRET);
+    tell("tmux", format!("{:?}", found.sessions[0].panes));
     tell("tmux", format!("{found:?} {:?}", found.sessions));
     tell("tree", format!("{:?}", Rows::NoData(found.sessions)));
     let garbled = ExecOutput {

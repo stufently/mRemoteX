@@ -24,8 +24,8 @@ async fn an_agent_is_in_the_tree(cx: &mut TestAppContext) {
     let two = one.clone().hook(301, "codex", "blocked:maybe", 20);
     fixture.wait(PAUSE, cx);
     wire.find(&two, cx);
-    let claude = format!("Claude: {ASKS}, window @300, pane %300");
-    let codex = "Codex: maybe waiting, window @301, pane %301";
+    let claude = format!("Claude: {ASKS}, window 1:bash, pane 0");
+    let codex = "Codex: maybe waiting, window 2:bash, pane 0";
     let all = format!("billing, agents: {ASKS}");
     assert_eq!(fixture.rows(cx), ["web-01", &all, &claude, codex]);
     assert_eq!(

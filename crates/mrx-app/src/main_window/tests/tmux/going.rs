@@ -5,7 +5,7 @@ use super::listed::{PAUSE, listed};
 use super::*;
 
 pub const OURS: u32 = 4711;
-pub const CODEX: &str = "Codex: needs your answer (question), window @301, pane %301";
+pub const CODEX: &str = "Codex: needs your answer (question), window 2:bash, pane 0";
 const PANE_GONE: &str = "The pane of the agent is not there any more.";
 
 /// Two agents, and our client shows the first one.

@@ -3,7 +3,7 @@
 use super::status::SHELLS;
 use crate::{Mark, Script};
 
-const PANE: [&str; 16] = [
+const PANE: [&str; 19] = [
     "pid",
     "start_time",
     "session_id",
@@ -21,6 +21,9 @@ const PANE: [&str; 16] = [
     "=300:pane_program_message",
     "destroy-unattached",
     "session_name",
+    "window_index",
+    "pane_index",
+    "=64:window_name",
 ];
 const CLIENT: [&str; 6] = [
     "pid",

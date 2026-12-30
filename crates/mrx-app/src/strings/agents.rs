@@ -60,7 +60,11 @@ pub fn agent_ended(text: &str, since_1970: Duration) -> String {
     format!("{text}, finished {time}")
 }
 
-/// A row under a session, with the numbers that tmux takes.
-pub fn agent_in_pane(agent: &str, window: u32, pane: u32) -> String {
-    format!("{agent}, window @{window}, pane %{pane}")
+/// A row under a session, with the numbers and the name that tmux shows. The name of the window is
+/// safe to show.
+pub fn agent_in_pane(agent: &str, window: u32, name: &str, pane: u32) -> String {
+    match name {
+        "" => format!("{agent}, window {window}, pane {pane}"),
+        name => format!("{agent}, window {window}:{name}, pane {pane}"),
+    }
 }

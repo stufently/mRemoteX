@@ -30,7 +30,7 @@ impl Fixture {
     /// Of each agent in the only session.
     pub fn statuses(&self, cx: &mut TestAppContext) -> Vec<String> {
         let rows = self.rows(cx).into_iter();
-        let agents = rows.filter(|row| row.contains(", pane %"));
+        let agents = rows.filter(|row| row.contains(", pane "));
         agents
             .map(|row| row.split(", window").next().unwrap().to_owned())
             .collect()

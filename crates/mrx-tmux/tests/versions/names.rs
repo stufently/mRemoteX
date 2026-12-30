@@ -51,6 +51,32 @@ async fn a_name_and_a_folder_stay_as_typed() {
     }
 }
 
+/// The tree shows the same numbers and names as the line at the bottom of tmux.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn a_pane_has_the_place_that_a_person_sees() {
+    for server in &SERVERS {
+        let stand = Stand::new(server).await;
+        stand
+            .sh(
+                r#"tmux new-session -d -s work; tmux set-option -g base-index 3
+                tmux set-option -g pane-base-index 1; tmux new-window -d -t work -n 'a:b "☃" #x'
+                tmux split-window -d -t work:3"#,
+            )
+            .await;
+        let seen =
+            "tmux -u list-panes -s -t work -F '#{window_index}:#{window_name}.#{pane_index}'";
+        let seen = stand.sh(seen).await;
+        assert!(seen.contains("3:a:b \"☃\" #x.2\n"), "{seen}");
+        let found = stand.poll().await;
+        let places = found.sessions[0].panes.iter().map(|pane| &pane.place);
+        let places: String = places
+            .map(|place| format!("{}:{}.{}\n", place.window, place.name, place.pane))
+            .collect();
+        assert_eq!(places, seen, "{:?}", server.version);
+    }
+}
+
 /// tmux takes `-t '=$0'` for the number of a session.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]

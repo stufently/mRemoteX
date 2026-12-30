@@ -21,6 +21,8 @@ pub struct Tmux {
     pub clients: Vec<(u32, u32)>,
     /// Of each session.
     pub windows: u32,
+    /// The name of each window.
+    pub title: String,
     /// When each session was.
     pub created: u64,
     /// The time there.
@@ -47,6 +49,7 @@ impl Tmux {
             exit_unattached: "off",
             clients: Vec::new(),
             windows: 1,
+            title: "bash".into(),
             created: 1_798_300_100,
             now: 1_798_300_200,
             screens: Vec::new(),
@@ -83,6 +86,7 @@ impl Tmux {
 
     pub fn output(&self, n: &str) -> ExecOutput {
         let (start, destroy) = (self.start, self.destroy_unattached);
+        let title = &self.title;
         let created = self.created;
         let windows = self.sessions.iter().flat_map(|session| {
             let windows = 0..self.windows;
@@ -92,11 +96,13 @@ impl Tmux {
         let panes = windows.map(|((id, name), pane)| {
             let moved = self.moved.filter(|(moved, _)| *moved == pane);
             let window = moved.map_or(pane, |(_, window)| window);
+            // As with "base-index 1".
+            let index = window % 100 + 1;
             let attached = self.clients.iter().filter(|(_, shown)| shown == id).count();
             let told = self.programs.iter().find(|(of, _)| *of == pane);
             let told = told.map_or("\n\n\n", |(_, told)| told).replace('\n', n);
             format!(
-                "{n}<812{n}{start}{n}${id}{n}{created}{n}{attached}{n}@{window}{n}%{pane}{n}0{n}/dev/pts/{pane}{n}bash{n}{told}{n}{destroy}{n}{name}{n}>\n"
+                "{n}<812{n}{start}{n}${id}{n}{created}{n}{attached}{n}@{window}{n}%{pane}{n}0{n}/dev/pts/{pane}{n}bash{n}{told}{n}{destroy}{n}{name}{n}{index}{n}0{n}{title}{n}>\n"
             )
         });
         let panes: String = panes.collect();

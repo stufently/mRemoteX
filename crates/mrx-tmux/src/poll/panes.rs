@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::status::Statuses;
-use super::{ClientFound, MAX_NAME, PaneFound, Session};
+use super::{ClientFound, MAX_NAME, PaneFound, Place, Session};
 use crate::SessionKey;
 use crate::mark::number;
 
@@ -21,6 +21,7 @@ pub(super) struct Pane<'a> {
     pub program: Program<'a>,
     destroy_unattached: bool,
     name: &'a str,
+    place: Place,
 }
 
 /// What a program has told tmux 3.9 about itself. Empty: nothing, or an older tmux.
@@ -53,6 +54,11 @@ pub(super) fn pane<'a>(first: &str, parts: &mut impl Iterator<Item = &'a str>) -
         },
         destroy_unattached: is_on(parts.next()?),
         name: parts.next()?,
+        place: Place {
+            window: number(parts.next()?)?,
+            pane: number(parts.next()?)?,
+            name: parts.next()?.chars().take(MAX_NAME).collect(),
+        },
     };
     (parts.next()? == ">\n").then_some(pane)
 }
@@ -121,6 +127,7 @@ fn session(panes: &[&Pane], statuses: &Statuses) -> Session {
         PaneFound {
             window: pane.window,
             pane: pane.pane,
+            place: pane.place.clone(),
             agent,
             raw,
         }

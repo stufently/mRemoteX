@@ -10,7 +10,7 @@ use super::poll::{answer, found, only};
 /// The pane 5 with "~" between the fields from `pane_dead` to `pane_program_message`. A hook has
 /// said that Codex works there.
 fn pane(fields: &str) -> PaneFound {
-    let line = format!("~<812~1798300000~$3~1798300100~1~@4~%5~{fields}~0~x~>\n");
+    let line = format!("~<812~1798300000~$3~1798300100~1~@4~%5~{fields}~0~x~1~0~sh~>\n");
     let stdout = String::from_utf8(answer(&line.replace('~', N), "")).unwrap();
     let hook = "A5:1:1798300123000000000:codex:working:none:4711:99:S:34822:99\n";
     let stdout = stdout.replace(&format!("{N}T"), &format!("{N}{hook}{N}T"));
@@ -44,7 +44,9 @@ fn an_agent_is_known_by_its_program() {
 #[test]
 fn an_agent_behind_node_is_known_only_where_the_server_says_so() {
     let nodes = [5, 6].map(|pane| {
-        format!("~<812~1798300000~$3~1798300100~1~@4~%{pane}~0~/dev/pts/{pane}~node~~~~~0~x~>\n")
+        format!(
+            "~<812~1798300000~$3~1798300100~1~@4~%{pane}~0~/dev/pts/{pane}~node~~~~~0~x~1~0~sh~>\n"
+        )
     });
     let stdout = String::from_utf8(answer(&nodes.concat().replace('~', N), "")).unwrap();
     let stdout = stdout.replace(&format!("{N}T"), &format!("{N}F6:qwen\n{N}T"));
@@ -133,8 +135,9 @@ fn tmux_counts_more_than_a_hook_but_not_behind_a_shell() {
 /// A shell that waits for its agent. tmux 3.9 may still have the state of the one before.
 #[test]
 fn an_agent_behind_a_shell_has_the_report_of_tmux() {
-    let line =
-        |state| format!("~<812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~{state}~0~x~>\n");
+    let line = |state| {
+        format!("~<812~1798300000~$3~1798300100~1~@4~%5~0~/dev/pts/5~bash~{state}~0~x~1~0~sh~>\n")
+    };
     let claude = Some(Agent::Claude);
     for (state, behind, agent, status) in [
         ("~~~", "F5:claude", claude, None),
@@ -162,7 +165,7 @@ fn an_agent_behind_a_shell_has_the_report_of_tmux() {
 fn a_pane_is_there_once_in_each_session() {
     let line = |session, window, pane| {
         format!(
-            "~<812~1798300000~${session}~1798300100~1~@{window}~%{pane}~0~/dev/pts/5~claude~~~~~0~x~>\n"
+            "~<812~1798300000~${session}~1798300100~1~@{window}~%{pane}~0~/dev/pts/5~claude~~~~~0~x~1~0~sh~>\n"
         )
     };
     let lines = [(3, 4, 5), (3, 6, 7), (3, 4, 5), (8, 4, 5), (8, 6, 7)];

@@ -1,6 +1,6 @@
 //! What a good answer to a poll says.
 
-use mrx_tmux::poll::{ClientFound, Found, PaneFound, Session, read};
+use mrx_tmux::poll::{ClientFound, Found, PaneFound, Place, Session, read};
 use mrx_tmux::{SessionKey, Version};
 
 use super::{KEY, N, OTHER, mark, marked};
@@ -11,8 +11,12 @@ pub fn pane(name: &str) -> String {
 }
 
 fn pane_with(destroy_unattached: &str, name: &str) -> String {
+    pane_in(destroy_unattached, name, "sh")
+}
+
+fn pane_in(destroy_unattached: &str, name: &str, window: &str) -> String {
     format!(
-        "{N}<812{N}1798300000{N}$3{N}1798300100{N}1{N}@4{N}%5{N}0{N}/dev/pts/5{N}bash{N}{N}{N}{N}{N}{destroy_unattached}{N}{name}{N}>\n"
+        "{N}<812{N}1798300000{N}$3{N}1798300100{N}1{N}@4{N}%5{N}0{N}/dev/pts/5{N}bash{N}{N}{N}{N}{N}{destroy_unattached}{N}{name}{N}1{N}0{N}{window}{N}>\n"
     )
 }
 
@@ -30,11 +34,16 @@ pub fn found(stdout: &[u8], stderr: &str) -> Found {
     read(&mark(), stdout, &super::marked(stderr)).unwrap()
 }
 
-/// A window and its pane without an agent.
-fn shell((window, pane): (u32, u32)) -> PaneFound {
+/// A window and its pane without an agent, and where a person sees it.
+fn shell((window, pane, place): (u32, u32, (u32, &str, u32))) -> PaneFound {
     PaneFound {
         window,
         pane,
+        place: Place {
+            window: place.0,
+            name: place.1.to_owned(),
+            pane: place.2,
+        },
         agent: None,
         raw: None,
     }
@@ -47,11 +56,11 @@ pub fn only(found: Found) -> Session {
 
 #[test]
 fn a_session_has_all_that_its_panes_say() {
-    let panes = "~<812~1798300000~$3~1798300100~2~@4~%5~0~/dev/pts/5~bash~~~~~off~billing~>\n\
-                 ~<812~1798300000~$3~1798300100~2~@4~%6~0~/dev/pts/6~bash~~~~~off~billing~>\n\
-                 ~<812~1798300000~$3~1798300100~2~@7~%8~0~/dev/pts/8~bash~~~~~off~billing~>\n\
-                 ~<812~1798300000~$0~1798300100~0~@0~%0~0~/dev/pts/0~bash~~~~~on~second~>\n\
-                 ~<812~1798300000~$9~1798300050~0~@9~%9~0~/dev/pts/9~bash~~~~~off~first~>\n"
+    let panes = "~<812~1798300000~$3~1798300100~2~@4~%5~0~/dev/pts/5~bash~~~~~off~billing~1~0~sh~>\n\
+                 ~<812~1798300000~$3~1798300100~2~@4~%6~0~/dev/pts/6~bash~~~~~off~billing~1~1~sh~>\n\
+                 ~<812~1798300000~$3~1798300100~2~@7~%8~0~/dev/pts/8~bash~~~~~off~billing~2~0~vi~>\n\
+                 ~<812~1798300000~$0~1798300100~0~@0~%0~0~/dev/pts/0~bash~~~~~on~second~0~0~sh~>\n\
+                 ~<812~1798300000~$9~1798300050~0~@9~%9~0~/dev/pts/9~bash~~~~~off~first~0~0~sh~>\n"
         .replace('~', N);
     let clients =
         "~[812~1798300000~900~$3~@4~%6~]\n~[812~1798300000~901~$9~@9~%9~]\n".replace('~', N);
@@ -69,23 +78,30 @@ fn a_session_has_all_that_its_panes_say() {
     };
     let clients = vec![client(900, 3, 4, 6), client(901, 9, 9, 9)];
     assert_eq!(found.clients, Some(clients));
-    let session = |id, created, name: &str, attached, panes: &[(u32, u32)], destroy| Session {
-        key: SessionKey { id, created, ..KEY },
-        name: name.to_owned(),
-        attached,
-        windows: if id == 3 { 2 } else { 1 },
-        destroy_unattached: destroy,
-        panes: panes.iter().copied().map(shell).collect(),
-    };
+    let session =
+        |id, created, name: &str, attached, panes: &[(u32, u32, (u32, &str, u32))], destroy| {
+            Session {
+                key: SessionKey { id, created, ..KEY },
+                name: name.to_owned(),
+                attached,
+                windows: if id == 3 { 2 } else { 1 },
+                destroy_unattached: destroy,
+                panes: panes.iter().copied().map(shell).collect(),
+            }
+        };
     let expected = [
-        session(9, 1_798_300_050, "first", 0, &[(9, 9)], false),
-        session(0, 1_798_300_100, "second", 0, &[(0, 0)], true),
+        session(9, 1_798_300_050, "first", 0, &[(9, 9, (0, "sh", 0))], false),
+        session(0, 1_798_300_100, "second", 0, &[(0, 0, (0, "sh", 0))], true),
         session(
             3,
             1_798_300_100,
             "billing",
             2,
-            &[(4, 5), (4, 6), (7, 8)],
+            &[
+                (4, 5, (1, "sh", 0)),
+                (4, 6, (1, "sh", 1)),
+                (7, 8, (2, "vi", 0)),
+            ],
             false,
         ),
     ];
@@ -107,6 +123,9 @@ fn a_name_cannot_look_like_something_else() {
     ] {
         let expected: String = name.chars().take(256).collect();
         assert_eq!(only(found(&answer(&pane(name), ""), "")).name, expected);
+        // Nor can the name of a window.
+        let session = only(found(&answer(&pane_in("0", "x", name), ""), ""));
+        assert_eq!(session.panes[0].place.name, expected);
     }
     // Not UTF-8, also right before the mark.
     let stdout = answer(&pane("aXbY"), "");
@@ -194,7 +213,10 @@ fn a_server_without_a_time_still_has_its_sessions() {
 
 #[test]
 fn debug_shows_no_name() {
-    let found = found(&answer(&pane("hunter2"), ""), "");
-    let text = format!("{found:?} {:?}", found.sessions);
+    let found = found(&answer(&pane_in("0", "hunter2", "hunter2"), ""), "");
+    let text = format!(
+        "{found:?} {:?} {:?}",
+        found.sessions, found.sessions[0].panes
+    );
     assert!(!text.contains("hunter2"), "{text}");
 }
