@@ -3,6 +3,7 @@
 mod accounts;
 mod again;
 pub mod agent_host;
+mod agent_live;
 mod agent_setup;
 mod agent_setup_ends;
 mod agent_setup_rows;

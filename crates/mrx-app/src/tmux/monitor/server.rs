@@ -15,6 +15,7 @@ use mrx_tmux::watch::{Begins, PollFailure, Watch};
 use super::super::{Client, Unknown};
 use super::ending::Job;
 use super::own::{Own, OwnEnd};
+use super::running::Run;
 use super::shown::{Shown, others};
 use super::switching::Switch;
 use crate::terminal_view::Remote;
@@ -59,7 +60,8 @@ pub struct Server {
     pub(super) ends_unattached: bool,
     pub(super) jobs: VecDeque<Job>,
     pub(super) switches: VecDeque<Switch>,
-    /// Runs for one of the jobs or switches.
+    pub(super) runs: VecDeque<Run>,
+    /// Runs for one of the jobs, switches or runs.
     pub(super) command: Option<Task<()>>,
     pub shown: Shown,
 }
@@ -80,6 +82,7 @@ impl Server {
             ends_unattached: false,
             jobs: VecDeque::new(),
             switches: VecDeque::new(),
+            runs: VecDeque::new(),
             command: None,
             shown: Shown::default(),
         }

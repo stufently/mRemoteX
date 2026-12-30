@@ -1,8 +1,6 @@
 //! Every user-visible string of the application lives here and in `strings/`, by topic.
 
-#[allow(dead_code)]
 mod agent_changes;
-#[allow(dead_code)]
 mod agent_setup;
 mod agents;
 mod choose_session;
@@ -32,7 +30,6 @@ use std::fmt::Display;
 
 use mrx_term::GridSize;
 
-#[allow(unused_imports)]
 pub use agent_changes::*;
 pub use agent_setup::*;
 pub use agents::*;

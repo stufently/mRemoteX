@@ -4,6 +4,7 @@
 mod asking;
 mod ending;
 mod own;
+mod running;
 mod server;
 mod shown;
 mod stake;
@@ -20,6 +21,7 @@ use mrx_tmux::watch::{Next, Rows};
 use super::Unknown;
 pub use ending::Ending;
 pub use own::OwnEnd;
+pub use running::Printed;
 use server::Server;
 pub use server::{Conn, Line, Now};
 pub use shown::State;
@@ -90,6 +92,7 @@ impl Sessions {
             let stays = now.any(|now| now.server == *id && now.account == server.account);
             if !stays {
                 server.drop_jobs();
+                server.drop_runs();
             }
             stays
         });
@@ -127,6 +130,8 @@ impl Sessions {
             self.switch_now(id, conn, switch, cx);
         } else if let Some(conn) = server.next_check() {
             self.ask(id, conn, cx);
+        } else if let Some((conn, run)) = server.next_run() {
+            self.run_now(id, conn, run, cx);
         } else {
             let now = cx.background_executor().now();
             match server.watch.next(now) {

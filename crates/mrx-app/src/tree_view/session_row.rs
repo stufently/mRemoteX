@@ -113,8 +113,9 @@ pub fn menu_of_server(
         Some(why) => menu.item(why),
         None => menu,
     };
+    let can_run = tree.sessions.read(cx).can_run(server);
     let status = item(strings::AGENT_STATUS, view, move |_, _, cx| {
         cx.emit(TreeRequest::AgentStatus(server));
     });
-    menu.item(status)
+    menu.item(status.disabled(!can_run))
 }
