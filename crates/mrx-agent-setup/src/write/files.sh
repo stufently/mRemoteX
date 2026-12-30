@@ -127,7 +127,7 @@ put() {
 
 # One file. $had: there was one, with the text $old. $gone: there has to be none, otherwise $new.
 # The answer: DONE, CHANGED since a person has seen it, or FAILED.
-change() { # number of the step
+change() { # number of the step, agent
   answer=FAILED kept=
   if [ -z "$ready" ]; then
     :
@@ -155,7 +155,7 @@ change() { # number of the step
       [ -z "$kept" ] || rm -f "$kept"
     fi
   fi 2>/dev/null
-  [ $answer = DONE ] || ready_to_remove=
+  [ $answer = DONE ] || failed="$failed $2"
   say "W$1:$answer"
 }
 
@@ -176,16 +176,18 @@ put_script() {
 
 # After the entries: an agent that still has one of them finds nothing and goes on.
 remove_script() {
-  [ -n "$ready_to_remove" ] && is_our_script && is_mine && rm -f "$script"
+  [ -z "$failed" ] && is_our_script && is_mine && rm -f "$script"
 }
 
-# The states that hooks have left on the panes.
+# The states that hooks have left on the panes. An agent that has kept an entry still has its hooks,
+# and its panes keep their states.
 forget() { # agents
   command -v tmux >/dev/null 2>&1 || return
   $limit tmux list-panes -a -F '#{pane_id} #{@mremotex_status}' </dev/null |
     while IFS=' ' read -r pane value; do
       case $value in 1:*:*) ;; *) continue ;; esac
       value=${value#1:*:}
+      case " $failed " in *" ${value%%:*} "*) continue ;; esac
       case " $1 " in
       *" ${value%%:*} "*) $limit tmux set-option -p -u -t "$pane" @mremotex_status </dev/null ;;
       esac

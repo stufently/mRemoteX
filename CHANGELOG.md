@@ -340,6 +340,7 @@
   they decide what the window says: which agents notice it, which want a restart, and that Codex
   wants its hooks confirmed. A folder that the search does not know can be typed. "Remove" takes all
   of it out again.
+  An agent whose entry could not be removed keeps its status on the panes; that of the others goes.
 - 2026-12-30: A notification of Windows when an agent has waited for an answer for six seconds and the
   window is not in use: "Claude is waiting", "billing on web-01". A click opens the pane of the agent.
   One question calls once, more than three at once are one notification, and what waited before the
