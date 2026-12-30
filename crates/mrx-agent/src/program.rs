@@ -6,6 +6,8 @@
 mod records;
 mod report;
 
+use mrx_core::Agent;
+
 pub use records::Records;
 pub use report::{Report, parse};
 
@@ -24,4 +26,16 @@ pub enum ProgramEvent {
     /// The prompt of a shell, OSC 133;A, or a full reset of the terminal, ESC c: nothing that
     /// programs have said before counts any more.
     Prompt,
+}
+
+/// The agent that calls itself so in its reports, if it is one of version 1. tmux passes the name
+/// on as it is.
+pub fn agent(app: &str) -> Option<Agent> {
+    match app {
+        "claude-code" => Some(Agent::Claude),
+        "codex" => Some(Agent::Codex),
+        "antigravity" => Some(Agent::Antigravity),
+        "qwen-code" => Some(Agent::Qwen),
+        _ => None,
+    }
 }

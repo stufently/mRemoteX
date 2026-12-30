@@ -2,7 +2,7 @@
 
 use mrx_core::Agent;
 
-use super::{ProgramEvent, Report, parse};
+use super::{ProgramEvent, Report, agent, parse};
 use crate::{Raw, Source, Status};
 
 /// Codex asks its first questions, such as the one about the trust in a folder, under this path.
@@ -133,15 +133,4 @@ fn is_at_or_under(id: &str, path: &str) -> bool {
 
 fn asks(id: &str, record: &Record) -> bool {
     id != STARTUP && matches!(record.status, Status::NeedsInput(_))
-}
-
-/// As they call themselves in their reports.
-fn agent(app: &str) -> Option<Agent> {
-    match app {
-        "claude-code" => Some(Agent::Claude),
-        "codex" => Some(Agent::Codex),
-        "antigravity" => Some(Agent::Antigravity),
-        "qwen-code" => Some(Agent::Qwen),
-        _ => None,
-    }
 }

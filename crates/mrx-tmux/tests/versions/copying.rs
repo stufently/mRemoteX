@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use mrx_term::{Copied, GridSize, TerminalModel};
+use mrx_term::{Copied, GridSize, Offers, TerminalModel};
 
 use super::common::PATIENCE;
 use super::stand::{SERVERS, Stand};
@@ -42,7 +42,11 @@ async fn selected_text_comes_out_of_the_terminal() {
             .created("copying", "clear; exec tail -f ~/t/text")
             .await;
         stand.attached(&key).await;
-        let mut model = TerminalModel::new(GridSize::new(80, 24), 0, true);
+        let offers = Offers {
+            clipboard: true,
+            ..Offers::default()
+        };
+        let mut model = TerminalModel::new(GridSize::new(80, 24), 0, offers);
         let copies = [
             ("copy-selection-and-cancel", ""),
             ("copy-pipe-and-cancel", "'cat >~/t/piped'"),

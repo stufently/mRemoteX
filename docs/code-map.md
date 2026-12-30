@@ -13,7 +13,7 @@ A new module or rule adds its line here.
   since when an agent waits, `rules/event.rs` has the pauses and limits: they depend on the `Source`
   of the report. Time is a parameter, and the age of an event is by the clock of the server.
   `seen.rs` remembers which ends a person has seen. The message of an agent is cut, not cleaned.
-  `program.rs` is the protocol of OSC 7501: `program/report.rs` reads one report, `program/records.rs`
+  `program.rs` is the protocol of OSC 7501 and alone knows how agents call themselves in it: `program/report.rs` reads one report, `program/records.rs`
   keeps what counts of them for one terminal. No `Debug` shows a message.
   `hook/value.rs` alone reads the option `@mremotex_status` that a hook sets on its pane.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only

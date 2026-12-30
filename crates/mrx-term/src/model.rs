@@ -64,7 +64,7 @@ pub struct TerminalModel {
 
 impl TerminalModel {
     /// `scrollback` is the number of lines kept above the visible part.
-    pub fn new(size: GridSize, scrollback: usize, offers: impl Into<Offers>) -> Self {
+    pub fn new(size: GridSize, scrollback: usize, offers: Offers) -> Self {
         let size = GridSize::new(size.cols, size.rows);
         let config = Config {
             scrolling_history: scrollback,
@@ -77,7 +77,7 @@ impl TerminalModel {
             term: Term::new(config, &size, listener.clone()),
             first_word: None,
             parser: Processor::new(),
-            filter: StreamFilter::new(offers.into()),
+            filter: StreamFilter::new(offers),
             listener,
             title: None,
             size,

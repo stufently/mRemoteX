@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use mrx_agent::hook::value::{self, Value};
-use mrx_agent::{Raw, Reason, Source, Status};
+use mrx_agent::{Raw, Reason, Source, Status, program};
 use mrx_core::Agent;
 
 use super::panes::{Pane, Program};
@@ -123,12 +123,8 @@ fn terminal(name: &str) -> Option<u32> {
 /// None: nothing, or not from an agent that this program knows.
 fn told(program: &Program, running: Option<Agent>) -> Option<(Agent, Raw)> {
     let agent = match program.name {
-        "claude-code" => Agent::Claude,
-        "codex" => Agent::Codex,
-        "antigravity" => Agent::Antigravity,
-        "qwen-code" => Agent::Qwen,
         "" => running?,
-        _ => return None,
+        name => program::agent(name)?,
     };
     let status = match program.state {
         "idle" => Status::Idle,

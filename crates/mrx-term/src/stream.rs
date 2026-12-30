@@ -44,16 +44,6 @@ pub struct Offers {
     pub programs: Programs,
 }
 
-/// Only the clipboard. The tests of `mrx-tmux` still say it so.
-impl From<bool> for Offers {
-    fn from(clipboard: bool) -> Self {
-        Self {
-            clipboard,
-            programs: Programs::Ignore,
-        }
-    }
-}
-
 /// Most repeats of characters in one chunk of output: this many, or this many
 /// screens if that is more.
 const REPEATS: usize = 100_000;
