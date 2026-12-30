@@ -1,7 +1,9 @@
+#![allow(dead_code, reason = "the alerts have only their types")]
 // Release builds must not open a console window next to the GUI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agents;
+mod alerts;
 mod changes;
 mod check_box;
 mod choose_file;

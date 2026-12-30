@@ -31,6 +31,7 @@ impl From<Settings> for SettingsJson {
             window,
             tree_width,
             double_click,
+            notifications: _,
         } = settings;
         Self {
             version: VERSION,
@@ -55,6 +56,7 @@ impl From<SettingsJson> for Settings {
             window: file.window,
             tree_width: file.tree_width,
             double_click: file.double_click,
+            notifications: true,
         }
     }
 }
