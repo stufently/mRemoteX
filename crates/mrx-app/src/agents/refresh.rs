@@ -12,6 +12,7 @@ impl Agents {
     /// Tells only if something looks different now.
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
+        self.note_losses(cx);
         let sessions = self.sessions.read(cx);
         let known: HashSet<_> = sessions.servers().collect();
         self.panes.retain(|id, _| known.contains(&id.server));

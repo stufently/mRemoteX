@@ -3,17 +3,28 @@
 use std::time::Instant;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{Context, Window};
+use gpui_kit::{Context, Task, Window};
 
-use super::MainWindow;
+use super::{MainWindow, TICK};
 use crate::load_test::{self, Flood, Report};
 use crate::memory::memory_usage;
 use crate::session_tab::SessionTab;
 use crate::{clipboard, readable, strings, system};
 
 impl MainWindow {
+    pub(super) fn ticks(cx: &Context<Self>) -> Task<()> {
+        cx.spawn(async move |main, cx| {
+            loop {
+                cx.background_executor().timer(TICK).await;
+                if main.update(cx, |main, cx| main.tick(cx)).is_err() {
+                    break;
+                }
+            }
+        })
+    }
+
     /// Once a second.
-    pub(super) fn tick(&mut self, cx: &mut Context<Self>) {
+    fn tick(&mut self, cx: &mut Context<Self>) {
         self.memory = memory_usage();
         if let (Some(flood), Ok(memory)) = (&mut self.flood, &self.memory) {
             flood.tick(memory.private_bytes, Instant::now());

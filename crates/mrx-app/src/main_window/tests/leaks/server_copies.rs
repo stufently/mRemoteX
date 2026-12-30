@@ -2,6 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use gpui_kit::VisualTestContext;
 
 use super::super::clipboard::sequence;
 use super::super::*;
@@ -58,4 +59,11 @@ fn what_an_agent_says(fixture: &Fixture, cx: &mut TestAppContext) {
     assert!(agent.1.message.as_deref() == Some(SECRET));
     tell("server copies", format!("{agent:?}"));
     texts("server copies", fixture, cx);
+    VisualTestContext::from_window(fixture.window, cx).deactivate_window();
+    fixture.wait(Duration::from_secs(6), cx);
+    let alerts = cx.shown_system_notifications();
+    assert_eq!(alerts.len(), 1);
+    tell("alerts", format!("{alerts:?}"));
+    fixture.window(cx, |window, _| window.activate_window());
+    cx.run_until_parked();
 }

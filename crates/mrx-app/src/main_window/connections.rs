@@ -41,7 +41,11 @@ impl Side {
         .detach();
         let agents = cx.new(|cx| Agents::new(sessions.clone(), workspace.clone(), cx));
         // The tabs show them.
-        cx.observe(&agents, |_, _, cx| cx.notify()).detach();
+        cx.observe_in(&agents, window, |main, _, window, cx| {
+            main.update_alerts(window, cx);
+            cx.notify();
+        })
+        .detach();
         let tree = cx.new(|cx| {
             let (workspace, sessions) = (workspace.clone(), sessions.clone());
             TreeView::new(workspace, sessions, agents.clone(), window, cx)

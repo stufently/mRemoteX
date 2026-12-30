@@ -74,6 +74,7 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     fixture.click("settings", cx);
     fixture.click("right-click-pastes", cx);
     fixture.click("Shows its sessions first", cx);
+    fixture.click("notifications", cx);
     let replace = |id: &'static str, text: &str, cx: &mut TestAppContext| {
         fixture.click(id, cx);
         fixture.press("ctrl-a", cx);
@@ -95,7 +96,7 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     fixture.press("escape", cx);
     assert!(!fixture.has_dialog(cx));
     let saved = fixture.saved(cx);
-    assert!(!saved.right_click_pastes);
+    assert!(!saved.right_click_pastes && !saved.notifications);
     assert_eq!(saved.double_click, DoubleClick::Sessions);
     assert_eq!((saved.scrollback, saved.connect_timeout_secs), (2000, 9));
 }

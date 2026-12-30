@@ -333,6 +333,13 @@
   the date, and a file that was changed meanwhile is left alone. Whatever it does not understand it
   refuses with a reason. A link stays a link, a file that two folders share is changed once, and a
   folder that is made of links into another one gets no file of its own.
+- 2026-12-30: A notification of Windows when an agent has waited for an answer for six seconds and the
+  window is not in use: "Claude is waiting", "billing on web-01". A click opens the pane of the agent.
+  One question calls once, more than three at once are one notification, and what waited before the
+  start or before a lost connection calls nobody. The text of the agent is never in it. The taskbar
+  button shows how many agents wait. The notifications can be turned off in the settings; the
+  first one writes the name of the program to the registry of the user, also with `portable.txt`.
+  Not tried on a real Windows yet.
 
 ### Changed
 

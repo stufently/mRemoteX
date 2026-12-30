@@ -2,6 +2,7 @@
 //! test.
 
 mod agents;
+mod alerts;
 mod calm;
 mod clipboard;
 mod closing;
@@ -43,6 +44,7 @@ use crate::session_tab::SessionTab;
 use crate::settings;
 use crate::start::Start;
 use crate::tabs::TabList;
+use alerts::Telling;
 use calm::Calm;
 use closing::Closing;
 pub use connect::ConnectProblem;
@@ -90,6 +92,7 @@ pub struct MainWindow {
     resizing: Option<Task<()>>,
     question_watch: Option<Task<()>>,
     calm: Calm,
+    telling: Telling,
     _questions: [Task<()>; 2],
     _ticks: Task<()>,
     /// Shows the buttons for testers.
@@ -107,7 +110,8 @@ impl MainWindow {
     ) -> Self {
         start.begin_settings(cx);
         settings::follow(window, cx);
-        let load_test = start.load_test;
+        let (load_test, system) = (start.load_test, start.system.clone());
+        Self::begin_alerts(&system, window, cx);
         let form = cx.new(|cx| ConnectForm::new(load_test, window, cx));
         cx.subscribe_in(&form, window, |main, _, connect: &Connect, window, cx| {
             main.quick_connect(connect, window, cx);
@@ -144,14 +148,6 @@ impl MainWindow {
             questions::listen(of_keys, Self::ask, window, cx),
             questions::listen(of_logins, Self::ask_login, window, cx),
         ];
-        let ticks = cx.spawn_in(window, async move |main, cx| {
-            loop {
-                cx.background_executor().timer(TICK).await;
-                if main.update(cx, |main, cx| main.tick(cx)).is_err() {
-                    break;
-                }
-            }
-        });
         Self {
             runtime,
             keys_in_order,
@@ -177,8 +173,9 @@ impl MainWindow {
             resizing: None,
             question_watch: None,
             calm: Calm::default(),
+            telling: Telling::new(system),
             _questions: questions,
-            _ticks: ticks,
+            _ticks: Self::ticks(cx),
             load_test,
         }
     }
