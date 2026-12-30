@@ -289,6 +289,9 @@
 - 2026-12-29: The search for the password also covers the names of sessions, folders and commands
   that were in open files before the master password was set. More tests: one-time codes for a tab
   of tmux, equal names on two servers and a server with room for one channel.
+- 2026-12-30: `mRemoteX.exe --probe-alerts` opens a temporary window instead of the program. It tries
+  alerts, a number on the taskbar button and the list of changes on a real Windows:
+  `docs/stage4-probe.md`. Without the key nothing changes.
 
 ### Changed
 
