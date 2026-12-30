@@ -1,8 +1,10 @@
 //! The writing ends in the middle: at every program that it calls, and on a full disk.
 
+use mrx_agent::hook::script::TEXT;
 use mrx_agent_setup::Goal;
 use mrx_agent_setup::write::{HookScript, Written, script};
 use mrx_core::Agent;
+use mrx_tmux::quote;
 
 use super::stand::{SHELLS, Stand, mark};
 
@@ -19,6 +21,7 @@ count=\$((count + 1)); echo \$count >"$d/count"
 case \$how in
 before) kill -9 \$pid ;;
 after) "$real" "\$@"; kill -9 \$pid ;;
+edit) sh -c 'echo late >>"\$HOME/.mremotex/agent-status.sh"' && : >"$d/edited"; exec "$real" "\$@" ;;
 esac
 exit 1
 END
@@ -26,17 +29,24 @@ END
 done"#;
 
 /// Runs the script again and again, on the server itself, until it does not get to the call. In
-/// `$d` are the files as they were and as they have to be, if there are any.
+/// `$d` are the files as they were and as they have to be, if there are any, and `mine`: our script
+/// that somebody has changed.
 const LOOP: &str = r#"cd "$HOME/.claude"; file=settings.json hook=$HOME/.mremotex/agent-status.sh
 path=$PATH clean=/usr/bin:/bin
-bad() { echo "call $stop: $1"; exit 1; }
+bad() { echo "call $stop: $1" >&2; exit 1; }
+mine() {
+  [ -e "$d/mine" ] || return 0
+  for copy in "$hook" "$hook".mremotex-2*; do ! cmp -s "$copy" "$d/mine" || return 0; done
+  return 1
+}
 is() { if [ -e "$d/$1" ]; then cmp -s $file "$d/$1"; else [ ! -e $file ]; fi; }
 echo HOW >"$d/how"; stop=0
 while :; do
   stop=$((stop + 1)) PATH=$clean
   rm -rf "$HOME/.mremotex" "$HOME/.claude/"*; rm -f "$d/stopped"
   [ ! -e "$d/old" ] || cp -p "$d/old" $file
-  [ ENTRIES = new ] || { mkdir -m 700 "$HOME/.mremotex"; cp -p "$d/hook" "$hook"; }
+  first=$d/hook; [ ! -e "$d/mine" ] || first=$d/mine
+  [ ENTRIES = new ] && [ ! -e "$d/mine" ] || { mkdir -m 700 "$HOME/.mremotex"; cp -p "$first" "$hook"; }
   echo 0 >"$d/count"; echo $stop >"$d/stop"
   PATH=$path; { SHELL_OF_TEST <"$d/script" >"$d/said"; } 2>/dev/null || :
   PATH=$clean
@@ -47,28 +57,36 @@ while :; do
   for copy in $file.mremotex-2*; do
     [ ! -e "$copy" ] || cmp -s "$copy" "$d/old" || bad 'a broken copy'
   done
-  [ ! -e "$hook" ] || cmp -s "$hook" "$d/hook" || bad 'a broken script'
+  mine || bad 'the script of a person is lost'
+  [ ! -e "$hook" ] || cmp -s "$hook" "$d/hook" || cmp -s "$hook" "$d/mine" || bad 'a broken script'
+  [ HOW != fail ] || [ ENTRIES = old ] || [ ! -e "$d/mine" ] || [ -e "$hook" ] || bad 'no script'
   [ $now != ENTRIES ] || [ -e "$hook" ] || bad 'entries without a script'
   # A minute later it goes through, and nothing is left behind.
   [ $now = new ] || {
     [ ! -e "$HOME/.mremotex/lock" ] || touch -d '2 minutes ago' "$HOME/.mremotex/lock"
     echo 0 >"$d/stop"
     SHELL_OF_TEST <"$d/script" >"$d/said"
-    grep -q W0:DONE "$d/said" && is new || bad 'not again'
-    [ ! -e $file.mremotex-new ] && [ ! -e "$HOME/.mremotex/lock" ] || bad 'something is left'
+    grep -q W0:DONE "$d/said" && is new && mine || bad 'not again'
+    [ ENTRIES = old ] || cmp -s "$hook" "$d/hook" || bad 'not the new script'
+    [ ! -e "$hook.mremotex-new" ] && [ ! -e $file.mremotex-new ] && [ ! -e "$HOME/.mremotex/lock" ] || bad 'something is left'
   }
 done
 echo $stop"#;
 
 /// The settings as they are before, if there are any, and what is done with them.
-type Case = (Option<&'static str>, Goal);
-const CHANGE: Case = (Some(r#"{"key": "hunter2"}"#), Goal::SetUp);
+pub type Case = (Option<&'static str>, Goal);
+pub const CHANGE: Case = (Some(r#"{"key": "hunter2"}"#), Goal::SetUp);
 const CREATE: Case = (None, Goal::SetUp);
 const REMOVE: Case = (Some(r#"{"key": "hunter2"}"#), Goal::Remove);
 /// The whole file is ours.
-const REMOVE_FILE: Case = (None, Goal::Remove);
+pub const REMOVE_FILE: Case = (None, Goal::Remove);
+/// What somebody has done with our script, for sed: an older one, and one of this version.
+pub const OLD: &str = "1s/revision [0-9]*/revision 0/; $a # mine";
+pub const MINE: &str = "$a # mine";
 
-async fn interrupt(shell: &'static str, how: &str, (before, goal): Case) {
+/// `$d/script` is the text for this change, and all tools count. `edit` is for sed: somebody has
+/// changed our script so before, also if the goal is to set up.
+pub async fn prepare(shell: &'static str, (before, goal): Case, edit: Option<&str>) -> Stand {
     let stand = Stand::new(shell).await;
     stand
         .sh(r#"agent claude '2.1.358 (Claude Code)'; mkdir "$HOME/.claude""#)
@@ -82,7 +100,7 @@ async fn interrupt(shell: &'static str, how: &str, (before, goal): Case) {
     let keep = |name| {
         format!(
             r#"cd "$HOME/.claude"; [ ! -e settings.json ] || cp -p settings.json "$d/{name}"
-            [ ! -e ../.mremotex ] || cp -p ../.mremotex/agent-status.sh "$d/hook""#
+            [ ! -e ../.mremotex/agent-status.sh ] || cp -p ../.mremotex/agent-status.sh "$d/hook""#
         )
     };
     let hook = match goal {
@@ -92,6 +110,15 @@ async fn interrupt(shell: &'static str, how: &str, (before, goal): Case) {
             HookScript::Remove
         }
     };
+    if let Some(edit) = edit {
+        let script = quote::sh(TEXT);
+        stand
+            .sh(&format!(
+                r#"mkdir -p -m 700 "$HOME/.mremotex"; cd "$HOME/.mremotex"; printf '%s' {script} >agent-status.sh
+                chmod 700 agent-status.sh; sed -i '{edit}' agent-status.sh; cp -p agent-status.sh "$d/mine""#
+            ))
+            .await;
+    }
     stand.sh(&keep("old")).await;
     let steps = [stand.step(Agent::Claude, goal).await];
     let text = script(&steps, hook, &[], &mark()).stdin;
@@ -106,6 +133,12 @@ cat >>"$d/script" <<'END OF THE SCRIPT'
 {FAKES}"#
         ))
         .await;
+    stand
+}
+
+async fn interrupt(shell: &'static str, how: &str, case: Case, edit: Option<&str>) {
+    let stand = prepare(shell, case, edit).await;
+    let (before, goal) = case;
     let entries = if goal == Goal::SetUp { "new" } else { "old" };
     let rights = if before.is_some() { "640" } else { "600" };
     let text = LOOP
@@ -126,13 +159,13 @@ async fn a_write_that_ends_anywhere_leaves_whole_files() {
     let mut all = tokio::task::JoinSet::new();
     for how in ["before", "after", "fail"] {
         for shell in SHELLS {
-            all.spawn(interrupt(shell, how, CHANGE));
+            all.spawn(interrupt(shell, how, CHANGE, None));
+            all.spawn(interrupt(shell, how, CHANGE, Some(OLD)));
+            all.spawn(interrupt(shell, how, REMOVE_FILE, None));
+            all.spawn(interrupt(shell, how, REMOVE_FILE, Some(MINE)));
         }
-        all.spawn(interrupt("dash", how, CREATE));
-        all.spawn(interrupt("dash", how, REMOVE));
-        for shell in SHELLS {
-            all.spawn(interrupt(shell, how, REMOVE_FILE));
-        }
+        all.spawn(interrupt("dash", how, CREATE, None));
+        all.spawn(interrupt("dash", how, REMOVE, None));
     }
     all.join_all().await;
 }

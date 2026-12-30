@@ -8,6 +8,7 @@ mod copies;
 mod find;
 mod folders;
 mod interrupted;
+mod late;
 mod leaks;
 mod links;
 mod locks;

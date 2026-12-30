@@ -32,7 +32,7 @@ A new module or rule adds its line here.
   there, `ours.rs` says which hook is ours, `plugin.rs` is the file of OpenCode. Any doubt is a
   `Refused`, not a try. `find.rs` has the script that looks for agents (`find/agents.sh`,
   `settings.sh`) and reads its answer, `rows.rs` makes one row of each file, also if several folders
-  lead to it. `write.rs` has the script that alone changes files (`write/lock.sh`, `files.sh`): a new
+  lead to it. `write.rs` has the script that alone changes files (`write/lock.sh`, `files.sh`, `hook.sh` for our own one, which moves aside before the last look at it): a new
   text gets a name next to the file and then takes its place, and a file that a person has not seen
   like this stays. Only a file that is byte for byte ours goes without a copy (`Step::keeps_copy`). `paths.sh` is in both. The settings are secret and not to be trusted: they are only
   in `Zeroizing`, on stdin, in variables of the shell and on pipes, never in an argument of a program,

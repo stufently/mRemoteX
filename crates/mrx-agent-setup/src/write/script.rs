@@ -19,6 +19,7 @@ pub fn script(steps: &[Step], hook: HookScript, forget: &[Agent], mark: &Mark) -
     add(PATHS.to_owned());
     add(include_str!("lock.sh").to_owned());
     add(include_str!("files.sh").to_owned());
+    add(include_str!("hook.sh").to_owned());
     add("if begin; then\n".to_owned());
     let ours = format!("new={}\n", quote::sh(hook::TEXT));
     if hook == HookScript::Write {
