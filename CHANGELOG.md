@@ -350,6 +350,9 @@
   bad key or with two keys for one host is refused as a whole.
 - 2026-12-26: The form for a connection is one line now: `user@host:port`. It asks for the
   password or the key every time and saves nothing, unless "Save to the tree" is checked.
+- 2026-12-30: "New session…" with the default command `codex` starts Codex with `--no-daemon`, if
+  that Codex knows it (0.156 and newer): otherwise its windows share a process, and nobody can tell
+  which one waits. Any other command is typed as it is.
 
 ### Fixed
 

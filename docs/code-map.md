@@ -48,7 +48,7 @@ A new module or rule adds its line here.
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
 - `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `pane.rs` brings a pane to
   the front, `create.rs` and `end.rs` do what their names say; each has the text of
-  its command and reads the answer. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
+  its command and reads the answer. `create.rs` alone knows that the default `codex` needs an option. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
   through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
   as it is: clean it for the screen. `poll/script.rs` has the text of a poll: its shell loop reads
