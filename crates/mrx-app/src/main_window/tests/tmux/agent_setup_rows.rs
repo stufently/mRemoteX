@@ -73,7 +73,7 @@ async fn each_row_says_what_is_wrong(cx: &mut TestAppContext) {
         ),
         (
             change(&|_| {}),
-            "Only a Codex that was started with --no-daemon",
+            "only a Codex that was started with --no-daemon",
             false,
         ),
     ] {

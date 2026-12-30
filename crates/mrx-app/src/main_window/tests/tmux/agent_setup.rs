@@ -99,7 +99,7 @@ async fn a_file_without_a_tick_stays(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn one_command_at_a_time(cx: &mut TestAppContext) {
     let tmux = Tmux::new(&[(3, "billing")]);
-    let (fixture, _, _server, wire) = listed(&tmux, cx).await;
+    let (fixture, id, _server, wire) = listed(&tmux, cx).await;
     fixture.make_tall(cx);
     fixture.wait(PAUSE, cx);
     fixture.choose_in_menu("web-01", strings::AGENT_STATUS, cx);
@@ -111,8 +111,13 @@ async fn one_command_at_a_time(cx: &mut TestAppContext) {
     // The poll that has waited.
     wire.find(&tmux, cx);
     fixture.choose("setup-write", cx);
-    fixture.wait(PAUSE * 3, cx);
-    assert!(is_change(&next_script(&wire)));
+    // As long as a change can take.
+    for _ in 0..20 {
+        fixture.wait(PAUSE, cx);
+        assert!(is_change(&next_script(&wire)));
+    }
+    let is_live = |sessions: &crate::tmux::Sessions, _: &gpui_kit::App| matches!(sessions.rows(id), mrx_tmux::watch::Rows::Live(all) if all.len() == 1);
+    assert!(fixture.sessions(cx).read_with(cx, is_live));
     wire.say(&|n| Ok(written(n, &["W0:DONE"])), cx);
     while !is_search(&next_script(&wire)) {
         wire.find(&tmux, cx);

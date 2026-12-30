@@ -28,7 +28,7 @@ const CHANGE: ExecLimits = ExecLimits {
 type Then = fn(&mut AgentSetup, Mark, Printed, &mut Window, &mut Context<AgentSetup>);
 
 impl AgentSetup {
-    /// `then` gets the answer, unless the window has gone.
+    /// `then` gets the answer, unless the window has gone. `false`: the script has not gone out.
     fn run(
         &mut self,
         busy: Busy,
@@ -37,14 +37,14 @@ impl AgentSetup {
         then: Then,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         (self.busy, self.problem) = (Some(busy), None);
         cx.notify();
         let Some(mark) = new_mark() else {
             // Nothing has run.
             self.busy = None;
             self.problem = Some(strings::search_failed(ExecError::NoChannel).into());
-            return;
+            return false;
         };
         let (server, script) = (self.server, script(&mark));
         let printed = self.sessions.update(cx, |sessions, cx| {
@@ -58,6 +58,7 @@ impl AgentSetup {
                 cx.notify();
             });
         }));
+        true
     }
 
     pub(super) fn look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -139,7 +140,6 @@ impl AgentSetup {
             return;
         }
         self.outcomes.clear();
-        self.guard = Some(self.workspace.read(cx).questions.hold());
         let sent = Sent {
             goal: self.goal,
             work,
@@ -149,8 +149,10 @@ impl AgentSetup {
             let work = &sent.work;
             write::script(&work.steps, work.hook, &work.forget, mark)
         };
-        self.run(Busy::Writing, script, CHANGE, Self::on_written, window, cx);
-        self.sent = Some(sent);
+        if self.run(Busy::Writing, script, CHANGE, Self::on_written, window, cx) {
+            self.guard = Some(self.workspace.read(cx).questions.hold());
+            self.sent = Some(sent);
+        }
     }
 
     fn on_written(

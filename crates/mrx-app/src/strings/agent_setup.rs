@@ -30,8 +30,8 @@ pub const LOOK_THERE: &str = "Look there";
 pub const BAD_FOLDER: &str = "Type the whole path: it begins with / or with ~/.";
 /// Of our script, as a person knows it.
 pub const SCRIPT_PATH: &str = "~/.mremotex/agent-status.sh";
-pub const CODEX_IN_BACKGROUND: &str = "Only a Codex that was started with --no-daemon has a \
-     status. One that shares a process in the background does not know its pane.";
+pub const CODEX_IN_BACKGROUND: &str = "Before tmux 3.9 only a Codex that was started with \
+     --no-daemon has a status. One that shares a process in the background does not know its pane.";
 
 /// `server` is safe to show.
 pub fn agent_status_on(server: &str) -> String {
