@@ -1,12 +1,17 @@
 //! What goes away with the entries.
 
-use mrx_agent_setup::Goal;
+use mrx_agent_setup::find::Place;
 use mrx_agent_setup::write::{HookScript, Written};
+use mrx_agent_setup::{Goal, Row, rows};
 use mrx_core::Agent;
 
 use super::stand::{SHELLS, Stand};
 
 const AGENTS: &str = "agent claude '2.1.358 (Claude Code)'; agent codex 'codex-cli 0.180.0'";
+const PANES: &str = r#"tmux -f /dev/null new-session -d -s x -x 200 -y 100 'sleep 1000'
+for _ in 2 3 4 5; do tmux split-window -d -t x 'sleep 1000'; tmux select-layout -t x tiled; done
+set -- 1:1:claude:done:none:1:2 1:1:codex:done:none:1:2 1:1:qwen:done:none:1:2 1:1:opencode:done:none:1:2 claude
+for pane in $(tmux list-panes -t x -F '#{pane_id}'); do tmux set-option -p -t $pane @mremotex_status "$1"; shift; done"#;
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
@@ -42,26 +47,45 @@ async fn the_script_stays_if_an_entry_does() {
         .await;
 }
 
+/// The hooks of an agent that could not be removed go on, so its panes keep their state. Claude has
+/// two folders, and only the first one cannot go. Qwen has nothing that has to go.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
-async fn the_panes_forget_only_the_removed_agent() {
+async fn the_panes_forget_only_the_removed_agents() {
     for shell in SHELLS {
         let stand = Stand::new(shell).await;
         stand.sh(AGENTS).await;
-        stand
-            .sh(r#"tmux -f /dev/null new-session -d -s x 'sleep 1000'
-                tmux split-window -d -t x 'sleep 1000'; tmux split-window -d -t x 'sleep 1000'
-                set -- 1:1798300123000000000:claude:done:none:1:2 1:1798300123000000000:codex:done:none:1:2 claude
-                for pane in $(tmux list-panes -t x -F '#{pane_id}'); do tmux set-option -p -t $pane @mremotex_status "$1"; shift; done"#)
-            .await;
-        stand
-            .write_all(&[], HookScript::Keep, &[Agent::Claude, Agent::Qwen])
-            .await;
+        stand.sh(r#"mkdir "$HOME/.claude" "$HOME/second""#).await;
+        let steps = async |goal| {
+            let typed =
+                ["~/.claude", "~/second"].map(|folder| Place::new(Agent::Claude, folder).unwrap());
+            let mut found = stand.try_find(&typed).await.unwrap();
+            let home = stand.home();
+            found.agents.retain(|agent| agent.folder.starts_with(&home));
+            let mut steps: Vec<_> = rows(&found, goal)
+                .into_iter()
+                .filter_map(Row::into_step)
+                .collect();
+            steps.sort_by_key(|step| step.agent);
+            steps
+        };
+        let set_up = steps(Goal::SetUp).await;
+        let agents: Vec<_> = set_up.iter().map(|step| step.agent).collect();
+        assert_eq!(agents, [Agent::Claude, Agent::Claude, Agent::Codex]);
+        let written = stand.write(&set_up, HookScript::Write).await;
+        assert_eq!(written, [Written::Done; 3], "{shell}");
+        stand.sh(PANES).await;
+        let remove = steps(Goal::Remove).await;
+        stand.sh(r#"echo >>"$HOME/.claude/settings.json""#).await;
+        let forget = [Agent::Claude, Agent::Codex, Agent::Qwen];
+        let written = stand.write_all(&remove, HookScript::Remove, &forget).await;
         let left = stand
             .sh("tmux list-panes -t x -F '#{@mremotex_status}'")
             .await;
-        let expected = "\n1:1798300123000000000:codex:done:none:1:2\nclaude\n";
-        assert_eq!(left, expected, "{shell}");
         stand.sh("tmux kill-session -t x").await;
+        let one_stays = [Written::Changed, Written::Done, Written::Done];
+        assert_eq!(written, one_stays, "{shell}");
+        let expected = "1:1:claude:done:none:1:2\n\n\n1:1:opencode:done:none:1:2\nclaude\n";
+        assert_eq!(left, expected, "{shell}");
     }
 }
