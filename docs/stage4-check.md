@@ -62,7 +62,7 @@ mRemoteX показывает, что делают Claude, Codex, Antigravity, Q
    Если `mkdir` скажет, что такая папка уже есть, возьмите другое имя здесь и ниже:
 
    ```sh
-   mkdir ~/mrx-check-stage4
+   mkdir ~/mrx-check-stage4 &&
    sha256sum ~/.claude/settings.json ~/.codex/hooks.json ~/.qwen/settings.json ~/.gemini/config/hooks.json >~/mrx-check-stage4/before.txt 2>/dev/null
    cat ~/mrx-check-stage4/before.txt
    ```
