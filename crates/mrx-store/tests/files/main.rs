@@ -117,8 +117,8 @@ fn unknown_field_is_an_error() {
 
 #[test]
 fn a_version_is_read_before_the_rest() {
-    let newer = br#"{"version": 3, "servers": {"nobody": "knows"}}"#;
-    let expected = Some(FileError::Newer { version: 3 });
+    let newer = br#"{"version": 4, "servers": {"nobody": "knows"}}"#;
+    let expected = Some(FileError::Newer { version: 4 });
     assert_eq!(connections_from_json(newer).err(), expected);
     assert_eq!(session_from_json(newer).err(), expected);
     assert_eq!(known_hosts_from_json(newer).err(), expected);

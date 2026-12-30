@@ -32,5 +32,5 @@ pub use props::{
     AuthKind, DEFAULT_KEEPALIVE_SECS, Props, Resolved, Secret, SecretId, SecretSource, Source,
     Sourced,
 };
-pub use session::{Account, Agent, SavedSession, SavedTab, SessionState};
+pub use session::{Account, Agent, SavedSession, SavedTab, SeenEnd, SessionState};
 pub use tree::{BadNode, MAX_DEPTH, Node, NodeId, NodeKind, Protocol, Tree};

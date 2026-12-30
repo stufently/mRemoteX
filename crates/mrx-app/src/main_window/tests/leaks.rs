@@ -33,13 +33,14 @@ const VAULT: &str = "data-vault";
 const IMPORTED: &str = "data-imported";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 21] = [
+const STEPS: [&str; 22] = [
     "login",
     "tree",
     "ending",
     "refused",
     "creating",
     "tmux",
+    "agents",
     "copy",
     "server copies",
     "dropped",

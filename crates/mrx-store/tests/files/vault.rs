@@ -50,7 +50,7 @@ fn a_strange_vault_is_damaged() {
     for part in parts {
         for (version, expected) in [
             (0, FileError::Damaged(Place::Version)),
-            (3, FileError::Newer { version: 3 }),
+            (4, FileError::Newer { version: 4 }),
         ] {
             let mut other = good.clone();
             other[part]["version"] = json!(version);

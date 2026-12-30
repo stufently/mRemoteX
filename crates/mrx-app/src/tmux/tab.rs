@@ -11,6 +11,7 @@ use super::Client;
 use super::again::Again;
 use super::creating::Creating;
 use super::losing::Losing;
+use super::wanted::Wanted;
 use crate::strings;
 
 /// What comes next on the connection.
@@ -53,6 +54,9 @@ pub struct TmuxTab {
     pub again: Again,
     /// Who wanted the last connection.
     pub begins: Begins,
+    pub(super) wanted: Option<Wanted>,
+    /// Nobody has told it yet.
+    pub(super) has_lost_pane: bool,
 }
 
 impl TmuxTab {
@@ -73,7 +77,7 @@ impl TmuxTab {
     pub fn end(&mut self, now: Instant) {
         self.again.retry.ended(now);
         self.client.leave();
-        (self.step, self.looking) = (Step::Login, None);
+        (self.step, self.looking, self.wanted) = (Step::Login, None, None);
         (self.is_gone, self.is_new) = (false, false);
         self.incomplete &= !std::mem::take(&mut self.was_shown);
         self.again.leave_to_a_person();

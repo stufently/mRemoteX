@@ -17,6 +17,7 @@ async fn the_same_answer_draws_and_saves_nothing(cx: &mut TestAppContext) {
         clients: vec![(99, 3)],
         ..Tmux::new(&[(3, "billing"), (7, "invoices")])
     };
+    let tmux = tmux.hook(300, "claude", "blocked:question", 20);
     wire.find(&tmux, cx);
     let (_, shown) = fixture.client("invoices", 4711, &tmux, cx);
     fixture.wait(PAUSE, cx);
@@ -27,8 +28,8 @@ async fn the_same_answer_draws_and_saves_nothing(cx: &mut TestAppContext) {
         wire.find(&tmux, cx);
     }
 
-    let changes = Rc::new([const { Cell::new(0) }; 2]);
-    let sessions = fixture.sessions(cx);
+    let changes = Rc::new([const { Cell::new(0) }; 3]);
+    let (sessions, agents) = (fixture.sessions(cx), fixture.agents(cx));
     let tree = fixture.main.read_with(cx, |main, _| match &main.stage {
         Stage::Open { side, .. } => side.tree.clone(),
         Stage::Starting(_) => panic!("the data is not open"),
@@ -40,14 +41,24 @@ async fn the_same_answer_draws_and_saves_nothing(cx: &mut TestAppContext) {
         let seen = changes.clone();
         cx.observe(&tree, move |_, _| seen[1].set(seen[1].get() + 1))
             .detach();
+        let seen = changes.clone();
+        cx.observe(&agents, move |_, _| seen[2].set(seen[2].get() + 1))
+            .detach();
     });
-    let counted = || (changes[0].get(), changes[1].get());
-    for _ in 0..5 {
+    let counted = || (changes[0].get(), changes[1].get(), changes[2].get());
+    for poll in 1..=5 {
         fixture.wait(PAUSE, cx);
-        // Each answer has another mark.
-        wire.find(&tmux, cx);
+        // Each answer has another mark, and another time.
+        let now = tmux.now + 3 * poll;
+        wire.find(
+            &Tmux {
+                now,
+                ..tmux.clone()
+            },
+            cx,
+        );
     }
-    assert_eq!(counted(), (0, 0));
+    assert_eq!(counted(), (0, 0, 0));
     assert!(jobs.next().is_none(), "nothing to save");
 
     // Somebody has opened a window. The question before an end counts them, the tree does not.
@@ -59,9 +70,10 @@ async fn the_same_answer_draws_and_saves_nothing(cx: &mut TestAppContext) {
         },
         cx,
     );
-    assert_eq!(counted(), (1, 0));
+    assert_eq!(counted(), (1, 0, 0));
     fixture.wait(PAUSE, cx);
-    wire.find(&Tmux::new(&[(3, "billing")]), cx);
-    assert_eq!(counted(), (2, 1));
+    let less = Tmux::new(&[(3, "billing")]).hook(300, "claude", "blocked:question", 20);
+    wire.find(&less, cx);
+    assert_eq!(counted(), (2, 1, 0));
     assert_eq!(shown.polls(), 0);
 }

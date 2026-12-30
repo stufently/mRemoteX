@@ -3,7 +3,11 @@
 mod common;
 
 use common::server;
-use mrx_core::{Account, Agent, Document, SavedSession, SavedTab, SessionState, normal_host};
+use mrx_core::{
+    Account, Agent, Document, NodeId, SavedSession, SavedTab, SeenEnd, SessionState, normal_host,
+};
+
+const STAMP: &str = "1798300100000000000";
 
 fn account(host: &str) -> Account {
     Account {
@@ -26,6 +30,16 @@ fn tmux(document: &mut Document, name: &str) -> SavedTab {
             port: 22,
             user: "root".to_owned(),
         },
+    }
+}
+
+fn seen(server: NodeId, pane: u32, stamp: &str) -> SeenEnd {
+    SeenEnd {
+        server,
+        pid: 812,
+        start: 1_798_300_000,
+        pane,
+        stamp: stamp.to_owned(),
     }
 }
 
@@ -130,6 +144,7 @@ fn what_is_too_long_never_stays() {
         ]
         .into(),
         clipboard: answers.collect(),
+        seen: (0..1001).map(|pane| seen(id, pane, STAMP)).collect(),
         ..SessionState::default()
     };
     state.tidy();
@@ -144,7 +159,23 @@ fn what_is_too_long_never_stays() {
     assert_eq!(state.launch[&Agent::Claude], "claude -c");
     assert_eq!(state.clipboard.len(), 1000);
     assert!(state.clipboard[0].0 == account("web-2"));
+    assert_eq!((state.seen.len(), state.seen[0].pane), (1000, 1));
     let once = state.clone();
     state.tidy();
     assert!(state == once);
+}
+
+#[test]
+fn a_pane_has_one_seen_end_and_a_strange_one_goes() {
+    let mut document = Document::default();
+    let id = server(&mut document, None, "web");
+    let later = "1798300200000000000";
+    let bad = ["", "hunter2", "179830010000000000", "179830010000000000x"];
+    let mut state = SessionState {
+        seen: vec![seen(id, 4, STAMP), seen(id, 5, STAMP), seen(id, 4, later)],
+        ..SessionState::default()
+    };
+    state.seen.extend(bad.map(|bad| seen(id, 6, bad)));
+    state.tidy();
+    assert!(state.seen == [seen(id, 5, STAMP), seen(id, 4, later)]);
 }

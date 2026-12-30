@@ -23,14 +23,16 @@ pub struct Old {
 impl Old {
     pub fn all() -> Vec<Self> {
         let tree = (TREE, "connections.json.v1");
-        let tabs = (TABS, "session.json.v1");
+        let tabs = |version| (TABS, copy_of_tabs(version));
         let vault = |version| (VAULT, copy_of_vault(version));
         [
-            (open_files(1), tree, vec![tree, tabs]),
-            (open_files(1), tabs, vec![tree, tabs]),
-            (open_files(2), tabs, vec![tabs]),
+            (open_files(1), tree, vec![tree, tabs(1)]),
+            (open_files(1), tabs(1), vec![tree, tabs(1)]),
+            (open_files(2), tabs(2), vec![tabs(2)]),
+            (open_files(3), tabs(3), vec![tabs(3)]),
             (vault_files(1), vault(1), vec![vault(1)]),
             (vault_files(2), vault(2), vec![vault(2)]),
+            (vault_files(3), vault(3), vec![vault(3)]),
         ]
         .map(|((files, document), (name, copy), copies)| Self {
             files,
@@ -75,52 +77,70 @@ impl Old {
     }
 }
 
-/// The number counts the versions of both parts. 1: both have version 1. 2: only the tree has
-/// version 2.
-pub fn copy_of_vault(version: u32) -> &'static str {
-    match version {
+/// The files of three earlier programs. 1: the tree and the session have version 1. 2: only the
+/// tree has version 2. 3: both have version 2.
+pub const PROGRAMS: [u32; 3] = [1, 2, 3];
+
+/// The number is that of the session.
+pub fn copy_of_tabs(program: u32) -> &'static str {
+    match program {
+        1 | 2 => "session.json.v1",
+        3 => "session.json.v2",
+        _ => panic!("no such program"),
+    }
+}
+
+/// The number is that of the program.
+pub fn copy_of_vault(program: u32) -> &'static str {
+    match program {
         1 => "vault.mrx.v1",
         2 => "vault.mrx.v2",
-        _ => panic!("no such version"),
+        3 => "vault.mrx.v3",
+        _ => panic!("no such program"),
     }
 }
 
-/// Version 1 is the same without what is new.
-fn make_older(tree: Option<&mut Value>, session: &mut Value) {
-    if let Some(tree) = tree {
-        assert_eq!(tree["version"], 2);
+/// An older version is the same without what is new.
+fn make_older(program: u32, tree: &mut Value, session: &mut Value) {
+    assert_eq!(
+        (&tree["version"], &session["version"]),
+        (&2.into(), &3.into())
+    );
+    if program == 1 {
         tree["version"] = 1.into();
     }
-    assert_eq!(session["version"], 2);
-    session["version"] = 1.into();
-    for field in ["folders", "launch", "clipboard"] {
-        assert!(session.as_object_mut().unwrap().remove(field).is_some());
+    let new: &[&str] = match program {
+        3 => &["seen"],
+        _ => &["seen", "folders", "launch", "clipboard"],
+    };
+    session["version"] = if program == 3 { 2 } else { 1 }.into();
+    for field in new {
+        assert!(session.as_object_mut().unwrap().remove(*field).is_some());
     }
 }
 
-/// What a program has left without a master password. `version`: that of the tree.
-pub fn open_files(version: u32) -> (Files, Document) {
+/// What a program has left without a master password.
+pub fn open_files(program: u32) -> (Files, Document) {
     let (document, _) = example();
     let disk = share(FailingDisk::new::<String>([]));
     save_all(&mut store(&disk), &document);
     let mut files = files_of(&disk);
     let [mut tree, mut session] =
         [TREE, TABS].map(|name| serde_json::from_slice::<Value>(&files[name]).unwrap());
-    make_older((version == 1).then_some(&mut tree), &mut session);
+    make_older(program, &mut tree, &mut session);
     files.insert(TREE.to_owned(), tree.to_string().into_bytes());
     files.insert(TABS.to_owned(), session.to_string().into_bytes());
     (files, document)
 }
 
 /// The same with a master password.
-pub fn vault_files(version: u32) -> (Files, Document) {
+pub fn vault_files(program: u32) -> (Files, Document) {
     let (document, _) = example();
     let json = vault_to_json(&document, &[].into()).unwrap();
     let mut parts: Value = serde_json::from_slice(&json).unwrap();
-    let mut session = parts["session"].take();
-    let tree = (version == 1).then_some(&mut parts["connections"]);
-    make_older(tree, &mut session);
-    parts["session"] = session;
+    let [mut tree, mut session] = ["connections", "session"].map(|part| parts[part].take());
+    make_older(program, &mut tree, &mut session);
+    (parts["connections"], parts["session"]) = (tree, session);
     let vault = vault_with(parts.to_string().as_bytes());
     ([(VAULT.to_owned(), vault)].into(), document)
 }

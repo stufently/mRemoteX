@@ -170,16 +170,13 @@ async fn a_real_one_brings_the_sessions(cx: &mut TestAppContext) {
     fixture.double_click_row("web-01", cx);
     wait_for("no key", &fixture, cx, |cx| fixture.has("key-trust", cx));
     fixture.choose("key-trust", cx);
-    wait_for("no sessions", &fixture, cx, |cx| {
-        fixture.has_row("billing", cx)
-    });
+    let live = "billing, Claude: needs your answer (question)";
+    wait_for("no sessions", &fixture, cx, |cx| fixture.has_row(live, cx));
     fixture.close_tab(0, cx);
     let old = ["web-01", "billing, disconnected", "invoices, disconnected"];
     assert_eq!(fixture.rows(cx), old);
     let tab = fixture.shell(id, cx);
     tab.answer(NO_ROOM, cx);
-    wait_for("no answer", &fixture, cx, |cx| {
-        fixture.has_row("billing", cx)
-    });
-    assert_eq!(fixture.rows(cx), ["web-01", "billing", "invoices"]);
+    wait_for("no answer", &fixture, cx, |cx| fixture.has_row(live, cx));
+    assert_eq!(fixture.rows(cx), ["web-01", live, "invoices"]);
 }

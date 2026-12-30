@@ -65,3 +65,14 @@ fn the_oldest_of_too_many_goes() {
         assert!(seen.has(&pane(number), &stamp(at)), "{number}");
     }
 }
+
+#[test]
+fn a_deleted_server_does_not_stay() {
+    let server = serde_json::from_str("\"00000000-0000-4000-8000-000000000002\"").unwrap();
+    let (first, other) = (pane(4), PaneId { server, ..pane(4) });
+    let mut seen = Seen::default();
+    seen.remember(first, stamp(1));
+    seen.remember(other, stamp(1));
+    seen.retain_servers(|id| id == server);
+    assert!(!seen.has(&first, &stamp(1)) && seen.has(&other, &stamp(1)));
+}

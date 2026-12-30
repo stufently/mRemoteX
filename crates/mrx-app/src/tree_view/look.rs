@@ -6,6 +6,7 @@ use mrx_core::{NodeId, NodeKind};
 
 use super::TreeView;
 use super::drag::RowKind;
+use crate::agents::Mark;
 use crate::visible::visible_text;
 
 pub struct Look {
@@ -17,6 +18,8 @@ pub struct Look {
     pub color: Option<Hsla>,
     /// After the name: what this program cannot open, or that a server says nothing.
     pub caption: Option<SharedString>,
+    /// Of the agents that have no row of their own now.
+    pub mark: Option<Mark>,
 }
 
 impl TreeView {
@@ -46,6 +49,7 @@ impl TreeView {
             name: visible_text(&node.name).into(),
             color,
             caption,
+            mark: self.marks.get(&id).copied().map(Mark::of_all),
         })
     }
 }

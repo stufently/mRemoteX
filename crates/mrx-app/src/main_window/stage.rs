@@ -9,6 +9,7 @@ use mrx_store::DataFile;
 
 use super::MainWindow;
 use super::connections::Side;
+use crate::agents::Agents;
 use crate::password_clipboard;
 use crate::properties::Properties;
 use crate::saver::Open;
@@ -64,6 +65,13 @@ impl Stage {
         match self {
             Self::Starting(_) => None,
             Self::Open { side, .. } => Some(&side.sessions),
+        }
+    }
+
+    pub(super) fn agents(&self) -> Option<&Entity<Agents>> {
+        match self {
+            Self::Starting(_) => None,
+            Self::Open { side, .. } => Some(&side.agents),
         }
     }
 

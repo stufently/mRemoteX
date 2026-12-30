@@ -1,12 +1,12 @@
 //! `session.json`: what the window opens again and remembers of sessions. Version 1 has only the
-//! tabs and the open folders.
+//! tabs and the open folders, and version 2 has no `seen`.
 
 mod convert;
 
 use std::collections::BTreeMap;
 use std::io;
 
-use mrx_core::{Account, Agent, NodeId, SavedSession, SavedTab, SessionState};
+use mrx_core::{Account, Agent, NodeId, SavedSession, SavedTab, SeenEnd, SessionState};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -26,6 +26,8 @@ pub(super) struct SessionJson {
     launch: BTreeMap<AgentJson, String>,
     #[serde(default)]
     clipboard: Vec<AnswerJson>,
+    #[serde(default)]
+    seen: Vec<SeenJson>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -79,6 +81,17 @@ struct AnswerJson {
     allow: bool,
 }
 
+/// The last end of an agent that somebody has seen in a pane.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SeenJson {
+    server: NodeId,
+    pid: u32,
+    start: u64,
+    pane: u32,
+    stamp: String,
+}
+
 pub fn session_to_json(session: &SessionState) -> io::Result<Zeroizing<Vec<u8>>> {
     to_json(&SessionJson::from(session))
 }
@@ -86,61 +99,4 @@ pub fn session_to_json(session: &SessionState) -> io::Result<Zeroizing<Vec<u8>>>
 /// What is over a limit is cut or left out, so it does not make the file unreadable.
 pub fn session_from_json(json: &[u8]) -> Result<SessionState, FileError> {
     Ok(from_json::<SessionJson>(json, DataFile::Session.version())?.into())
-}
-
-impl From<&SessionState> for SessionJson {
-    fn from(session: &SessionState) -> Self {
-        let folders = session.folders.iter().map(|(&server, paths)| FoldersJson {
-            server,
-            paths: paths.clone(),
-        });
-        let launch = session.launch.iter();
-        let answers = session.clipboard.iter().cloned();
-        Self {
-            version: DataFile::Session.version(),
-            tabs: session.tabs.iter().cloned().map(TabJson::from).collect(),
-            active: session.active,
-            expanded: session.expanded.clone(),
-            folders: folders.collect(),
-            launch: launch
-                .map(|(&agent, command)| (agent.into(), command.clone()))
-                .collect(),
-            clipboard: answers
-                .map(|(Account { host, port, user }, allow)| AnswerJson {
-                    host,
-                    port,
-                    user,
-                    allow,
-                })
-                .collect(),
-        }
-    }
-}
-
-impl From<SessionJson> for SessionState {
-    fn from(file: SessionJson) -> Self {
-        let folders = file.folders.into_iter();
-        let launch = file.launch.into_iter();
-        let answers = file.clipboard.into_iter().map(|answer| {
-            let AnswerJson {
-                host,
-                port,
-                user,
-                allow,
-            } = answer;
-            (Account { host, port, user }, allow)
-        });
-        let mut session = Self {
-            tabs: file.tabs.into_iter().map(SavedTab::from).collect(),
-            active: file.active,
-            expanded: file.expanded,
-            folders: folders.map(|of| (of.server, of.paths)).collect(),
-            launch: launch
-                .map(|(agent, command)| (agent.into(), command))
-                .collect(),
-            clipboard: answers.collect(),
-        };
-        session.tidy();
-        session
-    }
 }

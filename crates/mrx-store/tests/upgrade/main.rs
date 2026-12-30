@@ -124,8 +124,9 @@ fn old_files_are_kept_before_the_first_save() {
             if *name != VAULT {
                 assert!(connections_from_json(&after[TREE]).unwrap() == changed.tree);
                 assert!(session_from_json(&after[TABS]).unwrap() == changed.session);
-                for name in [TREE, TABS] {
-                    assert!(after[name].starts_with(b"{\n  \"version\": 2,"));
+                for (name, version) in [(TREE, 2), (TABS, 3)] {
+                    let start = format!("{{\n  \"version\": {version},");
+                    assert!(after[name].starts_with(start.as_bytes()));
                 }
             }
         }

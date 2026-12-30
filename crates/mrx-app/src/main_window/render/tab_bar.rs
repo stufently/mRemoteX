@@ -11,6 +11,7 @@ use gpui_kit::{Anchor, Context, div, px};
 
 use super::super::MainWindow;
 use super::session::dot;
+use crate::agents::icon::icon;
 use crate::local_shells::{self, Choose};
 use crate::strings;
 
@@ -70,9 +71,17 @@ impl MainWindow {
         let main = cx.weak_entity();
         let moved = main.clone();
         let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
+            let mark = self.agent_mark(tab, cx);
+            let prefix = match &mark {
+                Some(mark) => icon(("tab-agent", tab.id), mark, cx).into_any_element(),
+                None => dot(self.state_color(tab, cx)).into_any_element(),
+            };
             Tab::new()
                 .label(tab.title.clone())
-                .prefix(div().pl_2().child(dot(self.state_color(tab, cx))))
+                .when_some(mark, |this, mark| {
+                    this.aria_label(strings::row_with_caption(&tab.title, &mark.words))
+                })
+                .prefix(div().pl_2().child(prefix))
                 .suffix(
                     div().pr_1().child(
                         Button::new(("close-tab", tab.id))
