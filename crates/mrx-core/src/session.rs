@@ -85,6 +85,7 @@ pub enum Agent {
     Codex,
     Antigravity,
     Qwen,
+    OpenCode,
 }
 
 impl Agent {
@@ -94,6 +95,7 @@ impl Agent {
             Self::Codex => "codex",
             Self::Antigravity => "agy",
             Self::Qwen => "qwen",
+            Self::OpenCode => "opencode",
         }
     }
 }

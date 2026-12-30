@@ -20,7 +20,7 @@ use crate::workspace::Workspace;
 pub struct SettingsView {
     workspace: Entity<Workspace>,
     numbers: [Number; 2],
-    commands: [Launch; 4],
+    commands: [Launch; 5],
     dialog: Option<DialogId>,
     _events: Vec<Subscription>,
 }

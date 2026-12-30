@@ -110,6 +110,7 @@ async fn an_agent_begins_with_its_command(cx: &mut TestAppContext) {
         ),
         ("run-antigravity", None, "agy"),
         ("run-qwen", None, "qwen"),
+        ("run-opencode", None, "opencode"),
         (
             "run-claude",
             Some("claude --continue # it is; fine"),

@@ -39,6 +39,7 @@ pub fn run(agent: Option<Agent>) -> &'static str {
         Some(Agent::Codex) => "Codex",
         Some(Agent::Antigravity) => "Antigravity",
         Some(Agent::Qwen) => "Qwen",
+        Some(Agent::OpenCode) => "OpenCode",
     }
 }
 

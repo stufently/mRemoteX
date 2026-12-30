@@ -24,6 +24,7 @@ async fn the_commands_of_agents_can_be_changed(cx: &mut TestAppContext) {
         ("launch-codex", Agent::Codex, "codex"),
         ("launch-antigravity", Agent::Antigravity, "agy"),
         ("launch-qwen", Agent::Qwen, "qwen"),
+        ("launch-opencode", Agent::OpenCode, "opencode"),
     ] {
         assert_eq!(fixture.value_of(id, cx), default);
         // Control characters would be keys for the shell. All the rest is as it was typed.

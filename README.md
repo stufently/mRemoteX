@@ -17,7 +17,7 @@ SmartScreen warns about them.
   the next start and connect after a click.
 - Sessions of tmux 3.0 or newer on your servers: they are in the tree under their server, open in
   tabs, and come back by themselves after a lost connection, sleep or a restart. A new one can
-  start Claude, Codex, Antigravity or Qwen in a folder.
+  start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
 - A terminal with colors, mouse, selection and input methods. A server can copy text to the
   clipboard, but only after you have allowed it.
 - Tabs with PowerShell, the Command Prompt and WSL.

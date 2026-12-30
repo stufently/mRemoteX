@@ -24,12 +24,13 @@ impl Launch {
         workspace: &Entity<Workspace>,
         window: &mut Window,
         cx: &mut App,
-    ) -> [Self; 4] {
+    ) -> [Self; 5] {
         [
             ("launch-claude", Agent::Claude),
             ("launch-codex", Agent::Codex),
             ("launch-antigravity", Agent::Antigravity),
             ("launch-qwen", Agent::Qwen),
+            ("launch-opencode", Agent::OpenCode),
         ]
         .map(|(id, agent)| {
             let command = command(workspace, agent, cx);

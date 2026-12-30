@@ -75,6 +75,7 @@ impl From<Agent> for AgentJson {
             Agent::Codex => Self::Codex,
             Agent::Antigravity => Self::Antigravity,
             Agent::Qwen => Self::Qwen,
+            Agent::OpenCode => Self::OpenCode,
         }
     }
 }
@@ -86,6 +87,7 @@ impl From<AgentJson> for Agent {
             AgentJson::Codex => Self::Codex,
             AgentJson::Antigravity => Self::Antigravity,
             AgentJson::Qwen => Self::Qwen,
+            AgentJson::OpenCode => Self::OpenCode,
         }
     }
 }

@@ -24,6 +24,10 @@ fn an_agent_is_known_by_its_program() {
         ("codex", Some(Agent::Codex)),
         ("agy", Some(Agent::Antigravity)),
         ("qwen", Some(Agent::Qwen)),
+        ("opencode", Some(Agent::OpenCode)),
+        ("opencode2", Some(Agent::OpenCode)),
+        // Its server.
+        ("opencode.exe", None),
         ("node", None),
         ("claude2", None),
         ("Claude", None),
@@ -57,6 +61,7 @@ fn tmux_itself_knows_the_states() {
         ("working~~codex", Agent::Codex, Status::Working),
         ("done~~qwen-code", Agent::Qwen, Status::Done),
         ("error~~antigravity", Agent::Antigravity, Status::Error),
+        ("working~~opencode", Agent::OpenCode, Status::Working),
         (
             "blocked~permission~codex",
             Agent::Codex,

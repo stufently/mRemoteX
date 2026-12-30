@@ -36,6 +36,7 @@ pub fn agent(app: &str) -> Option<Agent> {
         "codex" => Some(Agent::Codex),
         "antigravity" => Some(Agent::Antigravity),
         "qwen-code" => Some(Agent::Qwen),
+        "opencode" => Some(Agent::OpenCode),
         _ => None,
     }
 }

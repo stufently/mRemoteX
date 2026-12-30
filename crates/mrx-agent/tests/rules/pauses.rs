@@ -5,7 +5,13 @@ use mrx_core::Agent;
 
 use super::{ASKS, MAYBE_WORKING, Stand, confirmed, hook, maybe, report};
 
-const AGENTS: [Agent; 4] = [Agent::Claude, Agent::Codex, Agent::Antigravity, Agent::Qwen];
+const AGENTS: [Agent; 5] = [
+    Agent::Claude,
+    Agent::Codex,
+    Agent::Antigravity,
+    Agent::Qwen,
+    Agent::OpenCode,
+];
 
 /// How long the former status stays, for each agent.
 fn pauses(agent: Agent) -> [(Raw, u64); 7] {

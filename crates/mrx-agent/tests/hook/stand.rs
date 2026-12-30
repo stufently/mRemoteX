@@ -10,7 +10,13 @@ use mrx_ssh::{Begin, ExecLimits, SessionEvent};
 
 use super::common::{PATIENCE, TestSession, TrustAll, new_store, password, request};
 
-pub const AGENTS: [Agent; 4] = [Agent::Claude, Agent::Codex, Agent::Antigravity, Agent::Qwen];
+pub const AGENTS: [Agent; 5] = [
+    Agent::Claude,
+    Agent::Codex,
+    Agent::Antigravity,
+    Agent::Qwen,
+    Agent::OpenCode,
+];
 /// tmux 3.0a, 3.4, 3.6a, 3.8a and the one after it, see tests/fixture/compose.yml.
 pub const SERVERS: [&str; 5] = ["tmux-3-0", "tmux-3-4", "sshd", "tmux-3-8", "tmux-next"];
 /// The last one also has the tools of busybox, see `Stand::hook`.
@@ -38,7 +44,7 @@ while :; do
 done
 END
 cp "$d/serve" "$d/qwen"
-for name in claude codex agy node; do cp /bin/bash "$d/$name"; done
+for name in claude codex agy node opencode opencode2 opencode.exe; do cp /bin/bash "$d/$name"; done
 for name in awk cat date timeout tr; do ln -s "$(command -v busybox)" "$d/bb/$name"; done
 "#;
 
@@ -161,5 +167,6 @@ pub fn program(agent: Agent) -> &'static str {
         Agent::Codex => "codex",
         Agent::Antigravity => "agy",
         Agent::Qwen => "qwen",
+        Agent::OpenCode => "opencode",
     }
 }

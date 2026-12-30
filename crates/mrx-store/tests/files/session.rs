@@ -122,7 +122,7 @@ fn what_is_over_a_limit_does_not_damage_a_file() {
         {"server": uuid(1), "paths": paths},
         {"server": uuid(2), "paths": [long]},
     ]);
-    file["launch"] = json!({"claude": long, "codex": "codex\nrm", "qwen": "qwen -c"});
+    file["launch"] = json!({"claude": long, "codex": "codex\nrm", "opencode": "opencode -c"});
     let answer = |number| json!({"host": "web", "port": number, "user": "root", "allow": true});
     file["clipboard"] = (1..=1001).map(answer).collect();
 
@@ -137,7 +137,10 @@ fn what_is_over_a_limit_does_not_damage_a_file() {
     assert_eq!(tmux.name, long[..256]);
     assert_eq!(session.folders.len(), 1);
     assert_eq!(session.folders[&node_id(1)], paths[..10]);
-    assert_eq!(session.launch, [(Agent::Qwen, "qwen -c".to_owned())].into());
+    assert_eq!(
+        session.launch,
+        [(Agent::OpenCode, "opencode -c".to_owned())].into()
+    );
     assert_eq!(
         (session.clipboard.len(), session.clipboard[0].0.port),
         (1000, 2)

@@ -1,6 +1,8 @@
 //! What real agents have sent, with an API that was made up. Only the sequences for the terminal are
 //! left, in their order.
 
+mod opencode;
+
 use mrx_agent::Reason::{self, Auth, Permission, Question};
 use mrx_agent::Status::{self, Done, Error, Idle, NeedsInput, Working};
 use mrx_agent::program::Records;

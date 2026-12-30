@@ -3,7 +3,7 @@
 # them, so no model is asked and nothing is paid. By hand, not in the CI: the agents are big, and
 # some of them are not free.
 #
-#   scripts/check-agents.sh [current|oldest] [claude|codex|qwen|antigravity ...]
+#   scripts/check-agents.sh [current|oldest] [claude|codex|qwen|antigravity|opencode ...]
 #
 # "oldest" are the first versions that get hooks, see crates/mrx-agent/src/hook/events.rs.
 set -euo pipefail
@@ -14,11 +14,11 @@ versions=${1:-current}
 shift || true
 case $versions in
 current)
-    claude=2.1.358 qwen=0.35.0 codex=0.180.0 agy=1.6.6
+    claude=2.1.358 qwen=0.35.0 codex=0.180.0 agy=1.6.6 opencode=2.7.0
     agy_sha256=8a08c31c539213dea27050f72fc2cb040c22c98c7ad16a21d3c392b6fd76a163
     ;;
 oldest)
-    claude=2.1.335 qwen=0.26.9 codex=0.165.0 agy=1.5.30
+    claude=2.1.335 qwen=0.26.9 codex=0.165.0 agy=1.5.30 opencode=2.4.0
     agy_sha256=716f4af3c71492cb6b42a71bce39cce7f861c301f6919ba5348c295adb036060
     ;;
 *)
@@ -36,7 +36,7 @@ trap 'rm -rf "$lab"' EXIT
 mkdir -p "$lab"
 
 docker build --quiet --tag "$image" \
-    --build-arg "CLAUDE=$claude" --build-arg "QWEN=$qwen" --build-arg "CODEX=$codex" \
+    --build-arg "CLAUDE=$claude" --build-arg "QWEN=$qwen" --build-arg "CODEX=$codex" --build-arg "OPENCODE=$opencode" \
     --build-arg "AGY=$agy" --build-arg "AGY_SHA256=$agy_sha256" tests/agents
 docker run --rm --name "$run-hooks" \
     --user "$(id -u):$(id -g)" \
@@ -44,7 +44,7 @@ docker run --rm --name "$run-hooks" \
     --env HOME=/tmp --env CARGO_HOME=/work/target/cargo-home --env CARGO_TARGET_DIR=/work/target/linux \
     --env "RUSTUP_TOOLCHAIN=$rust" \
     "rust:$rust-trixie" cargo run --quiet --locked -p mrx-agent --example hooks >"$lab/hooks.json"
-cp tests/agents/{agents.py,drive.py,stub.py,run.sh,tmux,wrap} crates/mrx-agent/src/hook/agent-status.sh "$lab/"
+cp tests/agents/{agents.py,opencode.py,drive.py,stub.py,tables.py,run.sh,tmux,wrap} crates/mrx-agent/src/hook/agent-status.sh "$lab/"
 chmod +x "$lab/run.sh" "$lab/tmux" "$lab/wrap"
 echo "agent:x:$(id -u):$(id -g)::/home/agent:/bin/bash" >"$lab/passwd"
 

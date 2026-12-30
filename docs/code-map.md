@@ -21,7 +21,10 @@ A new module or rule adds its line here.
   raise `REVISION` in `hook/script.rs` once it was released. `hook/events.rs` has the events of each
   agent: another agent is a table there, a name in `value.rs` and in the script, and its recorded
   events in `tests/events`. The command in `script.rs` stays as it is: a person has trusted it in
-  Codex. `tests/hook` runs the script in the containers of `tests/fixture`, `tests/agents` with the
+  Codex. OpenCode has no hooks: `hook/opencode.ts` (`hook/plugin.rs`) runs in the process of its window,
+  works out one word from the open session with its sub-agents and runs the same script. All of its code
+  is in `try`, and it never waits: an error there stops the screen of a person. It has a `REVISION` of
+  its own. `tests/hook` runs the script in the containers of `tests/fixture`, `tests/agents` with the
   real agents.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
