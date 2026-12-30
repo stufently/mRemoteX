@@ -1,5 +1,7 @@
 //! An agent is done until somebody has seen it.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use gpui_kit::VisualTestContext;
 use mrx_core::{Command, SeenEnd, SessionState};
 
@@ -105,6 +107,33 @@ async fn a_seen_end_does_not_come_back(cx: &mut TestAppContext) {
         panes(&saved(dir.path())).is_empty(),
         "the server is deleted"
     );
+}
+
+/// Such a report has no time of its own, so it is when this program has heard of the end.
+#[gpui_kit::test]
+async fn a_tab_without_tmux_says_when_the_agent_was_done(cx: &mut TestAppContext) {
+    const DONE: &str = "\x1b]7501;state=done:app=claude-code\x07";
+    const WORKS: &str = "\x1b]7501;state=working:app=claude-code\x07";
+    let hint = |fixture: &Fixture, cx: &mut TestAppContext| {
+        let tab = fixture
+            .main
+            .read_with(cx, |main, _| main.tabs.iter().next().unwrap().id);
+        let agents = fixture.agents(cx);
+        agents.read_with(cx, |agents, _| agents.of_tab(tab, None).unwrap().hint)
+    };
+    let now = || SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let (fixture, ..) = listed(&Tmux::new(&[]), cx).await;
+    fixture.writes(0, WORKS, cx);
+    assert_eq!(hint(&fixture, cx), "Claude: working");
+    fixture.wait(PAUSE, cx);
+    let before = now();
+    fixture.writes(0, DONE, cx);
+    let shown = hint(&fixture, cx);
+    let possible = [before, now()].map(|time| strings::agent_ended("Claude: idle", time));
+    assert!(possible.contains(&shown.to_string()), "{shown}");
+    fixture.wait(PAUSE, cx);
+    fixture.writes(0, WORKS, cx);
+    assert_eq!(hint(&fixture, cx), "Claude: working");
 }
 
 /// It has no row but the one of its server.

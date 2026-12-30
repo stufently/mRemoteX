@@ -3,7 +3,7 @@
 use std::collections::btree_map;
 use std::time::{Duration, Instant};
 
-use mrx_agent::{Pane, Raw, Shown, Stamp, Status};
+use mrx_agent::{Pane, Raw, Shown, Source, Stamp, Status};
 use mrx_core::Agent;
 
 use super::question::{Before, Question, Stamps};
@@ -13,6 +13,9 @@ pub struct Entry {
     pane: Pane,
     /// The stamp of the last report, if that was an end.
     end: Option<Stamp>,
+    /// When a tab told of its end first, by the clock of this computer and since 1970: such a report
+    /// has no stamp.
+    told: Option<Duration>,
     /// When it was found.
     found: Instant,
     /// How long it had already waited for a person then, by the clock of the server.
@@ -27,8 +30,8 @@ pub struct Entry {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Sign {
     pub shown: Shown,
-    /// When it was done, by the clock of the server.
-    pub ended: Option<Stamp>,
+    /// When it was done, since 1970: by the clock of the server, for a tab without tmux by ours.
+    pub ended: Option<Duration>,
 }
 
 impl Entry {
@@ -37,6 +40,7 @@ impl Entry {
             agent,
             pane: Pane::new(agent),
             end: None,
+            told: None,
             found: now,
             waited: Duration::ZERO,
             typed: None,
@@ -58,7 +62,7 @@ impl Entry {
         entry
     }
 
-    /// `server_now`: seconds, 0 if nobody knows.
+    /// `server_now`: seconds, 0 if nobody knows. For a tab without tmux the time of this computer.
     pub fn update(&mut self, raw: Option<Raw>, server_now: u64, before: Before, now: Instant) {
         let stamp = raw.as_ref().and_then(|raw| raw.stamp.clone());
         let is_end = raw.as_ref().is_some_and(|raw| raw.status == Status::Done);
@@ -72,6 +76,11 @@ impl Entry {
             now: stamp.clone(),
             last: self.stamp.replace(stamp.clone()),
         };
+        // The same end can be told again.
+        let told = raw
+            .as_ref()
+            .filter(|raw| is_end && raw.source == Source::Tab);
+        self.told = told.map(|_| self.told.unwrap_or(Duration::from_secs(server_now)));
         self.end = stamp.filter(|_| is_end);
         self.pane.update(raw, server_now, now);
         self.question = self.pane.waiting_since().map(|since| {
@@ -106,7 +115,12 @@ impl Entry {
         // Idle: somebody has seen the end.
         let is_over = matches!(shown.status, Status::Done | Status::Idle);
         Some(Sign {
-            ended: self.end.clone().filter(|_| is_over),
+            ended: self
+                .end
+                .as_ref()
+                .map(since_1970)
+                .or(self.told)
+                .filter(|_| is_over),
             shown,
         })
     }

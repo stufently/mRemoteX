@@ -4,7 +4,7 @@ use gpui_kit::SharedString;
 use mrx_agent::{Status, summary};
 
 use super::InPane;
-use super::entry::{Sign, since_1970};
+use super::entry::Sign;
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -62,8 +62,8 @@ fn words(sign: &Sign) -> String {
 /// Also when it was done, and what the agent has written. That comes from outside.
 fn hint(sign: &Sign) -> String {
     let mut hint = words(sign);
-    if let Some(ended) = &sign.ended {
-        hint = strings::agent_ended(&hint, since_1970(ended));
+    if let Some(ended) = sign.ended {
+        hint = strings::agent_ended(&hint, ended);
     }
     if let Some(message) = &sign.shown.message {
         hint = format!("{hint}\n{}", visible_text(message));

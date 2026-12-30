@@ -13,7 +13,7 @@ mod seen;
 pub mod waiting;
 
 use std::collections::{BTreeMap, HashSet};
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::{Context, Entity, Subscription, Task};
 use mrx_agent::{PaneId, Raw, Seen, Status};
@@ -142,7 +142,10 @@ impl Agents {
         match report {
             Some((agent, raw)) => {
                 let entry = Entry::of(self.tabs.entry(tab), agent, now);
-                entry.update(Some(raw), 0, Before::Answer, now);
+                // Nobody sends the time of the server here.
+                let today = SystemTime::now().duration_since(UNIX_EPOCH);
+                let today = today.unwrap_or_default().as_secs();
+                entry.update(Some(raw), today, Before::Answer, now);
             }
             None => {
                 self.tabs.remove(&tab);
