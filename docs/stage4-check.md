@@ -58,18 +58,20 @@ mRemoteX показывает, что делают Claude, Codex, Antigravity, Q
 До `tmux` 3.9 агент внутри сессии сообщает о себе через записи в своих настройках. Их ставит
 программа, и только после вашего согласия.
 
-1. В обычной вкладке запомните, что лежит в файлах сейчас. Файлы, которых нет, команда пропустит:
+1. В обычной вкладке запомните, что лежит в файлах сейчас. Файлы, которых нет, команда пропустит.
+   Если `mkdir` скажет, что такая папка уже есть, возьмите другое имя здесь и ниже:
 
    ```sh
-   sha256sum ~/.claude/settings.json ~/.codex/hooks.json ~/.qwen/settings.json ~/.gemini/config/hooks.json >~/mrx-before.txt 2>/dev/null
-   cat ~/mrx-before.txt
+   mkdir ~/mrx-check-stage4
+   sha256sum ~/.claude/settings.json ~/.codex/hooks.json ~/.qwen/settings.json ~/.gemini/config/hooks.json >~/mrx-check-stage4/before.txt 2>/dev/null
+   cat ~/mrx-check-stage4/before.txt
    ```
 
 2. Правой кнопкой по серверу, `Agent status…`. Окно нашло ваших агентов, их версии и папки. Ниже
    видно каждую строку, которая добавится, весь скрипт и имя копии. Ничего из ваших собственных
    настроек там быть не должно.
 3. Снимите галочку с одного агента: его строки ушли из списка. Верните её. Закройте окно (`Esc`) и
-   проверьте `sha256sum -c ~/mrx-before.txt`: на сервере ничего не изменилось.
+   проверьте `sha256sum -c ~/mrx-check-stage4/before.txt`: на сервере ничего не изменилось.
 4. Откройте окно снова и нажмите `Set up (… files)`. Окно говорит про каждого агента, что делать
    дальше. Claude и OpenCode замечают это сами, Qwen и Antigravity надо перезапустить. Codex надо
    перезапустить и подтвердить записи (hooks) в его окне: до этого статуса у него нет.
@@ -97,7 +99,15 @@ mRemoteX показывает, что делают Claude, Codex, Antigravity, Q
 4. Аварийный конец. Пусть агент ждёт вашего ответа. Введите в обычной вкладке того же сервера:
 
    ```sh
-   kill -9 "$(tmux show-options -pqv -t '=mrx-agent:' @mremotex_status | cut -d : -f 6)"
+   pid=$(tmux show-options -pqv -t '=mrx-agent:' @mremotex_status | cut -d : -f 6)
+   ps -o pid,args -p "$pid"
+   ```
+
+   Вторая команда должна показать этого агента. Если там другая программа или пусто, дальше не идите и
+   напишите нам. Если агент тот:
+
+   ```sh
+   kill -9 "$pid"
    ```
 
    Через три секунды значка и имени агента у сессии нет, а в ней самой снова оболочка.
@@ -195,7 +205,7 @@ mRemoteX показывает, что делают Claude, Codex, Antigravity, Q
 2. Введите команды. В первой каждая строка кончается на `OK`, вторая ничего не находит:
 
    ```sh
-   sha256sum -c ~/mrx-before.txt
+   sha256sum -c ~/mrx-check-stage4/before.txt
    ls ~/.mremotex ~/.config/opencode/plugins/mremotex
    ls ~/.claude ~/.codex ~/.qwen ~/.gemini/config | grep mremotex-
    ```
@@ -247,7 +257,8 @@ newer version of the program` и ничего не изменит. Есть дв
 
 ```sh
 tmux kill-session -t '=mrx-agent'
-rm ~/mrx-before.txt
+rm ~/mrx-check-stage4/before.txt
+rmdir ~/mrx-check-stage4
 ```
 
 ## Что известно и так задумано
