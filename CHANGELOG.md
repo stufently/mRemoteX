@@ -289,6 +289,9 @@
 - 2026-12-29: The search for the password also covers the names of sessions, folders and commands
   that were in open files before the master password was set. More tests: one-time codes for a tab
   of tmux, equal names on two servers and a server with room for one channel.
+- 2026-12-30: The states of AI agents in the new crate `mrx-agent`, not in the window yet: what is
+  shown of the reports of an agent, when it is only a guess, since when an agent waits for a person
+  and which finished turns were seen.
 
 ### Changed
 

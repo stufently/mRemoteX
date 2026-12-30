@@ -4838,6 +4838,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mrx-agent"
+version = "0.1.0"
+dependencies = [
+ "mrx-core",
+ "serde_json",
+]
+
+[[package]]
 name = "mrx-app"
 version = "0.1.0"
 dependencies = [

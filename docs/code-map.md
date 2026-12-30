@@ -8,6 +8,11 @@ A new module or rule adds its line here.
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `session.rs` the
   tabs and what is remembered of sessions, with the limits (`SessionState::tidy`), `debug.rs` hides names.
+- `mrx-agent/src`: `status.rs` has the states, a report (`Raw`) and `summary` for a row that stands
+  for several agents. `rules.rs` (`Pane`, one agent) alone decides what is shown of the reports and
+  since when an agent waits, `rules/event.rs` has the pauses and limits: they depend on the `Source`
+  of the report. Time is a parameter, and the age of an event is by the clock of the server.
+  `seen.rs` remembers which ends a person has seen. The message of an agent is cut, not cleaned.
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;

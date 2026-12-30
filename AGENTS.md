@@ -20,6 +20,7 @@ in these lists never touch the sessions of others: `kill-session -t '=name'`, no
 | Crate | Responsibility | Knows about the GUI |
 |---|---|---|
 | `crates/mrx-core` | tree of folders, servers and `NodeKind::Foreign` (kept, but never connected to), inherited settings, commands | no |
+| `crates/mrx-agent` | states of the AI agents and the rules by which they change; no clock | no |
 | `crates/mrx-import` | reads the files of other programs into a list for `mrx-core`; never writes | no |
 | `crates/mrx-store` | encrypted file, JSON files, writing that survives a crash | no |
 | `crates/mrx-term` | terminal model, screen snapshots, input encoding | no |
