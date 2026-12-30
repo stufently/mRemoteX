@@ -11,13 +11,15 @@ async fn only_what_is_newer_than_the_loss_calls(cx: &mut TestAppContext) {
     let later = claude(ASKS_NOW, 50);
     type Hooks<'a> = &'a [(u32, &'a str, &'a str, u64)];
     // What was known, for how long before the loss, what is there now, and the alerts after it.
-    let cases: [(&str, Hooks<'_>, u64, Hooks<'_>, usize); 7] = [
+    let cases: [(&str, Hooks<'_>, u64, Hooks<'_>, usize); 8] = [
         ("called before", &[asks], 10, &[asks], 0),
         ("another question", &[asks], 10, &[later], 1),
         ("not called yet", &[asks], 0, &[asks], 0),
         ("the first question", &[claude(WORKS, 1)], 0, &[later], 1),
         ("a new agent", &[], 0, &[later], 1),
         ("an agent nobody saw", &[], 0, &[asks], 0),
+        // In the second of the last answer: it can have come after it.
+        ("in that second", &[], 0, &[claude(ASKS_NOW, 3)], 1),
         (
             "still at work",
             &[claude(WORKS, 1)],

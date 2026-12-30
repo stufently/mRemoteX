@@ -129,8 +129,13 @@ async fn a_client_begins_at_the_pane() {
         stand
             .sh("tmux new-window -d -t '$0:'; tmux split-window -d -t '$0:1'")
             .await;
-        let target = stand.panes(&key).await[2];
-        let missing = PaneTarget { pane: 99, ..target };
+        let panes = stand.panes(&key).await;
+        let target = panes[2];
+        // It was in the other window.
+        let missing = PaneTarget {
+            window: panes[0].window,
+            pane: 99,
+        };
         // Without the pane the session is shown as it was.
         for pane in [target, missing] {
             let mut session = log_in(stand.host(), port, user).await;

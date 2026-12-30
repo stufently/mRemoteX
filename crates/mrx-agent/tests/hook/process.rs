@@ -124,6 +124,14 @@ async fn claude_names_its_process_only_among_the_ancestors() {
                 "{shell} {named}: {option}"
             );
         }
+        // Another program with its name in between is nearer, but not the one that Claude names.
+        let inner = format!(
+            "cat >$d/inner <<'END'\n{hook}\ntrue\nEND\n\
+             echo '{{}}' | CLAUDE_PID=$pid $d/claude $d/inner; value; echo :$pid:$start"
+        );
+        let said = stand.job("claude", &inner).await;
+        let (option, own) = said.split_once('\n').unwrap();
+        assert!(option.ends_with(own.trim()), "{shell}: {said}");
     }
     stand.stop().await;
 }

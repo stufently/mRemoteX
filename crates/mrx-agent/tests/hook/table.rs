@@ -3,7 +3,7 @@
 use mrx_agent::hook::{events, plugin, script};
 use mrx_core::Agent;
 
-use super::stand::AGENTS;
+use super::stand::{AGENTS, program};
 
 /// The sum of the text belongs to the number: a server that has the script needs an update as
 /// soon as one byte is not the same. A changed script takes the next number and a new sum.
@@ -59,7 +59,17 @@ fn the_plugin_runs_the_same_command() {
 
 #[test]
 fn an_agent_accepts_the_entries() {
+    // Claude asks a person about an event that it does not know. These versions were tried.
+    let script = include_str!("../../../../scripts/check-agents.sh");
+    let (_, tried) = script.split_once("\noldest)").unwrap();
     for agent in AGENTS {
+        let events::Version {
+            major,
+            minor,
+            patch,
+        } = events::oldest(agent);
+        let oldest = format!("{}={major}.{minor}.{patch}", program(agent));
+        assert!(tried.split_whitespace().any(|it| it == oldest), "{oldest}");
         for event in events::of(agent) {
             // Another character makes a regular expression of it, which is also true of a part.
             let is_plain = |c: char| c.is_ascii_lowercase() || c == '_' || c == '|';

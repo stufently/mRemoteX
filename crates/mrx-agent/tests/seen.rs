@@ -18,9 +18,11 @@ fn stamp(number: u64) -> Stamp {
 #[test]
 fn only_that_very_end_in_that_very_pane_is_seen() {
     let mut seen = Seen::default();
-    seen.remember(pane(4), stamp(1));
-    assert!(seen.has(&pane(4), &stamp(1)));
-    assert!(!seen.has(&pane(4), &stamp(2)));
+    seen.remember(pane(4), stamp(2));
+    assert!(seen.has(&pane(4), &stamp(2)));
+    // The clock of the server can go back, so an older one can be new.
+    assert!(!seen.has(&pane(4), &stamp(1)));
+    assert!(!seen.has(&pane(4), &stamp(3)));
     let server = serde_json::from_str("\"00000000-0000-4000-8000-000000000002\"").unwrap();
     for other in [
         pane(5),
@@ -34,7 +36,7 @@ fn only_that_very_end_in_that_very_pane_is_seen() {
             ..pane(4)
         },
     ] {
-        assert!(!seen.has(&other, &stamp(1)), "{other:?}");
+        assert!(!seen.has(&other, &stamp(2)), "{other:?}");
     }
 }
 

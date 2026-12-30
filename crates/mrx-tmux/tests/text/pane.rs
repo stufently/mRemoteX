@@ -34,6 +34,7 @@ fn the_answer_says_what_is_missing() {
         ("~R1\n~END\n", "~R\nwhat?\n~END\n", Err(PaneProblem::Failed)),
         // An error after the first look, and an answer that was cut.
         ("~SESSION\n~R1\n~END\n", "", Err(PaneProblem::Failed)),
+        ("~SESSION\n~PANE\n~R1\n~END\n", "", Err(PaneProblem::Failed)),
         ("~SESSION\n", "", Err(PaneProblem::Failed)),
         ("~NOTMUX\n", "", Err(PaneProblem::Failed)),
     ] {

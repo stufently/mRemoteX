@@ -97,6 +97,11 @@ fn a_question_at_the_start_counts() {
         assert!(send(&mut records, &format!("state={end}")), "{end}");
         assert_eq!(now(&records), idle, "{end}");
     }
+    // Of two the newest is the one on the screen.
+    let hooks = "state=blocked:kind=question:app=codex:id=startup/hooks";
+    let question = Status::NeedsInput(Some(Reason::Question));
+    let records = after(&[ASKS, hooks]);
+    assert_eq!(now(&records), Some((Agent::Codex, question)));
 }
 
 #[test]

@@ -53,8 +53,9 @@ def turns():
 
 
 def names():
-    pane = Pane("opencode2", "opencode2")
-    pane.step("the other name", [], ["idle"], 40)
+    # The last turn of the old session has ended well, but not now.
+    pane = Pane("opencode2", "opencode2 --continue")
+    pane.step("the other name, an old session", [], ["idle"], 40)
     # As the removal of our hooks does it. The window notices it itself.
     text = PLUGIN.read_text()
     shutil.rmtree(PLUGIN.parent)

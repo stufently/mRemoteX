@@ -25,11 +25,18 @@ async fn no_status_gets_into_a_foreign_pane() {
                     program.replace(&format!("serve {name}"), "serve shared")
                 );
                 stand.job(name, &format!("{shared} >/dev/null 2>&1")).await;
+                // It does not even ask tmux: no terminal is the number 0, and that can be a pane.
+                stand
+                    .sh("printf '#!/bin/sh\n: >%s/asked\nexec %s \"$@\"\n' $d $(command -v tmux) >$d/fake/tmux\n\
+                         chmod +x $d/fake/tmux")
+                    .await;
                 assert_eq!(
                     written(&stand, "shared", &hook).await,
                     "",
                     "{host} {shell} {agent:?}"
                 );
+                let asked = stand.sh("rm $d/fake/tmux; ls $d").await;
+                assert!(!asked.contains("asked"), "{host} {shell} {agent:?}");
                 stand
                     .sh("read -r _ pid _ <$d/shared.up; kill $pid; rm -f $d/shared.*")
                     .await;
