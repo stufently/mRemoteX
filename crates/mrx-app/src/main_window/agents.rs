@@ -1,6 +1,7 @@
 //! What the agents in the tabs say about themselves.
 
 use gpui_kit::{Context, Task, Window};
+use mrx_core::{Document, NodeId};
 
 use super::MainWindow;
 use super::tmux::server_of;
@@ -22,6 +23,15 @@ pub(super) fn hear(tab: &SessionTab, cx: &Context<MainWindow>) -> Task<()> {
             }
             cx.background_executor().timer(REPORT_PAUSE).await;
         }
+    })
+}
+
+/// The server can have got another address or user since the login of the tab, and what it says
+/// now is about others.
+fn same_server(tab: &SessionTab, document: &Document) -> Option<NodeId> {
+    server_of(tab).filter(|server| {
+        let target = Target::of(document, *server);
+        target.map(|target| target.account()) == tab.account
     })
 }
 
@@ -47,11 +57,7 @@ impl MainWindow {
         let tabs = self.tabs.iter().filter(|tab| tab.is_connected());
         let tabs = tabs.map(|tab| TabNow {
             id: tab.id,
-            // The server can have got another address since the login.
-            server: server_of(tab).filter(|server| {
-                let target = Target::of(document, *server);
-                target.map(|target| target.account()) == tab.account
-            }),
+            server: same_server(tab, document),
             client: tab.client_pid(),
             has_agent: tab.agent().is_some(),
         });
@@ -65,9 +71,10 @@ impl MainWindow {
     /// None: no agent, or the tab has no connection that could say something.
     pub(super) fn agent_mark(&self, tab: &SessionTab, cx: &Context<Self>) -> Option<Mark> {
         let agents = self.stage.agents().filter(|_| tab.is_connected())?;
+        let document = &self.stage.workspace()?.read(cx).document;
         let session = tab
             .shows()
-            .and_then(|(key, _)| Some((server_of(tab)?, key)));
+            .and_then(|(key, _)| Some((same_server(tab, document)?, key)));
         agents.read(cx).of_tab(tab.id, session)
     }
 }

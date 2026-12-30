@@ -148,6 +148,20 @@ async fn a_tab_says_what_its_agent_does(cx: &mut TestAppContext) {
     assert_eq!(fixture.tabs_aloud(cx), ["web-01", "billing"]);
 }
 
+/// The same numbers of another user are another session.
+#[gpui_kit::test]
+async fn a_tab_of_the_former_login_has_no_status_of_the_new_one(cx: &mut TestAppContext) {
+    let tmux = billing_with(1).hook(300, "claude", "blocked:permission", 20);
+    let (fixture, id, _server, _wire) = listed(&tmux, cx).await;
+    let asks = format!("billing, Claude: {ASKS}");
+    fixture.client(&asks, 4711, &tmux, cx);
+    assert_eq!(fixture.tabs_aloud(cx), ["web-01", &asks]);
+    fixture.set(id, cx, |own| own.user = Some("root".into()));
+    fixture.shell(id, cx).find(&tmux, cx);
+    assert_eq!(fixture.rows(cx), ["web-01", &asks]);
+    assert_eq!(fixture.tabs_aloud(cx), ["web-01", "billing", "web-01"]);
+}
+
 impl Fixture {
     /// What a screen reader says of each tab.
     fn tabs_aloud(&self, cx: &mut TestAppContext) -> Vec<String> {
