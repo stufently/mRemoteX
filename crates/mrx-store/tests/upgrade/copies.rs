@@ -37,15 +37,19 @@ fn a_file_of_this_version_gets_no_copy() {
 /// Of the update before this one. Going back to that program needs it.
 #[test]
 fn the_copy_of_an_earlier_update_stays() {
-    let (first, _) = vault_files(1);
-    let (mut files, document) = vault_files(2);
-    files.insert(copy_of_vault(1).to_owned(), first[VAULT].clone());
+    let (mut files, document) = vault_files(3);
+    let earlier = [1, 2].map(|program| (copy_of_vault(program), vault_files(program).0));
+    for (copy, earlier) in &earlier {
+        files.insert((*copy).to_owned(), earlier[VAULT].clone());
+    }
     let disk = share(FailingDisk::new(files.clone()));
     save_all(&mut store(&disk), &changed(&document));
     let after = files_of(&disk);
-    assert!(after[copy_of_vault(1)] == first[VAULT]);
-    assert!(after[copy_of_vault(2)] == files[VAULT]);
-    assert_eq!(after.len(), 4, "{:?}", names(&after));
+    for (copy, earlier) in &earlier {
+        assert!(after[*copy] == earlier[VAULT]);
+    }
+    assert!(after[copy_of_vault(3)] == files[VAULT]);
+    assert_eq!(after.len(), 5, "{:?}", names(&after));
 }
 
 /// The master password compares what it reads back with what was saved.
@@ -71,7 +75,7 @@ fn what_is_over_a_limit_does_not_stop_a_change() {
 /// The answer to a conflict writes the vault, too.
 #[test]
 fn keeping_the_vault_keeps_its_old_file() {
-    for version in [1, 2] {
+    for version in PROGRAMS {
         let (mut files, document) = vault_files(version);
         let theirs = connections_to_json(&changed(&document).tree).unwrap();
         files.insert(TREE.to_owned(), theirs.to_vec());
@@ -108,7 +112,7 @@ fn a_file_that_was_put_back_is_still_an_old_one() {
 /// Nobody hears of tabs that are not saved, so a copy without its file must not stop them.
 #[test]
 fn a_copy_without_its_file_does_not_stop_the_tabs() {
-    let (old, document) = open_files(2);
+    let (old, document) = open_files(3);
     for start_without in [true, false] {
         let dir = tempfile::tempdir().unwrap();
         let path = |name: &str| dir.path().join(name);
@@ -133,7 +137,7 @@ fn a_copy_without_its_file_does_not_stop_the_tabs() {
             let mut session = document.session.clone();
             session.active = active;
             store.save(Part::Session(session.clone())).unwrap();
-            assert!(files(dir.path())["session.json.v1"] == old[TABS]);
+            assert!(files(dir.path())[copy_of_tabs(3)] == old[TABS]);
             assert!(session_from_json(&files(dir.path())[TABS]).unwrap() == session);
         }
         drop(store);

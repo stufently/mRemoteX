@@ -13,7 +13,7 @@ use super::window::{texts, wait_for};
 use super::{SECRET, tell};
 use crate::main_window::questions::QUESTION_TICK;
 use crate::new_session::Filled;
-use crate::tmux::{Unknown, new_mark, read};
+use crate::tmux::{Unknown, key, new_mark, read};
 
 /// The process of the client on the server of the test.
 pub const CLIENT: u32 = 4711;
@@ -34,7 +34,10 @@ pub fn answer(script: &str) -> ExecOutput {
             stderr: format!("{n}R\n{n}END\n").into(),
             status: Some(0),
         },
-        false => Tmux::new(&[(3, "billing"), (7, "invoices")]).output(&n),
+        // What an agent asks can have a password in it.
+        false => Tmux::new(&[(3, "billing"), (7, "invoices")])
+            .hears(300, ["blocked", "question", SECRET])
+            .output(&n),
     };
     // What a login shell can write before it.
     output.stdout.splice(0..0, SECRET.bytes());
@@ -63,6 +66,12 @@ pub fn list(fixture: &Fixture, cx: &mut TestAppContext) {
     let sessions = fixture.sessions(cx);
     sessions.read_with(cx, |sessions, _| {
         tell("tree", format!("{:?}", sessions.rows(id)));
+    });
+    let agents = fixture.agents(cx);
+    agents.read_with(cx, |agents, _| {
+        let found = agents.of_session(id, &key(&billing(0)));
+        assert_eq!(found[0].sign.shown.message.as_deref(), Some(SECRET));
+        tell("agents", format!("{found:?} {:?}", agents.waiting()));
     });
 }
 

@@ -4,8 +4,8 @@ mod common;
 
 use common::server;
 use mrx_core::{
-    Account, Agent, Document, HostRecord, NodeKind, Protocol, SavedSession, SavedTab, SessionState,
-    parse_address,
+    Account, Agent, Document, HostRecord, NodeKind, Protocol, SavedSession, SavedTab, SeenEnd,
+    SessionState, parse_address,
 };
 
 #[test]
@@ -57,11 +57,19 @@ fn debug_texts_name_only_the_kind() {
         SavedTab::Server(id),
         tmux.clone(),
     ];
+    let seen = SeenEnd {
+        server: id,
+        pid: 1,
+        start: 2,
+        pane: 3,
+        stamp: text(),
+    };
     let session = SessionState {
         tabs,
         folders: [(id, vec![text()])].into(),
         launch: [(Agent::Claude, text())].into(),
         clipboard: vec![(account.clone(), true)],
+        seen: vec![seen.clone()],
         ..SessionState::default()
     };
     for (shown, kind) in [
@@ -74,6 +82,7 @@ fn debug_texts_name_only_the_kind() {
         (format!("{tmux:?}"), "Tmux"),
         (format!("{of_tmux:?}"), "SavedSession"),
         (format!("{account:?}"), "Account"),
+        (format!("{seen:?}"), "SeenEnd"),
         (format!("{session:#?}"), "SessionState"),
         (
             format!("{:?}", parse_address("secret@secret.example").unwrap()),

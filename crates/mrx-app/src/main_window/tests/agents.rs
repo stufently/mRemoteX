@@ -8,14 +8,14 @@ use super::tmux::choosing::{asked, two};
 use super::*;
 use crate::terminal_view::REPORT_PAUSE;
 
-const ASKS: &str = "\x1b]7501;state=blocked:kind=question:app=claude-code\x07";
+pub const ASKS: &str = "\x1b]7501;state=blocked:kind=question:app=claude-code\x07";
 const WORKS: &str = "\x1b]7501;state=working:app=claude-code\x07";
 const PROMPT: &str = "\x1b]133;A\x07";
 const QUESTION: Status = Status::NeedsInput(Some(Reason::Question));
 
 impl Fixture {
     /// The session of this tab writes. Gives what the terminal answers.
-    fn writes(&self, index: usize, output: &str, cx: &mut TestAppContext) -> Vec<u8> {
+    pub fn writes(&self, index: usize, output: &str, cx: &mut TestAppContext) -> Vec<u8> {
         let reply = self.update(cx, |main, _, _| {
             let tab = main.tabs.iter().nth(index).unwrap();
             tab.terminal().feed(output.as_bytes())

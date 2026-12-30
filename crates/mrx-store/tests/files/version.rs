@@ -97,14 +97,14 @@ fn each_file_has_its_own_version() {
     assert_eq!(secrets_from_json(two.as_bytes()).err(), newer(2));
     assert_eq!(vault_from_json(two.as_bytes()).err(), newer(2));
     assert_eq!(connections_from_json(file(3).as_bytes()).err(), newer(3));
-    assert_eq!(session_from_json(file(3).as_bytes()).err(), newer(3));
+    assert_eq!(session_from_json(file(4).as_bytes()).err(), newer(4));
     assert!(tree(json!([])).is_ok());
 
     let json = vault_to_json(&Document::default(), &Sums::new()).unwrap();
     let good: Value = serde_json::from_slice(&json).unwrap();
     for (part, version) in [
         ("connections", 3),
-        ("session", 3),
+        ("session", 4),
         ("known_hosts", 2),
         ("secrets", 2),
     ] {

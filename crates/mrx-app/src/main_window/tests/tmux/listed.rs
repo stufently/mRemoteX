@@ -2,6 +2,7 @@
 
 use super::super::super::stage::Stage;
 use super::*;
+use crate::agents::Agents;
 use crate::logins::{Verdict, Who};
 use crate::tmux::Sessions;
 
@@ -53,6 +54,11 @@ impl Fixture {
             Stage::Open { side, .. } => side.sessions.clone(),
             Stage::Starting(_) => panic!("the data is not open"),
         })
+    }
+
+    pub fn agents(&self, cx: &TestAppContext) -> Entity<Agents> {
+        self.main
+            .read_with(cx, |main, _| main.stage.agents().unwrap().clone())
     }
 
     /// What the connection only for the sessions says.

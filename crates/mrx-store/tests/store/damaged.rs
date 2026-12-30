@@ -13,7 +13,8 @@ const ALL: [DataFile; 5] = [
 
 fn newer(file: DataFile) -> &'static [u8] {
     match file {
-        DataFile::Connections | DataFile::Session => br#"{"version": 3, "future": []}"#,
+        DataFile::Session => br#"{"version": 4, "future": []}"#,
+        DataFile::Connections => br#"{"version": 3, "future": []}"#,
         DataFile::Secrets | DataFile::Vault => b"MRXSTORE\x02\0\0\0 only a newer version knows",
         DataFile::KnownHosts => br#"{"version": 2, "future": []}"#,
     }
@@ -21,7 +22,8 @@ fn newer(file: DataFile) -> &'static [u8] {
 
 fn newer_version(file: DataFile) -> u32 {
     match file {
-        DataFile::Connections | DataFile::Session => 3,
+        DataFile::Session => 4,
+        DataFile::Connections => 3,
         _ => 2,
     }
 }
@@ -111,7 +113,7 @@ fn a_newer_file_comes_before_a_damaged_one() {
     fs::write(dir.path().join("session.json"), newer(DataFile::Session)).unwrap();
     let error = mrx_store::open(dir.path(), home()).err().unwrap();
     let file = DataFile::Session;
-    assert!(matches!(error, OpenError::Newer { file: named, version: 3 } if named == file));
+    assert!(matches!(error, OpenError::Newer { file: named, version: 4 } if named == file));
 }
 
 /// Whatever sign of a vault there is, the open files are not read. Here they are damaged,
