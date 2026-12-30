@@ -88,6 +88,24 @@ async fn each_row_says_what_is_wrong(cx: &mut TestAppContext) {
     }
 }
 
+/// An empty box looks like an agent that nobody wants to set up.
+#[gpui_kit::test]
+async fn an_agent_that_is_set_up_has_its_tick(cx: &mut TestAppContext) {
+    let mut host = Host::of(&[Agent::Claude, Agent::Codex]);
+    for (is_set_up, set_up, remove) in [(true, true, true), (false, true, false)] {
+        if is_set_up {
+            host = host.with_all();
+        } else {
+            host.all.iter_mut().for_each(Settings::remove);
+        }
+        let (fixture, _, _server, _) = setting_up(&host, cx).await;
+        assert_eq!(fixture.is_row_ticked(0, cx), set_up);
+        assert_eq!(fixture.is_set_up_off(cx), is_set_up);
+        fixture.click("goal-remove", cx);
+        assert_eq!(fixture.is_row_ticked(0, cx), remove, "{is_set_up}");
+    }
+}
+
 #[gpui_kit::test]
 async fn a_server_without_agents_has_only_the_field(cx: &mut TestAppContext) {
     let mut host = Host::of(&[Agent::Claude]);

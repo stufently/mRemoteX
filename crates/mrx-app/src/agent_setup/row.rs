@@ -1,6 +1,6 @@
 //! One file with settings, as the window shows it. Everything here is safe to show.
 
-use mrx_agent_setup::edit::Refused;
+use mrx_agent_setup::edit::{Refused, Setup};
 use mrx_agent_setup::{Goal, Row, State};
 use mrx_core::Agent;
 
@@ -17,6 +17,9 @@ pub struct RowText {
     pub notes: Vec<Note>,
     pub can_choose: bool,
     pub is_chosen: bool,
+    /// It has a tick, although there is nothing to choose: an empty box looks like one that is not
+    /// set up.
+    pub is_done: bool,
 }
 
 pub struct Note {
@@ -39,8 +42,17 @@ impl RowText {
             notes: notes(shown.goal, row),
             can_choose: shown.can_choose(row),
             is_chosen: shown.is_chosen(row),
+            is_done: shown.goal == Goal::SetUp && !shown.can_choose(row) && is_set_up(row),
         }
     }
+}
+
+fn is_set_up(row: &Row) -> bool {
+    let setup = match &row.state {
+        State::Known { setup, .. } => *setup,
+        State::Refused(_) | State::Shared(_) => return false,
+    };
+    setup == Setup::SetUp
 }
 
 fn places(row: &Row) -> Vec<String> {

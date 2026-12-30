@@ -118,7 +118,7 @@ impl AgentSetup {
         let (muted, warning) = (cx.theme().muted_foreground, cx.theme().warning);
         let check_box = Checkbox::new(("setup-row", index))
             .label(row.title.clone())
-            .checked(row.is_chosen)
+            .checked(row.is_chosen || row.is_done)
             .disabled(!row.can_choose || self.busy.is_some())
             .on_click(cx.listener(move |this, checked: &bool, _, cx| {
                 this.choose_row(index, *checked, cx);
