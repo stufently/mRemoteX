@@ -82,6 +82,29 @@ async fn a_lock_that_was_left_behind_counts_for_a_minute() {
     }
 }
 
+/// A computer that slept for a while: somebody else has the lock now and writes.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tests/fixture"]
+async fn who_has_lost_the_lock_writes_nothing() {
+    for shell in SHELLS {
+        let stand = Stand::new(shell).await;
+        stand.sh(AGENTS).await;
+        stand
+            .sh(r#"cat >"$d/fake/sync" <<'END'
+#!/bin/sh
+echo other >"$HOME/.mremotex/lock/owner"
+END
+                chmod 755 "$d/fake/sync""#)
+            .await;
+        let step = stand.step(Agent::Claude, Goal::SetUp).await;
+        let written = stand.write(&[step], HookScript::Keep).await;
+        assert_eq!(written, [Written::Failed], "{shell}");
+        let look = r#"cd "$HOME"; cat .claude/settings.json .mremotex/lock/owner; ls .claude"#;
+        let expected = "{\"a\": 1}\nother\nsettings.json\n";
+        assert_eq!(stand.sh(look).await, expected, "{shell}");
+    }
+}
+
 /// Two changes within a second: the name with the date is taken.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]

@@ -11,6 +11,7 @@ RUN apt-get update \
     && groupadd shared && usermod --append --groups shared mrx \
     && install -d -o mrx -g mrx /home/mrx/of-root \
     && echo '{}' >/home/mrx/of-root/settings.json \
+    && chmod 666 /home/mrx/of-root/settings.json \
     && useradd --create-home --shell /usr/bin/fish mrx-fish \
     && useradd --create-home --shell /bin/tcsh mrx-tcsh \
     && sed '/^@include common-auth/a auth required pam_google_authenticator.so' \

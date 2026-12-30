@@ -132,7 +132,7 @@ async fn a_write_that_ends_anywhere_leaves_whole_files() {
     all.join_all().await;
 }
 
-/// The disk has room for 16 blocks.
+/// The disk has room for 16 blocks. The new text needs one more than the old one.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn a_full_disk_leaves_the_old_file() {
@@ -140,7 +140,7 @@ async fn a_full_disk_leaves_the_old_file() {
         let stand = Stand::new(shell).await;
         stand
             .sh(r#"agent claude '2.1.358 (Claude Code)'; s=/small/${d##*-}; rm -rf "$s"; mkdir "$s"; ln -s "$s" "$HOME/.claude"
-                { printf '{"a": "'; head -c 9000 /dev/zero | tr '\0' x; printf '"}'; } >"$d/was""#)
+                { printf '{"a": "'; head -c 11000 /dev/zero | tr '\0' x; printf '"}'; } >"$d/was""#)
             .await;
         let mut seen = Vec::new();
         for blocks in 0..=9 {
