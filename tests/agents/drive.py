@@ -18,8 +18,11 @@ class Pane:
     def __init__(self, name, command, wrap=True):
         self.name = name
         command = "/lab/wrap " + command if wrap else command
+        # tmux would end with the last pane, and a new one in this moment gets "server exited unexpectedly".
+        tmux("start-server", ";", "set-option", "-g", "exit-empty", "off")
         self.pane = tmux("new-session", "-d", "-P", "-F", "#{pane_id}", "-s", name, "-x", "130", "-y", "45",
                          "-c", "/home/agent/work", "exec env PATH=/lab:$PATH " + command)
+        assert self.pane, name
         self.start = 0
 
     def log(self):
