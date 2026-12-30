@@ -71,6 +71,11 @@ pub fn script_gone() -> String {
     format!("{SCRIPT_PATH} is gone.")
 }
 
+/// After a removal that a change has stopped in the last moment. The name is safe to show.
+pub fn copy_can_be_left(name: &str) -> String {
+    format!("Its text from before can be next to it, in {name}{COPY}<date>.")
+}
+
 /// `path` is safe to show. `is_open`: the server did not say how far it has come.
 pub fn not_written(agent: Agent, path: &str, written: Written, is_open: bool) -> String {
     let why = match written {
@@ -88,7 +93,8 @@ pub fn not_written(agent: Agent, path: &str, written: Written, is_open: bool) ->
         }
         Written::Busy => {
             "not changed. Another window or another computer is writing on this server now. Try it \
-             again in a minute."
+             again in a minute. If it stays like this, look what ~/.mremotex/lock is there: a link \
+             in its place is not from this program."
         }
         // The files say it better, see `outcome`.
         Written::Done | Written::Unknown => "it is not known what is in the file now.",

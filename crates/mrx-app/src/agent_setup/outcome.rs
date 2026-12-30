@@ -82,6 +82,11 @@ impl Sent {
         };
         let is_open = said == Some(Written::Unknown);
         let path = visible_text(path);
-        (strings::not_written(agent, &path, written, is_open), false)
+        let mut text = strings::not_written(agent, &path, written, is_open);
+        if self.goal == Goal::Remove && written == Written::Changed {
+            let name = path.rsplit('/').next().unwrap_or_default();
+            text = format!("{text} {}", strings::copy_can_be_left(name));
+        }
+        (text, false)
     }
 }

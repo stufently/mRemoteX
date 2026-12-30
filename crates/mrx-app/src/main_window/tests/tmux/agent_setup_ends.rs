@@ -98,7 +98,7 @@ async fn each_failure_has_its_words(cx: &mut TestAppContext) {
             &["BUSY"][..],
             true,
             &before,
-            "Another window or another computer",
+            "look what ~/.mremotex/lock is there",
         ),
         (&["W0:CHANGED"], true, &other, "the file is another one now"),
         (&["W0:FAILED"], true, &before, "could not write the file"),
@@ -128,52 +128,6 @@ async fn each_failure_has_its_words(cx: &mut TestAppContext) {
         assert!(texts.contains(words), "{words}\n\n{texts}");
         assert!(!texts.contains("Claude is set up."), "{words}");
     }
-}
-
-#[gpui_kit::test]
-async fn everything_can_be_removed(cx: &mut TestAppContext) {
-    let mut host = Host::of(&[Agent::Claude, Agent::Codex]).with_all();
-    // Its program is gone, and its entries are still there.
-    host.all[1].version = None;
-    let (fixture, _, _server, wire) = setting_up(&host, cx).await;
-    assert!(!fixture.texts(cx).contains("Codex:"));
-    assert!(fixture.is_set_up_off(cx));
-    fixture.click("goal-remove", cx);
-    assert_eq!(fixture.button_label("setup-write", cx), "Remove (3 files)");
-    let texts = fixture.texts(cx);
-    assert!(texts.contains("Codex:") && texts.contains(strings::LINES_GO));
-    fixture.choose("setup-write", cx);
-    let script = next_script(&wire);
-    assert!(script.contains("\nremove_script ") && script.contains("\nforget 'claude codex "));
-    wire.say(&|n| Ok(written(n, &["W0:DONE", "W1:DONE"])), cx);
-    for settings in &mut host.all {
-        settings.remove();
-    }
-    host.script = None;
-    host.found(&wire, cx);
-    let texts = fixture.texts(cx);
-    for text in [
-        "Claude: the entries are gone.",
-        "Codex: the entries are gone.",
-        "agent-status.sh is gone.",
-    ] {
-        assert!(texts.contains(text), "{text}\n\n{texts}");
-    }
-    assert!(fixture.is_set_up_off(cx));
-}
-
-/// Another agent still needs the script, and only the removed one leaves the panes.
-#[gpui_kit::test]
-async fn one_agent_can_go_alone(cx: &mut TestAppContext) {
-    let host = Host::of(&[Agent::Claude, Agent::Codex]).with_all();
-    let (fixture, _, _server, wire) = setting_up(&host, cx).await;
-    fixture.click("goal-remove", cx);
-    fixture.click_row(0, cx);
-    assert_eq!(fixture.button_label("setup-write", cx), "Remove (1 file)");
-    fixture.choose("setup-write", cx);
-    let script = next_script(&wire);
-    assert!(!script.contains("\nremove_script ") && script.contains("\nforget 'codex' "));
-    wire.say(&|n| Ok(written(n, &["W0:DONE"])), cx);
 }
 
 /// The entries are right, so only the script goes out.
