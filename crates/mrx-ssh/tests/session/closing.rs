@@ -101,7 +101,7 @@ async fn close_cancels_every_phase() {
     timeout(pause, answer.closed())
         .await
         .expect("the question is withdrawn");
-    relay.log(KEYS_AND_PASSWORD).await.wait_for_end().await;
+    relay.log().await.wait_for_end().await;
 
     // russh continues in a task of its own once it knows the server's version.
     for (version, phase) in [("", "greeting"), ("SSH-2.0-mute\r\n", "key exchange")] {
@@ -160,6 +160,6 @@ async fn close_ends_session() {
     );
     assert!(start.elapsed() < Duration::from_secs(5));
     // The server side ends too: no shell stays behind.
-    let log = relay.log(KEYS_AND_PASSWORD).await;
+    let log = relay.log().await;
     log.wait_for_end().await;
 }

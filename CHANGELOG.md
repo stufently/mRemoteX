@@ -683,3 +683,5 @@
   bottom of the window was under the taskbar.
 - 2026-12-31: "Remove" in "Agent status…" keeps a file, without our entries, if any folder of the agent
   has a link to it. Only the first folder counted, and the link of another one led to nothing.
+- 2026-12-31: The tests that read the log of sshd no longer count an earlier login from the same client
+  port. One of them once said that a password had left before the answer about the key of the server.

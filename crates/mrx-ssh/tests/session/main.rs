@@ -4,6 +4,7 @@ mod closing;
 #[path = "../common/mod.rs"]
 mod common;
 mod host_key;
+mod server_log;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -120,7 +121,7 @@ async fn wrong_password_fails_once() {
         "{event:?}"
     );
 
-    let log = relay.log(PASSWORD_BOTH_WAYS).await;
+    let log = relay.log().await;
     log.wait_for_end().await;
     let attempts = log.login_attempts();
     assert_eq!(attempts.len(), 1, "{attempts:?}");

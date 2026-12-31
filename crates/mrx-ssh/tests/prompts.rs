@@ -76,7 +76,7 @@ async fn wrong_password_asks_again_twice() {
             "{port}: {event:?}"
         );
         questions.assert_none();
-        let log = relay.log(port).await;
+        let log = relay.log().await;
         log.wait_for_end().await;
         let attempts = log.login_attempts();
         assert_eq!(attempts.len(), 3, "{port}: {attempts:?}");

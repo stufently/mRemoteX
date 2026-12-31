@@ -25,7 +25,7 @@ async fn unknown_host_waits_for_answer() {
     assert_eq!(question.algorithm, "ssh-ed25519");
     assert!(question.fingerprint.starts_with("SHA256:"));
 
-    let log = relay.log(KEYS_AND_PASSWORD).await;
+    let log = relay.log().await;
     log.wait_for(&["Connection from"]).await;
     sleep(Duration::from_millis(500)).await;
     assert_eq!(log.login_attempts(), [""; 0]);
@@ -97,7 +97,7 @@ async fn changed_host_key_never_asks() {
     assert!(questions.try_recv().is_err(), "the user was asked");
     assert_eq!(keys.check(&host, &other_key), HostKeyStatus::Trusted);
 
-    let log = relay.log(KEYS_AND_PASSWORD).await;
+    let log = relay.log().await;
     log.wait_for_end().await;
     assert_eq!(log.login_attempts(), [""; 0]);
 }
