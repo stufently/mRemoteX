@@ -651,3 +651,5 @@
   as the screen allows, and in the smallest one the first agent is in view.
 - 2026-12-31: After "Set up" and "Remove" the list in "Agent status…" is at its beginning again, where
   the outcome stands. A list that was scrolled hid it.
+- 2026-12-31: The first window is wholly on the screen, with its title and above the taskbar, also on a
+  screen that is smaller than the window at its scale. Before, only a saved place was moved there.

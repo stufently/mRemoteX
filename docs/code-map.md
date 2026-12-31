@@ -193,7 +193,7 @@ A new module or rule adds its line here.
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
   only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings
   with `settings::current`, change them with `settings::change`. `settings/place.rs` is the place of
-  the window, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
+  the window, the first and the saved one: both fit on the screen, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
   `saver/master.rs` carry it out. A new saved part of the document belongs into
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
   text from outside safe to show, `readable.rs` is for what a screen reader must find,
