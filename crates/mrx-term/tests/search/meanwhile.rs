@@ -48,3 +48,22 @@ fn an_unwanted_search_changes_nothing() {
     assert_eq!(search(&mut t, NEEDLE, Older), Some(false));
     assert!(t.scrolled_lines() > 0);
 }
+
+/// After too many interruptions the rest is one part, and that can be long.
+#[test]
+fn the_long_last_part_can_be_stopped_too() {
+    let mut t = term(20, 10, 5000, &lines(0..5000));
+    let mut query = Query::new(NEEDLE).unwrap();
+    let mut progress = Progress::new(Older);
+    let asked: Cell<u32> = Cell::default();
+    loop {
+        asked.set(0);
+        let wanted = || asked.replace(asked.get() + 1) < 2;
+        match t.search_step(&mut query, progress, &wanted) {
+            Step::More(next) => progress = next,
+            Step::Unwanted => return,
+            _ => panic!("nobody has asked"),
+        }
+        t.feed(b"more\r\n");
+    }
+}

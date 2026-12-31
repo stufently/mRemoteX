@@ -100,8 +100,8 @@ impl Searching {
 }
 
 impl TerminalModel {
-    /// One part of a search. `wanted` is asked once more right before the selection and the view
-    /// change.
+    /// One part of a search, or the rest of it. `wanted` is asked after each part, and right before
+    /// the selection and the view change.
     pub fn search_step(
         &mut self,
         query: &mut Query,
@@ -136,6 +136,9 @@ impl TerminalModel {
             if progress.starts <= MAX_STARTS {
                 progress.way = Some(way);
                 return Step::More(progress);
+            }
+            if !wanted() {
+                return Step::Unwanted;
             }
         }
     }
