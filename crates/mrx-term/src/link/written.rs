@@ -22,13 +22,17 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
     points.reverse();
     points.push(point);
     points.extend(follow(term, point, after)?);
+    let mut goes_on = goes_on(term, *points.last()?);
     let letters = points.into_iter().flat_map(|at| letters_at(term, at));
     let mut letters: Vec<_> = letters.collect();
 
     let start = start(&letters)?;
     if let Some('\'') = start.checked_sub(1).map(|at| letters[at].0) {
         let end = letters[start..].iter().position(|(c, _)| *c == '\'');
-        letters.truncate(end.map_or(letters.len(), |end| start + end));
+        if let Some(end) = end {
+            letters.truncate(start + end);
+            goes_on = false;
+        }
     }
     let letters = &letters[start..];
     let kept = kept(letters);
@@ -37,7 +41,8 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
         return None;
     }
     let text: String = letters[..kept].iter().map(|(c, _)| c).collect();
-    let is_cut = is_cut(term, letters.last()?.1)
+    let is_cut = goes_on
+        || is_cut(term, letters.last()?.1)
         || letters[kept..].iter().filter(|(c, _)| *c == '.').count() > 2;
     Some(Link {
         address: WebAddress::parse(&text)?,
@@ -91,6 +96,22 @@ fn is_cut<T>(term: &Term<T>, end: Point) -> bool {
     let cells = &term.grid()[end.line][..];
     let next = end.column.0 + if is_wide(cells, end.column.0) { 2 } else { 1 };
     (cells.get(next)).is_none_or(|cell| matches!(cell.c, '\u{2500}'..='\u{257f}' | '…'))
+}
+
+/// Whether a sign comes after this cell that a person may take for a part of the address, such as a
+/// picture. What ends a sentence, a quotation or a bracket is none. The full stop of full width is
+/// one: a browser reads it as a dot.
+fn goes_on<T>(term: &Term<T>, end: Point) -> bool {
+    let Some(next) = after(term, end) else {
+        return false;
+    };
+    let c = term.grid()[next].c;
+    !shows_space(&term.grid()[next.line][..], next.column.0)
+        && !c.is_ascii()
+        && !c.is_alphanumeric()
+        && !c.is_whitespace()
+        && !"«»‹›“”„‟‘’‚‛。、，；：！？｡､،؛؟۔।॥։።（）［］｛｝「」『』【】〈〉《》〔〕〖〗〘〙〚〛｢｣"
+            .contains(c)
 }
 
 /// The cells after this one. `None`: there is no end near enough.

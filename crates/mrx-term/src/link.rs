@@ -29,7 +29,8 @@ pub struct Link {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Doubt {
-    /// The text ends where the program had no more space, so the address may go on elsewhere.
+    /// The text ends where the program had no more space, or at a sign that is in no address here, so
+    /// the address may go on.
     MayBeCut,
     /// The text looks like an address of another host.
     OtherText,
