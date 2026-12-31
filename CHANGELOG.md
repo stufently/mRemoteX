@@ -365,6 +365,7 @@
 - 2026-12-31: The README has pictures of the program on Windows, the installation, the search and the web
   links, why sessions of tmux can vanish after the logout, and how to move the data folder. New:
   `docs/moving-from-mremoteng.md`.
+- 2026-12-31: Checklist for stage 5 on a real Windows: `docs/stage5-check.md`.
 
 ### Changed
 
