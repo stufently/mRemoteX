@@ -4878,6 +4878,7 @@ name = "mrx-app"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "embed-resource",
  "getrandom 0.4.4",
  "gpui-kit",
  "mrx-agent",

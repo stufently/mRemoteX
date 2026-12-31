@@ -29,6 +29,9 @@ tokio = { workspace = true, features = ["rt-multi-thread"] }
 unicode-width.workspace = true
 zeroize.workspace = true
 
+[build-dependencies]
+embed-resource.workspace = true
+
 [dev-dependencies]
 base64.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }

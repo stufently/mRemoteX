@@ -108,7 +108,7 @@ fn main() {
             tree_view::init(cx);
             double_click::init(cx);
             start.begin_settings(cx);
-            start.system = alerts::begin(cx);
+            start.system = alerts::begin(&start.folder, cx);
             let (display_id, bounds) = settings::place::first(settings::current(cx).window, cx);
             let options = WindowOptions {
                 display_id,

@@ -1,0 +1,31 @@
+// The manifest comes from GPUI. A second one would stop the linker.
+#include "mremotex-version.h"
+
+// GPUI takes the icon with this number for the window and its taskbar button.
+1 ICON "mremotex.ico"
+
+// The numbers: a program (1) for Windows NT (0x40004), texts in English (0x0409) and Unicode (1200).
+1 VERSIONINFO
+FILEVERSION VERSION_NUMBERS
+PRODUCTVERSION VERSION_NUMBERS
+FILEOS 0x40004
+FILETYPE 1
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904B0"
+        {
+            VALUE "FileDescription", "mRemoteX"
+            VALUE "FileVersion", VERSION_TEXT
+            VALUE "InternalName", "mRemoteX"
+            VALUE "LegalCopyright", "Copyright (c) 2026 mRemoteX contributors. MIT License."
+            VALUE "OriginalFilename", "mRemoteX.exe"
+            VALUE "ProductName", "mRemoteX"
+            VALUE "ProductVersion", VERSION_TEXT
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0409, 1200
+    }
+}

@@ -58,3 +58,22 @@ async fn the_alerts_end_with_the_program(cx: &mut TestAppContext) {
     cx.quit();
     assert_eq!(system.cleared.get(), 2);
 }
+
+/// Windows needs its file before the alert. Without one nothing is written to the computer.
+#[gpui_kit::test]
+async fn the_icon_is_there_before_the_first_alert(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = away(&at(0, &[claude(WORKS, 0)]), cx).await;
+    let system = fixture.system.clone();
+    fixture.wait(LONG, cx);
+    assert_eq!(system.prepared.get(), 0);
+    fixture.next_poll(&wire, &at(13, &[claude(ASKS_NOW, 12)]), cx);
+    assert_eq!((alerts(cx).len(), system.prepared.get()), (0, 1));
+    fixture.wait(LONG, cx);
+    assert_eq!(alerts(cx).len(), 1);
+
+    // Another question.
+    wire.find(&at(23, &[claude(WORKS, 22)]), cx);
+    fixture.next_poll(&wire, &at(26, &[claude(ASKS_NOW, 25)]), cx);
+    fixture.wait(LONG, cx);
+    assert_eq!((alerts(cx).len(), system.prepared.get()), (2, 1));
+}

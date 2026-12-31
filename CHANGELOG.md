@@ -354,6 +354,10 @@
   The text of a test release names the states and what going back to test.12 needs. The update to
   this build and the way back were tried on Linux with both programs. The search for a password in
   everything that leaves the program also covers the option of a hook and the folders with settings.
+- 2026-12-31: The program has an icon of its own: in the Explorer, in its window and on the taskbar.
+  The properties of the exe show its name, version and license. The notifications have the icon,
+  too: for this the program writes `mremotex.png` to the data folder and its path to the registry of
+  the user, a few seconds before the first one. Without that file they come as before.
 
 ### Changed
 

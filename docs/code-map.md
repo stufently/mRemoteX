@@ -112,7 +112,8 @@ A new module or rule adds its line here.
   is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
   window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
   the text. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
-  the end of old notifications); tests have another one. An error there is never shown. `Agents` gets the
+  the end of old notifications, their icon); tests have another one. `alerts/icon.rs` alone writes the file
+  of that icon, `mremotex.png` in the data folder, just before the first notification. An error there is never shown. `Agents` gets the
   tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call. Everything that
   leads to an agent calls `go_to_agent` (`main_window/agents/going.rs`), which asks if others see the
   session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first
@@ -197,6 +198,9 @@ A new module or rule adds its line here.
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
   text from outside safe to show, `readable.rs` is for what a screen reader must find,
   `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+
+`mrx-app/windows` has the drawings of the icon, what `scripts/make-icon.sh` makes of them and the
+resources of the exe (`mremotex.rc`); `mrx-app/build.rs` adds the version.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
 to twice the memory. `MainWindow` does this for all tabs.
