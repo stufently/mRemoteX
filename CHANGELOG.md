@@ -663,3 +663,5 @@
   before. Its first start on a server is slow, and the window said that it has no version.
 - 2026-12-31: The first window and a saved one leave room for the lower half of the frame, too: the
   bottom of the window was under the taskbar.
+- 2026-12-31: "Remove" in "Agent status…" keeps a file, without our entries, if any folder of the agent
+  has a link to it. Only the first folder counted, and the link of another one led to nothing.
