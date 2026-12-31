@@ -93,7 +93,7 @@ if [ -n "$fast" ]; then
     # Tests in the documentation are no programs of their own.
     tests=(bash -euo pipefail -c '
         "$@" --no-run --message-format=json | python3 -I -B scripts/parallel_tests.py
-        "$@" --doc
+        "$@" --doc -- --include-ignored
     ' -- "${tests[@]}")
 else
     tests+=(-- --include-ignored)
