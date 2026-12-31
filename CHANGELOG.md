@@ -661,3 +661,5 @@
   tree cut them off.
 - 2026-12-31: Antigravity has 15 seconds to say its version to "Agent status…", the others five as
   before. Its first start on a server is slow, and the window said that it has no version.
+- 2026-12-31: The first window and a saved one leave room for the lower half of the frame, too: the
+  bottom of the window was under the taskbar.

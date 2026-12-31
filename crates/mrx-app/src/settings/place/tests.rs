@@ -46,7 +46,8 @@ fn a_window_returns_to_its_screen() {
     assert_eq!(fitted(left, &screens[..1]), None);
 }
 
-/// The title is above the place, and Windows makes it up to 31 high.
+/// GPUI makes the window higher than the place by its frame, half of it above and half below: of 39
+/// at 100 %, of 71 physical points at 200 %.
 #[test]
 fn the_first_window_is_all_on_the_screen() {
     const TASKBAR: f32 = 48.;
@@ -54,17 +55,17 @@ fn the_first_window_is_all_on_the_screen() {
         (
             "3024 × 1662 at 200 %",
             (0., 0., 1512., 831.),
-            place(119, 32, 1274, 751),
+            place(119, 20, 1274, 743),
         ),
         (
             "1920 × 1080 at 150 %",
             (0., 0., 1280., 720.),
-            place(3, 32, 1274, 640),
+            place(3, 20, 1274, 632),
         ),
         (
             "1366 × 768 at 100 %",
             (0., 0., 1366., 768.),
-            place(46, 32, 1274, 688),
+            place(46, 20, 1274, 680),
         ),
         (
             "1920 × 1080 at 100 %",
@@ -75,12 +76,12 @@ fn the_first_window_is_all_on_the_screen() {
         (
             "the second one",
             (-1280., -720., 1280., 720.),
-            place(-1277, -688, 1274, 640),
+            place(-1277, -700, 1274, 632),
         ),
         (
             "a low and narrow one",
             (-800., 0., 800., 600.),
-            place(-800, 32, 800, 520),
+            place(-800, 20, 800, 512),
         ),
     ] {
         let mut screen = screen(2, x, y, width, height);
@@ -88,8 +89,8 @@ fn the_first_window_is_all_on_the_screen() {
         let bounds = in_the_middle(&screen);
         assert_eq!(of(WindowBounds::Windowed(bounds)), expected, "{what}");
         let free = screen.free;
-        assert!(bounds.top() - px(31.) >= free.top(), "{what}");
-        assert!(bounds.bottom() <= free.bottom(), "{what}");
+        assert!(bounds.top() - px(19.5) >= free.top(), "{what}");
+        assert!(bounds.bottom() + px(19.5) <= free.bottom(), "{what}");
     }
 }
 
@@ -122,9 +123,11 @@ fn a_window_stays_within_reach() {
         // Above the screen, over its right edge, and under the taskbar.
         (place(100, -50, 900, 700), place(100, 20, 900, 700)),
         (place(1300, 100, 900, 700), place(1020, 100, 900, 700)),
-        (place(100, 600, 900, 700), place(100, 340, 900, 700)),
+        (place(100, 600, 900, 700), place(100, 328, 900, 700)),
+        // Its frame touches the taskbar: it stays there at each start.
+        (place(100, 327, 900, 700), place(100, 327, 900, 700)),
         // From a larger screen, and a useless size.
-        (place(0, 20, 3000, 1500), place(0, 20, 1920, 1020)),
+        (place(0, 20, 3000, 1500), place(0, 20, 1920, 1008)),
         (place(500, 500, 0, 0), place(500, 500, 640, 400)),
     ] {
         assert_eq!(fitted(was, &screens), Some((1, expected)), "{was:?}");

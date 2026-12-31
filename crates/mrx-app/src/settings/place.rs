@@ -6,11 +6,13 @@ use mrx_store::WindowPlace;
 /// The memory limit is defined for 120 columns: about this width, and the tree.
 const FIRST_SIZE: Size<Pixels> = size(px(1274.), px(800.));
 pub const MIN_SIZE: Size<Pixels> = size(px(640.), px(400.));
-/// The place of a window is the one of its content. Above that is the title, which must stay
-/// within reach.
-const TITLE: Pixels = px(20.);
-/// All of it, up to 31 on Windows. A window without a place of its own shows it whole.
-const WHOLE_TITLE: Pixels = px(32.);
+/// The place of a window is the one of its content, and GPUI makes the window higher by the title and
+/// the borders: half of that above the place and half below, whatever is really there. At 100 % it is
+/// 39, and at a larger scale less in logical pixels.
+const HALF_FRAME: Pixels = px(20.);
+/// Without the lower border, which nobody sees. A window that a person has put on the taskbar stays
+/// there.
+const SEEN_BELOW: Pixels = px(12.);
 
 struct Screen {
     id: DisplayId,
@@ -51,7 +53,7 @@ fn in_the_middle(screen: &Screen) -> Bounds<Pixels> {
     within(
         Bounds::centered_at(free.center(), FIRST_SIZE),
         free,
-        WHOLE_TITLE,
+        HALF_FRAME,
     )
 }
 
@@ -63,17 +65,21 @@ fn fit(place: WindowPlace, screens: &[Screen]) -> Option<(DisplayId, Bounds<Pixe
     };
     let middle = was.center();
     let screen = screens.iter().find(|screen| screen.all.contains(&middle))?;
-    Some((screen.id, within(was, screen.free, TITLE)))
+    Some((screen.id, within(was, screen.free, SEEN_BELOW)))
 }
 
-/// The place moved, and made smaller if it has to be, so that `free` has it and its title.
-fn within(place: Bounds<Pixels>, free: Bounds<Pixels>, title: Pixels) -> Bounds<Pixels> {
-    let room = size(free.size.width, free.size.height - title);
+/// The place moved, and made smaller if it has to be, so that `free` has it with its title and with
+/// `below` under it.
+fn within(place: Bounds<Pixels>, free: Bounds<Pixels>, below: Pixels) -> Bounds<Pixels> {
+    let room = size(free.size.width, free.size.height - HALF_FRAME - below);
     let size = place.size.max(&MIN_SIZE).min(&room);
-    let (left, top) = (free.left(), free.top() + title);
+    let (left, top) = (free.left(), free.top() + HALF_FRAME);
     let origin = point(
         place.left().min(free.right() - size.width).max(left),
-        place.top().min(free.bottom() - size.height).max(top),
+        place
+            .top()
+            .min(free.bottom() - below - size.height)
+            .max(top),
     );
     Bounds { origin, size }
 }
