@@ -148,7 +148,8 @@ impl TerminalModel {
     fn begin(&self, direction: SearchDirection) -> Way {
         let cells = Cells::of(&self.term);
         // The last cell on the older side of the place where it begins.
-        let edge = match (selected_range(&self.term), direction) {
+        let selected = selected_range(&self.term).filter(|_| self.has_selection());
+        let edge = match (selected, direction) {
             (Some(range), SearchDirection::Older) => cells.index(range.start) - 1,
             (Some(range), SearchDirection::Newer) => cells.index(range.end),
             (None, _) => cells.last_visible(&self.term),

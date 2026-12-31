@@ -102,3 +102,17 @@ fn a_match_goes_with_its_text() {
     t.feed(b"\ra thread b");
     assert_eq!(t.selected_text().as_deref(), Some("thread"));
 }
+
+/// The text that has come to its place is nobody's choice.
+#[test]
+fn a_match_that_has_gone_is_forgotten() {
+    let mut t = term(20, 5, 100, "ab 0\r\nneedle\r\nab 2");
+    assert!(search(&mut t, NEEDLE, Older).is_some());
+    t.keep_match();
+    t.feed(b"\x1b[2;1Hthread");
+    assert_eq!(search(&mut t, "ab", Older), Some(false));
+    assert_eq!(t.selected_rows(), Some((2, 2)), "from the lower end");
+    // Another text, and there is none.
+    t.forget_match();
+    assert_eq!(t.selected_text(), None);
+}

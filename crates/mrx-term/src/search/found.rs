@@ -49,10 +49,12 @@ impl TerminalModel {
         query: &Query,
         direction: SearchDirection,
     ) {
+        let is_there = self.has_selection();
         let last = self.searching.found.take();
         // After a step from match to match nobody wants to go back.
         let is_first = last.is_none_or(|last| last.into_inner().is_kept);
-        let before = self.term.selection.take().filter(|_| is_first);
+        let before = self.term.selection.take();
+        let before = before.filter(|_| is_first && is_there);
         self.first_word = None;
         self.term.selection = Some(whole_cells((start, end)));
         self.searching.found = Some(
