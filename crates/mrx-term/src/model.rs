@@ -11,7 +11,8 @@ use alacritty_terminal::term::{Config, MIN_COLUMNS, MIN_SCREEN_LINES, Osc52};
 use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb};
 use mrx_agent::program::ProgramEvent;
 
-use crate::screen::{self, Screen};
+use crate::screen;
+use crate::search::Searching;
 use crate::selection::FirstWord;
 use crate::stream::{Copied, Offers, Programs, StreamFilter};
 use events::{Listener, NoSyncBuffering, Reply};
@@ -54,6 +55,7 @@ impl Dimensions for GridSize {
 pub struct TerminalModel {
     pub(crate) term: Term<Listener>,
     pub(crate) first_word: Option<FirstWord>,
+    pub(crate) searching: Searching,
     parser: Processor<NoSyncBuffering>,
     filter: StreamFilter,
     listener: Listener,
@@ -76,6 +78,7 @@ impl TerminalModel {
         Self {
             term: Term::new(config, &size, listener.clone()),
             first_word: None,
+            searching: Searching::default(),
             parser: Processor::new(),
             filter: StreamFilter::new(offers),
             listener,
@@ -87,6 +90,7 @@ impl TerminalModel {
 
     /// Parses server output. Returns the bytes to send back to the server.
     pub fn feed(&mut self, bytes: &[u8]) -> Vec<u8> {
+        self.searching.lines_change();
         let Self {
             term,
             parser,
@@ -153,6 +157,7 @@ impl TerminalModel {
             (false, _) => Unused::LinesAndCells,
         };
         self.unused = self.unused.max(unused);
+        self.searching.lines_change();
         self.size = size;
         // The library can move a selection to another line if its own line goes.
         self.clear_selection();
@@ -184,11 +189,6 @@ impl TerminalModel {
     /// Another session begins, and the title is of the last one.
     pub fn forget_title(&mut self) {
         self.title = None;
-    }
-
-    /// Snapshot of the visible part for drawing.
-    pub fn screen(&self) -> Screen {
-        screen::snapshot(&self.term, self.size)
     }
 }
 

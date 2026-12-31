@@ -354,6 +354,8 @@
   The text of a test release names the states and what going back to test.12 needs. The update to
   this build and the way back were tried on Linux with both programs. The search for a password in
   everything that leaves the program also covers the option of a hook and the folders with settings.
+- 2026-12-31: `mrx-term` finds a plain text in the scrollback and on the screen, up and down, and marks
+  what is on the screen. Hidden text is not found. The window does not use it yet.
 
 ### Changed
 

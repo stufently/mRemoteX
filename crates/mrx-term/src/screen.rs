@@ -13,6 +13,7 @@ use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
 
 use crate::model::{GridSize, TerminalModel};
+use crate::search::{Query, marks};
 use crate::selection::{selected_columns, selected_range};
 use cells::{is_blank, push_text, style};
 pub(crate) use cells::{is_wide, shows_space};
@@ -41,6 +42,8 @@ pub struct Run {
     pub width: u16,
     pub text: String,
     pub style: RunStyle,
+    /// It belongs to a match of the search. The colors are still the ones without it.
+    pub matched: bool,
 }
 
 /// The visible part of the terminal. The runs of a line follow each other from
@@ -69,6 +72,12 @@ impl Screen {
 }
 
 impl TerminalModel {
+    /// Snapshot of the visible part for drawing.
+    pub fn screen(&self) -> Screen {
+        let highlight = &mut *self.searching.highlight.borrow_mut();
+        snapshot(&self.term, self.size(), highlight.as_mut())
+    }
+
     /// Whether the line of the cursor has something in it, or the cursor is not at its start.
     /// Also while the cursor is hidden or scrolled away.
     pub fn is_line_used(&self) -> bool {
@@ -84,15 +93,20 @@ impl TerminalModel {
     }
 }
 
-pub(crate) fn snapshot<T>(term: &Term<T>, size: GridSize) -> Screen {
+fn snapshot<T>(term: &Term<T>, size: GridSize, highlight: Option<&mut Query>) -> Screen {
     let grid = term.grid();
     let offset = grid.display_offset() as i32;
     let selected = selected_range(term);
+    let marks = highlight
+        .map(|query| marks(term, query))
+        .unwrap_or_default();
+    let mut marks = marks.chunks(size.cols.into());
     let lines = (0..i32::from(size.rows))
         .map(|row| {
             let line = Line(row - offset);
             let selected = selected_columns(selected.as_ref(), line, size.cols.into());
-            line_runs(&grid[line], term.colors(), selected)
+            let marks = marks.next().unwrap_or_default();
+            line_runs(&grid[line], term.colors(), selected, marks)
         })
         .collect();
     Screen {
@@ -123,7 +137,8 @@ fn cursor<T>(term: &Term<T>, size: GridSize) -> Option<(u16, u16)> {
     Some((col as u16, row as u16))
 }
 
-fn line_runs(row: &Row<Cell>, colors: &Colors, selected: Range<usize>) -> Vec<Run> {
+/// `marks`: which cells belong to a match. Empty: nobody searches.
+fn line_runs(row: &Row<Cell>, colors: &Colors, selected: Range<usize>, marks: &[bool]) -> Vec<Run> {
     let cells = &row[..];
     let used = cells
         .iter()
@@ -141,9 +156,10 @@ fn line_runs(row: &Row<Cell>, colors: &Colors, selected: Range<usize>) -> Vec<Ru
         let mut style = style(cell, colors);
         // Half of a wide character selects all of it.
         style.selected = selected.contains(&col) || wide && selected.contains(&(col + 1));
+        let matched = marks.get(col).is_some_and(|marked| *marked);
         let width = if wide { 2 } else { 1 };
         match runs.last_mut() {
-            Some(run) if open && !wide && run.style == style => {
+            Some(run) if open && !wide && (run.style, run.matched) == (style, matched) => {
                 run.width += width;
                 push_text(&mut run.text, cell, wide);
             }
@@ -155,6 +171,7 @@ fn line_runs(row: &Row<Cell>, colors: &Colors, selected: Range<usize>) -> Vec<Ru
                     width,
                     text,
                     style,
+                    matched,
                 });
             }
         }

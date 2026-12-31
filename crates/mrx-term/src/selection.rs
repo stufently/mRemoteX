@@ -117,7 +117,7 @@ fn side(right_half: bool) -> Side {
     if right_half { Side::Right } else { Side::Left }
 }
 
-fn whole_cells((start, end): (Point, Point)) -> Selection {
+pub(crate) fn whole_cells((start, end): (Point, Point)) -> Selection {
     let mut selection = Selection::new(SelectionType::Simple, start, Side::Left);
     selection.update(end, Side::Right);
     selection

@@ -62,7 +62,8 @@ A new module or rule adds its line here.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
   strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
   clipboard, `stream/programs.rs` the reports of programs and what ends them, also the end of the alternate screen), `model.rs` keeps the terminal,
-  `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
+  `selection.rs` selects its text, `search.rs` finds a text in it, in parts, because the model is locked
+  meanwhile (`search/find.rs` goes through the cells, `search/marks.rs` marks what is on the screen), `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
   the server) and `shell.rs` (a program in the PTY); `session/run.rs` has the order of the steps.
