@@ -115,6 +115,7 @@ fn a_link_at_the_edge_may_go_on() {
         // Its last character would not be a part of it.
         ("https://example.com.\r\nevil.org", cut),
         ("https://example.com\r\nabc", None),
+        ("https://a.example/漢", cut),
         // The border of a pane, and a text that a program has shortened.
         ("https://a.example│x", cut),
         ("https://a.example…", cut),
