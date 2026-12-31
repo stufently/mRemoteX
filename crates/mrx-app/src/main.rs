@@ -25,6 +25,7 @@ mod logins;
 mod main_window;
 mod memory;
 mod new_session;
+mod open_address;
 mod password_clipboard;
 mod properties;
 mod question;

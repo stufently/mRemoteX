@@ -11,11 +11,12 @@ mod tab_bar;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Window, div};
+use gpui_kit::{AnyElement, Context, TestSupportExt as _, Window, div};
 
 use super::MainWindow;
 use super::stage::Stage;
-use crate::{settings, strings};
+use crate::open_address::in_one_line;
+use crate::{readable, settings, strings};
 use saving::Line;
 use session::session;
 
@@ -102,6 +103,9 @@ impl MainWindow {
             let measured = flood.memory_after.is_some();
             strings::flood_status(flood.running, flood.seconds, flood.bytes, measured)
         });
+        let active = self.tabs.active_tab();
+        let link = active.and_then(|tab| tab.view.read(cx).link_address().map(in_one_line));
+        let has_link = link.is_some();
         h_flex()
             .flex_shrink_0()
             .gap_4()
@@ -110,11 +114,15 @@ impl MainWindow {
             .border_t_1()
             .border_color(cx.theme().border)
             .text_xs()
-            .child(memory)
-            .child(strings::tabs_and_grid(self.tabs.len(), self.grid))
-            .children(flood)
-            .children((!self.keys_in_order).then_some(strings::KEY_ORDER_OFF))
-            .child(div().flex_1())
+            // In the place of everything else: a cut address says less than it seems.
+            .children(link.map(|link| readable::line("link-address", link).flex_1().test_support()))
+            .when(!has_link, |this| {
+                this.child(memory)
+                    .child(strings::tabs_and_grid(self.tabs.len(), self.grid))
+                    .children(flood)
+                    .children((!self.keys_in_order).then_some(strings::KEY_ORDER_OFF))
+                    .child(div().flex_1())
+            })
             .child(
                 Button::new("settings")
                     .xsmall()

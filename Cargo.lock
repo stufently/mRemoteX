@@ -4881,6 +4881,7 @@ dependencies = [
  "embed-resource",
  "getrandom 0.4.4",
  "gpui-kit",
+ "log",
  "mrx-agent",
  "mrx-agent-setup",
  "mrx-core",
@@ -4981,6 +4982,7 @@ dependencies = [
  "mrx-agent",
  "mrx-core",
  "unicode-width",
+ "url",
 ]
 
 [[package]]

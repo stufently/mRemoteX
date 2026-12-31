@@ -27,7 +27,7 @@ impl StreamFilter {
             // An ESC ends a string only together with this byte.
             match self.ending.take() {
                 Some(taken) if byte == b'\\' => self.finish(taken, b"\x1b\\", output),
-                Some(taken) => self.forget(taken),
+                Some(taken) => self.forget(taken, true, output),
                 None => {}
             }
             self.state = match (self.state, byte) {
@@ -41,7 +41,7 @@ impl StreamFilter {
                 }
                 // What is cut off does not count.
                 (State::Taken(taken), 0x18 | 0x1a) => {
-                    self.forget(taken);
+                    self.forget(taken, false, output);
                     State::Other
                 }
                 (State::Taken(taken), _) => {
@@ -113,6 +113,12 @@ impl StreamFilter {
                 // vte executes control characters here and stays in the sequence.
                 (state @ (State::Escape | State::Csi { .. }), 0x00..=0x1f | 0x7f..) => state,
                 (State::Escape, _) | (State::Osc { .. }, 0x07) => State::Other,
+                // The parser leaves them out, so they must not hide how the string begins.
+                (state @ State::Osc { fits, .. }, 0x00..=0x1f) if fits.is_any() => {
+                    self.pass(&bytes[start..i], output);
+                    start = i + 1;
+                    state
+                }
                 (State::Osc { len, fits }, _) if fits.after(len, byte).is_any() => {
                     let fits = fits.after(len, byte);
                     let len = len + 1;

@@ -15,6 +15,7 @@
 mod characters;
 mod limit;
 mod osc52;
+mod osc8;
 mod programs;
 mod state;
 mod taken;
@@ -23,6 +24,7 @@ use alacritty_terminal::vte::Parser;
 use mrx_agent::program::ProgramEvent;
 
 use characters::partial_suffix_len;
+use osc8::Osc8;
 pub use osc52::Copied;
 use osc52::Osc52;
 pub use programs::Programs;
@@ -31,8 +33,9 @@ pub(crate) use state::Parsed;
 use state::{Seen, State};
 use taken::Taken;
 
-/// Longest OSC string (title, hyperlink, colors) passed on, in bytes. A text for the clipboard is
-/// not passed on: `osc52` keeps it. Neither are the reports of programs: see `taken`.
+/// Longest OSC string (title, colors) passed on, in bytes. A longer link is not passed on at all:
+/// see `osc8`. Neither is a text for the clipboard, which `osc52` keeps, nor the reports of
+/// programs: see `taken`.
 pub(crate) const MAX_OSC_LEN: usize = 4096;
 
 /// What a session may do besides drawing. By default nothing.
@@ -60,6 +63,7 @@ pub(crate) struct StreamFilter {
     /// How many repeats the current chunk may still make.
     repeats: usize,
     osc52: Osc52,
+    osc8: Osc8,
     reports: Reports,
     /// The last byte was an ESC, which can end this string.
     ending: Option<Taken>,
@@ -78,6 +82,7 @@ impl StreamFilter {
             columns: 0,
             repeats: 0,
             osc52: Osc52::new(offers.clipboard),
+            osc8: Osc8::default(),
             reports: Reports::new(offers.programs),
             ending: None,
             partial: [0; 4],

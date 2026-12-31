@@ -117,7 +117,7 @@ fn follow<T>(
 }
 
 /// The cell before this one in the same line, which may have several rows.
-fn before<T>(term: &Term<T>, mut point: Point) -> Option<Point> {
+pub(crate) fn before<T>(term: &Term<T>, mut point: Point) -> Option<Point> {
     if point.column > 0 {
         point.column -= 1;
         return Some(point);
@@ -129,7 +129,7 @@ fn before<T>(term: &Term<T>, mut point: Point) -> Option<Point> {
     wraps(term, last).then_some(last)
 }
 
-fn after<T>(term: &Term<T>, mut point: Point) -> Option<Point> {
+pub(crate) fn after<T>(term: &Term<T>, mut point: Point) -> Option<Point> {
     if point.column < term.last_column() {
         point.column += 1;
         return Some(point);
