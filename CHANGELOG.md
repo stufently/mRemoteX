@@ -418,6 +418,8 @@
 - 2026-12-30: "New session…" with the default command `codex` starts Codex with `--no-daemon`, if
   that Codex knows it (0.156 and newer): otherwise its windows share a process, and nobody can tell
   which one waits. Any other command is typed as it is.
+- 2026-12-31: A local shell of the last time starts by itself when its tab is shown for the first time,
+  the one on the screen at once. Before, it waited for a click or Enter.
 
 ### Fixed
 

@@ -105,12 +105,11 @@ impl SessionTab {
         }
     }
 
-    /// The terminal says how to begin.
+    /// The terminal says how to begin. A local shell begins by itself.
     pub fn wait(&self) {
-        self.shared.write_line(match self.is_local() {
-            true => strings::SHELL_WAITING_LINE,
-            false => strings::WAITING_LINE,
-        });
+        if !self.is_local() {
+            self.shared.write_line(strings::WAITING_LINE);
+        }
     }
 
     /// Starts a session in the place of the last one. The receiver gets its events.
