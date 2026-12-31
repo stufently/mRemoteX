@@ -43,6 +43,22 @@ fn hidden_text_is_no_link() {
     assert_eq!(address_at(&t, 0, 1), None);
 }
 
+/// The window leaves empty cells at the end of a line out, so nobody would see a link there.
+#[test]
+fn only_what_is_drawn_belongs_to_the_link() {
+    let t = term(80, 3, &marked(ADDRESS, "a b  "));
+    assert!(t.link_at(0, 0).unwrap().cells == [(0, 0, 2)]);
+    assert_eq!(address_at(&t, 0, 3), None);
+    assert_eq!(
+        address_at(&term(80, 3, &marked(ADDRESS, "   ")), 0, 1),
+        None
+    );
+    // With a background, or with text after them, they are drawn.
+    for output in [marked(ADDRESS, "a\x1b[44m  "), marked(ADDRESS, "a  ") + "x"] {
+        assert!(term(80, 3, &output).link_at(0, 2).unwrap().cells == [(0, 0, 2)]);
+    }
+}
+
 #[test]
 fn a_text_that_names_another_host_is_doubtful() {
     let other = Some(Doubt::OtherText);

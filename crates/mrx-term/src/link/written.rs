@@ -17,17 +17,16 @@ const MAX_CELLS: usize = 2 * 2048;
 
 const EMPTY: Flags = Flags::WIDE_CHAR_SPACER.union(Flags::LEADING_WIDE_CHAR_SPACER);
 
-/// A character and its cell. Marks have the cell of the character before them.
-type Letters = Vec<(char, Point)>;
-
 pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Link> {
     if ends_text(term, point) {
         return None;
     }
-    let mut letters = follow(term, point, before)?;
-    letters.reverse();
-    letters.extend(letters_at(term, point));
-    letters.extend(follow(term, point, after)?);
+    let mut points = follow(term, point, before)?;
+    points.reverse();
+    points.push(point);
+    points.extend(follow(term, point, after)?);
+    let letters = points.into_iter().flat_map(|at| letters_at(term, at));
+    let mut letters: Vec<_> = letters.collect();
 
     let start = start(&letters)?;
     if let Some('\'') = start.checked_sub(1).map(|at| letters[at].0) {
@@ -67,21 +66,26 @@ fn start(letters: &[(char, Point)]) -> Option<usize> {
 
 /// How many letters are left without the punctuation of the sentence around the link.
 fn kept(letters: &[(char, Point)]) -> usize {
-    let mut kept = letters.len();
-    while let Some((last, _)) = letters[..kept].last() {
-        let count = |c: char| letters[..kept].iter().filter(|(is, _)| *is == c).count();
-        let is_extra = match last {
-            ')' => count(')') > count('('),
-            ']' => count(']') > count('['),
-            '}' => count('}') > count('{'),
-            c => ".,;:!?'*".contains(*c),
+    // Counted once: the server chooses how many there are.
+    let count = |c: char| letters.iter().filter(|(is, _)| *is == c).count();
+    let without_start = |open, close| count(close).saturating_sub(count(open));
+    let (mut round, mut square, mut curly) = (
+        without_start('(', ')'),
+        without_start('[', ']'),
+        without_start('{', '}'),
+    );
+    let extra = letters.iter().rev().take_while(|(c, _)| {
+        let left = match c {
+            ')' => &mut round,
+            ']' => &mut square,
+            '}' => &mut curly,
+            c => return ".,;:!?'*".contains(*c),
         };
-        if !is_extra {
-            break;
-        }
-        kept -= 1;
-    }
-    kept
+        let is_extra = *left > 0;
+        *left = left.saturating_sub(1);
+        is_extra
+    });
+    letters.len() - extra.count()
 }
 
 /// Whether the program may have had no more space: at the right edge, at the border of a pane,
@@ -92,23 +96,24 @@ fn is_cut<T>(term: &Term<T>, end: Point) -> bool {
     (cells.get(next)).is_none_or(|cell| matches!(cell.c, '\u{2500}'..='\u{257f}' | '…'))
 }
 
-/// `None`: there is no end near enough.
+/// The cells after this one. `None`: there is no end near enough.
 fn follow<T>(
     term: &Term<T>,
     mut point: Point,
     step: impl Fn(&Term<T>, Point) -> Option<Point>,
-) -> Option<Letters> {
-    let mut letters = Letters::new();
+) -> Option<Vec<Point>> {
+    let mut points = Vec::new();
     for _ in 0..MAX_CELLS {
         match step(term, point).filter(|next| !ends_text(term, *next)) {
             Some(next) => point = next,
-            None => return Some(letters),
+            None => return Some(points),
         }
-        letters.extend(letters_at(term, point));
+        points.push(point);
     }
     None
 }
 
+/// A character and its cell, and after it the marks on it.
 fn letters_at<T>(term: &Term<T>, point: Point) -> impl Iterator<Item = (char, Point)> {
     let cell = &term.grid()[point];
     let is_empty = cell.flags.intersects(EMPTY);

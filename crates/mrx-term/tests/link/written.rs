@@ -1,5 +1,7 @@
 //! Links in ordinary text.
 
+use std::time::{Duration, Instant};
+
 use super::*;
 
 /// What the pointer finds over each cell of `part`.
@@ -22,6 +24,7 @@ fn a_link_ends_where_a_person_would_end_it() {
         "https://example.com/a?!",
         "(https://example.com/a)",
         "(see https://example.com/a).",
+        "https://example.com/a]})).",
         "[a](https://example.com/a)",
         "<https://example.com/a>",
         "'https://example.com/a',b",
@@ -53,6 +56,16 @@ fn what_belongs_to_a_link_stays() {
         for line in [link.to_owned(), format!("({link}).")] {
             assert_eq!(over(&line, link), [Some(link.to_owned())], "{line}");
         }
+    }
+}
+
+/// The marks of a letter stay after it, also before the pointer.
+#[test]
+fn every_cell_of_a_link_gives_the_same_address() {
+    let t = term(80, 2, "https://example.com/e\u{301}\u{323}a/b");
+    for col in 0..24 {
+        let found = address_at(&t, 0, col).unwrap();
+        assert_eq!(found, "https://example.com/e%CC%81%CC%A3a/b", "{col}");
     }
 }
 
@@ -127,6 +140,10 @@ fn wide_characters_belong_to_the_link() {
     let found = t.link_at(0, 21).unwrap();
     assert_eq!(found.address.as_str(), "https://example.com/%E6%BC%A2b");
     assert!(found.cells == [(0, 0, 22)]);
+    // It had no place in the first row, and nothing is drawn in the cell that is left.
+    let t = term(21, 2, "https://example.com/漢b");
+    assert!(t.link_at(0, 0).unwrap().cells == [(0, 0, 19), (1, 0, 2)]);
+    assert_eq!(address_at(&t, 0, 20), None);
 }
 
 /// An address that is too long is not cut to one that is not.
@@ -147,6 +164,20 @@ fn nothing_of_a_long_link_is_opened() {
     // Also in a narrow window, where few letters are in many rows.
     let t = term(2, 300, &format!("https://example.com/{}", "x".repeat(500)));
     assert_eq!(address_at(&t, 0, 0).unwrap().len(), 520);
+}
+
+/// The window waits for each search, and the server chooses the text.
+#[test]
+fn many_brackets_do_not_hold_the_window_up() {
+    let mut t = TerminalModel::new(GridSize::new(80, 24), 10_000, Offers::default());
+    t.feed(format!("https://example.com/{}", ")".repeat(7_000)).as_bytes());
+    t.scroll_lines(20);
+    let start = Instant::now();
+    for col in 0..80 {
+        assert_eq!(address_at(&t, 0, col), None);
+    }
+    // It is well under a second here. With a count for each bracket it is far more.
+    assert!(start.elapsed() < Duration::from_secs(10));
 }
 
 #[test]
