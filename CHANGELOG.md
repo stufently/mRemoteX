@@ -654,3 +654,5 @@
 - 2026-12-30: Update of `zbus` (5.19.2 and 6.11.0) and `zvariant` (5.15.2) for RUSTSEC-2026-0740 and
   RUSTSEC-2026-0741. Only GPUI on Linux uses them, they are not in the Windows exe. The exception
   for RUSTSEC-2026-0724 is gone from `deny.toml`: both versions of `zbus` are corrected now.
+- 2026-12-31: Turning the master password off, also the way back after an error, does not erase an open
+  file that another program has written at the same moment.
