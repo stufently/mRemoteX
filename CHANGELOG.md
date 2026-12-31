@@ -358,6 +358,9 @@
   The properties of the exe show its name, version and license. The notifications have the icon,
   too: for this the program writes `mremotex.png` to the data folder and its path to the registry of
   the user, a few seconds before the first one. Without that file they come as before.
+- 2026-12-31: The CI can publish a full release: the tag `vX.Y.Z` with the version of `Cargo.toml`.
+  `vX.Y.Z-test.N` stays a pre-release, and any other tag that begins with `v` is refused before the
+  build. Pull requests run the same checks.
 
 ### Changed
 
