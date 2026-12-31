@@ -83,6 +83,7 @@ fn a_text_that_names_another_host_is_doubtful() {
         ("10.0.0.1", other),
         ("https://bank.com@example.com/", other),
         ("example.com.evil.org", other),
+        ("bank.xn--p1ai", other),
         ("https://ex\u{430}mple.com/", other),
         // Nobody sees what is between the letters.
         ("bank\u{200b}.com", other),

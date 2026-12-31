@@ -74,9 +74,16 @@ fn everything_else_is_refused() {
         "https://example.com/a\u{201d}b",
         "https://example.com/a<b",
         "https://example.com/a>b",
+        "https://example.com/a\u{202a}b",
+        "https://example.com/a\u{202d}b",
         "https://example.com/a\u{202e}b",
         "https://example.com/a\u{2066}b",
         "https://example.com/a\u{200b}b",
+        "https://example.com/a\u{200e}b",
+        "https://example.com/a\u{200f}b",
+        "https://example.com/a\u{61c}b",
+        "https://example.com/a\u{180e}b",
+        "https://example.com/a\u{feff}b",
         "https://ex\u{ad}ample.com/",
         "https://example.com/a\u{e0041}b",
         "https://example.com/a\u{fffd}b",
@@ -91,6 +98,8 @@ fn a_long_address_is_refused() {
     let address = |len: usize| format!("{start}{}", "a".repeat(len - start.len()));
     assert_eq!(parsed(&address(2048)), Some(address(2048)));
     assert_eq!(parsed(&address(2049)), None);
+    // The reading would make it short.
+    assert_eq!(parsed(&format!("{start}{}", "a/../".repeat(500))), None);
     // Each of these letters has six characters in the address.
     let letters = |count: usize| format!("{start}{}", "Щ".repeat(count));
     assert_eq!(parsed(&letters(338)).unwrap().len(), 2048);
