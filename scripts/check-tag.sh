@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Says what a tag publishes: "vX.Y.Z-test.N" a test release, "vX.Y.Z" a full one. X.Y.Z is the
-# version in Cargo.toml of the current folder. Any other tag is an error. The CI adds the output to
-# the outputs of its job "tag".
+# version in Cargo.toml of the current folder. Any other tag is an error. The CI asks it
+# before the build, and publish-release.sh once more.
 set -euo pipefail
 
 fail() {
