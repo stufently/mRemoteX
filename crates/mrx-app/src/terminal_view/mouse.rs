@@ -3,28 +3,14 @@
 //! The press decides who gets the button until it is released.
 
 use gpui_kit::{
-    Context, Modifiers, MouseButton as Button, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, Point, Window,
+    Context, Modifiers, MouseButton as Button, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Window,
 };
 use mrx_term::{MouseAction, MouseButton, MouseEvent, MouseMode, encode_mouse};
 
 use super::TerminalView;
+pub(super) use super::place::Place;
 use super::selection::Selecting;
 use crate::settings;
-
-/// A cell of the window and a half of it.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct Place {
-    pub(super) col: u16,
-    pub(super) row: u16,
-    pub(super) right_half: bool,
-}
-
-impl Place {
-    pub(super) fn same_cell(self, other: Self) -> bool {
-        (self.col, self.row) == (other.col, other.row)
-    }
-}
 
 #[derive(Default)]
 pub(super) struct Mouse {
@@ -38,29 +24,6 @@ pub(super) struct Mouse {
 }
 
 impl TerminalView {
-    /// The nearest cell, also for a position outside the terminal.
-    pub(super) fn place(&self, position: Point<Pixels>) -> Place {
-        let position = position - self.origin;
-        let cell = |distance: Pixels, size: Pixels, count: u16| {
-            // A conversion from a float stops at the limits, and NaN is 0.
-            let halves = (distance / size * 2.) as u32;
-            let last = u32::from(count) * 2 - 1;
-            let half = if distance < Pixels::ZERO {
-                0
-            } else {
-                halves.min(last)
-            };
-            ((half / 2) as u16, half % 2 == 1)
-        };
-        let (col, right_half) = cell(position.x, self.cell.width, self.size.cols);
-        let (row, _) = cell(position.y, self.cell.height, self.size.rows);
-        Place {
-            col,
-            row,
-            right_half,
-        }
-    }
-
     pub(super) fn on_mouse_down(
         &mut self,
         event: &MouseDownEvent,
@@ -73,6 +36,9 @@ impl TerminalView {
         self.focus.focus(window, cx);
         let place = self.place(event.position);
         self.mouse.last = place;
+        if self.press_link(event) {
+            return;
+        }
         let (mode, scrolled) = {
             let model = self.model_for_input();
             (model.input_mode(), model.scrolled_lines())
@@ -106,6 +72,7 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         let place = self.place(event.position);
+        self.look_for_link(event, hovered, cx);
         let held = self.mouse.reported.last().copied();
         if event.pressed_button.is_none() && (held.is_some() || self.mouse.selecting.is_some()) {
             // The release went to another window.
@@ -128,11 +95,13 @@ impl TerminalView {
     pub(super) fn on_mouse_up(
         &mut self,
         event: &MouseUpEvent,
+        hovered: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let place = self.place(event.position);
         if event.button == Button::Left {
+            self.release_link(event, hovered, window, cx);
             self.finish_selection(place, window, cx);
         }
         if let Some(button) = known_button(event.button) {
@@ -143,6 +112,7 @@ impl TerminalView {
     /// The keyboard input goes somewhere else, and the release of a button may too.
     pub(super) fn on_blur(&mut self, cx: &mut Context<Self>) {
         self.mouse.selecting = None;
+        self.leave_link(cx);
         self.release_all(self.mouse.last, Modifiers::none());
         if !self.preedit.is_empty() {
             self.preedit.clear();

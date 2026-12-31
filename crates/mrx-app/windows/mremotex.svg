@@ -1,0 +1,15 @@
+<!-- The icon of mRemoteX from 32 pixels on. Drawn for this program. scripts/make-icon.sh makes
+     the other files out of this and the small ones. The yellow dot is not in the lower right corner:
+     there Windows shows how many agents wait. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- The window. The light edge keeps it visible on a dark taskbar. -->
+  <rect x="2" y="8" width="60" height="52" rx="8" ry="8" fill="#6fa8dc"/>
+  <rect x="4" y="10" width="56" height="48" rx="6" ry="6" fill="#2f5f92"/>
+  <path d="M4 22 L60 22 L60 52 A6 6 0 0 1 54 58 L10 58 A6 6 0 0 1 4 52 Z" fill="#16202e"/>
+  <!-- The prompt. -->
+  <polygon points="11,28 19,28 31,40 19,52 11,52 23,40" fill="#f4f8fc"/>
+  <rect x="34" y="46" width="16" height="6" fill="#f4f8fc"/>
+  <!-- An agent waits for an answer. -->
+  <circle cx="50" cy="14" r="14" fill="#16202e"/>
+  <circle cx="50" cy="14" r="11" fill="#ffc62e"/>
+</svg>

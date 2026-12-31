@@ -4,11 +4,14 @@
 
 mod badge;
 #[cfg(any(windows, test))]
+mod icon;
+#[cfg(any(windows, test))]
 mod picture;
 mod system;
 #[cfg(windows)]
 mod windows;
 
+use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -34,11 +37,12 @@ pub fn name_program(cx: &App) {
     cx.set_app_identity(APP_ID, strings::APP_TITLE);
 }
 
-/// Call it before the first window, which gets its taskbar button at once.
-pub fn begin(cx: &App) -> Rc<dyn System> {
+/// Call it before the first window, which gets its taskbar button at once. `folder` has the data.
+#[cfg_attr(not(windows), expect(unused_variables, reason = "no icon there"))]
+pub fn begin(folder: &Path, cx: &App) -> Rc<dyn System> {
     name_program(cx);
     #[cfg(windows)]
-    let system = windows::Windows::new();
+    let system = windows::Windows::new(folder);
     #[cfg(not(windows))]
     let system = NoSystem;
     Rc::new(system)

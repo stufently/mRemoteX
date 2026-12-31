@@ -2,9 +2,11 @@
 //! so an error ends here.
 
 mod buttons;
+mod identity;
 mod number;
 
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::{App, Task, Window};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
@@ -16,15 +18,18 @@ use crate::clipboard;
 use buttons::Hooks;
 
 pub struct Windows {
+    /// The data folder, for the icon.
+    folder: PathBuf,
     new_buttons: RefCell<Option<UnboundedReceiver<()>>>,
     _hooks: Hooks,
 }
 
 impl Windows {
     /// Call it once, before the first window opens.
-    pub fn new() -> Self {
+    pub fn new(folder: &Path) -> Self {
         let (events, new_buttons) = unbounded_channel();
         Self {
+            folder: folder.to_owned(),
             new_buttons: RefCell::new(Some(new_buttons)),
             _hooks: buttons::watch(events),
         }
@@ -32,6 +37,18 @@ impl Windows {
 }
 
 impl System for Windows {
+    fn prepare(&self, cx: &App) {
+        let folder = self.folder.clone();
+        // It can be on a slow drive.
+        let writing = cx.background_executor().spawn(async move {
+            // Empty: there is none.
+            if folder.is_absolute() {
+                let _ = identity::give_icon(APP_ID, &folder);
+            }
+        });
+        writing.detach();
+    }
+
     fn flash(&self, window: &Window) {
         window.request_attention();
     }

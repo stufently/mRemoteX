@@ -26,7 +26,8 @@ pub enum ProgramEvent {
     /// The prompt of a shell, OSC 133;A, or a full reset of the terminal, ESC c: nothing that
     /// programs have said before counts any more.
     Prompt,
-    /// The terminal is back from the alternate screen to the ordinary one.
+    /// A program has left the alternate screen (CSI ? 1049 l). The terminal can be on the ordinary one
+    /// already, after an editor that ran inside of the program.
     ScreenLeft,
 }
 

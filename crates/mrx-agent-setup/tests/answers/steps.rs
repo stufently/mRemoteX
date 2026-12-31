@@ -67,6 +67,33 @@ fn another_file_at_the_path_is_a_change() {
     }
 }
 
+/// The folder with the link can come first or second.
+#[test]
+fn a_file_with_a_link_to_it_does_not_go_away() {
+    let ours = mrx_agent_setup::edit::plan(Agent::Claude, None).unwrap();
+    let ours = format!("c{}", std::str::from_utf8(&ours.new.unwrap()).unwrap());
+    for (first, second, stays) in [
+        (&[][..], &["l"][..], true),
+        (&["l"], &[], true),
+        (&[], &[], false),
+    ] {
+        let mut parts = [&["r/x"][..], first, &["kfile", &ours]].concat();
+        parts.extend([
+            "Pclaude",
+            "f/home/x/.claude-2",
+            "n/home/x/.claude-2/settings.json",
+            "r/x",
+        ]);
+        parts.extend(second);
+        parts.extend(["kfile", &ours]);
+        let mut rows = rows(&claude(&parts), Goal::Remove);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].folders.len(), 2);
+        let step = rows.remove(0).into_step().unwrap();
+        assert_eq!(!step.is_deletion(), stays, "{first:?} {second:?}");
+    }
+}
+
 #[test]
 fn a_step_without_an_answer_is_not_done() {
     let found = claude(&["r/x", "kmissing"]);

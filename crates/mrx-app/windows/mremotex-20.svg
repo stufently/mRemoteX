@@ -1,0 +1,9 @@
+<!-- The same icon for 20 pixels: fewer parts, and their edges are on whole pixels. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
+  <rect x="0" y="1" width="20" height="19" rx="2" ry="2" fill="#6fa8dc"/>
+  <rect x="1" y="2" width="18" height="17" rx="1" ry="1" fill="#16202e"/>
+  <polygon points="4,7 7,7 11,11.5 7,16 4,16 8,11.5" fill="#f4f8fc"/>
+  <rect x="12" y="14" width="5" height="2" fill="#f4f8fc"/>
+  <circle cx="15" cy="5" r="5.5" fill="#16202e"/>
+  <circle cx="15" cy="5" r="4.25" fill="#ffc62e"/>
+</svg>

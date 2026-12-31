@@ -41,7 +41,7 @@ it.
 
 ## Checks
 
-- `scripts/test-linux.sh`: tests of the license check, formatting for the whole workspace, clippy
+- `scripts/test-linux.sh`: tests of the license check and of the check of a tag, formatting for the whole workspace, clippy
   and tests for all crates except `mrx-app`. Needs only Docker. Caches stay in `target/`.
 - The same script starts the sshd servers of `tests/fixture`, with five versions of tmux, for the
   tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
@@ -57,7 +57,8 @@ it.
 - Before you change the CI, the packaging, a dependency or the license lists, read
   [docs/ci.md](docs/ci.md). It also says what to do if `licenses` or a check of the exe is red.
 - Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it publishes its
-  ZIP as a pre-release. A published tag is never reused: take the next N.
+  ZIP as a pre-release. A published tag is never reused: take the next N. The tag `v<version>` alone
+  publishes the full release for everybody: only after an explicit yes of the owner.
 
 ## Rules
 

@@ -143,14 +143,16 @@ fn cursor<T>(term: &Term<T>, size: GridSize) -> Option<(u16, u16)> {
     Some((col as u16, row as u16))
 }
 
+/// Up to the last cell that is drawn without a selection.
+pub(crate) fn used_columns(cells: &[Cell], colors: &Colors) -> usize {
+    let last = cells.iter().rposition(|cell| !is_blank(cell, colors));
+    last.map_or(0, |last| last + 1)
+}
+
 /// `marks`: which cells belong to a match. Empty: nobody searches.
 fn line_runs(row: &Row<Cell>, colors: &Colors, selected: Range<usize>, marks: &[bool]) -> Vec<Run> {
     let cells = &row[..];
-    let used = cells
-        .iter()
-        .rposition(|cell| !is_blank(cell, colors))
-        .map_or(0, |last| last + 1)
-        .max(selected.end);
+    let used = used_columns(cells, colors).max(selected.end);
 
     let mut runs: Vec<Run> = Vec::new();
     // Whether the next cell may join the last run.

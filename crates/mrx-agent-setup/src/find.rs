@@ -138,7 +138,8 @@ impl FoundAgent {
     }
 }
 
-/// Looks also into `typed`. The agents say their versions meanwhile, for which they have 5 s.
+/// Looks also into `typed`. The agents say their versions meanwhile, for which they have 5 s, and
+/// Antigravity 15 s.
 pub fn script(typed: &[Place], mark: &Mark) -> Script {
     let mut start = format!("n={}\ntyped() {{\n  :\n", mark.as_str());
     for place in typed {

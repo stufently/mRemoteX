@@ -3,8 +3,10 @@ name: CI
 on:
   push:
     branches: ["**"]
-    # A test release, see the job "release".
-    tags: ["v*-test.*"]
+    # A release. The job "tag" refuses those that are none.
+    tags: ["v*"]
+  # The same checks for the changes of others. Not "pull_request_target": that one could write.
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -16,7 +18,24 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
+  # Before anything is built. Without a tag there is nothing to check, and the job is green: if it
+  # were skipped, all others would be, too.
+  tag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.ref_type == 'tag'
+        with:
+          persist-credentials: false
+      - name: Check the tag of a release
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/check-tag.sh "$TAG"
+
   linux:
+    needs: tag
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -26,7 +45,8 @@ jobs:
       - run: scripts/test-linux.sh
 
   windows:
-    # Waits for no other job: a new advisory must not stop the tests.
+    # Waits only for the tag: a new advisory must not stop the tests.
+    needs: tag
     runs-on: windows-2025
     timeout-minutes: 90
     env:
@@ -48,6 +68,9 @@ jobs:
       - name: Check that no DLL comes from the folder of the exe
         shell: pwsh
         run: scripts/check-dll-search.ps1 target/release/mRemoteX.exe
+      - name: Check the icon and the version of the exe
+        shell: pwsh
+        run: scripts/check-resources.ps1 target/release/mRemoteX.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: target/release/mRemoteX.exe
@@ -58,6 +81,7 @@ jobs:
   # Before Windows 11 24H2 a pseudo console closes in another way. This is the last system
   # on GitHub that still does it like that.
   local-shells-windows-2022:
+    needs: tag
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -70,10 +94,9 @@ jobs:
       - run: cargo test -p mrx-local --locked
 
   licenses:
+    needs: tag
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     env:
       CARGO_ABOUT_VERSION: 0.9.3
       CARGO_ABOUT_SHA256: 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
@@ -83,20 +106,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check the tag of a test release
-        id: version
-        if: github.ref_type == 'tag'
-        run: |
-          cargo="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
-          if [[ ! "$cargo" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::No version found in Cargo.toml."
-            exit 1
-          fi
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v"$cargo"-test\.[1-9][0-9]*$ ]]; then
-            echo "::error::Cargo.toml has version $cargo: the tag must be v$cargo-test.N."
-            exit 1
-          fi
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - name: Install the pinned toolchain
         run: rustup toolchain install
       - name: Install cargo-about
@@ -159,91 +168,29 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # Publishes the ZIP of this run as a pre-release. Only a pushed tag starts it. It has
-  # the only token that can write, so it checks out nothing and runs nothing from the
-  # repository or its dependencies.
+  # Publishes the ZIP of this run, if every other job has passed. Only a pushed tag starts it. It has
+  # the only token that can write, so it runs one script of the commit of the tag and nothing else.
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [linux, windows, local-shells-windows-2022, licenses, package]
+    needs: [tag, linux, windows, local-shells-windows-2022, licenses, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # All commits and branches: a full release must be in main.
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mRemoteX-windows-x64.zip
           # Publish the file as it is, do not unpack it.
           skip-decompress: true
-      - name: Create the pre-release
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.licenses.outputs.version }}
           SHA256: ${{ needs.package.outputs.sha256 }}
-        run: |
-          fail() {
-            echo "::error::$1"
-            exit 1
-          }
-
-          [[ -n "$VERSION" && "$TAG" == "v$VERSION" ]] || fail "The tag was not checked."
-
-          # Drafts are in this list too.
-          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
-          if grep -Fxq -- "$TAG" <<< "$releases"; then
-            fail "The release $TAG exists, maybe as a draft. Use the next number or delete the draft."
-          fi
-          check_tag() {
-            local commit
-            commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)"
-            [[ "$commit" == "$GITHUB_SHA" ]] || fail "The tag $TAG was moved to another commit."
-          }
-          check_tag
-
-          zip="mRemoteX-$VERSION-windows-x64.zip"
-          mv mRemoteX-windows-x64.zip "$zip"
-          echo "$SHA256  $zip" > "$zip.sha256"
-          sha256sum -c "$zip.sha256" || fail "This is not the ZIP of the package job."
-
-          cat > notes.md << EOF
-          **Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Это ранняя версия: есть дерево серверов, сохранённые пароли, мастер-пароль, импорт из mRemoteNG и из SSH config, сессии tmux, состояние AI-агентов. Пока держите в ней только тестовые серверы.
-
-          **Новое: состояние AI-агентов.** Дерево и вкладки показывают, что делают на сервере Claude, Codex, Antigravity, Qwen и OpenCode: работают, ждут вашего ответа или закончили. Если агент ждёт, а окно не активно, приходит уведомление Windows, и щелчок по нему открывает этого агента. На кнопке панели задач видно, сколько агентов ждёт. Внутри tmux до версии 3.9 для этого нужны записи в настройках агентов: правой кнопкой по серверу, \`Agent status…\`. Программа сначала показывает, что изменится, пишет только после вашего согласия и умеет всё убрать. Что проверить руками: [docs/stage4-check.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/stage4-check.md).
-
-          **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
-
-          **Как запустить.** Скачайте \`$zip\`, распакуйте в новую папку и запустите \`mRemoteX.exe\`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
-
-          **Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Новая сборка переводит файл вкладок в новый формат, и test.12 или более ранняя его не откроет. Прежний файл остаётся рядом: после test.12 это \`session.json.v2\`, а с мастер-паролем \`vault.mrx.v3\`. Перед возвратом на test.12 верните в настройках галочку \`Windows notification when an agent needs your answer\`, если снимали её: иначе прежняя сборка сочтёт настройки повреждёнными и возьмёт значения по умолчанию. Как вернуться, написано в пункте 8 того же списка.
-
-          **Нашли ошибку?** Напишите в [Issues](https://github.com/$GITHUB_REPOSITORY/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
-
-          Лицензии и условия встроенной среды выполнения Microsoft C — в файле \`THIRD-PARTY-LICENSES.html\` в архиве.
-
-          ---
-
-          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password, import from mRemoteNG and the SSH config, sessions of tmux and the states of AI agents. Use it with test servers for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
-
-          **New: the states of AI agents.** The tree and the tabs show what Claude, Codex, Antigravity, Qwen and OpenCode do on a server: work, wait for your answer, or are done. If one waits and the window is not in use, a notification of Windows comes, and a click on it opens that agent. The taskbar button shows how many wait. Inside tmux before 3.9 this needs entries in the settings of the agents: \`Agent status…\` in the menu of a server shows first what changes, writes only with your consent and can remove all of it. What to check: [docs/stage4-check.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/stage4-check.md) (in Russian). If the program was pinned to the taskbar and a second icon appears next to it, unpin it and pin it again.
-
-          **Before an update,** close the program and copy the data folder. This build moves the file of the tabs to a new format that test.12 and older builds do not open. The former file stays next to it: after test.12 it is \`session.json.v2\`, or \`vault.mrx.v3\` with a master password. Before you go back to test.12, turn \`Windows notification when an agent needs your answer\` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults.
-
-          The licenses and the terms of the built-in Microsoft C runtime are in \`THIRD-PARTY-LICENSES.html\` in the ZIP.
-
-          - SHA-256: \`$SHA256\`
-          - Commit: $GITHUB_SHA
-          EOF
-
-          left="The run stopped after it began a draft of $TAG. If the Releases page shows"
-          left="$left a draft, it is not public: delete it before the next try."
-          trap 'echo "::error::$left"' EXIT
-          gh release create "$TAG" "$zip" "$zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --latest=false \
-            --title "mRemoteX $VERSION" --notes-file notes.md
-          # The upload takes time, so look at the tag again. GitHub cannot check the tag
-          # and publish in one step: a moment between these two commands remains.
-          check_tag
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --tag "$TAG" --verify-tag \
-            --draft=false --prerelease --latest=false
-          trap - EXIT
+        run: scripts/publish-release.sh

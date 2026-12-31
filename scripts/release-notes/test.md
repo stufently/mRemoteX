@@ -1,0 +1,26 @@
+**Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Это ранняя версия: есть дерево серверов, сохранённые пароли, мастер-пароль, импорт из mRemoteNG и из SSH config, сессии tmux, состояние AI-агентов. Пока держите в ней только тестовые серверы.
+
+**Новое: поиск и ссылки.** `Ctrl+Shift+F` ищет по тексту вкладки, вместе с тем, что ушло вверх. `Ctrl`+щелчок открывает веб-ссылку в браузере; пока `Ctrl` нажат, строка состояния показывает её настоящий адрес. Вкладки PowerShell, cmd и WSL после запуска программы открываются сами. У программы появились значок и номер версии в свойствах файла. Что проверить руками: [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md).
+
+**Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
+
+**Как запустить.** Скачайте `{zip}`, распакуйте в новую папку и запустите `mRemoteX.exe`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
+
+**Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Если у вас test.12 или более ранняя, новая сборка переведёт файл вкладок в новый формат, и прежняя его не откроет. Старый файл остаётся рядом: после test.12 это `session.json.v2`, а с мастер-паролем `vault.mrx.v3`. Перед возвратом на test.12 верните в настройках галочку `Windows notification when an agent needs your answer`, если снимали её: иначе прежняя сборка сочтёт настройки повреждёнными и возьмёт значения по умолчанию. Как вернуться, написано в пункте 8 [docs/stage4-check.md](https://github.com/{repository}/blob/{tag}/docs/stage4-check.md).
+
+**Нашли ошибку?** Напишите в [Issues](https://github.com/{repository}/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
+
+Лицензии и условия встроенной среды выполнения Microsoft C — в файле `THIRD-PARTY-LICENSES.html` в архиве.
+
+---
+
+**Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password, import from mRemoteNG and the SSH config, sessions of tmux and the states of AI agents. Use it with test servers for now. Unpack the ZIP and start `mRemoteX.exe`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/{repository}/issues), without server addresses, logins, passwords or keys.
+
+**New: search and links.** `Ctrl+Shift+F` searches the text of a tab, with its scrollback. `Ctrl`+click opens a web link in the browser; while `Ctrl` is down, the status bar shows its real address. Tabs of PowerShell, cmd and WSL open by themselves after the start. The program has an icon, and a version in the properties of its file. What to check: [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md) (in Russian). If the program was pinned to the taskbar and a second icon appears next to it, unpin it and pin it again.
+
+**Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notification when an agent needs your answer` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults.
+
+The licenses and the terms of the built-in Microsoft C runtime are in `THIRD-PARTY-LICENSES.html` in the ZIP.
+
+- SHA-256: `{sha256}`
+- Commit: {commit}

@@ -14,6 +14,7 @@ use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
 
 use crate::model::TerminalModel;
 use words::word_at;
+pub(crate) use words::{after, before};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SelectionKind {

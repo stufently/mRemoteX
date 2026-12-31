@@ -16,9 +16,13 @@ aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "a
 alacritty_terminal = "=0.26.0"
 argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 base64 = "=0.23.1"
+# The version that GPUI already uses. Only for the build.
+embed-resource = "=3.0.12"
 getrandom = "=0.4.4"
 # Reads the settings of agents and says where in the text everything is.
 jsonc-parser = { version = "=0.35.0", default-features = false }
+# Only for a test: GPUI writes addresses that it cannot open there.
+log = "=0.4.35"
 mrx-agent = { path = "crates/mrx-agent" }
 mrx-agent-setup = { path = "crates/mrx-agent-setup" }
 mrx-core = { path = "crates/mrx-core" }
@@ -50,6 +54,8 @@ thiserror = "=2.0.24"
 tokio = { version = "=1.55.0", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-util = "=0.7.20"
 unicode-width = "=0.2.3"
+# The version that GPUI already uses. Reads the addresses that a server wants to have opened.
+url = "=2.5.9"
 uuid = { version = "=1.30.0", features = ["serde", "v4"] }
 # The version that GPUI already uses. `windows-sys` has no taskbar and no notifications.
 windows = { version = "=0.62.2", features = [

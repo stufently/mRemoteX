@@ -25,12 +25,14 @@ mod logins;
 mod main_window;
 mod memory;
 mod new_session;
+mod open_address;
 mod password_clipboard;
 mod properties;
 mod question;
 mod quick_connect;
 mod readable;
 mod saver;
+mod scrollbar;
 mod search_bar;
 mod session_tab;
 mod settings;
@@ -109,7 +111,7 @@ fn main() {
             tree_view::init(cx);
             double_click::init(cx);
             start.begin_settings(cx);
-            start.system = alerts::begin(cx);
+            start.system = alerts::begin(&start.folder, cx);
             let (display_id, bounds) = settings::place::first(settings::current(cx).window, cx);
             let options = WindowOptions {
                 display_id,

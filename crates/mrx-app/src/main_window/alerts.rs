@@ -20,6 +20,7 @@ pub(super) struct Telling {
     system: Rc<dyn System>,
     /// For the next question that has lasted long enough.
     timer: Option<(Instant, Task<()>)>,
+    is_prepared: bool,
     has_shown: bool,
 }
 
@@ -30,6 +31,7 @@ impl Telling {
             badge: Badge::default(),
             system,
             timer: None,
+            is_prepared: false,
             has_shown: false,
         }
     }
@@ -38,6 +40,15 @@ impl Telling {
     /// which never gets there, must not touch those of the first.
     pub(super) fn clear_old(&self, cx: &App) {
         self.system.clear(cx).detach();
+    }
+
+    /// As soon as an agent waits, also while somebody is there: whoever leaves the window later is
+    /// called at once, and Windows reads the icon then.
+    fn prepare(&mut self, cx: &App) {
+        if !self.is_prepared {
+            self.is_prepared = true;
+            self.system.prepare(cx);
+        }
     }
 
     /// With the first alert.
@@ -97,6 +108,9 @@ impl MainWindow {
         telling
             .badge
             .set(waiting.len(), &*telling.system, window, cx);
+        if now.is_on && !waiting.is_empty() {
+            telling.prepare(cx);
+        }
         let decision = telling.alerts.decide(&now);
         let next = telling.alerts.next(&now);
         for number in decision.take_away {

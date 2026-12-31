@@ -20,6 +20,7 @@ impl TerminalView {
             },
             preedit: (!self.preedit.is_empty())
                 .then(|| (self.preedit.clone().into(), self.input_cell())),
+            link: self.links.cells(),
         }
     }
 }
@@ -39,6 +40,8 @@ impl Render for TerminalView {
             .size_full()
             .on_key_down(cx.listener(Self::on_key_down))
             .on_scroll(cx.listener(Self::on_wheel))
+            .on_modifiers_changed(cx.listener(Self::on_modifiers_changed))
+            .when(self.link_address().is_some(), |this| this.cursor_pointer())
             .child(
                 canvas(
                     move |bounds, window, cx| {
@@ -53,6 +56,7 @@ impl Render for TerminalView {
                         let (screen, focus) = (view.screen.clone(), view.focus.clone());
                         let overlay = view.overlay(window);
                         paint::screen(bounds, &metrics, &screen, overlay, window, cx);
+                        painted.update(cx, |view, _| view.links.painted());
                         mouse_listeners(&painted, hitbox, window);
                         let input = ElementInputHandler::new(bounds, painted);
                         window.handle_input(&focus, input, cx);
@@ -67,7 +71,7 @@ impl Render for TerminalView {
 /// released anywhere.
 fn mouse_listeners(view: &Entity<TerminalView>, hitbox: Hitbox, window: &mut Window) {
     let (pressed, moved, released) = (view.clone(), view.clone(), view.clone());
-    let over = hitbox.clone();
+    let (over, released_over) = (hitbox.clone(), hitbox.clone());
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble && over.is_hovered(window) {
             pressed.update(cx, |view, cx| view.on_mouse_down(event, window, cx));
@@ -83,7 +87,8 @@ fn mouse_listeners(view: &Entity<TerminalView>, hitbox: Hitbox, window: &mut Win
     });
     window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
         if phase == DispatchPhase::Capture {
-            released.update(cx, |view, cx| view.on_mouse_up(event, window, cx));
+            let hovered = released_over.is_hovered(window);
+            released.update(cx, |view, cx| view.on_mouse_up(event, hovered, window, cx));
         }
     });
 }

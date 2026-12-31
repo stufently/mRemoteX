@@ -62,3 +62,33 @@ fn qwen_code_ends() {
     let clear = format!("\x1b]7501;state=clear\x1b\\{END}");
     play(Agent::Qwen, &[(START, Some(Idle)), (&clear, None)]);
 }
+
+/// An editor in the whole window leaves the screen for Qwen, which stays on the ordinary one. Its own
+/// end leaves the screen once more all the same.
+#[test]
+fn qwen_code_ends_after_an_editor() {
+    const WORKING: &str = "\x1b]7501;state=working:app=qwen-code\x1b\\";
+    const DONE: &str = "\x1b]7501;state=done:app=qwen-code\x1b\\";
+    const EDITOR: &str = "\x1b[?1049h\x1b[?1049l";
+    play(
+        Agent::Qwen,
+        &[
+            ("\x1b[?1049h", None),
+            (WORKING, Some(Working)),
+            // In the middle of its work.
+            (EDITOR, Some(Working)),
+            (DONE, Some(Done)),
+            ("\x1b]7501;state=clear\x1b\\", None),
+            (EDITOR, None),
+            (DONE, Some(Done)),
+            // Without a word before it: the next report brings the status back.
+            (EDITOR, None),
+            (WORKING, Some(Working)),
+            (DONE, Some(Done)),
+            (
+                "\x1b[?2004l\x1b[?1049l\x1b]0;\x07\x1b]2;\x07\x1b[?2004h",
+                None,
+            ),
+        ],
+    );
+}

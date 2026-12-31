@@ -27,6 +27,7 @@ mod key_list;
 mod launch;
 mod leaks;
 mod line;
+mod links;
 mod locked;
 mod login_limits;
 mod logins;

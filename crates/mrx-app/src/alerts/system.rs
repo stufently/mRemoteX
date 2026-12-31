@@ -6,6 +6,9 @@ use tokio::sync::mpsc::UnboundedReceiver;
 /// Nothing here tells of an error: without alerts the window and the terminals still work. Tests
 /// have another one, because they must leave nothing on a computer.
 pub trait System {
+    /// Gives the alerts to come their icon. They also come without one.
+    fn prepare(&self, cx: &App);
+
     /// Marks the taskbar button until somebody opens the window. Windows does not say if it has
     /// shown an alert.
     fn flash(&self, window: &Window);
@@ -25,6 +28,8 @@ pub trait System {
 pub struct NoSystem;
 
 impl System for NoSystem {
+    fn prepare(&self, _: &App) {}
+
     fn flash(&self, _: &Window) {}
 
     fn show_number(&self, _: usize, _: &Window, _: &App) {}

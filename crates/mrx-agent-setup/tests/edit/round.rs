@@ -81,6 +81,31 @@ fn a_new_file_goes_away_again() {
     }
 }
 
+/// Only white space is no JSON, and Codex complains about it at each start.
+#[test]
+fn a_new_file_goes_away_also_with_white_space_of_a_person() {
+    for agent in AGENTS {
+        let new = plan(agent, None).unwrap();
+        let new = text(&new).unwrap();
+        for (before, after) in [
+            ("", "\n"),
+            ("", "\n\n"),
+            ("", "\r\n"),
+            ("", " "),
+            ("", "\t\n"),
+            ("\n", ""),
+            ("\n", "\n"),
+        ] {
+            let file = format!("{before}{new}{after}");
+            assert_eq!(
+                removed(agent, &file),
+                None,
+                "{agent:?} {before:?} {after:?}"
+            );
+        }
+    }
+}
+
 /// Everything else in the file is in the same order around our lines, and the lines look like
 /// those of the file.
 #[test]

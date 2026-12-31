@@ -356,13 +356,34 @@
   everything that leaves the program also covers the option of a hook and the folders with settings.
 - 2026-12-31: Search in the terminal: `Ctrl+Shift+F` or `Find in the terminal` in the menu above the tree
   opens a field over a corner of the terminal, whose size stays the same. The search begins at the
-  selection, and the last match stays selected when the field closes. `Enter` and `F3` go to older matches, `Shift+Enter` and `Shift+F3`
-  to newer ones, `Escape` closes it. It finds plain text in the scrollback and on the screen, in the
+  selection, and the last match stays selected when the field closes. `Enter` and `F3` go to older
+  matches, `Shift+Enter` and `Shift+F3` to newer ones, `Escape` closes it. It finds plain text in the scrollback and on the screen, in the
   background, and marks all matches that are visible. Nothing is copied, each tab has its own text, and
   that is not saved. Hidden text is not found. In a program with a screen of its own, such as tmux, only
   that screen is searched, and the field says so. `Ctrl+F` still goes to the program.
 - 2026-12-31: The title of the window and the report of the load test name the version of the program next
   to the commit.
+- 2026-12-31: The program has an icon of its own: in the Explorer, in its window and on the taskbar.
+  The properties of the exe show its name, version and license. The notifications have the icon,
+  too: for this the program writes `mremotex.png` to the data folder and its path to the registry of
+  the user as soon as an agent waits, unless the notifications are turned off. Without that file they
+  come as before.
+- 2026-12-31: The CI can publish a full release: the tag `vX.Y.Z` with the version of `Cargo.toml`.
+  `vX.Y.Z-test.N` stays a pre-release, and any other tag that begins with `v` is refused before the
+  build. Pull requests run the same checks.
+- 2026-12-31: A full release is refused if its commit is not in `main`. `scripts/publish-release.sh`
+  publishes both kinds and takes the kind from the tag itself; its tests run with `test-linux.sh`.
+- 2026-12-31: The README has pictures of the program on Windows, the installation, the search and the web
+  links, why sessions of tmux can vanish after the logout, and how to move the data folder. New:
+  `docs/moving-from-mremoteng.md`.
+- 2026-12-31: Web links in `mrx-term`: finds the address under a cell, in the text or set by the program
+  (OSC 8). Only `http` and `https` without a name or a password count, and what may be cut or names
+  another host is marked. A sequence of OSC 8 that the library would change or cut sets no link.
+- 2026-12-31: Ctrl and a click open the web link under the pointer. With Ctrl the link is underlined and
+  the status bar shows where it really leads. An address that may be cut, or whose text names another
+  one, is opened only after a question. Beside a link the program in the terminal gets the click as before.
+  The pointer alone makes no new copy of the screen.
+- 2026-12-31: Checklist for stage 5 on a real Windows: `docs/stage5-check.md`.
 
 ### Changed
 
@@ -659,3 +680,22 @@
   for RUSTSEC-2026-0724 is gone from `deny.toml`: both versions of `zbus` are corrected now.
 - 2026-12-31: Turning the master password off, also the way back after an error, does not erase an open
   file that another program has written at the same moment.
+- 2026-12-31: "Agent status…" says how many agents were found, and both of its lists always show
+  their scrollbar: Windows 11 hid it, and nobody saw that there were more agents. The window is as high
+  as the screen allows, and in the smallest one the first agent is in view.
+- 2026-12-31: After "Set up" and "Remove" the list in "Agent status…" is at its beginning again, where
+  the outcome stands. A list that was scrolled hid it.
+- 2026-12-31: The first window is wholly on the screen, with its title and above the taskbar, also on a
+  screen that is smaller than the window at its scale. Before, only a saved place was moved there.
+- 2026-12-31: The icon of Qwen goes away with Qwen also after an external editor has run in it. The
+  editor leaves the screen that Qwen has drawn on, so its end did not change the screen any more.
+- 2026-12-31: "Remove" in "Agent status…" deletes a file that the program has made also if somebody has
+  added an empty line to it, and leaves a copy. An empty file stayed there, which is no JSON.
+- 2026-12-31: All of the row of an agent is under the pointer, with the window and the pane: a narrow
+  tree cut them off.
+- 2026-12-31: Antigravity has 15 seconds to say its version to "Agent status…", the others five as
+  before. Its first start on a server is slow, and the window said that it has no version.
+- 2026-12-31: The first window and a saved one leave room for the lower half of the frame, too: the
+  bottom of the window was under the taskbar.
+- 2026-12-31: "Remove" in "Agent status…" keeps a file, without our entries, if any folder of the agent
+  has a link to it. Only the first folder counted, and the link of another one led to nothing.

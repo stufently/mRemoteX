@@ -4,9 +4,23 @@ Native SSH connection manager with tabs, a tree of servers and local shells.
 
 Needs Windows 10 version 1809 or newer, or Windows 11, x64.
 
-This is an early version for tests. Do not use it for daily work yet. Test builds are on the
-[Releases](https://github.com/stufently/mRemoteX/releases) page. They are not signed, so Windows
-SmartScreen warns about them.
+This is an early version for tests. Do not use it for daily work yet.
+
+![The window of mRemoteX: a tree of servers on the left, a terminal with an SSH connection on the right](docs/images/window.png)
+
+The pictures show the program on Windows. The servers, the names and what is on the screens are invented.
+
+## Installation
+
+1. Download `mRemoteX-…-windows-x64.zip` from the
+   [Releases](https://github.com/stufently/mRemoteX/releases) page and unpack it into a new folder.
+2. Start `mRemoteX.exe`. There is no installer, and administrator rights are not needed.
+3. The program is not signed, so Windows SmartScreen warns about it: "More info", then "Run anyway".
+
+For a new version close mRemoteX and replace `mRemoteX.exe`. Your data stays, see
+[Your data](#your-data).
+
+If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
 
 ## What it does
 
@@ -24,15 +38,65 @@ SmartScreen warns about them.
   agents: the program shows them first, adds them only with your consent and removes them again.
 - A terminal with colors, mouse, selection and input methods. A server can copy text to the
   clipboard, but only after you have allowed it.
-- Tabs with PowerShell, the Command Prompt and WSL.
+- Search in the terminal: `Ctrl+Shift+F`, or `Find in the terminal` in the menu above the tree. `Enter`
+  goes to older matches and `Shift+Enter` to newer ones. It finds plain text on the screen and in the
+  scrollback of the tab. tmux, vim and others keep their own history, so there only the screen is
+  searched, and the field says so.
+- Web links: hold `Ctrl` and click. While `Ctrl` is held the link is underlined, and the status bar shows
+  where it really leads. Only `http` and `https` open. If the address may be cut, or the text of the link
+  names another one, the program asks first.
+- Tabs with PowerShell, the Command Prompt and WSL. They come back at the next start: the one on the
+  screen starts at once, the others when you first open them.
 - Import from mRemoteNG (`confCons.xml`, on request with its saved passwords) and from the config of
   OpenSSH. First you see what would come, and the file itself is only read. RDP, VNC and other
   connections come as grey rows that mRemoteX does not open.
 - Saved passwords, encrypted by your Windows account, or everything encrypted with a master
   password.
 
-Your data is in `%APPDATA%\mRemoteX`. With an empty file `portable.txt` next to
-`mRemoteX.exe` it is in the folder `data` next to the program.
+![Three agents under a server in the tree: one waits for an answer, one works, one has finished](docs/images/agents.png)
+
+## Sessions of tmux that vanish after the logout
+
+A session of tmux should outlive the connection. On some servers it ends with it, because systemd stops
+everything that a user has started when the user logs out. The setting is `KillUserProcesses=` of
+[logind.conf](https://www.freedesktop.org/software/systemd/man/latest/logind.conf.html). systemd itself has
+it on, and the packages of Debian, Ubuntu, Fedora, AlmaLinux and Arch turn it off, but an administrator can
+turn it on again. mRemoteX cannot change this from its side. To see what counts on a server:
+
+```sh
+busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager KillUserProcesses
+```
+
+`b true` means that it is on. Then there are two ways:
+
+- The administrator sets `KillUserProcesses=no` under `[Login]` in `/etc/systemd/logind.conf`, or names
+  your user in `KillExcludeUsers=`, together with `root`, which is there by default. It counts after a
+  restart of the server.
+- Without the administrator: run `loginctl enable-linger` once, if the server lets you, and start the first
+  session of tmux yourself with `systemd-run --scope --user tmux new-session -d -s main`. tmux has one
+  process for all your sessions, so those that mRemoteX adds later stay too.
+
+## Your data
+
+It is in `%APPDATA%\mRemoteX`. With an empty file `portable.txt` next to `mRemoteX.exe` it is in the folder
+`data` next to the program.
+
+To move it to another folder or computer:
+
+1. Close mRemoteX. A copy that is made while it runs can be incomplete.
+2. Copy the whole folder, not single files. For the portable way put `portable.txt` next to
+   `mRemoteX.exe` and name the folder `data`.
+3. Start mRemoteX there, look at the servers, and delete the old folder only then.
+
+Under another Windows account or on another computer:
+
+- **With a master password** everything comes along. The program asks for the password as before.
+- **Without it** Windows opens the saved passwords only for the account that saved them. The servers
+  come, and the program asks for their passwords. `Start new saved passwords` lets it save them again; the
+  old ones are kept as `secrets.mrx.unreadable-…`. To take them along, set a master password in
+  `Settings…` before you copy. You can remove it on the new computer.
+- Key files are not in this folder. Copy them yourself; if their path is another one, choose them again.
 
 ## What it does not do
 
@@ -58,8 +122,12 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
 
 ## More
 
+- [docs/moving-from-mremoteng.md](docs/moving-from-mremoteng.md): the import from mRemoteNG and what is
+  different.
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
 - [docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) (the
-  import), [docs/stage3-check.md](docs/stage3-check.md) (tmux) and
-  [docs/stage4-check.md](docs/stage4-check.md) (agents): what to check on a real Windows (in Russian).
+  import), [docs/stage3-check.md](docs/stage3-check.md) (tmux),
+  [docs/stage4-check.md](docs/stage4-check.md) (agents) and
+  [docs/stage5-check.md](docs/stage5-check.md) (the icon, the search, links): what to check on a real
+  Windows (in Russian).
 - [LICENSE](LICENSE): MIT.

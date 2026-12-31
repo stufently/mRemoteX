@@ -1,5 +1,6 @@
 //! Draws a `Screen`.
 
+mod link;
 mod metrics;
 mod painter;
 mod pieces;
@@ -27,6 +28,8 @@ pub(super) struct Overlay {
     pub cursor: Cursor,
     /// Text that the input method is still composing, and its cell.
     pub preedit: Option<(SharedString, (u16, u16))>,
+    /// The link under the pointer: rows with their first and last column.
+    pub link: Option<Vec<(u16, u16, u16)>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,6 +61,11 @@ pub(super) fn screen(
                 painter.run(row, run, window, cx);
             }
         }
+        for (row, first, last) in overlay.link.into_iter().flatten() {
+            if let Some(line) = screen.lines.get(usize::from(row)) {
+                painter.link(row, (first, last), line, window);
+            }
+        }
         if let Some((col, row)) = screen.cursor {
             let line = screen.lines.get(usize::from(row));
             let line = line.map_or(&[][..], Vec::as_slice);
@@ -69,8 +77,8 @@ pub(super) fn screen(
     });
 }
 
-/// Gives selected text and the matches of a search their colors. They replace the ones of the program: any pair of
-/// those could be hard to read on the background of the selection.
+/// Gives selected text and the matches of a search their colors. They replace the ones of the program:
+/// any pair of those could be hard to read on the background of the selection.
 pub(super) fn highlight(screen: &mut Screen) {
     for run in screen.lines.iter_mut().flatten() {
         if run.style.selected {

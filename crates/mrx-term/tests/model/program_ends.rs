@@ -39,7 +39,7 @@ fn a_full_reset_leaves_no_agent() {
 
 #[test]
 fn the_end_of_the_alternate_screen_comes_in_its_turn() {
-    let rows: [(&str, &[&str]); 6] = [
+    let rows: [(&str, &[&str]); 9] = [
         (
             "\x1b[?1049h\x1b]7501;a=1\x07\x1b[?1049l",
             &["a=1", "screen left"],
@@ -54,7 +54,14 @@ fn the_end_of_the_alternate_screen_comes_in_its_turn() {
             &["a=1", "screen left"],
         ),
         ("\x1b[?1049h\x1b]7501;a=1\x07\x1b[?2004l", &["a=1"]),
-        ("\x1b]7501;a=1\x07\x1b[?1049l", &["a=1"]),
+        // An editor before it has left the screen already, and the program says so once more.
+        ("\x1b]7501;a=1\x07\x1b[?1049l", &["a=1", "screen left"]),
+        (
+            "\x1b]7501;a=1\x07\x1b[?1049l\x1b[?1049l",
+            &["a=1", "screen left"],
+        ),
+        ("\x1b]7501;a=1\x07\x1b[1049l\x1b[?10491l", &["a=1"]),
+        ("\x1b]7501;a=1\x07\x1b[?1049\x18l", &["a=1"]),
         ("\x1b]7501;a=1\x07\x1b[?1049h", &["a=1"]),
     ];
     for (output, expected) in rows {

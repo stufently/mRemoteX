@@ -61,10 +61,15 @@ A new module or rule adds its line here.
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
   strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
-  clipboard, `stream/programs.rs` the reports of programs and what ends them, also the end of the alternate screen), `model.rs` keeps the terminal,
+  clipboard, `stream/osc8.rs` looks at a whole link before the parser gets it, `stream/programs.rs` the
+  reports of programs and what ends them, also each `CSI ? 1049 l`, whatever screen the terminal shows:
+  `stream/state.rs` sees it), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `search.rs` finds a text in it, in parts, because the model is locked
-  meanwhile (`search/find.rs` goes through the cells, `search/found.rs` selects a match and knows whether its text is still
-  there, `search/marks.rs` marks what is on the screen), `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
+  meanwhile (`search/find.rs` goes through the cells, `search/found.rs` selects a match and knows whether
+  its text is still there, `search/marks.rs` marks what is on the screen), `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
+  `link.rs` finds the web link in a cell: `link/written.rs` in the text, `link/marked.rs` one of OSC 8, whose
+  text can name another host (`link/claim.rs`). `link/address.rs` (`WebAddress::parse`) alone decides which
+  address may be opened: a change there is one of a filter for hostile servers. No `Debug` shows an address.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
   the server) and `shell.rs` (a program in the PTY); `session/run.rs` has the order of the steps.
@@ -98,8 +103,11 @@ A new module or rule adds its line here.
 - `mrx-app/src`: `main_window.rs` joins `connect_form.rs` (quick connections), `tabs.rs`,
   `session_tab.rs`, `host_keys.rs` and `load_test.rs`; `terminal_view.rs` draws and takes input. In
   `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`, `blocks.rs` (block
-  elements), `picture.rs` (the last one of a program, after a loss), `keys.rs`, `ime.rs`, `mouse.rs`, `selection.rs`, `wheel.rs`, `paste.rs`. Copy text only
-  with `clipboard.rs`. Text from a server gets there only through `main_window/clipboard.rs`, which
+  elements), `picture.rs` (the last one of a program, after a loss), `keys.rs`, `ime.rs`, `mouse.rs`,
+  `place.rs` (the cell under the pointer), `selection.rs`, `wheel.rs`, `paste.rs`, `links.rs` (what
+  Ctrl shows and a click opens: only a link of the last frame). Only `open_address.rs` gives an address
+  to the system, and only a `WebAddress` after a click: a test counts the calls. Copy text only with
+  `clipboard.rs`. Text from a server gets there only through `main_window/clipboard.rs`, which
   looks up the answer for the login each time; `terminal_view/copies.rs` keeps the last text, and only
   while the tab is watched, `clipboard/from_server.rs` the question of a tab,
   `main_window/render/clipboard_bar.rs` shows it. No event and no `Debug` has that text. Call
@@ -114,15 +122,18 @@ A new module or rule adds its line here.
   is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
   window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
   the text. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
-  the end of old notifications); tests have another one. An error there is never shown. `Agents` gets the
+  the end of old notifications, their icon); tests have another one. `alerts/icon.rs` alone writes the file
+  of that icon, `mremotex.png` in the data folder, as soon as an agent waits, and replaces what has its
+  name instead of writing to it. An error there is never shown. `Agents` gets the
   tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call. Everything that
   leads to an agent calls `go_to_agent` (`main_window/agents/going.rs`), which asks if others see the
   session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first
   answer; for an open one `tmux/monitor/switching.rs` sends the command.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
-  `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each tab (`main_window/find.rs` opens and closes
-  it); `terminal_view/search.rs` searches in the background, and `stop_search` must come before
-  whatever makes its result unwanted: input takes the model from `model_for_input`. The text of the field must not get into a log, an error or a file.
+  `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each
+  tab (`main_window/find.rs` opens and closes it); `terminal_view/search.rs` searches in the background,
+  and `stop_search` must come before whatever makes its result unwanted: input takes the model from
+  `model_for_input`. The text of the field must not get into a log, an error or a file.
   `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
@@ -174,7 +185,8 @@ A new module or rule adds its line here.
   window from outside with `Guarded::close`: otherwise it takes keys while it fades away.
   The status of agents is set up in `agent_setup.rs`, a window that alone calls `mrx-agent-setup`:
   `agent_setup/asking.rs` sends its scripts, `shown.rs` has the answer and what is chosen of it,
-  `changes.rs` what the button would do, `outcome.rs` what the files say after it. The scripts go
+  `changes.rs` what the button would do, `outcome.rs` what the files say after it. `room.rs` divides
+  the height, `head.rs` is what stands before the agents. The scripts go
   through `Sessions::run` (`tmux/monitor/running.rs`), so they wait for the poll and it for them. Only
   `NoChannel` means that nothing has run. The answer has the settings of a person: it stays in
   `Zeroizing`, and `clear` drops it with the window. `tests/tmux/agent_live.rs` runs the window against
@@ -198,11 +210,14 @@ A new module or rule adds its line here.
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
   only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings
   with `settings::current`, change them with `settings::change`. `settings/place.rs` is the place of
-  the window, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
+  the window, the first and the saved one: both fit on the screen, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
   `saver/master.rs` carry it out. A new saved part of the document belongs into
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
   text from outside safe to show, `readable.rs` is for what a screen reader must find,
-  `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+  `scrollbar.rs` for a list where a person must see that there is more, `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+
+`mrx-app/windows` has the drawings of the icon, what `scripts/make-icon.sh` makes of them and the
+resources of the exe (`mremotex.rc`); `mrx-app/build.rs` adds the version.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
 to twice the memory. `MainWindow` does this for all tabs.
