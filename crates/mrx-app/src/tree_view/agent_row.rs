@@ -5,7 +5,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::tree::TreeEntry;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, MouseButton, div, px};
+use gpui_kit::{AnyElement, ClickEvent, Context, MouseButton, TestSupportExt as _, div, px};
 use mrx_core::NodeId;
 use mrx_tmux::SessionKey;
 
@@ -13,7 +13,7 @@ use super::TreeView;
 use super::branches::RowId;
 use super::parts::STEP;
 use super::row::Dragged;
-use crate::agents::{InPane, Mark, icon::icon};
+use crate::agents::{InPane, Mark, icon::hint, icon::icon};
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -47,6 +47,9 @@ impl TreeView {
         let row = RowId::Agent(server, key, pane);
         let name = strings::agent_name(agent.sign.shown.agent);
         let place = at_its_place(name, agent);
+        // A narrow tree cuts the end off, and there is the pane.
+        let mut mark = Mark::of(&agent.sign);
+        mark.hint = format!("{place}\n{}", mark.hint).into();
         h_flex()
             .id(("agent", index))
             .w_full()
@@ -58,8 +61,17 @@ impl TreeView {
             .text_sm()
             .text_color(cx.theme().muted_foreground)
             .child(div().size_4().flex_shrink_0())
-            .child(icon(("agent-status", index), &Mark::of(&agent.sign), cx))
-            .child(div().flex_1().min_w_0().truncate().child(place))
+            .child(icon(("agent-status", index), &mark, cx))
+            .child(
+                div()
+                    .id(("agent-place", index))
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(place)
+                    .tooltip(hint(&mark)),
+            )
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 this.on_row_click(row, event, window, cx);

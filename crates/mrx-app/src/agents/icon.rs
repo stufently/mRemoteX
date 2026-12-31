@@ -3,7 +3,7 @@
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ElementId, TestSupportExt as _, div, px};
+use gpui_kit::{AnyView, App, ElementId, TestSupportExt as _, Window, div, px};
 use mrx_agent::Status;
 
 use super::Mark;
@@ -26,16 +26,21 @@ pub fn icon<I: Into<ElementId>>(id: I, mark: &Mark, cx: &App) -> impl IntoElemen
         true => color.opacity(GUESS),
         false => color,
     };
-    let hint = mark.hint.clone();
     div()
         .id(id)
         .test_support()
         .flex_shrink_0()
         .child(Icon::new(icon).small().text_color(color))
-        .tooltip(move |window, cx| {
-            let hint = hint.clone();
-            Tooltip::element(move |_, _| readable::text("agent-hint", hint.clone()).test_support())
-                .max_w(px(480.))
-                .build(window, cx)
-        })
+        .tooltip(hint(mark))
+}
+
+/// What is under the pointer, for the icon and for what stands beside it.
+pub fn hint(mark: &Mark) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let hint = mark.hint.clone();
+    move |window, cx| {
+        let hint = hint.clone();
+        Tooltip::element(move |_, _| readable::text("agent-hint", hint.clone()).test_support())
+            .max_w(px(480.))
+            .build(window, cx)
+    }
 }

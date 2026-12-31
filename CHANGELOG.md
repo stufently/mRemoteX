@@ -657,3 +657,5 @@
   editor leaves the screen that Qwen has drawn on, so its end did not change the screen any more.
 - 2026-12-31: "Remove" in "Agent status…" deletes a file that the program has made also if somebody has
   added an empty line to it, and leaves a copy. An empty file stayed there, which is no JSON.
+- 2026-12-31: All of the row of an agent is under the pointer, with the window and the pane: a narrow
+  tree cut them off.
