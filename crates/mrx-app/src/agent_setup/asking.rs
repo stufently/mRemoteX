@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::{Context, Window};
+use gpui_kit::{Context, Point, Window};
 use mrx_agent_setup::find::{self, Found, Place};
 use mrx_agent_setup::write;
 use mrx_ssh::{ExecError, ExecLimits};
@@ -99,6 +99,8 @@ impl AgentSetup {
     fn take(&mut self, found: Found) {
         if let Some(sent) = self.sent.take() {
             self.outcomes = sent.outcomes(&found);
+            // They stand at the beginning.
+            self.scroll.set_offset(Point::default());
         }
         let left_out = match self.shown.take() {
             Some(before) => before.left_out,

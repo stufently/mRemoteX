@@ -104,3 +104,39 @@ async fn the_window_is_as_high_as_it_can_be(cx: &mut TestAppContext) {
         assert!(left >= px(16.) && left <= px(64.), "{left:?} of {height}");
     }
 }
+
+/// The words about the end stand at the beginning of the list.
+#[gpui_kit::test]
+async fn the_end_of_a_change_is_in_view(cx: &mut TestAppContext) {
+    for goal in ["goal-set-up", "goal-remove"] {
+        let is_removal = goal == "goal-remove";
+        let (before, mut after) = match is_removal {
+            true => (Host::of(&ALL).with_all(), Host::of(&ALL).with_all()),
+            false => (Host::of(&ALL), Host::of(&ALL).with_all()),
+        };
+        if is_removal {
+            after.all.iter_mut().for_each(Settings::remove);
+            after.script = None;
+        }
+        let (fixture, _, _server, wire) = setting_up(&before, cx).await;
+        fixture.click(goal, cx);
+        fixture.resize(MIN_SIZE, cx);
+        let start = fixture.row_place(("setup-row", 0), cx).top();
+        for _ in 0..9 {
+            fixture.press("pagedown", cx);
+        }
+        assert!(fixture.row_place(("setup-row", 0), cx).top() < start);
+        fixture.choose("setup-write", cx);
+        let done = ["W0:DONE", "W1:DONE", "W2:DONE", "W3:DONE", "W4:DONE"];
+        wire.say(&|n| Ok(written(n, &done)), cx);
+        after.found(&wire, cx);
+        let list = fixture.bounds_of("setup-content", cx);
+        for index in 0..5 {
+            let words = fixture.row_place(("setup-outcome", index), cx);
+            assert!(
+                words.top() >= list.top() && words.bottom() <= list.bottom(),
+                "{goal}: {index} at {words:?} in {list:?}"
+            );
+        }
+    }
+}

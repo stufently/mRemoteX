@@ -649,3 +649,5 @@
 - 2026-12-31: "Agent status…" says how many agents were found, and both of its lists always show
   their scrollbar: Windows 11 hid it, and nobody saw that there were more agents. The window is as high
   as the screen allows, and in the smallest one the first agent is in view.
+- 2026-12-31: After "Set up" and "Remove" the list in "Agent status…" is at its beginning again, where
+  the outcome stands. A list that was scrolled hid it.

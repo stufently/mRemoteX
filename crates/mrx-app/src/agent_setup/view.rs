@@ -33,9 +33,9 @@ impl Render for AgentSetup {
             .gap_3()
             // The scrollbar lies over it.
             .pr(Scrollbar::width())
+            .children(self.outcomes(cx))
             .children((!is_low).then(text))
             .child(self.head(cx))
-            .children(self.outcomes(cx))
             .children(rows)
             .children(is_empty.then(|| Label::new(strings::NO_AGENTS).id("setup-empty")))
             .children(has_shown.then(|| self.folder_form(cx)))
