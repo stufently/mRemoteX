@@ -21,10 +21,11 @@ SHA256 = hashlib.sha256(ZIP).hexdigest()
 GH = r"""#!/bin/bash
 echo "$*" >>"$LOG/calls"
 case "$*" in
-*"/releases --jq"*) [ -z "$NO_LIST" ] && printf '%s\n' $EXISTING ;;
+"api --paginate "*"/releases --jq"*) [ -z "$NO_LIST" ] && printf '%s\n' $EXISTING ;;
 *"/commits/refs/tags/$TAG --jq"*)
     if grep -q "^release create" "$LOG/calls"; then echo "$AFTER"; else echo "$BEFORE"; fi ;;
-"release create"*) sha256sum -c "$4.sha256" >/dev/null && cp notes.md "$LOG/notes" ;;
+"release create"*)
+    [ -z "$NO_UPLOAD" ] && sha256sum -c "$4.sha256" >/dev/null && cp notes.md "$LOG/notes" ;;
 "release edit"*) ;;
 *) exit 1 ;;
 esac
@@ -82,6 +83,7 @@ class Published:
             "BEFORE": self.commit,
             "AFTER": self.commit,
             "NO_LIST": "",
+            "NO_UPLOAD": "",
         }
         done = subprocess.run(
             [repository / "scripts/publish-release.sh"],
@@ -152,11 +154,13 @@ class PublishRelease(unittest.TestCase):
                 self.assertEqual(done.changes, [])
                 self.assertIn(why, done.errors)
 
-    def test_a_tag_that_moves_during_the_upload_stays_a_draft(self):
-        done = Published("v0.1.0", AFTER="other")
-        self.assertNotEqual(done.code, 0)
-        self.assertEqual([call.split()[1] for call in done.changes], ["create"])
-        self.assertIn("delete it before the next try", done.errors)
+    def test_what_goes_wrong_during_the_upload_leaves_a_draft(self):
+        for options in ({"AFTER": "other"}, {"NO_UPLOAD": "1"}):
+            with self.subTest(options=options):
+                done = Published("v0.1.0", **options)
+                self.assertNotEqual(done.code, 0)
+                self.assertEqual([call.split()[1] for call in done.changes], ["create"])
+                self.assertIn("delete it before the next try", done.errors)
 
     def test_the_release_waits_for_every_other_job(self):
         jobs = CI.read_text("utf-8").split("\njobs:\n")[1]
