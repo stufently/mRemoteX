@@ -4,13 +4,15 @@
 use std::rc::Rc;
 
 use gpui_kit::component::label::Label;
-use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar};
+use gpui_kit::component::scroll::{ScrollableElement, Scrollbar};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, FocusHandle, KeyDownEvent, ListAlignment, ListOffset, ListState, Role, SharedString,
     TestSupportExt as _, div, list, px, rems,
 };
+
+use crate::scrollbar;
 
 /// The box is as high as so many rows at most.
 pub const MOST_ROWS: usize = 11;
@@ -94,11 +96,15 @@ impl Lines {
     }
 
     pub fn render(&self, cx: &App) -> impl IntoElement + use<> {
-        self.render_low(MOST_ROWS, cx)
+        self.list_box(MOST_ROWS, cx).vertical_scrollbar(&self.list)
     }
 
-    /// Not higher than so many rows, for a window with little room.
+    /// Not higher than so many rows, for a window with little room. The scrollbar is always seen.
     pub fn render_low(&self, most_rows: usize, cx: &App) -> impl IntoElement + use<> {
+        scrollbar::always(self.list_box(most_rows, cx), &self.list)
+    }
+
+    fn list_box(&self, most_rows: usize, cx: &App) -> impl ScrollableElement + use<> {
         let rows = self.rows().min(most_rows);
         let (lines, state) = (self.lines.clone(), self.list.clone());
         let ring = cx.theme().ring;
@@ -130,7 +136,6 @@ impl Lines {
                     .w_full()
                     .h(rems(ROW * rows as f32)),
             )
-            .vertical_scrollbar(&self.list)
     }
 }
 

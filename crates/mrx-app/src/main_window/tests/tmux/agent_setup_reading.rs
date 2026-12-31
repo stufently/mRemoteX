@@ -16,7 +16,7 @@ impl Fixture {
         })
     }
 
-    fn bounds_of(&self, id: &'static str, cx: &mut TestAppContext) -> Bounds<Pixels> {
+    pub fn bounds_of(&self, id: &'static str, cx: &mut TestAppContext) -> Bounds<Pixels> {
         self.frame(cx);
         self.window(cx, |window, _| window.find(id).bounds())
     }

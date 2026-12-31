@@ -38,6 +38,13 @@ pub fn agent_status_on(server: &str) -> String {
     format!("Agent status on {server}")
 }
 
+pub fn agents_found(count: usize) -> String {
+    match count {
+        1 => "1 agent found".to_owned(),
+        count => format!("{count} agents found"),
+    }
+}
+
 /// The button that writes.
 pub fn setup_button(goal: Goal, files: usize) -> String {
     let goal = match goal {

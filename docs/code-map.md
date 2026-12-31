@@ -168,7 +168,8 @@ A new module or rule adds its line here.
   window from outside with `Guarded::close`: otherwise it takes keys while it fades away.
   The status of agents is set up in `agent_setup.rs`, a window that alone calls `mrx-agent-setup`:
   `agent_setup/asking.rs` sends its scripts, `shown.rs` has the answer and what is chosen of it,
-  `changes.rs` what the button would do, `outcome.rs` what the files say after it. The scripts go
+  `changes.rs` what the button would do, `outcome.rs` what the files say after it. `room.rs` divides
+  the height, `head.rs` is what stands before the agents. The scripts go
   through `Sessions::run` (`tmux/monitor/running.rs`), so they wait for the poll and it for them. Only
   `NoChannel` means that nothing has run. The answer has the settings of a person: it stays in
   `Zeroizing`, and `clear` drops it with the window. `tests/tmux/agent_live.rs` runs the window against
@@ -196,7 +197,7 @@ A new module or rule adds its line here.
   `saver/master.rs` carry it out. A new saved part of the document belongs into
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
   text from outside safe to show, `readable.rs` is for what a screen reader must find,
-  `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+  `scrollbar.rs` for a list where a person must see that there is more, `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
 to twice the memory. `MainWindow` does this for all tabs.
