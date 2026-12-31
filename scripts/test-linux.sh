@@ -4,7 +4,19 @@
 # and is built by the Windows CI job.
 # The SSH tests talk to the servers of tests/fixture. Everything this script
 # starts has a unique name and is removed at the end.
+# With --fast the same tests run several programs at a time, see parallel_tests.py. For work on this
+# computer: the CI and the last check before a merge run without it.
 set -euo pipefail
+
+fast=
+case "$#:${1-}" in
+0:) ;;
+1:--fast) fast=1 ;;
+*)
+    echo "usage: $0 [--fast]" >&2
+    exit 2
+    ;;
+esac
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -76,6 +88,17 @@ docker run --rm \
     "$run-sshd" /fixture
 "${compose[@]}" up --detach --wait
 
+tests=(cargo test -p mrx-agent -p mrx-agent-setup -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --locked --offline)
+if [ -n "$fast" ]; then
+    # Tests in the documentation are no programs of their own.
+    tests=(bash -euo pipefail -c '
+        "$@" --no-run --message-format=json | python3 -I -B scripts/parallel_tests.py
+        "$@" --doc
+    ' -- "${tests[@]}")
+else
+    tests+=(-- --include-ignored)
+fi
+
 # The network of the fixture has no way out: everything is built by now, and
 # rustup must not look for the components of rust-toolchain.toml. Without a name for the user
 # in /etc/passwd neither ssh nor a local shell starts.
@@ -93,4 +116,4 @@ in_rust \
     --env MRX_FIXTURE_PASSWORD \
     --env MRX_FIXTURE_PASSPHRASE \
     --env MRX_FIXTURE_CODE \
-    -- cargo test -p mrx-agent -p mrx-agent-setup -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --locked --offline -- --include-ignored
+    -- "${tests[@]}"

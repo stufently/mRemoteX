@@ -46,6 +46,9 @@ it.
 - The same script starts the sshd servers of `tests/fixture`, with five versions of tmux, for the
   tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
   `ssh -G`. Keys and passwords are made for each run, no port is published, everything is removed.
+- `scripts/test-linux.sh --fast`: the same checks and tests in about half the time, for work on this computer.
+  Programs with a test that is `#[ignore]`d for the fixture still run one after the other, the rest
+  beside them (`scripts/parallel_tests.py`). Before a merge and in the CI it is the script without `--fast`.
 - `scripts/check-agents.sh [current|oldest] [agent ...]`: the real agents with our hooks and a server
   that plays the model. By hand, not in the CI, after a change of `crates/mrx-agent/src/hook` or
   `crates/mrx-agent-setup/src/edit` and before you raise a version in it. It needs no key and gets no network; never give it any.

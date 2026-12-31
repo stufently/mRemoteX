@@ -641,6 +641,8 @@
   `agent-status.sh`, also when a new version takes its place.
 - 2026-12-30: The row of an agent has the number and the name of its window and the number of its pane
   as tmux shows them. It had the internal numbers of tmux.
+- 2026-12-31: `scripts/test-linux.sh --fast` runs the same tests in about half the time: those that
+  need no server run beside those that do. Without `--fast` and in the CI nothing has changed.
 - 2026-12-30: Update of `zbus` (5.19.2 and 6.11.0) and `zvariant` (5.15.2) for RUSTSEC-2026-0740 and
   RUSTSEC-2026-0741. Only GPUI on Linux uses them, they are not in the Windows exe. The exception
   for RUSTSEC-2026-0724 is gone from `deny.toml`: both versions of `zbus` are corrected now.

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Runs test programs that cargo has built, several at a time. For `scripts/test-linux.sh --fast`.
+
+Standard input is what `cargo test --no-run --message-format=json` prints. Every test runs, also
+the ignored ones. Only the order differs from `cargo test`: that runs one program after the other.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from queue import Empty, Queue
+
+# The longest of the others come first, so that nothing long is left for the end. A name that is not
+# here is no error, only a little slower.
+LONG = ("mrx-store/crash", "mrx-store/upgrade", "mrx-import/mremoteng", "mrx-ssh/login_rules")
+MOST_AT_A_TIME = 4
+
+
+def programs(lines):
+    """The name of each test program, with its file and the folder of its crate."""
+    found = {}
+    for line in lines:
+        message = json.loads(line)
+        if message["reason"] != "compiler-artifact" or not message["profile"]["test"]:
+            continue
+        if message["executable"] is None:
+            continue
+        crate = Path(message["manifest_path"]).parent
+        name = f"{crate.name}/{message['target']['name']}"
+        if name in found:
+            sys.exit(f"Two test programs are called {name}.")
+        found[name] = (message["executable"], crate)
+    return found
+
+
+def needs_server(program, crate):
+    """Whether it has an ignored test: all that talk to the servers of tests/fixture are."""
+    listed = subprocess.run(
+        [program, "--ignored", "--list"], cwd=crate, stdout=subprocess.PIPE, check=True
+    )
+    return b": test\n" in listed.stdout
+
+
+def queue_of(found):
+    """What one worker takes at a time: all programs that need a server, or a single other one.
+
+    Those are the same user on the same servers. They see the processes, the files and the tmux of
+    each other, so they run one after the other, in the order of cargo.
+    """
+    with_server = [name for name in found if needs_server(*found[name])]
+    # First by crate. The messages come in the order in which the builds end.
+    with_server.sort(key=lambda name: name.split("/"))
+    if not with_server:
+        sys.exit("No test program needs tests/fixture. Are its tests still ignored?")
+    others = [name for name in found if name not in with_server]
+    others.sort(key=lambda name: LONG.index(name) if name in LONG else len(LONG))
+    print(f"One after the other: {', '.join(with_server)}", flush=True)
+    work = Queue()
+    for names in [with_server, *([name] for name in others)]:
+        work.put(names)
+    return work
+
+
+def main():
+    found = programs(sys.stdin)
+    work = queue_of(found)
+    start = time.monotonic()
+    lock = threading.Lock()
+    failed, passed = [], 0
+
+    def run(name):
+        nonlocal passed
+        program, crate = found[name]
+        began = time.monotonic()
+        # As cargo does it: in the folder of the crate.
+        done = subprocess.run(
+            [program, "--include-ignored"],
+            cwd=crate,
+            env={**os.environ, "CARGO_MANIFEST_DIR": str(crate)},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        took = time.monotonic() - began
+        output = done.stdout.decode(errors="replace")
+        result = re.findall(r"^test result: ok\. (\d+) passed", output, re.MULTILINE)
+        with lock:
+            if done.returncode == 0 and result:
+                passed += int(result[-1])
+                print(f"ok     {took:6.1f} s  {name}: {result[-1]} passed", flush=True)
+            else:
+                failed.append(name)
+                print(f"{output}\nFAILED {took:6.1f} s  {name}: exit {done.returncode}", flush=True)
+
+    def worker():
+        while True:
+            try:
+                names = work.get_nowait()
+            except Empty:
+                return
+            for name in names:
+                try:
+                    run(name)
+                except Exception as error:  # Without this the end would say that all is well.
+                    with lock:
+                        failed.append(name)
+                        print(f"FAILED {name}: {error}", flush=True)
+
+    # One of them has the servers.
+    count = max(2, min(MOST_AT_A_TIME, os.cpu_count() or 1))
+    workers = [threading.Thread(target=worker) for _ in range(count)]
+    for thread in workers:
+        thread.start()
+    for thread in workers:
+        thread.join()
+    took = time.monotonic() - start
+    print(f"{len(found)} test programs, {passed} tests passed, {took:.0f} s")
+    if failed:
+        sys.exit(f"FAILED: {', '.join(sorted(failed))}")
+
+
+if __name__ == "__main__":
+    main()
