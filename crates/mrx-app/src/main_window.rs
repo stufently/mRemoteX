@@ -9,6 +9,7 @@ mod closing;
 mod connect;
 mod connections;
 mod consent;
+mod find;
 mod keys;
 mod listen;
 mod logged_in;
@@ -48,7 +49,7 @@ use alerts::Telling;
 use calm::Calm;
 use closing::Closing;
 pub use connect::ConnectProblem;
-pub use keys::{NextAgent, init};
+pub use keys::{FindInTerminal, NextAgent, init};
 use stage::Stage;
 
 /// The size of a terminal before the window is laid out for the first time.

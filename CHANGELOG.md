@@ -354,8 +354,12 @@
   The text of a test release names the states and what going back to test.12 needs. The update to
   this build and the way back were tried on Linux with both programs. The search for a password in
   everything that leaves the program also covers the option of a hook and the folders with settings.
-- 2026-12-31: `mrx-term` finds a plain text in the scrollback and on the screen, up and down, and marks
-  what is on the screen. Hidden text is not found. The window does not use it yet.
+- 2026-12-31: Search in the terminal: `Ctrl+Shift+F` or `Find in the terminal` in the menu above the tree
+  opens a field over the terminal. `Enter` and `F3` go to older matches, `Shift+Enter` and `Shift+F3`
+  to newer ones, `Escape` closes it. It finds plain text in the scrollback and on the screen, in the
+  background, and marks all matches that are visible. Nothing is copied, each tab has its own text, and
+  that is not saved. Hidden text is not found. In a program with a screen of its own, such as tmux, only
+  that screen is searched, and the field says so. `Ctrl+F` still goes to the program.
 
 ### Changed
 

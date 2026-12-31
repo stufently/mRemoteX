@@ -16,6 +16,7 @@ mod description;
 mod drop_marks;
 mod editing;
 mod files;
+mod find;
 mod fixture;
 mod foreign;
 mod import;

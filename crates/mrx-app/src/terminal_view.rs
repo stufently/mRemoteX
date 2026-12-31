@@ -14,6 +14,7 @@ mod picture;
 mod programs;
 mod remote;
 mod render;
+mod search;
 mod selection;
 mod shared;
 mod sink;
@@ -43,6 +44,7 @@ pub use frame::COPY_PAUSE;
 pub use grid::future_grid;
 pub use programs::REPORT_PAUSE;
 pub use remote::{Reconnect, Remote, Typed};
+pub use search::Searched;
 pub use shared::SharedTerminal;
 pub use sink::ViewSink;
 
@@ -98,6 +100,7 @@ pub struct TerminalView {
     preedit: String,
     mouse: Mouse,
     wheel: Wheel,
+    searching: search::Searching,
     /// The view may be above the last line.
     scrolled_back: bool,
     /// Tells when the focus or the whole window is left.
@@ -129,6 +132,7 @@ impl TerminalView {
             preedit: String::new(),
             mouse: Mouse::default(),
             wheel: Wheel::default(),
+            searching: Default::default(),
             scrolled_back: false,
             blur: None,
         }

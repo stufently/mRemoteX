@@ -79,6 +79,7 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
         .min_h_0()
         .child(line)
         .children(clipboard_bar(main, tab, cx))
+        .children(tab.search.clone())
         .child(div().flex_1().min_h_0().child(tab.view.clone()))
         .into_any_element()
 }

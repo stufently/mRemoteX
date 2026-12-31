@@ -60,6 +60,7 @@ pub struct SessionTab {
     /// Until the user has chosen what this connection is for.
     pub choosing: Option<Choosing>,
     pub from_server: FromServer,
+    pub search: Option<Entity<crate::search_bar::SearchBar>>,
     /// What it has said last, see `agent`.
     agent: Option<(Agent, Raw)>,
     /// Passes the reports of the agent to the window.
@@ -94,6 +95,7 @@ impl SessionTab {
             account: None,
             choosing: None,
             from_server: FromServer::default(),
+            search: None,
             agent: None,
             agent_news: None,
             command: None,

@@ -6,6 +6,7 @@ mod agent_setup;
 mod connection;
 mod damage;
 mod dropped;
+mod finding;
 mod import;
 mod import_files;
 mod imported;
@@ -34,8 +35,9 @@ const VAULT: &str = "data-vault";
 const IMPORTED: &str = "data-imported";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 25] = [
+const STEPS: [&str; 26] = [
     "login",
+    "finding",
     "tree",
     "ending",
     "refused",

@@ -50,11 +50,14 @@ async fn the_key_goes_round_those_that_wait(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 async fn the_menu_shows_the_latin_key(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
-    let key = fixture.window(cx, |window, _| {
-        let shown = window.highest_precedence_binding_for_action(&NextAgent);
-        shown.unwrap().keystrokes()[0].key().to_owned()
+    let keys = fixture.window(cx, |window, _| {
+        let actions: [&dyn gpui_kit::Action; 2] = [&NextAgent, &FindInTerminal];
+        actions.map(|action| {
+            let shown = window.highest_precedence_binding_for_action(action);
+            shown.unwrap().keystrokes()[0].key().to_owned()
+        })
     });
-    assert_eq!(key, "j");
+    assert_eq!(keys, ["j", "f"]);
 }
 
 #[gpui_kit::test]

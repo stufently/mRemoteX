@@ -103,6 +103,11 @@ pub fn create(fixture: &Fixture, server: &Server, cx: &mut TestAppContext) {
     crate::double_click::let_time_pass();
     fixture.press("escape", cx);
     assert_eq!(fixture.tabs(cx), index);
+    // The window is still drawn until it has faded away.
+    wait_for("the window stays", fixture, cx, |cx| {
+        fixture.wait(QUESTION_TICK, cx);
+        !fixture.has("session-name", cx)
+    });
     texts("creating", fixture, cx);
 }
 

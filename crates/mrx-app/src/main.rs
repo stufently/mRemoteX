@@ -31,6 +31,7 @@ mod question;
 mod quick_connect;
 mod readable;
 mod saver;
+mod search_bar;
 mod session_tab;
 mod settings;
 mod start;

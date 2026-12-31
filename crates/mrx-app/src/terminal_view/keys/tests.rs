@@ -84,6 +84,8 @@ fn application_keys_do_not_reach_the_program() {
         (CTRL_SHIFT, "tab"),
         (CTRL_SHIFT, "j"),
         (CTRL_SHIFT, "О"),
+        (CTRL_SHIFT, "f"),
+        (CTRL_SHIFT, "А"),
         (Modifiers::windows(), "up"),
     ] {
         assert!(matches!(action(modifiers, key, None), KeyAction::Pass));
