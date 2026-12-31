@@ -8,6 +8,7 @@ use std::ops::Range;
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::{Row, Scroll};
 use alacritty_terminal::index::Line;
+use alacritty_terminal::selection::SelectionRange;
 use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
@@ -75,7 +76,8 @@ impl TerminalModel {
     /// Snapshot of the visible part for drawing.
     pub fn screen(&self) -> Screen {
         let highlight = &mut *self.searching.highlight.borrow_mut();
-        snapshot(&self.term, self.size(), highlight.as_mut())
+        let selected = selected_range(&self.term).filter(|_| self.has_selection());
+        snapshot(&self.term, self.size(), selected, highlight.as_mut())
     }
 
     /// Whether the line of the cursor has something in it, or the cursor is not at its start.
@@ -93,10 +95,14 @@ impl TerminalModel {
     }
 }
 
-fn snapshot<T>(term: &Term<T>, size: GridSize, highlight: Option<&mut Query>) -> Screen {
+fn snapshot<T>(
+    term: &Term<T>,
+    size: GridSize,
+    selected: Option<SelectionRange>,
+    highlight: Option<&mut Query>,
+) -> Screen {
     let grid = term.grid();
     let offset = grid.display_offset() as i32;
-    let selected = selected_range(term);
     let marks = highlight
         .map(|query| marks(term, query))
         .unwrap_or_default();

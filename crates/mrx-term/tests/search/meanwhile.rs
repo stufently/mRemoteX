@@ -67,3 +67,38 @@ fn the_long_last_part_can_be_stopped_too() {
         t.feed(b"more\r\n");
     }
 }
+
+/// The library moves a selection with its lines, but does not look at what is in them.
+#[test]
+fn a_match_goes_with_its_text() {
+    // (columns, output, what the program does, whether the match is still there)
+    for (cols, output, change, is_there) in [
+        (20, "a needle b", "\ra thread b", false),
+        (20, "a needle b", "\ra nee", true),
+        (20, "a needle b", "\rb", true),
+        (20, "a needle b", "\x1b[2K", false),
+        (20, "a needle b", "\r\nmore\r\n\n\n\n\n", true),
+        // Over the end of a row.
+        (5, "a needle b", "\x1b[1A\rx", true),
+        (5, "a needle b", "\rx", false),
+    ] {
+        for (direction, is_kept) in [(Older, false), (Newer, false), (Older, true)] {
+            let mut t = term(cols, 5, 100, output);
+            assert!(search(&mut t, NEEDLE, direction).is_some());
+            if is_kept {
+                t.keep_match();
+            }
+            t.feed(change.as_bytes());
+            let expected = is_there.then_some(NEEDLE);
+            assert_eq!(t.selected_text().as_deref(), expected, "{change:?}");
+            let runs = t.screen().lines.into_iter().flatten();
+            let is_drawn = runs.into_iter().any(|run| run.style.selected);
+            assert!(is_there || !is_drawn, "{change:?}");
+        }
+    }
+    // What a person has selected is only a place.
+    let mut t = term(20, 5, 100, "a needle b");
+    t.select(3, 0, false, SelectionKind::Words);
+    t.feed(b"\ra thread b");
+    assert_eq!(t.selected_text().as_deref(), Some("thread"));
+}

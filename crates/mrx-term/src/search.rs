@@ -5,6 +5,7 @@
 
 mod cells;
 mod find;
+mod found;
 mod marks;
 
 use std::cell::RefCell;
@@ -12,9 +13,10 @@ use std::cell::RefCell;
 use alacritty_terminal::term::search::RegexSearch;
 
 use crate::model::TerminalModel;
-use crate::selection::{selected_range, whole_cells};
+use crate::selection::selected_range;
 use cells::Cells;
 use find::Way;
+use found::Found;
 pub(crate) use marks::marks;
 
 /// The automaton of a long query takes memory and time.
@@ -23,6 +25,7 @@ const MAX_CHARS: usize = 200;
 const MAX_STARTS: u8 = 3;
 
 /// A text to look for. Without a capital letter, the case does not matter. Nothing prints it.
+#[derive(Clone)]
 pub struct Query(RegexSearch);
 
 impl Query {
@@ -91,6 +94,8 @@ pub(crate) struct Searching {
     changes: u64,
     /// The search of the library changes its automaton, and a snapshot does not change the model.
     pub(crate) highlight: RefCell<Option<Query>>,
+    /// None: there is no selection, or it is no match.
+    pub(crate) found: Option<RefCell<Found>>,
 }
 
 impl Searching {
@@ -122,10 +127,7 @@ impl TerminalModel {
                 if !wanted() {
                     return Step::Unwanted;
                 }
-                self.first_word = None;
-                self.term.selection = Some(whole_cells((start, end)));
-                self.term.scroll_to_point(end);
-                self.term.scroll_to_point(start);
+                self.select_match((start, end), query, progress.direction);
                 return Step::Match {
                     wrapped: way.wrapped,
                 };

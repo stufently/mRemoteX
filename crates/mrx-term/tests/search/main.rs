@@ -1,6 +1,7 @@
 //! Searching the scrollback and the screen.
 
 mod meanwhile;
+mod view;
 
 use mrx_term::SearchDirection::{Newer, Older};
 use mrx_term::{
