@@ -41,6 +41,12 @@ fn hidden_text_is_no_link() {
     let t = term(80, 2, &marked(ADDRESS, "a\x1b[8mbc\x1b[0md"));
     assert!(t.link_at(0, 0).unwrap().cells == [(0, 0, 0), (0, 3, 3)]);
     assert_eq!(address_at(&t, 0, 1), None);
+    // Both halves of a wide character.
+    let t = term(80, 2, &marked(ADDRESS, "a\x1b[8m漢\x1b[0md"));
+    assert!(t.link_at(0, 0).unwrap().cells == [(0, 0, 0), (0, 3, 3)]);
+    for col in 1..=2 {
+        assert_eq!(address_at(&t, 0, col), None);
+    }
 }
 
 /// The window leaves empty cells at the end of a line out, so nobody would see a link there.
@@ -91,4 +97,44 @@ fn a_text_that_names_another_host_is_doubtful() {
     assert!(is_doubtful(&found, other));
     let found = term(5, 4, &marked(ADDRESS, "click")).link_at(0, 0).unwrap();
     assert!(is_doubtful(&found, None));
+}
+
+/// Such a character leaves a cell empty at the end of the row, and that is no end of a name.
+#[test]
+fn a_name_goes_on_with_a_wide_character_in_the_next_row() {
+    let written = term(6, 3, &marked(ADDRESS, "bank.中国"));
+    let mut resized = term(20, 3, &marked(ADDRESS, "bank.中国"));
+    resized.resize(GridSize::new(6, 3));
+    // Its first row has gone into the scrollback.
+    resized.scroll_lines(1);
+    // A program can also move the cursor by itself.
+    let part = |text: &str| format!("\x1b]8;id=1;{ADDRESS}{ST}{text}\x1b]8;;{ST}");
+    let placed = term(6, 3, &(part("bank.") + "\x1b[2;1H" + &part("中国")));
+    for (name, t) in [
+        ("written", written),
+        ("resized", resized),
+        ("placed", placed),
+    ] {
+        assert_eq!(t.screen().line_text(0), "bank.", "{name}");
+        assert_eq!(t.screen().line_text(1), "中国", "{name}");
+        let found = t.link_at(1, 0).unwrap();
+        assert!(is_doubtful(&found, Some(Doubt::OtherText)), "{name}");
+        // The empty cell is not drawn.
+        assert!(found.cells == [(0, 0, 4), (1, 0, 3)], "{name}");
+    }
+}
+
+#[test]
+fn a_link_of_many_parts_ends_where_its_rows_do() {
+    let part = |text: &str| format!("\x1b]8;id=1;{ADDRESS}{ST}{text}\x1b]8;;{ST}");
+    let row = |parts: usize| (part("a") + "-").repeat(parts) + &part("b   ");
+    let t = term(
+        80,
+        3,
+        &(row(30) + "\r\n" + &part("   ") + "\r\n" + &row(10)),
+    );
+    let cells = |row: u16, parts: u16| (0..=parts).map(move |at| (row, at * 2, at * 2));
+    let expected: Vec<_> = cells(0, 30).chain(cells(2, 10)).collect();
+    assert!(t.link_at(0, 0).unwrap().cells == expected);
+    assert_eq!(address_at(&t, 0, 61), None);
 }

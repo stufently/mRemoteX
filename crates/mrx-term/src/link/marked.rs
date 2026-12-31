@@ -2,13 +2,13 @@
 
 use alacritty_terminal::Term;
 use alacritty_terminal::index::Line;
-use alacritty_terminal::term::cell::{Flags, Hyperlink};
+use alacritty_terminal::term::cell::Hyperlink;
 
 use super::address::WebAddress;
 use super::claim::names_other_host;
-use super::{Doubt, Link};
+use super::{Doubt, EMPTY, Link};
 use crate::model::GridSize;
-use crate::screen::shows_space;
+use crate::screen::{is_wide, shows_space};
 
 /// All visible parts of the link: a program can write between them.
 pub(super) fn link<T>(term: &Term<T>, size: GridSize, target: &Hyperlink) -> Option<Link> {
@@ -26,9 +26,11 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, target: &Hyperlink) -> Opt
             match cells.last_mut() {
                 Some((at, _, last)) if *at == row && *last + 1 == column => *last = column,
                 last => {
-                    // A text that has filled its row goes on in the next one.
+                    // A text that has filled its row goes on in the next one. A wide character may
+                    // not have had enough space in the last cell.
+                    let width = if is_wide(line, column.into()) { 2 } else { 1 };
                     let goes_on = last.is_some_and(|(at, _, last)| {
-                        *at + 1 == row && *last + 1 == size.cols && column == 0
+                        *at + 1 == row && *last + width >= size.cols && column == 0
                     });
                     if !goes_on {
                         text.push(' ');
@@ -36,7 +38,7 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, target: &Hyperlink) -> Opt
                     cells.push((row, column, column));
                 }
             }
-            if !cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
+            if !cell.flags.intersects(EMPTY) {
                 // Without the marks: they can be invisible and part a name.
                 text.push(cell.c);
             }

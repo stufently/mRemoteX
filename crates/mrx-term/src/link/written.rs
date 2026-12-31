@@ -3,10 +3,9 @@
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::Point;
-use alacritty_terminal::term::cell::Flags;
 
 use super::address::WebAddress;
-use super::{Doubt, Link, visible_row};
+use super::{Doubt, EMPTY, Link, visible_row};
 use crate::model::GridSize;
 use crate::screen::{is_wide, shows_space};
 use crate::selection::{after, before};
@@ -14,8 +13,6 @@ use crate::selection::{after, before};
 /// How far a text is followed each way, in cells. A longer address is refused anyway, and output
 /// without spaces can fill the whole scrollback.
 const MAX_CELLS: usize = 2 * 2048;
-
-const EMPTY: Flags = Flags::WIDE_CHAR_SPACER.union(Flags::LEADING_WIDE_CHAR_SPACER);
 
 pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Link> {
     if ends_text(term, point) {

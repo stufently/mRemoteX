@@ -15,7 +15,9 @@ impl Painter<'_> {
         line: &[Run],
         window: &mut Window,
     ) {
-        for run in line {
+        // The runs are in order, and a link can have hundreds of parts in a row.
+        let begin = line.partition_point(|run| run.col + run.width <= first);
+        for run in line[begin..].iter().take_while(|run| run.col <= last) {
             let start = run.col.max(first);
             let end = (run.col + run.width).min(last + 1);
             if start < end {

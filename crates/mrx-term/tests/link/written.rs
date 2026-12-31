@@ -132,6 +132,13 @@ fn hidden_text_is_no_link() {
     let t = term(80, 2, "https://bank.com\x1b[8m.evil.com/\x1b[0m");
     assert_eq!(address_at(&t, 0, 9).unwrap(), "https://bank.com/");
     assert_eq!(address_at(&t, 0, 20), None);
+    // Neither half of a wide character is there, on any side of the link.
+    let hidden = "\x1b[8m漢\x1b[0m";
+    let t = term(80, 2, &format!("{hidden}https://a.example/{hidden}b"));
+    assert!(t.link_at(0, 2).unwrap().cells == [(0, 2, 19)]);
+    for col in [0, 1, 20, 21, 22] {
+        assert_eq!(address_at(&t, 0, col), None, "{col}");
+    }
 }
 
 #[test]

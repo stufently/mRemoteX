@@ -14,6 +14,9 @@ use crate::model::{GridSize, TerminalModel};
 use crate::screen::{shows_space, used_columns};
 pub use address::WebAddress;
 
+/// Cells that only make place for a wide character have a space, which is no part of the text.
+const EMPTY: Flags = Flags::WIDE_CHAR_SPACER.union(Flags::LEADING_WIDE_CHAR_SPACER);
+
 /// There is no `Debug`: an address can have a secret in it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Link {
@@ -63,17 +66,28 @@ impl TerminalModel {
             Some(target) => marked::link(&self.term, size, &target),
             None => written::link(&self.term, size, point),
         }?;
-        link.cells.retain_mut(|cells| self.is_drawn(cells));
+        self.leave_drawn(&mut link.cells);
         link.has_cell(row, column).then_some(link)
     }
 
     /// Leaves out the empty cells at the end of the line, as `Screen` does: a person must see all of
     /// a link.
-    fn is_drawn(&self, (row, first, last): &mut (u16, u16, u16)) -> bool {
-        let line = Line(i32::from(*row) - self.scrolled_lines() as i32);
-        let used = used_columns(&self.term.grid()[line][..], self.term.colors()) as u16;
-        *last = (*last).min(used.saturating_sub(1));
-        *first < used
+    fn leave_drawn(&self, cells: &mut Vec<(u16, u16, u16)>) {
+        let used = |row: u16| {
+            let line = Line(i32::from(row) - self.scrolled_lines() as i32);
+            used_columns(&self.term.grid()[line][..], self.term.colors()) as u16
+        };
+        // Once for each row: a program can put hundreds of parts into one.
+        let mut known = None;
+        cells.retain_mut(|(row, first, last)| {
+            let used = match known {
+                Some((at, used)) if at == *row => used,
+                _ => used(*row),
+            };
+            known = Some((*row, used));
+            *last = (*last).min(used.saturating_sub(1));
+            *first < used
+        });
     }
 }
 
