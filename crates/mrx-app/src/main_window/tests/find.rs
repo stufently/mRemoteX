@@ -11,8 +11,8 @@ const OPEN: &str = "ctrl-shift-f";
 /// One tab with this on its screen.
 async fn showing(output: &str, cx: &mut TestAppContext) -> (Fixture, Line) {
     let fixture = Fixture::with_shell(shell("cmd", "Command Prompt"), cx).await;
-    let line = fixture.attach_shell(0, cx);
-    fixture.writes(0, &format!("\x1b[2J\x1b[3J\x1b[H{output}"), cx);
+    let line = fixture.replace_shell(cx);
+    fixture.writes(0, output, cx);
     (fixture, line)
 }
 
@@ -179,4 +179,22 @@ async fn a_program_with_a_screen_of_its_own_is_named(cx: &mut TestAppContext) {
     let says = ["find-result", "find-hint"].map(|id| fixture.find_says(id, cx));
     let expected = [strings::NO_MATCHES, strings::ONLY_THE_SCREEN];
     assert_eq!(says, expected.map(|text| Some(text.to_owned())));
+}
+
+/// The buttons show only icons.
+#[gpui_kit::test]
+async fn a_screen_reader_finds_the_names_of_the_search(cx: &mut TestAppContext) {
+    let (fixture, _line) = showing("text", cx).await;
+    fixture.press(OPEN, cx);
+    let heard = fixture.read_aloud(cx);
+    for name in [
+        strings::FIND_OLDER,
+        strings::FIND_NEWER,
+        strings::CLOSE_FIND,
+    ] {
+        assert!(heard.contains(name), "{name}\n\n{heard}");
+    }
+    let tree = fixture.accessibility_tree(cx);
+    let field = format!("\"label\": \"{}\"", strings::FIND_IN_TERMINAL);
+    assert!(tree.contains(&field), "{tree}");
 }

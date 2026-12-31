@@ -136,7 +136,8 @@ A new module or rule adds its line here.
   `start_session` begins one. `logins.rs` brings the questions of a login to `login_dialog.rs`,
   `login_target.rs` decides whether a typed password may still be saved, `main_window/logged_in.rs`
   does it. `local_shells.rs` finds the shells of this computer, and only `main_window/shells.rs`
-  starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again;
+  starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again,
+  and `show_active` starts the shell of a local one when it is shown for the first time;
   `workspace/session.rs` saves them in silence. A tab of tmux goes its own way from the login to the
   client: `main_window/tmux.rs` compares the login with the one that has found the session and asks
   for the sessions, `tmux/steps.rs` says what comes next, `tmux/sink.rs` takes the first line of the

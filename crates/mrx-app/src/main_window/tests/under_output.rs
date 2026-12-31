@@ -3,6 +3,7 @@
 use mrx_local::LocalEnd;
 
 use super::asking::connecting;
+use super::line::Line;
 use super::shell_fixture::shell;
 use super::*;
 
@@ -26,15 +27,16 @@ impl Fixture {
     }
 
     /// Without the real shell, on an empty screen.
-    fn replace_shell(&self, cx: &mut TestAppContext) {
+    pub fn replace_shell(&self, cx: &mut TestAppContext) -> Line {
         let session = self.sink(cx);
-        self.attach_shell(0, cx);
+        let line = self.attach_shell(0, cx);
         let start = Instant::now();
         while session.strong_count() > 1 {
             assert!(start.elapsed() < Duration::from_secs(20), "it still runs");
             std::thread::sleep(Duration::from_millis(10));
         }
         self.show("\x1b[2J\x1b[3J\x1b[H", cx);
+        line
     }
 
     /// The tab holds it, and a shell as long as it can write.
