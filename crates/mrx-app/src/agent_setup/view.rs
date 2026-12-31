@@ -3,19 +3,17 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::label::Label;
-use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar};
+use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, TestSupportExt as _, Window, div};
-use mrx_agent_setup::Goal;
 
 use super::page::turn_page;
-use super::room::room;
+use super::room::{Room, room};
 use super::row::RowText;
 use super::{AgentSetup, Busy};
 use crate::check_box::with_enter;
-use crate::strings;
+use crate::{scrollbar, strings};
 
 impl Render for AgentSetup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -25,30 +23,33 @@ impl Render for AgentSetup {
             .collect();
         let is_empty = self.shown.is_some() && rows.is_empty();
         let has_shown = self.shown.is_some();
-        let (height, most_rows) = room(window, self.busy.is_some() || self.problem.is_some());
+        let Room {
+            height,
+            most_rows,
+            is_low,
+        } = room(window, self.busy.is_some() || self.problem.is_some());
+        let text = || Label::new(strings::SETUP_TEXT).id("setup-text");
         let content = v_flex()
             .gap_3()
             // The scrollbar lies over it.
             .pr(Scrollbar::width())
-            .child(Label::new(strings::SETUP_TEXT).id("setup-text"))
-            .child(self.goals(cx))
             .children(self.outcomes(cx))
+            .children((!is_low).then(text))
+            .child(self.head(cx))
             .children(rows)
             .children(is_empty.then(|| Label::new(strings::NO_AGENTS).id("setup-empty")))
-            .children(has_shown.then(|| self.folder_form(cx)));
-        let content = v_flex()
-            .relative()
-            .min_h_0()
-            .child(
-                div()
-                    .id("setup-content")
-                    .test_support()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .child(content),
-            )
-            .vertical_scrollbar(&self.scroll);
+            .children(has_shown.then(|| self.folder_form(cx)))
+            .children(is_low.then(text));
+        let content = v_flex().relative().min_h_0().child(
+            div()
+                .id("setup-content")
+                .test_support()
+                .min_h_0()
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .child(content),
+        );
+        let content = scrollbar::always(content, &self.scroll);
         // Only the agents get lower if there is too little room.
         let content = v_flex()
             .max_h(height)
@@ -89,39 +90,6 @@ impl Render for AgentSetup {
 }
 
 impl AgentSetup {
-    fn goals(&self, cx: &Context<Self>) -> Div {
-        const GOALS: [Goal; 2] = [Goal::SetUp, Goal::Remove];
-        let group = RadioGroup::horizontal("setup-goal")
-            .selected_index(GOALS.iter().position(|goal| *goal == self.goal))
-            .disabled(self.busy.is_some())
-            .on_click(cx.listener(|this, index: &usize, _, cx| {
-                if let Some(goal) = GOALS.get(*index) {
-                    this.choose_goal(*goal, cx);
-                }
-            }))
-            .child(Radio::new("goal-set-up").label(strings::GOAL_SET_UP))
-            .child(Radio::new("goal-remove").label(strings::GOAL_REMOVE));
-        v_flex()
-            .gap_1()
-            .child(
-                Label::new(strings::SETUP_GOAL)
-                    .id("setup-goal-label")
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground),
-            )
-            .child(with_enter(div().child(group), |_, _, _| {}))
-    }
-
-    fn outcomes(&self, cx: &Context<Self>) -> Option<Div> {
-        let (good, bad) = (cx.theme().success, cx.theme().danger);
-        let outcomes = self.outcomes.iter().enumerate().map(|(index, outcome)| {
-            Label::new(outcome.text.clone())
-                .id(("setup-outcome", index))
-                .text_color(if outcome.is_good { good } else { bad })
-        });
-        (!self.outcomes.is_empty()).then(|| v_flex().gap_1().children(outcomes))
-    }
-
     fn row(&self, index: usize, row: &RowText, cx: &Context<Self>) -> Div {
         let (muted, warning) = (cx.theme().muted_foreground, cx.theme().warning);
         let check_box = Checkbox::new(("setup-row", index))

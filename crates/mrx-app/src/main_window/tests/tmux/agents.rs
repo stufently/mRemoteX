@@ -46,6 +46,29 @@ async fn an_agent_is_in_the_tree(cx: &mut TestAppContext) {
     assert_eq!(fixture.titles(cx), ["web-01", "billing"]);
 }
 
+/// A narrow tree cuts the row off, and the number of the pane is at its end.
+#[gpui_kit::test]
+async fn the_whole_row_of_an_agent_is_under_the_pointer(cx: &mut TestAppContext) {
+    let mut two = billing_with(2).hook(300, "claude", "blocked:permission", 20);
+    two.title = "a window with a long \u{202e}name".into();
+    let two = two.hook(301, "codex", "blocked:maybe", 20);
+    let (fixture, _, _server, _wire) = listed(&two, cx).await;
+    // The rows are: the server, the session and its agents.
+    for id in ["agent-place", "agent-status"] {
+        fixture.frame(cx);
+        let at = fixture.window(cx, |window, _| window.find((id, 2_usize)).bounds().center());
+        fixture.window(cx, |window, cx| window.pointer_move(at, None, cx));
+        fixture.wait(Duration::from_secs(1), cx);
+        fixture.frame(cx);
+        let hint = fixture.window(cx, |window, _| {
+            window.find("agent-hint").value().map(String::from)
+        });
+        let place = "Claude, window 1:a window with a long \u{fffd}name, pane 0";
+        let expected = format!("{place}\nClaude: {ASKS}");
+        assert_eq!(hint.as_deref(), Some(expected.as_str()), "{id}");
+    }
+}
+
 #[gpui_kit::test]
 async fn what_is_folded_has_the_most_important_status(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;

@@ -11,8 +11,9 @@ use super::entries::{Entries, holder};
 use super::json::{Json, range};
 use super::ours::text;
 
-/// Behind our entries in a file that had only white space. A new file ends with one line end.
-pub(super) const BLANK_END: &str = "\n\n";
+/// Behind our entries in a file that had only white space. A new file ends with one line end, and this
+/// is nothing that a person adds to it: an empty line would make an empty file of it in the end.
+pub(super) const BLANK_END: &str = "\n \t\n";
 const NEW_END: &str = "\n";
 const UNIT: &str = "  ";
 

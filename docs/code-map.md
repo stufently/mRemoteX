@@ -61,7 +61,8 @@ A new module or rule adds its line here.
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
   strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
-  clipboard, `stream/programs.rs` the reports of programs and what ends them, also the end of the alternate screen), `model.rs` keeps the terminal,
+  clipboard, `stream/programs.rs` the reports of programs and what ends them, also each `CSI ? 1049 l`,
+  whatever screen the terminal shows: `stream/state.rs` sees it), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
@@ -170,7 +171,8 @@ A new module or rule adds its line here.
   window from outside with `Guarded::close`: otherwise it takes keys while it fades away.
   The status of agents is set up in `agent_setup.rs`, a window that alone calls `mrx-agent-setup`:
   `agent_setup/asking.rs` sends its scripts, `shown.rs` has the answer and what is chosen of it,
-  `changes.rs` what the button would do, `outcome.rs` what the files say after it. The scripts go
+  `changes.rs` what the button would do, `outcome.rs` what the files say after it. `room.rs` divides
+  the height, `head.rs` is what stands before the agents. The scripts go
   through `Sessions::run` (`tmux/monitor/running.rs`), so they wait for the poll and it for them. Only
   `NoChannel` means that nothing has run. The answer has the settings of a person: it stays in
   `Zeroizing`, and `clear` drops it with the window. `tests/tmux/agent_live.rs` runs the window against
@@ -194,11 +196,11 @@ A new module or rule adds its line here.
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
   only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings
   with `settings::current`, change them with `settings::change`. `settings/place.rs` is the place of
-  the window, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
+  the window, the first and the saved one: both fit on the screen, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
   `saver/master.rs` carry it out. A new saved part of the document belongs into
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
   text from outside safe to show, `readable.rs` is for what a screen reader must find,
-  `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+  `scrollbar.rs` for a list where a person must see that there is more, `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
 
 `mrx-app/windows` has the drawings of the icon, what `scripts/make-icon.sh` makes of them and the
 resources of the exe (`mremotex.rc`); `mrx-app/build.rs` adds the version.

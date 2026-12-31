@@ -6,6 +6,7 @@ mod asking;
 mod changes;
 mod choosing;
 mod folder;
+mod head;
 mod outcome;
 mod page;
 mod room;

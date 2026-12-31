@@ -93,13 +93,21 @@ pub fn rows(found: &Found, goal: Goal) -> Vec<Row> {
                     }
                 }
             }
-            None => rows.push((real, row(agent, found.script, goal))),
+            None => {
+                // A link in any of the folders would lose the file.
+                let mut agents = found.agents.iter();
+                let is_link = agents.any(|other| {
+                    other.agent == agent.agent && other.file.real == real && other.file.is_link
+                });
+                rows.push((real, row(agent, is_link, found.script, goal)));
+            }
         }
     }
     rows.into_iter().map(|(_, row)| row).collect()
 }
 
-fn row(found: &FoundAgent, script: ScriptFound, goal: Goal) -> Row {
+/// `is_link`: a link leads to the file, here or in another folder.
+fn row(found: &FoundAgent, is_link: bool, script: ScriptFound, goal: Goal) -> Row {
     let mut row = Row {
         agent: found.agent,
         program: found.program.clone(),
@@ -109,7 +117,7 @@ fn row(found: &FoundAgent, script: ScriptFound, goal: Goal) -> Row {
         warnings: found.warnings.clone(),
         step: None,
     };
-    let change = match change(found, script, goal) {
+    let change = match change(found, is_link, script, goal) {
         Ok(change) => change,
         Err(state) => {
             row.state = state;
@@ -141,7 +149,12 @@ fn row(found: &FoundAgent, script: ScriptFound, goal: Goal) -> Row {
     row
 }
 
-fn change(found: &FoundAgent, script: ScriptFound, goal: Goal) -> Result<Change, State> {
+fn change(
+    found: &FoundAgent,
+    is_link: bool,
+    script: ScriptFound,
+    goal: Goal,
+) -> Result<Change, State> {
     let agent = found.agent;
     let file = &found.file;
     let refused = |refused| Err(State::Refused(refused));
@@ -155,7 +168,7 @@ fn change(found: &FoundAgent, script: ScriptFound, goal: Goal) -> Result<Change,
     };
     if goal == Goal::Remove {
         let mut change = edit::remove(agent, old).map_err(State::Refused)?;
-        if file.is_link && change.new.is_none() && change.state != Setup::NotSetUp {
+        if is_link && change.new.is_none() && change.state != Setup::NotSetUp {
             // The link is not ours, and without its file it would lead to nothing.
             if agent == Agent::OpenCode {
                 return refused(Refused::NotPlain);

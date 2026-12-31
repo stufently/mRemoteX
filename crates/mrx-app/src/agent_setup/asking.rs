@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::{Context, Window};
+use gpui_kit::{Context, Point, Window};
 use mrx_agent_setup::find::{self, Found, Place};
 use mrx_agent_setup::write;
 use mrx_ssh::{ExecError, ExecLimits};
@@ -14,7 +14,7 @@ use super::{AgentSetup, Busy};
 use crate::strings;
 use crate::tmux::{Printed, new_mark};
 
-/// The agents alone have five seconds to say their versions.
+/// The slowest agent alone has 15 seconds to say its version.
 const SEARCH: ExecLimits = ExecLimits {
     time: Duration::from_secs(30),
     bytes: find::MAX_ANSWER,
@@ -99,6 +99,8 @@ impl AgentSetup {
     fn take(&mut self, found: Found) {
         if let Some(sent) = self.sent.take() {
             self.outcomes = sent.outcomes(&found);
+            // They stand at the beginning.
+            self.scroll.set_offset(Point::default());
         }
         let left_out = match self.shown.take() {
             Some(before) => before.left_out,

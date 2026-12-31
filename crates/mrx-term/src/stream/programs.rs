@@ -121,7 +121,9 @@ impl Reports {
     }
 
     pub(super) fn leave_screen(&mut self) {
-        if self.programs == Programs::Answer {
+        // Once more says nothing new, and must not drive reports out.
+        let is_new = self.events.back() != Some(&ProgramEvent::ScreenLeft);
+        if self.programs == Programs::Answer && is_new {
             self.add(ProgramEvent::ScreenLeft);
         }
     }

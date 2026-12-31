@@ -657,3 +657,22 @@
 - 2026-12-30: Update of `zbus` (5.19.2 and 6.11.0) and `zvariant` (5.15.2) for RUSTSEC-2026-0740 and
   RUSTSEC-2026-0741. Only GPUI on Linux uses them, they are not in the Windows exe. The exception
   for RUSTSEC-2026-0724 is gone from `deny.toml`: both versions of `zbus` are corrected now.
+- 2026-12-31: "Agent status…" says how many agents were found, and both of its lists always show
+  their scrollbar: Windows 11 hid it, and nobody saw that there were more agents. The window is as high
+  as the screen allows, and in the smallest one the first agent is in view.
+- 2026-12-31: After "Set up" and "Remove" the list in "Agent status…" is at its beginning again, where
+  the outcome stands. A list that was scrolled hid it.
+- 2026-12-31: The first window is wholly on the screen, with its title and above the taskbar, also on a
+  screen that is smaller than the window at its scale. Before, only a saved place was moved there.
+- 2026-12-31: The icon of Qwen goes away with Qwen also after an external editor has run in it. The
+  editor leaves the screen that Qwen has drawn on, so its end did not change the screen any more.
+- 2026-12-31: "Remove" in "Agent status…" deletes a file that the program has made also if somebody has
+  added an empty line to it, and leaves a copy. An empty file stayed there, which is no JSON.
+- 2026-12-31: All of the row of an agent is under the pointer, with the window and the pane: a narrow
+  tree cut them off.
+- 2026-12-31: Antigravity has 15 seconds to say its version to "Agent status…", the others five as
+  before. Its first start on a server is slow, and the window said that it has no version.
+- 2026-12-31: The first window and a saved one leave room for the lower half of the frame, too: the
+  bottom of the window was under the taskbar.
+- 2026-12-31: "Remove" in "Agent status…" keeps a file, without our entries, if any folder of the agent
+  has a link to it. Only the first folder counted, and the link of another one led to nothing.
