@@ -145,3 +145,31 @@ fn an_unfinished_foreign_file_is_kept() {
         assert!(open(dir.path()).1 == document);
     }
 }
+
+/// Nobody hears of tabs that are not saved. It has the name of a copy that this program makes.
+#[test]
+fn an_old_version_of_somebody_else_does_not_stop_the_tabs() {
+    let tabs = files(folder().0.path())["session.json"].clone();
+    let (document, _) = example();
+    for theirs in [tabs, b"{ of somebody else }".to_vec()] {
+        for is_there_before in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let put = || fs::write(dir.path().join("session.json.v1"), &theirs).unwrap();
+            if is_there_before {
+                put();
+            }
+            let (mut store, ..) = open(dir.path());
+            put();
+            for active in [Some(0), None] {
+                let mut session = document.session.clone();
+                session.active = active;
+                store.save(Part::Session(session)).unwrap();
+            }
+            drop(store);
+            assert!(files(dir.path())["session.json.v1"] == theirs);
+            let mut saved = document.session.clone();
+            saved.active = None;
+            assert!(open(dir.path()).1.session == saved);
+        }
+    }
+}
