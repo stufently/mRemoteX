@@ -1,6 +1,6 @@
 //! Where the pointer is.
 
-use gpui_kit::{Pixels, Point};
+use gpui_kit::{Bounds, Pixels, Point};
 
 use super::TerminalView;
 
@@ -13,8 +13,12 @@ pub(super) struct Place {
 }
 
 impl Place {
+    pub(super) fn cell(self) -> (u16, u16) {
+        (self.col, self.row)
+    }
+
     pub(super) fn same_cell(self, other: Self) -> bool {
-        (self.col, self.row) == (other.col, other.row)
+        self.cell() == other.cell()
     }
 }
 
@@ -40,6 +44,16 @@ impl TerminalView {
             row,
             right_half,
         }
+    }
+
+    /// The cell that has this position in it.
+    pub(super) fn place_inside(&self, position: Point<Pixels>) -> Option<Place> {
+        let size = gpui_kit::size(
+            self.cell.width * f32::from(self.size.cols),
+            self.cell.height * f32::from(self.size.rows),
+        );
+        let is_inside = Bounds::new(self.origin, size).contains(&position);
+        is_inside.then(|| self.place(position))
     }
 
     /// The middle of a cell in the window.

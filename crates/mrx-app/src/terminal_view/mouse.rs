@@ -36,7 +36,7 @@ impl TerminalView {
         self.focus.focus(window, cx);
         let place = self.place(event.position);
         self.mouse.last = place;
-        if self.press_link(event, place) {
+        if self.press_link(event) {
             return;
         }
         let (mode, scrolled) = {
@@ -72,7 +72,7 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         let place = self.place(event.position);
-        self.look_for_link(event, place, hovered, cx);
+        self.look_for_link(event, hovered, cx);
         let held = self.mouse.reported.last().copied();
         if event.pressed_button.is_none() && (held.is_some() || self.mouse.selecting.is_some()) {
             // The release went to another window.
@@ -95,12 +95,13 @@ impl TerminalView {
     pub(super) fn on_mouse_up(
         &mut self,
         event: &MouseUpEvent,
+        hovered: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let place = self.place(event.position);
         if event.button == Button::Left {
-            self.release_link(event, place, window, cx);
+            self.release_link(event, hovered, window, cx);
             self.finish_selection(place, window, cx);
         }
         if let Some(button) = known_button(event.button) {

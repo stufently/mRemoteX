@@ -360,6 +360,7 @@
 - 2026-12-31: Ctrl and a click open the web link under the pointer. With Ctrl the link is underlined and
   the status bar shows where it really leads. An address that may be cut, or whose text names another
   one, is opened only after a question. Beside a link the program in the terminal gets the click as before.
+  The pointer alone makes no new copy of the screen.
 
 ### Changed
 

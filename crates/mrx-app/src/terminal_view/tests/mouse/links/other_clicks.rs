@@ -22,6 +22,8 @@ async fn nothing_else_opens_a_link(cx: &mut TestAppContext) {
         ("another link", ctrl(), ctrl(), (3.5, 1.5)),
         ("outside", ctrl(), ctrl(), (6.5, -1.5)),
     ] {
+        // What the last one has selected is on the screen.
+        fixture.frame(cx);
         fixture.moved(None, pressed, on, cx);
         assert_eq!(
             fixture.underlined(cx).is_some(),
@@ -61,4 +63,27 @@ async fn ctrl_beside_a_link_selects(cx: &mut TestAppContext) {
     fixture.up_with(ctrl(), (8.8, 0.5), cx);
     assert_eq!(copied(cx), "see https");
     assert_eq!(cx.opened_url(), None);
+}
+
+/// The nearest cell counts for a selection, but not for a link.
+#[gpui_kit::test]
+async fn beside_the_terminal_there_is_no_link(cx: &mut TestAppContext) {
+    let fixture = with_link(cx).await;
+    // The pointer has left without an event for it.
+    fixture.hover((6.5, 0.5), cx);
+    fixture.down_with(ctrl(), LEFT, (6.5, 0.5), 1, cx);
+    fixture.up_with(ctrl(), (6.5, -0.1), cx);
+    assert_eq!(cx.opened_url(), None);
+
+    // Under the last row there can be less than a row of space.
+    let rows = fixture.view.read_with(cx, |view, _| view.size.rows);
+    fixture.output(&format!("\x1b[{rows};1H{LINK}"));
+    fixture.frame(cx);
+    let rows = f32::from(rows);
+    fixture.hover((6.5, rows - 0.1), cx);
+    assert!(fixture.underlined(cx).is_some());
+    fixture.click_link((6.5, rows + 0.1), cx);
+    assert_eq!(cx.opened_url(), None);
+    fixture.hover((6.5, rows + 0.1), cx);
+    assert!(fixture.underlined(cx).is_none());
 }

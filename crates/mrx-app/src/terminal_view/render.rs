@@ -71,7 +71,7 @@ impl Render for TerminalView {
 /// released anywhere.
 fn mouse_listeners(view: &Entity<TerminalView>, hitbox: Hitbox, window: &mut Window) {
     let (pressed, moved, released) = (view.clone(), view.clone(), view.clone());
-    let over = hitbox.clone();
+    let (over, released_over) = (hitbox.clone(), hitbox.clone());
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble && over.is_hovered(window) {
             pressed.update(cx, |view, cx| view.on_mouse_down(event, window, cx));
@@ -87,7 +87,8 @@ fn mouse_listeners(view: &Entity<TerminalView>, hitbox: Hitbox, window: &mut Win
     });
     window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
         if phase == DispatchPhase::Capture {
-            released.update(cx, |view, cx| view.on_mouse_up(event, window, cx));
+            let hovered = released_over.is_hovered(window);
+            released.update(cx, |view, cx| view.on_mouse_up(event, hovered, window, cx));
         }
     });
 }

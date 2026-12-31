@@ -109,6 +109,7 @@ async fn ctrl_shows_a_link_and_a_click_opens_it(cx: &mut TestAppContext) {
 async fn a_program_with_the_mouse_gets_everything_but_links(cx: &mut TestAppContext) {
     let fixture = with_link(cx).await;
     fixture.output(DRAG);
+    fixture.frame(cx);
     fixture.hover((6.5, 0.5), cx);
     fixture.click_link((6.5, 0.5), cx);
     assert_eq!(fixture.remote.take(), "");

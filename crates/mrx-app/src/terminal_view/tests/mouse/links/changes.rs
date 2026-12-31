@@ -1,5 +1,7 @@
 //! The screen changes between the look, the press and the release.
 
+use std::rc::Rc;
+
 use gpui_kit::PlatformInput;
 
 use super::*;
@@ -98,4 +100,25 @@ async fn the_link_is_of_the_line_that_is_scrolled_to(cx: &mut TestAppContext) {
     assert_eq!(fixture.underlined(cx).unwrap().1, first);
     fixture.click_link((4.5, 0.5), cx);
     assert_eq!(cx.opened_url(), Some(first));
+}
+
+/// A copy of the screen for each cell under the pointer would be drawn past the limit of frames.
+#[gpui_kit::test]
+async fn the_pointer_alone_makes_no_copy_of_the_screen(cx: &mut TestAppContext) {
+    let fixture = with_link(cx).await;
+    let copy = |cx: &TestAppContext| fixture.view.read_with(cx, |view, _| view.screen.clone());
+    let first = copy(cx);
+    fixture.hover((6.5, 0.5), cx);
+    assert!(fixture.underlined(cx).is_some());
+    fixture.hover((40.5, 0.5), cx);
+    assert!(fixture.underlined(cx).is_none());
+    assert!(Rc::ptr_eq(&first, &copy(cx)));
+
+    // The new text is not on the screen yet, so nothing in it can be pointed at.
+    fixture.output("\x1b[Hsee https://evil.example/");
+    fixture.hover((6.5, 0.5), cx);
+    assert!(fixture.underlined(cx).is_none());
+    assert!(Rc::ptr_eq(&first, &copy(cx)));
+    fixture.frame(cx);
+    assert_eq!(fixture.underlined(cx).unwrap().1, "https://evil.example/");
 }

@@ -4,6 +4,7 @@
 //! the last frame, underlined and in the status bar, and which is still there at the release.
 
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 
 use gpui_kit::{
     Context, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
@@ -39,7 +40,7 @@ impl Links {
         (self.over, self.pressed) = (None, None);
     }
 
-    /// Call it with the lock under which the copy of the screen is made.
+    /// The model must be the same as the copy of it that is drawn next.
     pub(super) fn look(&mut self, model: &TerminalModel) {
         let place = self.place();
         let link = place.and_then(|place| model.link_at(place.row, place.col));
@@ -88,7 +89,6 @@ impl TerminalView {
     pub(super) fn look_for_link(
         &mut self,
         event: &MouseMoveEvent,
-        place: Place,
         hovered: bool,
         cx: &mut Context<Self>,
     ) {
@@ -97,7 +97,8 @@ impl TerminalView {
             self.links.pressed = None;
         }
         let is_free = event.pressed_button.is_none() || self.links.pressed.is_some();
-        let over = (hovered && is_free).then_some(place);
+        let over = self.place_inside(event.position);
+        let over = over.filter(|_| hovered && is_free);
         self.point_at(over, is_wanted(event.modifiers), cx);
     }
 
@@ -106,27 +107,42 @@ impl TerminalView {
         self.point_at(None, false, cx);
     }
 
+    /// The link must be of the copy of the model that is on the screen. New output makes another copy in
+    /// one of the next frames, and that looks here again.
     fn point_at(&mut self, over: Option<Place>, is_wanted: bool, cx: &mut Context<Self>) {
         let last = self.links.place();
         (self.links.over, self.links.is_wanted) = (over, is_wanted);
-        let is_same = match (last, self.links.place()) {
-            (Some(last), Some(place)) => last.same_cell(place),
-            (None, None) => true,
-            _ => false,
-        };
-        if !is_same {
-            self.refresh();
+        let place = self.links.place();
+        if last.map(Place::cell) == place.map(Place::cell) {
+            return;
+        }
+        let had_link = self.links.current.is_some();
+        let link = self.links.current.take();
+        self.links.current =
+            link.filter(|link| place.is_some_and(|place| link.has_cell(place.row, place.col)));
+        if self.links.current.is_some() {
+            return;
+        }
+        if place.is_some() {
+            let model = self.shared.model.lock();
+            // Under the lock: output sets it there.
+            if !self.shared.dirty.load(Ordering::Acquire) {
+                self.links.look(&model);
+            }
+        }
+        if had_link || self.links.current.is_some() {
             cx.notify();
         }
     }
 
     /// Whether the press is for a link. Then nobody else gets it, nor the release.
-    pub(super) fn press_link(&mut self, event: &MouseDownEvent, place: Place) -> bool {
+    pub(super) fn press_link(&mut self, event: &MouseDownEvent) -> bool {
         self.links.pressed = None;
         if event.button != MouseButton::Left || !is_wanted(event.modifiers) {
             return false;
         }
-        let Some(link) = self.links.seen(place).cloned() else {
+        let place = self.place_inside(event.position);
+        let Some(link) = place.and_then(|place| self.links.seen(place)).cloned() else {
             return false;
         };
         // The first click of a double click has opened it.
@@ -137,14 +153,16 @@ impl TerminalView {
     pub(super) fn release_link(
         &mut self,
         event: &MouseUpEvent,
-        place: Place,
+        hovered: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(link) = self.links.pressed.take() else {
             return;
         };
-        if !is_wanted(event.modifiers) || self.links.seen(place) != Some(&link) {
+        let place = self.place_inside(event.position).filter(|_| hovered);
+        let seen = place.and_then(|place| self.links.seen(place));
+        if !is_wanted(event.modifiers) || seen != Some(&link) {
             return;
         }
         match link.doubt {
