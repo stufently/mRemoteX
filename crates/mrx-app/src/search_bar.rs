@@ -1,13 +1,13 @@
-//! The line over a terminal with the text to look for. `terminal_view/search.rs` looks for it.
-//! The text is neither saved nor shown anywhere else.
+//! The field over a corner of a terminal with the text to look for. `terminal_view/search.rs` looks
+//! for it. The text is neither saved nor shown anywhere else.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Escape, Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, ClickEvent, Context, Entity, EventEmitter, KeyBinding, Subscription, TestSupportExt as _,
-    Window, actions, div, px,
+    App, ClickEvent, Context, Entity, EventEmitter, KeyBinding, Pixels, Subscription,
+    TestSupportExt as _, Window, actions, div, px,
 };
 use mrx_term::SearchDirection;
 
@@ -15,6 +15,7 @@ use crate::terminal_view::{Searched, TerminalView};
 use crate::{readable, strings};
 
 const KEY_CONTEXT: &str = "Find";
+const HEIGHT: Pixels = px(34.);
 
 actions!(find, [FindOlder, FindNewer, CloseFind]);
 
@@ -39,6 +40,8 @@ pub struct SearchBar {
     last: Option<Searched>,
     /// No search for this text has come to its end.
     is_new: bool,
+    /// The match is where the field would be at the top.
+    at_bottom: bool,
     _events: [Subscription; 2],
 }
 
@@ -59,6 +62,7 @@ impl SearchBar {
             cx.subscribe(&view, |this, _, end: &Searched, cx| {
                 this.last = Some(*end);
                 this.is_new = false;
+                this.make_room(cx);
                 cx.notify();
             }),
         ];
@@ -67,6 +71,7 @@ impl SearchBar {
             text,
             last: None,
             is_new: false,
+            at_bottom: false,
             _events: events,
         }
     }
@@ -95,6 +100,16 @@ impl SearchBar {
             false if text.is_empty() => {}
             false => view.search_on(text, direction, cx),
         });
+    }
+
+    /// Only if it must: the buttons are not to run away from the pointer.
+    fn make_room(&mut self, cx: &Context<Self>) {
+        let [top, bottom] = self.view.read(cx).is_match_near(HEIGHT);
+        match self.at_bottom {
+            false if top && !bottom => self.at_bottom = true,
+            true if bottom && !top => self.at_bottom = false,
+            _ => {}
+        }
     }
 
     fn button(
@@ -138,7 +153,6 @@ impl Render for SearchBar {
         let older = ("find-older", IconName::ChevronUp, strings::FIND_OLDER);
         let newer = ("find-newer", IconName::ChevronDown, strings::FIND_NEWER);
         let close = ("find-close", IconName::Close, strings::CLOSE_FIND);
-        // Always one line: the terminal must not change its size with each result.
         h_flex()
             .key_context(KEY_CONTEXT)
             .on_action(cx.listener(|this, _: &FindOlder, _, cx| {
@@ -150,15 +164,26 @@ impl Render for SearchBar {
             .on_action(cx.listener(|_, _: &CloseFind, _, cx| cx.emit(Closed)))
             // The field takes the key first and passes on its own action.
             .on_action(cx.listener(|_, _: &Escape, _, cx| cx.emit(Closed)))
-            .flex_shrink_0()
+            .id("find-bar")
+            .test_support()
+            .absolute()
+            .right_0()
+            .map(|this| match self.at_bottom {
+                true => this.bottom_0(),
+                false => this.top_0(),
+            })
+            // The program under it hears nothing of the mouse.
+            .occlude()
+            .h(HEIGHT)
+            .max_w_full()
             .gap_2()
             .px_2()
-            .py_1()
             .text_sm()
-            .border_y_1()
+            .border_1()
             .border_color(cx.theme().border)
+            .bg(cx.theme().background)
             .child(
-                div().w(px(280.)).min_w(px(80.)).child(
+                div().w(px(240.)).min_w(px(80.)).child(
                     Input::new(&self.text)
                         .id("find")
                         .xsmall()
@@ -169,7 +194,6 @@ impl Render for SearchBar {
             .child(self.button(older, |this, cx| this.find(SearchDirection::Older, cx), cx))
             .child(self.button(newer, |this, cx| this.find(SearchDirection::Newer, cx), cx))
             .children(texts)
-            .child(div().flex_1())
             .child(self.button(close, |_, cx| cx.emit(Closed), cx))
     }
 }

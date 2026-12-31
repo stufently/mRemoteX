@@ -13,6 +13,8 @@ use crate::terminal_view::Remote;
 #[derive(Clone, Default)]
 pub struct Line {
     sent: Rc<RefCell<Vec<u8>>>,
+    /// So often the program was told another size.
+    pub resized: Rc<Cell<usize>>,
     pub closed: Rc<Cell<bool>>,
 }
 
@@ -21,7 +23,9 @@ impl Remote for Line {
         self.sent.borrow_mut().extend(bytes);
     }
 
-    fn resize(&self, _: PtySize) {}
+    fn resize(&self, _: PtySize) {
+        self.resized.set(self.resized.get() + 1);
+    }
 
     fn close(&self) {
         self.closed.set(true);

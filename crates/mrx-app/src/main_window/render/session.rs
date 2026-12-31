@@ -79,8 +79,16 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
         .min_h_0()
         .child(line)
         .children(clipboard_bar(main, tab, cx))
-        .children(tab.search.clone())
-        .child(div().flex_1().min_h_0().child(tab.view.clone()))
+        .child(
+            // The field lies over the terminal, which must not change its size: the program on the
+            // server would draw everything anew.
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .child(tab.view.clone())
+                .children(tab.search.clone()),
+        )
         .into_any_element()
 }
 

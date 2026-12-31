@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use gpui_kit::{Context, EventEmitter, Task};
+use gpui_kit::{Context, EventEmitter, Pixels, Task};
 use mrx_term::{Progress, Query, SearchDirection, Step};
 
 use super::{SharedTerminal, TerminalView};
@@ -109,6 +109,17 @@ impl TerminalView {
     /// Whether there is no scrollback to search.
     pub fn is_alternate(&self) -> bool {
         self.shared.model.lock().is_alternate()
+    }
+
+    /// Whether something of this height at the top would cover the match, and the same for the
+    /// bottom.
+    pub fn is_match_near(&self, height: Pixels) -> [bool; 2] {
+        let Some((first, last)) = self.shared.model.lock().selected_rows() else {
+            return [false; 2];
+        };
+        let row = self.cell.height;
+        let below = self.size.rows.saturating_sub(last + 1);
+        [first, below].map(|rows| row * f32::from(rows) < height)
     }
 }
 

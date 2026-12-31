@@ -355,7 +355,8 @@
   this build and the way back were tried on Linux with both programs. The search for a password in
   everything that leaves the program also covers the option of a hook and the folders with settings.
 - 2026-12-31: Search in the terminal: `Ctrl+Shift+F` or `Find in the terminal` in the menu above the tree
-  opens a field over the terminal. `Enter` and `F3` go to older matches, `Shift+Enter` and `Shift+F3`
+  opens a field over a corner of the terminal, whose size stays the same. The search begins at the
+  selection, and the last match stays selected when the field closes. `Enter` and `F3` go to older matches, `Shift+Enter` and `Shift+F3`
   to newer ones, `Escape` closes it. It finds plain text in the scrollback and on the screen, in the
   background, and marks all matches that are visible. Nothing is copied, each tab has its own text, and
   that is not saved. Hidden text is not found. In a program with a screen of its own, such as tmux, only
