@@ -40,7 +40,7 @@ impl TerminalView {
             return;
         }
         let (mode, scrolled) = {
-            let model = self.shared.model.lock();
+            let model = self.model_for_input();
             (model.input_mode(), model.scrolled_lines())
         };
         if mode.mouse != MouseMode::Off && !event.modifiers.shift {

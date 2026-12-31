@@ -14,7 +14,6 @@ pub const SHELL_RUNS: &str = "Running";
 pub const START_SHELL: &str = "Start";
 pub const START_SHELL_AGAIN: &str = "Start again";
 pub const SHELL_BROKE: &str = "The shell has ended because of an internal error";
-pub const SHELL_WAITING_LINE: &str = "Not started yet. Press Enter to start the shell.";
 
 /// The name of a shell in the menu and on its tab.
 pub fn shell_name(shell: &LocalShell) -> String {

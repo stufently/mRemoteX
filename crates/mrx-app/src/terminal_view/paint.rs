@@ -20,6 +20,8 @@ use pieces::{Kind, Piece};
 
 const SELECTED_FG: Rgb = Rgb(0xff, 0xff, 0xff);
 const SELECTED_BG: Rgb = Rgb(0x26, 0x4f, 0x78);
+const MATCHED_FG: Rgb = Rgb(0xff, 0xff, 0xff);
+const MATCHED_BG: Rgb = Rgb(0x7a, 0x4a, 0x00);
 
 /// What to draw besides the text.
 pub(super) struct Overlay {
@@ -75,12 +77,14 @@ pub(super) fn screen(
     });
 }
 
-/// Gives selected text its colors. They replace the ones of the program: any pair of
-/// those could be hard to read on the background of the selection.
+/// Gives selected text and the matches of a search their colors. They replace the ones of the program:
+/// any pair of those could be hard to read on the background of the selection.
 pub(super) fn highlight(screen: &mut Screen) {
     for run in screen.lines.iter_mut().flatten() {
         if run.style.selected {
             (run.style.fg, run.style.bg) = (SELECTED_FG, SELECTED_BG);
+        } else if run.matched {
+            (run.style.fg, run.style.bg) = (MATCHED_FG, MATCHED_BG);
         }
     }
 }

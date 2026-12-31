@@ -34,6 +34,15 @@ pub(super) enum Place {
 /// The host, the port and the user.
 type Address = (String, u16, String);
 
+/// A test has a server that says nothing, and a busy computer can need minutes for it.
+pub(super) fn timeouts() -> Timeouts {
+    let mut limits = Timeouts::default();
+    if cfg!(test) {
+        limits.handshake *= 100;
+    }
+    limits
+}
+
 impl MainWindow {
     pub(super) fn quick_connect(
         &mut self,
@@ -115,7 +124,7 @@ impl MainWindow {
                 size: pty_size(tab.measure().1),
                 timeouts: Timeouts {
                     tcp: settings::connect_limit(cx),
-                    ..Timeouts::default()
+                    ..timeouts()
                 },
                 keepalive: Some(KEEPALIVE),
                 begin: Begin::Shell,

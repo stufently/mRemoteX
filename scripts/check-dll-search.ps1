@@ -72,7 +72,7 @@ function Test-Start([byte[]]$Program) {
             $process.Refresh()
             if ($process.HasExited) { return "it ended with code 0x{0:x}" -f $process.ExitCode }
             # A message about an error has the name alone.
-            if ($process.MainWindowTitle -notlike "mRemoteX (*") { continue }
+            if ($process.MainWindowTitle -notlike "mRemoteX * (*") { continue }
             $loaded = @($process.Modules | Where-Object { $foreign -contains $_.ModuleName })
             $bad = @($loaded | Where-Object { $_.FileName -notlike "$env:SystemRoot\*" })
             if ($bad) { return "it loaded $($bad.FileName -join ', ')" }

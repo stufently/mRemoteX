@@ -8,7 +8,7 @@ use super::branches::RowId;
 use super::{TreeRequest, TreeView, clipboard_menu, session_row};
 use crate::clipboard::{self, Attempt};
 use crate::import;
-use crate::main_window::NextAgent;
+use crate::main_window::{FindInTerminal, NextAgent};
 use crate::password_clipboard::CopyError;
 use crate::question::{self, Question};
 use crate::strings;
@@ -116,6 +116,7 @@ pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupM
         ))
         .separator()
         .item(PopupMenuItem::new(strings::NEXT_AGENT).action(Box::new(NextAgent)))
+        .item(PopupMenuItem::new(strings::FIND_IN_TERMINAL).action(Box::new(FindInTerminal)))
         .item(item(strings::SEARCH, view, |view, window, cx| {
             view.find(window, cx);
         }))

@@ -26,14 +26,23 @@ impl Store {
         if names.is_empty() {
             return Ok(());
         }
-        open.erase(disk, &mut Vec::new());
-        match names.into_iter().find(|(_, name)| has_content(disk, name)) {
-            None => Ok(()),
-            Some((file, _)) => {
+        let ours = open.contents().clone();
+        // Somebody else can write one of them meanwhile.
+        open.erase_unchanged(disk, &mut Vec::new());
+        let Some((file, name)) = names.into_iter().find(|(_, name)| has_content(disk, name)) else {
+            return Ok(());
+        };
+        let ours = ours.get(&name).map(|content| &content.sum);
+        // Nobody has looked at what an interrupted write has left.
+        let is_other = !name.ends_with(".new")
+            && matches!(disk.fingerprint(&name), Ok(now) if now.as_ref() != ours);
+        Err(match is_other {
+            true => StoreError::ChangedOutside(file).into(),
+            false => {
                 let error = io::Error::other("an old file cannot be deleted");
-                Err(StoreError::Io(file, error).into())
+                StoreError::Io(file, error).into()
             }
-        }
+        })
     }
 
     /// The open files go again, but only while the vault that has the same is there. What

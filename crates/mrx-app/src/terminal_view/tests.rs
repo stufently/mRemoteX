@@ -4,6 +4,7 @@ mod ime;
 mod mouse;
 mod paste;
 mod picture;
+mod search;
 
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};

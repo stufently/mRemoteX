@@ -33,6 +33,7 @@ mod quick_connect;
 mod readable;
 mod saver;
 mod scrollbar;
+mod search_bar;
 mod session_tab;
 mod settings;
 mod start;

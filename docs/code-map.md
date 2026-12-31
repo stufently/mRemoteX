@@ -64,7 +64,9 @@ A new module or rule adds its line here.
   clipboard, `stream/osc8.rs` looks at a whole link before the parser gets it, `stream/programs.rs` the
   reports of programs and what ends them, also each `CSI ? 1049 l`, whatever screen the terminal shows:
   `stream/state.rs` sees it), `model.rs` keeps the terminal,
-  `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
+  `selection.rs` selects its text, `search.rs` finds a text in it, in parts, because the model is locked
+  meanwhile (`search/find.rs` goes through the cells, `search/found.rs` selects a match and knows whether
+  its text is still there, `search/marks.rs` marks what is on the screen), `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
   `link.rs` finds the web link in a cell: `link/written.rs` in the text, `link/marked.rs` one of OSC 8, whose
   text can name another host (`link/claim.rs`). `link/address.rs` (`WebAddress::parse`) alone decides which
   address may be opened: a change there is one of a filter for hostile servers. No `Debug` shows an address.
@@ -128,6 +130,10 @@ A new module or rule adds its line here.
   session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first
   answer; for an open one `tmux/monitor/switching.rs` sends the command.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
+  `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each
+  tab (`main_window/find.rs` opens and closes it); `terminal_view/search.rs` searches in the background,
+  and `stop_search` must come before whatever makes its result unwanted: input takes the model from
+  `model_for_input`. The text of the field must not get into a log, an error or a file.
   `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
@@ -142,7 +148,8 @@ A new module or rule adds its line here.
   `start_session` begins one. `logins.rs` brings the questions of a login to `login_dialog.rs`,
   `login_target.rs` decides whether a typed password may still be saved, `main_window/logged_in.rs`
   does it. `local_shells.rs` finds the shells of this computer, and only `main_window/shells.rs`
-  starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again;
+  starts one: a program never comes from a file. `main_window/restore.rs` opens the tabs again,
+  and `show_active` starts the shell of a local one when it is shown for the first time;
   `workspace/session.rs` saves them in silence. A tab of tmux goes its own way from the login to the
   client: `main_window/tmux.rs` compares the login with the one that has found the session and asks
   for the sessions, `tmux/steps.rs` says what comes next, `tmux/sink.rs` takes the first line of the

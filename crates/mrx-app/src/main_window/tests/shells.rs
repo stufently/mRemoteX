@@ -46,37 +46,36 @@ async fn a_computer_without_shells_says_so(cx: &mut TestAppContext) {
     assert_eq!(fixture.problem(cx), None);
 }
 
+/// Ten tabs must not start ten shells at once.
 #[gpui_kit::test]
-async fn restored_local_tabs_wait_for_a_click(cx: &mut TestAppContext) {
+async fn restored_local_tabs_start_when_they_are_shown(cx: &mut TestAppContext) {
     let tabs = ["cmd", "cmd", "gone"].map(|id| SavedTab::Local(id.into()));
     let (fixture, searches) = Fixture::with_tabs(tabs.to_vec(), cx).await;
+    let states = |cx: &TestAppContext| [0, 1, 2].map(|index| fixture.state(index, cx));
     assert_eq!(fixture.titles(cx), ["cmd", "cmd", "gone"]);
     // Nobody knows yet whether there is such a shell. This is no reason to say that it is gone.
-    fixture.click_tab(1, cx);
-    assert_eq!(fixture.state(1, cx), "connecting");
+    assert_eq!(states(cx), ["connecting", "waiting", "waiting"]);
     assert_eq!(searches.count(), 1, "one search is enough");
     searches.answer(vec![shell("cmd", "Command Prompt")], cx);
     let names = ["Command Prompt", "Command Prompt", "gone"];
     assert_eq!(fixture.titles(cx), names);
-    // Looking at the others starts nothing, nor does waiting.
-    for _ in 0..3 {
-        fixture.press("ctrl-tab", cx);
-        cx.executor().advance_clock(TICK * 5);
-        cx.run_until_parked();
-    }
-    let states = |cx: &TestAppContext| [0, 1, 2].map(|index| fixture.state(index, cx));
-    assert_eq!(states(cx), ["waiting", "connected", "waiting"]);
-    assert_eq!(fixture.last_line(0, cx), strings::SHELL_WAITING_LINE);
+    fixture.wait(TICK * 5, cx);
+    assert_eq!(states(cx), ["connected", "waiting", "waiting"]);
 
-    fixture.click_tab(0, cx);
-    assert_eq!(fixture.state(0, cx), "connected");
+    fixture.press("ctrl-tab", cx);
+    assert_eq!(states(cx), ["connected", "connected", "waiting"]);
     // A shell that is not in the list is looked for once more.
     fixture.click_tab(2, cx);
+    assert_eq!(fixture.state(2, cx), "connecting");
     searches.answer(vec![shell("cmd", "Command Prompt")], cx);
     assert_eq!(states(cx), ["connected", "connected", "ended"]);
     assert_eq!(fixture.reasons(cx), ["gone is not installed any more"]);
     let line = "gone is not installed any more. Press Enter to try again.";
     assert_eq!(fixture.last_line(2, cx), line);
+    // Only the first time: what has ended waits for a person.
+    fixture.press("ctrl-tab", cx);
+    fixture.press("ctrl-shift-tab", cx);
+    assert_eq!((fixture.state(2, cx), searches.count()), ("ended", 0));
     // It has come back meanwhile.
     fixture.press_enter_later(cx);
     searches.answer(vec![shell("gone", "Here again")], cx);
@@ -93,8 +92,8 @@ async fn a_program_from_the_file_never_starts(cx: &mut TestAppContext) {
     let id = format!("{path}\u{1b}[2J\u{202e}");
     let tabs = [path.clone(), id].map(SavedTab::Local);
     let (fixture, searches) = Fixture::with_tabs(tabs.to_vec(), cx).await;
-    searches.answer(vec![shell("cmd", "Command Prompt")], cx);
     for index in 0..2 {
+        // The first one is on the screen since the start.
         fixture.click_tab(index, cx);
         assert_eq!(fixture.state(index, cx), "connecting");
         searches.answer(vec![shell("cmd", "Command Prompt")], cx);

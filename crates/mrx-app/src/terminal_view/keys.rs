@@ -33,8 +33,9 @@ pub(super) fn key_action(
         return KeyAction::Pass;
     }
     let key = us_key(&keystroke.key).unwrap_or(&keystroke.key);
-    // The next waiting agent.
-    if modifiers.control && modifiers.shift && !modifiers.alt && matches!(key, "j" | "J") {
+    // The next waiting agent, and the search.
+    let is_ours = matches!(key, "j" | "J" | "f" | "F");
+    if modifiers.control && modifiers.shift && !modifiers.alt && is_ours {
         return KeyAction::Pass;
     }
     // Ctrl+Shift+V and Shift+Insert.

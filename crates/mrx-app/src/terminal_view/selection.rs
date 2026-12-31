@@ -21,6 +21,7 @@ pub(super) enum Selecting {
 
 impl TerminalView {
     pub(super) fn select(&mut self, clicks: usize, place: Place) {
+        self.stop_search();
         let (kind, selecting) = match clicks % 3 {
             2 => (SelectionKind::Words, Selecting::Whole),
             0 => (SelectionKind::Lines, Selecting::Whole),
@@ -90,6 +91,7 @@ impl TerminalView {
     }
 
     pub(super) fn clear_selection(&mut self) {
+        self.stop_search();
         if std::mem::take(&mut self.mouse.selected) {
             self.shared.model.lock().clear_selection();
             self.shared.dirty.store(true, Ordering::Release);

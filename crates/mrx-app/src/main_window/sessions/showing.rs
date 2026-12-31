@@ -70,6 +70,12 @@ impl MainWindow {
             tab.view
                 .update(cx, |view, cx| view.set_visible(visible, cx));
         }
+        // A shell of the last time. All of them at the start would be too many at once.
+        let active = self.tabs.active_tab();
+        let shell = active.filter(|tab| tab.is_local() && matches!(tab.state, TabState::Waiting));
+        if let Some(id) = shell.map(|tab| tab.id) {
+            self.start_shell(id, window, cx);
+        }
         self.watch_tabs(window, cx);
         self.focus_active(window, cx);
         self.show_questions(window, cx);

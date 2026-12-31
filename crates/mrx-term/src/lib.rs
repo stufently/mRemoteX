@@ -5,6 +5,7 @@ mod link;
 mod model;
 mod mouse;
 mod screen;
+mod search;
 mod selection;
 mod stream;
 
@@ -16,5 +17,6 @@ pub use link::{Doubt, Link, WebAddress};
 pub use model::{GridSize, InputMode, TerminalModel};
 pub use mouse::{MouseAction, MouseButton, MouseEvent, MouseMode, encode_mouse};
 pub use screen::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, RunStyle, Screen};
+pub use search::{Progress, Query, SearchDirection, Step};
 pub use selection::SelectionKind;
 pub use stream::{Copied, Offers, Programs};

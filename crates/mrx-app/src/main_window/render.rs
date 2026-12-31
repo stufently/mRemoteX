@@ -62,6 +62,7 @@ impl Render for MainWindow {
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::previous_tab))
             .on_action(cx.listener(Self::next_agent))
+            .on_action(cx.listener(Self::find_in_terminal))
             .child(self.with_side(sessions, cx))
             .into_any_element()
     }

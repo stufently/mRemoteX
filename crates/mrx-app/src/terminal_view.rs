@@ -16,6 +16,7 @@ mod place;
 mod programs;
 mod remote;
 mod render;
+mod search;
 mod selection;
 mod shared;
 mod sink;
@@ -46,6 +47,9 @@ pub use frame::COPY_PAUSE;
 pub use grid::future_grid;
 pub use programs::REPORT_PAUSE;
 pub use remote::{Reconnect, Remote, Typed};
+pub use search::Searched;
+#[cfg(test)]
+pub use search::TYPING_PAUSE;
 pub use shared::SharedTerminal;
 pub use sink::ViewSink;
 
@@ -88,7 +92,7 @@ pub struct TerminalView {
     /// The last `HasCopied`.
     copied: Option<Instant>,
     /// The model as it was last seen. Drawing uses this copy: the session can hold
-    /// the model for a while. What is sent goes by `current_mode`.
+    /// the model for a while. What is sent goes by the model.
     screen: Rc<Screen>,
     size: GridSize,
     cell: Size<Pixels>,
@@ -102,6 +106,7 @@ pub struct TerminalView {
     mouse: Mouse,
     links: Links,
     wheel: Wheel,
+    searching: search::Searching,
     /// The view may be above the last line.
     scrolled_back: bool,
     /// Tells when the focus or the whole window is left.
@@ -134,6 +139,7 @@ impl TerminalView {
             mouse: Mouse::default(),
             links: Links::default(),
             wheel: Wheel::default(),
+            searching: Default::default(),
             scrolled_back: false,
             blur: None,
         }
@@ -154,7 +160,8 @@ impl TerminalView {
 
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
-        match key_action(&event.keystroke, shift, scan_code, self.current_mode()) {
+        let mode = self.model_for_input().input_mode();
+        match key_action(&event.keystroke, shift, scan_code, mode) {
             KeyAction::Send(_) if self.session.is_none() => self.on_key_without_session(event, cx),
             KeyAction::Send(bytes) => self.send(bytes, cx),
             KeyAction::Copy => self.copy_selection(window, cx),
@@ -165,8 +172,8 @@ impl TerminalView {
         cx.stop_propagation();
     }
 
-    /// The mode of this moment. The screen may show an older one, and the mode decides
-    /// what a key sends and whether a shell runs a paste at once.
+    /// The mode of this moment. The screen may show an older one. For keys, buttons and pastes it
+    /// comes from `model_for_input`: the wheel alone leaves a search as it is.
     fn current_mode(&self) -> InputMode {
         self.shared.model.lock().input_mode()
     }

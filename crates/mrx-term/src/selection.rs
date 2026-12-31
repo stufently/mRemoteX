@@ -38,7 +38,7 @@ impl TerminalModel {
     /// Begins a new selection. One of cells is empty until it is extended.
     pub fn select(&mut self, col: u16, row: u16, right_half: bool, kind: SelectionKind) {
         let (point, side) = (self.point(col, row), side(right_half));
-        self.first_word = None;
+        self.clear_selection();
         self.term.selection = Some(match kind {
             SelectionKind::Cells => Selection::new(SelectionType::Simple, point, side),
             SelectionKind::Lines => Selection::new(SelectionType::Lines, point, side),
@@ -89,13 +89,15 @@ impl TerminalModel {
 
     pub fn clear_selection(&mut self) {
         self.first_word = None;
+        self.searching.found = None;
         self.term.selection = None;
     }
 
     /// The selected text as the screen shows it, with `\n` between its lines. `None` if there is none.
     pub fn selected_text(&self) -> Option<String> {
         let term = &self.term;
-        let SelectionRange { start, end, .. } = selected_range(term)?;
+        let range = selected_range(term).filter(|_| self.has_selection())?;
+        let SelectionRange { start, end, .. } = range;
         Some(text::between(term, start, end)).filter(|text| !text.is_empty())
     }
 
@@ -118,7 +120,7 @@ fn side(right_half: bool) -> Side {
     if right_half { Side::Right } else { Side::Left }
 }
 
-fn whole_cells((start, end): (Point, Point)) -> Selection {
+pub(crate) fn whole_cells((start, end): (Point, Point)) -> Selection {
     let mut selection = Selection::new(SelectionType::Simple, start, Side::Left);
     selection.update(end, Side::Right);
     selection

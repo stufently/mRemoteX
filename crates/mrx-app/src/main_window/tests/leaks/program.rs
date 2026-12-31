@@ -7,8 +7,8 @@ use super::super::*;
 use super::server::Server;
 use super::window::{keep, kept_folder, open_folder, texts, wait_for};
 use super::{
-    OPEN, SECRET, agent_setup, damage, dropped, import, import_files, imported, links, master,
-    server_copies, sessions, tell, tmux,
+    OPEN, SECRET, agent_setup, damage, dropped, finding, import, import_files, imported, links,
+    master, server_copies, sessions, tell, tmux,
 };
 use crate::clipboard::tests::wait;
 use crate::fatal::install_panic_hook;
@@ -33,6 +33,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     let fixture = open_folder(kept_folder(OPEN), cx).await;
     fixture.make_tall(cx);
     log_in(&fixture, &good, cx);
+    finding::run(&fixture, cx);
     tmux::list(&fixture, cx);
     agent_setup::run(&fixture, cx);
     agent_setup::in_a_folder(&fixture, cx);

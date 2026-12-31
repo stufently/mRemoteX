@@ -4,8 +4,7 @@ use super::super::line::has_connection;
 use super::*;
 
 pub const SECOND: Duration = Duration::from_secs(1);
-/// Longer than each of the first three pauses. The connections are real and give up after 15 real
-/// seconds, and a busy computer needs almost half a second for each one of these.
+/// Longer than each of the first three pauses.
 pub const LONG: Duration = Duration::from_secs(6);
 
 pub fn invoices(port: u16) -> SavedSession {
