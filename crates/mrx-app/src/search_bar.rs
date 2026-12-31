@@ -1,15 +1,13 @@
 //! The line over a terminal with the text to look for. `terminal_view/search.rs` looks for it.
 //! The text is neither saved nor shown anywhere else.
 
-use std::time::Duration;
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Escape, Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, ClickEvent, Context, Entity, EventEmitter, KeyBinding, Subscription, Task,
-    TestSupportExt as _, Window, actions, div, px,
+    App, ClickEvent, Context, Entity, EventEmitter, KeyBinding, Subscription, TestSupportExt as _,
+    Window, actions, div, px,
 };
 use mrx_term::SearchDirection;
 
@@ -17,8 +15,6 @@ use crate::terminal_view::{Searched, TerminalView};
 use crate::{readable, strings};
 
 const KEY_CONTEXT: &str = "Find";
-/// Nobody wants the matches of every letter.
-pub const TYPING_PAUSE: Duration = Duration::from_millis(150);
 
 actions!(find, [FindOlder, FindNewer, CloseFind]);
 
@@ -41,8 +37,8 @@ pub struct SearchBar {
     view: Entity<TerminalView>,
     text: Entity<InputState>,
     last: Option<Searched>,
-    /// The text has just changed, and the search for it has not begun.
-    typing: Option<Task<()>>,
+    /// No search for this text has come to its end.
+    is_new: bool,
     _events: [Subscription; 2],
 }
 
@@ -62,6 +58,7 @@ impl SearchBar {
             }),
             cx.subscribe(&view, |this, _, end: &Searched, cx| {
                 this.last = Some(*end);
+                this.is_new = false;
                 cx.notify();
             }),
         ];
@@ -69,7 +66,7 @@ impl SearchBar {
             view,
             text,
             last: None,
-            typing: None,
+            is_new: false,
             _events: events,
         }
     }
@@ -84,31 +81,20 @@ impl SearchBar {
 
     fn wait_for_a_pause(&mut self, cx: &mut Context<Self>) {
         self.last = None;
-        self.view.update(cx, |view, _| view.stop_search());
-        self.typing = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(TYPING_PAUSE).await;
-            // An error means that the search is closed.
-            let _ = this.update(cx, |this, cx| this.find_new(cx));
-        }));
+        self.is_new = true;
+        let text = self.text.read(cx).text().to_string();
+        self.view.update(cx, |view, cx| view.search_soon(text, cx));
         cx.notify();
     }
 
-    fn find_new(&mut self, cx: &mut Context<Self>) {
-        self.typing = None;
-        let text = self.text.read(cx).text().to_string();
-        self.view.update(cx, |view, cx| view.search_for(text, cx));
-    }
-
     fn find(&mut self, direction: SearchDirection, cx: &mut Context<Self>) {
-        if self.typing.is_some() {
-            self.find_new(cx);
-            return;
-        }
         let text = self.text.read(cx).text().to_string();
-        if !text.is_empty() {
-            self.view
-                .update(cx, |view, cx| view.search_on(text, direction, cx));
-        }
+        let is_new = self.is_new;
+        self.view.update(cx, |view, cx| match is_new {
+            true => view.search_for(text, direction, cx),
+            false if text.is_empty() => {}
+            false => view.search_on(text, direction, cx),
+        });
     }
 
     fn button(

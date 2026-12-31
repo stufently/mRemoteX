@@ -31,7 +31,7 @@ async fn a_search_that_nobody_wants_changes_nothing(cx: &mut TestAppContext) {
         ("closing", |view, _| view.end_search()),
         ("typing", |view, cx| view.send(b"x".to_vec(), cx)),
         ("another text", |view, cx| {
-            view.search_for(String::new(), cx)
+            view.search_for(String::new(), SearchDirection::Older, cx)
         }),
         ("the mouse", |view, _| view.select(1, view.mouse.last)),
     ];
@@ -39,7 +39,7 @@ async fn a_search_that_nobody_wants_changes_nothing(cx: &mut TestAppContext) {
         let fixture = searching(cx).await;
         fixture.update(cx, |view, _, cx| {
             view.update(cx, |view, cx| {
-                view.search_for(NEEDLE.into(), cx);
+                view.search_for(NEEDLE.into(), SearchDirection::Older, cx);
                 stop(view, cx);
             });
         });
@@ -51,7 +51,9 @@ async fn a_search_that_nobody_wants_changes_nothing(cx: &mut TestAppContext) {
 async fn typing_goes_back_from_a_match_to_the_last_lines(cx: &mut TestAppContext) {
     let fixture = searching(cx).await;
     fixture.update(cx, |view, _, cx| {
-        view.update(cx, |view, cx| view.search_for(NEEDLE.into(), cx));
+        view.update(cx, |view, cx| {
+            view.search_for(NEEDLE.into(), SearchDirection::Older, cx)
+        });
     });
     let (text, scrolled) = fixture.state();
     assert_eq!(text.as_deref(), Some(NEEDLE));
@@ -72,7 +74,10 @@ async fn a_selection_of_a_person_stays_until_a_match(cx: &mut TestAppContext) {
             let place = view.mouse.last;
             view.select(2, place);
             view.mouse.selecting = None;
-            view.search_for("nothing".into(), cx);
+            // The second one comes before the first has found nothing.
+            for text in ["nothing", "nothing more"] {
+                view.search_for(text.into(), SearchDirection::Older, cx);
+            }
         });
     });
     let selected = fixture.state().0;
@@ -80,10 +85,31 @@ async fn a_selection_of_a_person_stays_until_a_match(cx: &mut TestAppContext) {
     for text in ["nothing at all", NEEDLE] {
         assert_eq!(fixture.state().0, selected);
         fixture.update(cx, |view, _, cx| {
-            view.update(cx, |view, cx| view.search_for(text.into(), cx));
+            view.update(cx, |view, cx| {
+                view.search_for(text.into(), SearchDirection::Older, cx)
+            });
         });
     }
+    let find = |text: &'static str, cx: &mut TestAppContext| {
+        fixture.update(cx, |view, _, cx| {
+            view.update(cx, |view, cx| {
+                view.search_for(text.into(), SearchDirection::Older, cx)
+            });
+        });
+        fixture.state().0
+    };
     assert_eq!(fixture.state().0.as_deref(), Some(NEEDLE));
+    // It comes back when another text has no match, but not to other lines.
+    assert_eq!(find("nothing", cx), selected);
+    find(NEEDLE, cx);
+    fixture.output("\r\n");
+    assert_eq!(find("nothing", cx), None);
+    // Without the field the match is a selection as every other.
+    find(NEEDLE, cx);
+    fixture.update(cx, |view, _, cx| {
+        view.update(cx, |view, _| view.end_search())
+    });
+    assert_eq!(find("nothing", cx).as_deref(), Some(NEEDLE));
 }
 
 #[gpui_kit::test]

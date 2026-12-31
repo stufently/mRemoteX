@@ -4,12 +4,12 @@ use super::line::Line;
 use super::shell_fixture::shell;
 use super::*;
 use crate::clipboard::tests::HeldClipboard;
-use crate::search_bar::TYPING_PAUSE;
+use crate::terminal_view::TYPING_PAUSE;
 
-const OPEN: &str = "ctrl-shift-f";
+pub const OPEN: &str = "ctrl-shift-f";
 
 /// One tab with this on its screen.
-async fn showing(output: &str, cx: &mut TestAppContext) -> (Fixture, Line) {
+pub async fn showing(output: &str, cx: &mut TestAppContext) -> (Fixture, Line) {
     let fixture = Fixture::with_shell(shell("cmd", "Command Prompt"), cx).await;
     let line = fixture.replace_shell(cx);
     fixture.writes(0, output, cx);
@@ -25,7 +25,7 @@ impl Fixture {
     }
 
     /// Its column and row on the screen, and the selected text.
-    fn found(&self, cx: &TestAppContext) -> Option<((u16, usize), String)> {
+    pub fn found(&self, cx: &TestAppContext) -> Option<((u16, usize), String)> {
         self.main.read_with(cx, |main, _| {
             let terminal = main.tabs.active_tab().unwrap().terminal();
             let model = terminal.model.lock();
@@ -37,7 +37,7 @@ impl Fixture {
         })
     }
 
-    fn match_at(&self, cx: &TestAppContext) -> Option<(u16, usize)> {
+    pub fn match_at(&self, cx: &TestAppContext) -> Option<(u16, usize)> {
         self.found(cx).map(|(place, _)| place)
     }
 

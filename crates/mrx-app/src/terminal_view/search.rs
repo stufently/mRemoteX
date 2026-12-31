@@ -3,20 +3,23 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use gpui_kit::{Context, EventEmitter, Task};
 use mrx_term::{Progress, Query, SearchDirection, Step};
 
 use super::{SharedTerminal, TerminalView};
 
+/// Nobody wants the matches of every letter.
+pub const TYPING_PAUSE: Duration = Duration::from_millis(150);
+
 /// The search that somebody wants now.
 #[derive(Default)]
 pub(super) struct Searching {
     /// Its number. A search asks for it right before it changes anything.
     current: Arc<AtomicU64>,
+    /// Also the pause before it.
     task: Option<Task<()>>,
-    /// The selection is a match, or going to be one.
-    selects: bool,
 }
 
 /// A search has come to its end.
@@ -31,27 +34,37 @@ pub enum Searched {
 impl EventEmitter<Searched> for TerminalView {}
 
 impl TerminalView {
-    /// The text in the field has changed. Looks for it from the lower end of what is visible, or
-    /// from what somebody has selected, and marks it everywhere.
-    pub fn search_for(&mut self, text: String, cx: &mut Context<Self>) {
+    /// The text in the field has changed. Its search begins after a pause, unless something stops
+    /// it before.
+    pub fn search_soon(&mut self, text: String, cx: &mut Context<Self>) {
+        self.stop_search();
+        self.searching.task = Some(cx.spawn(async move |view, cx| {
+            cx.background_executor().timer(TYPING_PAUSE).await;
+            // An error means that the tab is closed.
+            let _ = view.update(cx, |view, cx| {
+                view.search_for(text, SearchDirection::Older, cx);
+            });
+        }));
+    }
+
+    /// Looks for a new text and marks it everywhere. It begins at what a person has selected, or
+    /// at the lower end of what is visible.
+    pub fn search_for(&mut self, text: String, direction: SearchDirection, cx: &mut Context<Self>) {
         self.stop_search();
         let mut model = self.shared.model.lock();
-        if self.searching.selects {
-            // The new text can be at the same place.
-            model.clear_selection();
-        }
+        // The new text can be at the same place.
+        model.forget_match();
         model.set_highlight(None);
         drop(model);
         self.shared.dirty.store(true, Ordering::Release);
         if !text.is_empty() {
-            self.search_on(text, SearchDirection::Older, cx);
+            self.search_on(text, direction, cx);
         }
     }
 
     /// Goes on from the last match.
     pub fn search_on(&mut self, text: String, direction: SearchDirection, cx: &mut Context<Self>) {
         self.stop_search();
-        self.searching.selects = true;
         // What is typed later drops the match and goes back to the last lines.
         self.mouse.selected = true;
         self.scrolled_back = true;
@@ -68,24 +81,25 @@ impl TerminalView {
             // An error means that the tab is closed.
             let _ = view.update(cx, |view, cx| {
                 if view.searching.current.load(Ordering::Relaxed) == number {
-                    view.searching.selects = end != Searched::Nothing;
                     cx.emit(end);
                 }
             });
         }));
     }
 
-    /// The field has gone. A match stays selected until the terminal changes its size.
+    /// The field has gone. The match stays selected.
     pub fn end_search(&mut self) {
         self.stop_search();
-        self.searching.selects = false;
-        self.shared.model.lock().set_highlight(None);
+        let mut model = self.shared.model.lock();
+        model.keep_match();
+        model.set_highlight(None);
         self.shared.dirty.store(true, Ordering::Release);
     }
 
     /// From here on the last search changes nothing.
     pub fn stop_search(&mut self) {
         if self.searching.task.take().is_some() {
+            // First, so that a search with the model lets it go.
             self.searching.current.fetch_add(1, Ordering::Relaxed);
             // What it changes between its last question and here comes before the caller's changes.
             drop(self.shared.model.lock());
@@ -96,12 +110,6 @@ impl TerminalView {
     pub fn is_alternate(&self) -> bool {
         self.shared.model.lock().is_alternate()
     }
-
-    /// Somebody selects, or the selection has gone.
-    pub(super) fn selection_is_no_match(&mut self) {
-        self.stop_search();
-        self.searching.selects = false;
-    }
 }
 
 /// None: nobody wants it any more.
@@ -111,14 +119,14 @@ fn search(
     direction: SearchDirection,
     is_wanted: &dyn Fn() -> bool,
 ) -> Option<Searched> {
-    let (Some(mut query), marks) = (Query::new(text), Query::new(text)) else {
+    let Some(mut query) = Query::new(text) else {
         return Some(Searched::Nothing);
     };
     let mut model = shared.model.lock();
     if !is_wanted() {
         return None;
     }
-    model.set_highlight(marks);
+    model.set_highlight(Some(query.clone()));
     drop(model);
     shared.dirty.store(true, Ordering::Release);
     let mut progress = Progress::new(direction);

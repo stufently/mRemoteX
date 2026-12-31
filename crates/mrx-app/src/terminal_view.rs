@@ -45,6 +45,8 @@ pub use grid::future_grid;
 pub use programs::REPORT_PAUSE;
 pub use remote::{Reconnect, Remote, Typed};
 pub use search::Searched;
+#[cfg(test)]
+pub use search::TYPING_PAUSE;
 pub use shared::SharedTerminal;
 pub use sink::ViewSink;
 
