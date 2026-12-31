@@ -37,7 +37,7 @@ impl TerminalView {
             window.defer(cx, refuse);
             return;
         }
-        let mode = self.current_mode();
+        let mode = self.model_for_input().input_mode();
         let runs_at_once = paste_needs_confirmation(&text, mode);
         let large = text.len() > LARGE_PASTE;
         if !runs_at_once && !large {
@@ -70,14 +70,14 @@ impl TerminalView {
 
     /// The program may have changed the mode while the question was open. `warned`: the
     /// question said that the text would run. It is asked again at most once.
-    fn paste_confirmed(
+    pub(super) fn paste_confirmed(
         &mut self,
         text: Rc<str>,
         warned: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mode = self.current_mode();
+        let mode = self.model_for_input().input_mode();
         if paste_needs_confirmation(&text, mode) && !warned {
             self.ask(text, true, window, cx);
         } else {

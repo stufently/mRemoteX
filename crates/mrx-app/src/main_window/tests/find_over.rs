@@ -156,3 +156,29 @@ async fn work_in_the_terminal_stops_the_pause(cx: &mut TestAppContext) {
         assert_eq!(fixture.found(cx), None, "{key:?}");
     }
 }
+
+/// The field is empty, and the pause before that counts has not ended.
+#[gpui_kit::test]
+async fn the_marks_go_with_the_text_of_the_field(cx: &mut TestAppContext) {
+    let (fixture, _line) = showing(ROWS, cx).await;
+    let marks = |cx: &TestAppContext| {
+        fixture.main.read_with(cx, |main, _| {
+            let terminal = main.tabs.active_tab().unwrap().terminal();
+            let lines = terminal.model.lock().screen().lines;
+            lines.iter().flatten().filter(|run| run.matched).count()
+        })
+    };
+    fixture.press(OPEN, cx);
+    fixture.find("ab", cx);
+    assert_eq!(marks(cx), 5);
+    let state = fixture.bounds("session-state", cx);
+    let at = gpui_kit::point(state.left() + px(20.), state.bottom() + px(200.));
+    fixture.click_at(at, MouseButton::Left, cx);
+    fixture.wait(TYPING_PAUSE, cx);
+    assert_eq!(marks(cx), 5, "the field still has the text");
+    fixture.press(OPEN, cx);
+    fixture.press("backspace", cx);
+    fixture.click_at(at, MouseButton::Left, cx);
+    fixture.wait(TYPING_PAUSE, cx);
+    assert_eq!(marks(cx), 0);
+}

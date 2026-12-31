@@ -89,7 +89,7 @@ pub struct TerminalView {
     /// The last `HasCopied`.
     copied: Option<Instant>,
     /// The model as it was last seen. Drawing uses this copy: the session can hold
-    /// the model for a while. What is sent goes by `current_mode`.
+    /// the model for a while. What is sent goes by the model.
     screen: Rc<Screen>,
     size: GridSize,
     cell: Size<Pixels>,
@@ -155,7 +155,8 @@ impl TerminalView {
 
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
-        match key_action(&event.keystroke, shift, scan_code, self.current_mode()) {
+        let mode = self.model_for_input().input_mode();
+        match key_action(&event.keystroke, shift, scan_code, mode) {
             KeyAction::Send(_) if self.session.is_none() => self.on_key_without_session(event, cx),
             KeyAction::Send(bytes) => self.send(bytes, cx),
             KeyAction::Copy => self.copy_selection(window, cx),
@@ -166,8 +167,8 @@ impl TerminalView {
         cx.stop_propagation();
     }
 
-    /// The mode of this moment. The screen may show an older one, and the mode decides
-    /// what a key sends and whether a shell runs a paste at once.
+    /// The mode of this moment. The screen may show an older one. For keys, buttons and pastes it
+    /// comes from `model_for_input`: the wheel alone leaves a search as it is.
     fn current_mode(&self) -> InputMode {
         self.shared.model.lock().input_mode()
     }

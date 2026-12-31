@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use gpui_kit::{Context, EventEmitter, Pixels, Task};
-use mrx_term::{Progress, Query, SearchDirection, Step};
+use mrx_term::{Progress, Query, SearchDirection, Step, TerminalModel};
+use parking_lot::MutexGuard;
 
 use super::{SharedTerminal, TerminalView};
 
@@ -17,9 +18,11 @@ pub const TYPING_PAUSE: Duration = Duration::from_millis(150);
 #[derive(Default)]
 pub(super) struct Searching {
     /// Its number. A search asks for it right before it changes anything.
-    current: Arc<AtomicU64>,
+    pub(super) current: Arc<AtomicU64>,
     /// Also the pause before it.
     task: Option<Task<()>>,
+    /// It is still the pause: what is marked is another text than that of the field.
+    is_pause: bool,
 }
 
 /// A search has come to its end.
@@ -37,7 +40,8 @@ impl TerminalView {
     /// The text in the field has changed. Its search begins after a pause, unless something stops
     /// it before.
     pub fn search_soon(&mut self, text: String, cx: &mut Context<Self>) {
-        self.stop_search();
+        self.cancel();
+        self.searching.is_pause = true;
         self.searching.task = Some(cx.spawn(async move |view, cx| {
             cx.background_executor().timer(TYPING_PAUSE).await;
             // An error means that the tab is closed.
@@ -98,12 +102,28 @@ impl TerminalView {
 
     /// From here on the last search changes nothing.
     pub fn stop_search(&mut self) {
+        if self.cancel() {
+            self.shared.model.lock().set_highlight(None);
+            self.shared.dirty.store(true, Ordering::Release);
+        }
+    }
+
+    /// The model for the input of a person. Whatever begins with that must take it here: a search
+    /// can have it for long, and has to be stopped first.
+    pub(super) fn model_for_input(&mut self) -> MutexGuard<'_, TerminalModel> {
+        self.stop_search();
+        self.shared.model.lock()
+    }
+
+    /// Whether it was still the pause.
+    fn cancel(&mut self) -> bool {
         if self.searching.task.take().is_some() {
             // First, so that a search with the model lets it go.
             self.searching.current.fetch_add(1, Ordering::Relaxed);
             // What it changes between its last question and here comes before the caller's changes.
             drop(self.shared.model.lock());
         }
+        std::mem::take(&mut self.searching.is_pause)
     }
 
     /// Whether there is no scrollback to search.

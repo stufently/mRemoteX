@@ -139,3 +139,55 @@ async fn matches_and_the_selected_one_look_different(cx: &mut TestAppContext) {
     });
     assert_eq!(colors(cx), [space, selected]);
 }
+
+/// A search can have the model for long, and lets it go when nobody wants it any more.
+#[gpui_kit::test]
+async fn input_does_not_wait_for_the_end_of_a_search(cx: &mut TestAppContext) {
+    type Input = fn(&Fixture, &mut TestAppContext);
+    let inputs: [(&str, Input); 4] = [
+        ("a key", |fixture, cx| {
+            fixture.press(&["x"], cx);
+        }),
+        ("the mouse", |fixture, cx| {
+            fixture.click(MouseButton::Left, cx)
+        }),
+        ("a paste", |fixture, cx| {
+            fixture.update(cx, |view, window, cx| {
+                view.update(cx, |view, cx| view.paste_text("x".into(), window, cx))
+            })
+        }),
+        ("an answer about a paste", |fixture, cx| {
+            fixture.update(cx, |view, window, cx| {
+                view.update(cx, |view, cx| {
+                    view.paste_confirmed("x".into(), true, window, cx)
+                })
+            })
+        }),
+    ];
+    for (name, input) in inputs {
+        let fixture = Fixture::new(cx).await;
+        let current = fixture.update(cx, |view, _, cx| {
+            view.update(cx, |view, cx| {
+                view.search_soon(NEEDLE.into(), cx);
+                view.searching.current.clone()
+            })
+        });
+        let (shared, number) = (fixture.shared.clone(), current.load(Ordering::Relaxed));
+        let (has_model, wait) = std::sync::mpsc::channel();
+        let search = std::thread::spawn(move || {
+            let _model = shared.model.lock();
+            has_model.send(()).unwrap();
+            let start = Instant::now();
+            while current.load(Ordering::Relaxed) == number {
+                if start.elapsed() > Duration::from_secs(5) {
+                    return false;
+                }
+                std::thread::yield_now();
+            }
+            true
+        });
+        wait.recv().unwrap();
+        input(&fixture, cx);
+        assert!(search.join().unwrap(), "{name}");
+    }
+}

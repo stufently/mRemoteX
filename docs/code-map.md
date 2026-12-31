@@ -122,7 +122,7 @@ A new module or rule adds its line here.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
   `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each tab (`main_window/find.rs` opens and closes
   it); `terminal_view/search.rs` searches in the background, and `stop_search` must come before
-  whatever makes its result unwanted. The text of the field must not get into a log, an error or a file.
+  whatever makes its result unwanted: input takes the model from `model_for_input`. The text of the field must not get into a log, an error or a file.
   `input_order.rs` keeps typed letters before the next key (a message hook on
   Windows); `memory.rs`, `system.rs` and `fatal.rs` talk to the system. `system/dll_search.rs` lets
   only DLLs from System32 in: the first line of `main`, keep it there. `system/data_dir.rs` chooses
