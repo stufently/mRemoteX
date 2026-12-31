@@ -8,7 +8,7 @@ use gpui_kit::{
 use mrx_term::{MouseAction, MouseButton, MouseEvent, MouseMode, encode_mouse};
 
 use super::TerminalView;
-use super::place::Place;
+pub(super) use super::place::Place;
 use super::selection::Selecting;
 use crate::settings;
 

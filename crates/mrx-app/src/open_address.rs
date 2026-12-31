@@ -71,6 +71,9 @@ mod tests {
             (concat!(".hr", "ef("), 0),
             (concat!("Text", "View::"), 0),
             (concat!("ShellEx", "ecute"), 0),
+            // The kit writes an address that it could not open into the log, which nobody reads.
+            (concat!("set_", "logger"), 0),
+            (concat!("set_", "boxed_logger"), 0),
         ] {
             assert_eq!(count(crates, call), times, "{call}");
         }

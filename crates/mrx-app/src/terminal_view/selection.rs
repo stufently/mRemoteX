@@ -6,7 +6,7 @@ use gpui_kit::{Context, Window};
 use mrx_term::SelectionKind;
 
 use super::TerminalView;
-use super::place::Place;
+use super::mouse::Place;
 use crate::clipboard;
 
 /// The left button is held and selects.

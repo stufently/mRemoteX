@@ -61,6 +61,29 @@ async fn the_status_bar_has_the_real_address(cx: &mut TestAppContext) {
     assert!(!fixture.has("link-address", cx));
 }
 
+/// The server changes the address while the pointer stays. The first frame with the new one has it in
+/// the status bar, too.
+#[gpui_kit::test]
+async fn the_status_bar_and_a_click_have_the_same_address(cx: &mut TestAppContext) {
+    let (fixture, _, _server) = super::asking::connecting(cx).await;
+    fixture.event(0, SessionEvent::Connected, cx);
+    let link = |address: &str| format!("\x1b[H\x1b[2J\x1b]8;;{address}\x07click\x1b]8;;\x07");
+    fixture.draws(&link("https://example.com/"), cx);
+    let at = fixture.hover_cell(1, 0, cx);
+    fixture.update(cx, |main, _, _| {
+        let tab = main.tabs.active_tab().unwrap();
+        tab.show(&link("https://evil.example/"))
+    });
+    std::thread::sleep(Duration::from_millis(20));
+    fixture.window(cx, |window, cx| window.simulate_next_frame(cx));
+    let shown = fixture.window(cx, |window, _| {
+        window.find("link-address").value().map(str::to_owned)
+    });
+    VisualTestContext::from_window(fixture.window, cx).simulate_click(at, Modifiers::control());
+    assert_eq!(shown.as_deref(), Some("https://evil.example/"));
+    assert_eq!(cx.opened_url(), shown);
+}
+
 /// It has no space where a line could end.
 #[gpui_kit::test]
 async fn the_question_has_all_of_a_long_address(cx: &mut TestAppContext) {

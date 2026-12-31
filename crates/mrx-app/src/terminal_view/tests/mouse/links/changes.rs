@@ -80,3 +80,22 @@ async fn a_link_must_be_seen_first(cx: &mut TestAppContext) {
     });
     assert_eq!(cx.opened_url(), None);
 }
+
+#[gpui_kit::test]
+async fn the_link_is_of_the_line_that_is_scrolled_to(cx: &mut TestAppContext) {
+    let fixture = showing("", cx).await;
+    let lines: Vec<_> = (0..200)
+        .map(|line| format!("https://example.com/{line}"))
+        .collect();
+    fixture.output(&lines.join("\r\n"));
+    fixture.frame(cx);
+    fixture.hover((4.5, 0.5), cx);
+    let below = fixture.underlined(cx).unwrap().1;
+    // The pointer stays.
+    fixture.wheel(3., Modifiers::none(), cx);
+    let first = fixture.frame(cx);
+    assert_ne!(first, below);
+    assert_eq!(fixture.underlined(cx).unwrap().1, first);
+    fixture.click_link((4.5, 0.5), cx);
+    assert_eq!(cx.opened_url(), Some(first));
+}
