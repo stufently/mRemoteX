@@ -7,7 +7,7 @@ use super::super::*;
 use super::server::Server;
 use super::window::{keep, kept_folder, open_folder, texts, wait_for};
 use super::{
-    OPEN, SECRET, agent_setup, damage, dropped, import, import_files, imported, master,
+    OPEN, SECRET, agent_setup, damage, dropped, import, import_files, imported, links, master,
     server_copies, sessions, tell, tmux,
 };
 use crate::clipboard::tests::wait;
@@ -41,6 +41,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     tmux::run(&fixture, &good, cx);
     copy(&fixture, &clipboard, cx);
     server_copies::run(&fixture, cx);
+    links::run(&fixture, cx);
     dropped::run(&fixture, cx);
     import::run();
     import_files::run(&fixture, cx);

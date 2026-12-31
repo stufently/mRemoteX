@@ -18,7 +18,7 @@ pub(super) struct Painter<'a> {
 }
 
 impl Painter<'_> {
-    fn cells(&self, col: u16, row: u16, cols: u16) -> Bounds<Pixels> {
+    pub(super) fn cells(&self, col: u16, row: u16, cols: u16) -> Bounds<Pixels> {
         cell_bounds(self.bounds.origin, self.metrics.cell, (col, row), cols)
     }
 
@@ -170,7 +170,7 @@ impl Painter<'_> {
     }
 }
 
-fn underline(cells: Bounds<Pixels>) -> Bounds<Pixels> {
+pub(super) fn underline(cells: Bounds<Pixels>) -> Bounds<Pixels> {
     let corner = point(cells.left(), cells.bottom() - px(2.));
     Bounds::new(corner, size(cells.size.width, px(1.)))
 }

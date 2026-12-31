@@ -6,11 +6,13 @@ mod frame;
 mod grid;
 mod ime;
 mod keys;
+mod links;
 mod mouse;
 mod pace;
 mod paint;
 mod paste;
 mod picture;
+mod place;
 mod programs;
 mod remote;
 mod render;
@@ -31,6 +33,7 @@ use gpui_kit::{
 use mrx_term::{GridSize, InputMode, Screen};
 
 use keys::{KeyAction, key_action};
+use links::Links;
 use mouse::Mouse;
 use pace::Pace;
 use wheel::Wheel;
@@ -97,6 +100,7 @@ pub struct TerminalView {
     /// Text that the input method is still composing.
     preedit: String,
     mouse: Mouse,
+    links: Links,
     wheel: Wheel,
     /// The view may be above the last line.
     scrolled_back: bool,
@@ -128,6 +132,7 @@ impl TerminalView {
             origin: Point::default(),
             preedit: String::new(),
             mouse: Mouse::default(),
+            links: Links::default(),
             wheel: Wheel::default(),
             scrolled_back: false,
             blur: None,

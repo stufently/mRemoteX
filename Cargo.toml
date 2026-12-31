@@ -19,6 +19,8 @@ base64 = "=0.23.1"
 getrandom = "=0.4.4"
 # Reads the settings of agents and says where in the text everything is.
 jsonc-parser = { version = "=0.35.0", default-features = false }
+# Only for a test: GPUI writes addresses that it cannot open there.
+log = "=0.4.35"
 mrx-agent = { path = "crates/mrx-agent" }
 mrx-agent-setup = { path = "crates/mrx-agent-setup" }
 mrx-core = { path = "crates/mrx-core" }

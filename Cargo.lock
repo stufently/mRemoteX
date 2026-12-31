@@ -4880,6 +4880,7 @@ dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.4",
  "gpui-kit",
+ "log",
  "mrx-agent",
  "mrx-agent-setup",
  "mrx-core",

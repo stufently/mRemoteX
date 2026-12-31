@@ -357,6 +357,9 @@
 - 2026-12-31: Web links in `mrx-term`: finds the address under a cell, in the text or set by the program
   (OSC 8). Only `http` and `https` without a name or a password count, and what may be cut or names
   another host is marked. A sequence of OSC 8 that the library would change or cut sets no link.
+- 2026-12-31: Ctrl and a click open the web link under the pointer. With Ctrl the link is underlined and
+  the status bar shows where it really leads. An address that may be cut, or whose text names another
+  one, is opened only after a question. Beside a link the program in the terminal gets the click as before.
 
 ### Changed
 

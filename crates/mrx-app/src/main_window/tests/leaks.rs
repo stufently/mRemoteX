@@ -9,6 +9,7 @@ mod dropped;
 mod import;
 mod import_files;
 mod imported;
+mod links;
 mod master;
 mod program;
 mod search;
@@ -34,7 +35,7 @@ const VAULT: &str = "data-vault";
 const IMPORTED: &str = "data-imported";
 
 /// What the program must have gone through: its lines of the output begin so.
-const STEPS: [&str; 25] = [
+const STEPS: [&str; 26] = [
     "login",
     "tree",
     "ending",
@@ -47,6 +48,7 @@ const STEPS: [&str; 25] = [
     "alerts",
     "copy",
     "server copies",
+    "link",
     "dropped",
     "import",
     "import file",

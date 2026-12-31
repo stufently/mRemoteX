@@ -36,6 +36,7 @@ impl TerminalView {
             return;
         }
         self.size = size;
+        self.links.leave();
         self.shared.resize(size);
         if let Some(session) = &self.session {
             session.resize(PtySize {
@@ -58,7 +59,10 @@ impl TerminalView {
     pub(super) fn refresh(&mut self) {
         // Before the copy: output that comes later sets the flag again.
         self.shared.dirty.store(false, Ordering::Release);
-        let mut screen = self.shared.model.lock().screen();
+        let model = self.shared.model.lock();
+        let mut screen = model.screen();
+        self.links.look(&model);
+        drop(model);
         paint::highlight(&mut screen);
         self.last_cursor = screen.cursor.unwrap_or(self.last_cursor);
         self.screen = Rc::new(screen);

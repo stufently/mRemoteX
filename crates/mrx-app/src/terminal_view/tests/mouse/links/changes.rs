@@ -1,0 +1,82 @@
+//! The screen changes between the look, the press and the release.
+
+use gpui_kit::PlatformInput;
+
+use super::*;
+
+/// The server can change the text at any moment, also between the look and the click.
+#[gpui_kit::test]
+async fn only_what_was_drawn_is_opened(cx: &mut TestAppContext) {
+    let fixture = with_link(cx).await;
+    fixture.hover((6.5, 0.5), cx);
+    // No frame is drawn after it.
+    fixture.output("\x1b[Hsee https://evil.example/");
+    fixture.click_link((6.5, 0.5), cx);
+    assert_eq!(cx.opened_url().as_deref(), Some(LINK));
+}
+
+#[gpui_kit::test]
+async fn an_address_that_changes_under_the_click_is_not_opened(cx: &mut TestAppContext) {
+    let fixture = with_link(cx).await;
+    fixture.hover((6.5, 0.5), cx);
+    fixture.down_with(ctrl(), LEFT, (6.5, 0.5), 1, cx);
+    fixture.output("\x1b[Hsee https://evil.example/");
+    fixture.frame(cx);
+    let shown = fixture.underlined(cx).unwrap();
+    assert_eq!(shown.1, "https://evil.example/");
+    fixture.up_with(ctrl(), (6.5, 0.5), cx);
+    assert_eq!(cx.opened_url(), None);
+}
+
+#[gpui_kit::test]
+async fn text_that_has_moved_is_not_opened(cx: &mut TestAppContext) {
+    let fixture = with_link(cx).await;
+    // Another row, and two cells to the right, where the same address is still under the pointer.
+    for movement in ["\x1b[H\x1b[L", "\x1b[2;1H\x1b[2@"] {
+        let row = if movement.ends_with('L') { 0.5 } else { 1.5 };
+        fixture.hover((6.5, row), cx);
+        assert!(fixture.underlined(cx).is_some());
+        fixture.down_with(ctrl(), LEFT, (6.5, row), 1, cx);
+        fixture.output(movement);
+        fixture.frame(cx);
+        fixture.up_with(ctrl(), (6.5, row), cx);
+        assert_eq!(cx.opened_url(), None, "{movement:?}");
+    }
+}
+
+/// All of it comes before the next frame, so nobody has seen the address.
+#[gpui_kit::test]
+async fn a_link_must_be_seen_first(cx: &mut TestAppContext) {
+    let fixture = with_link(cx).await;
+    fixture.click_link((6.5, 0.5), cx);
+    assert_eq!(cx.opened_url(), None, "the pointer was not there");
+
+    fixture.move_to(None, (0.5, 5.5), cx);
+    let position = fixture.point((6.5, 0.5), cx);
+    let (button, modifiers, click_count) = (LEFT, ctrl(), 1);
+    fixture.update(cx, |_, window, cx| {
+        for event in [
+            PlatformInput::MouseMove(MouseMoveEvent {
+                position,
+                pressed_button: None,
+                modifiers,
+            }),
+            PlatformInput::MouseDown(MouseDownEvent {
+                button,
+                position,
+                modifiers,
+                click_count,
+                first_mouse: false,
+            }),
+            PlatformInput::MouseUp(MouseUpEvent {
+                button,
+                position,
+                modifiers,
+                click_count,
+            }),
+        ] {
+            window.dispatch_event(event, cx);
+        }
+    });
+    assert_eq!(cx.opened_url(), None);
+}
