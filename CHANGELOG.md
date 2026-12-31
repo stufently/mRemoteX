@@ -354,6 +354,9 @@
   The text of a test release names the states and what going back to test.12 needs. The update to
   this build and the way back were tried on Linux with both programs. The search for a password in
   everything that leaves the program also covers the option of a hook and the folders with settings.
+- 2026-12-31: Web links in `mrx-term`: finds the address under a cell, in the text or set by the program
+  (OSC 8). Only `http` and `https` without a name or a password count, and what may be cut or names
+  another host is marked. A sequence of OSC 8 that the library would change or cut sets no link.
 
 ### Changed
 

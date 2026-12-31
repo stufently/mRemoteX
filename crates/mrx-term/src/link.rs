@@ -1,0 +1,73 @@
+//! The web link under the pointer. Text and address come from the server, and either can lie: what
+//! is not certain is a `Doubt` for the person or no link at all.
+
+mod address;
+mod claim;
+mod marked;
+mod written;
+
+use alacritty_terminal::Term;
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::term::cell::Flags;
+
+use crate::model::{GridSize, TerminalModel};
+use crate::screen::shows_space;
+pub use address::WebAddress;
+
+/// There is no `Debug`: an address can have a secret in it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Link {
+    pub address: WebAddress,
+    /// Ask before it is opened.
+    pub doubt: Option<Doubt>,
+    /// The visible cells of it: a row, the first and the last column. A row can have several.
+    pub cells: Vec<(u16, u16, u16)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Doubt {
+    /// The text ends where the program had no more space, so the address may go on elsewhere.
+    MayBeCut,
+    /// The text looks like an address of another host.
+    OtherText,
+}
+
+impl Link {
+    pub fn has_cell(&self, row: u16, column: u16) -> bool {
+        let mut cells = self.cells.iter();
+        cells.any(|(at, first, last)| *at == row && (*first..=*last).contains(&column))
+    }
+}
+
+impl TerminalModel {
+    /// The cell is counted from the corner of the visible part.
+    pub fn link_at(&self, row: u16, column: u16) -> Option<Link> {
+        let size = self.size();
+        if row >= size.rows || column >= size.cols {
+            return None;
+        }
+        let line = Line(i32::from(row) - self.scrolled_lines() as i32);
+        let mut point = Point::new(line, Column(column.into()));
+        let cells = &self.term.grid()[line][..];
+        if shows_space(cells, point.column.0) {
+            return None;
+        }
+        if cells[point.column.0]
+            .flags
+            .contains(Flags::WIDE_CHAR_SPACER)
+        {
+            point.column -= 1;
+        }
+        match cells[point.column.0].hyperlink() {
+            // Its text is not looked at: the program has said where this goes.
+            Some(target) => marked::link(&self.term, size, &target),
+            None => written::link(&self.term, size, point),
+        }
+    }
+}
+
+/// The row on the screen.
+fn visible_row<T>(term: &Term<T>, size: GridSize, line: Line) -> Option<u16> {
+    let row = line.0 + term.grid().display_offset() as i32;
+    u16::try_from(row).ok().filter(|row| *row < size.rows)
+}

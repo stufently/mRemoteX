@@ -4980,6 +4980,7 @@ dependencies = [
  "mrx-agent",
  "mrx-core",
  "unicode-width",
+ "url",
 ]
 
 [[package]]
