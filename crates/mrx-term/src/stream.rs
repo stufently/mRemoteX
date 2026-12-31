@@ -28,7 +28,7 @@ use osc52::Osc52;
 pub use programs::Programs;
 use programs::Reports;
 pub(crate) use state::Parsed;
-use state::{LastPrinted, State};
+use state::{Seen, State};
 use taken::Taken;
 
 /// Longest OSC string (title, hyperlink, colors) passed on, in bytes. A text for the clipboard is
@@ -53,7 +53,7 @@ pub(crate) struct StreamFilter {
     state: State,
     /// Sees what the terminal's parser sees. That one keeps the character private.
     parser: Parser,
-    last_printed: LastPrinted,
+    seen: Seen,
     /// Number of cells in the grid.
     screen: usize,
     columns: usize,
@@ -73,7 +73,7 @@ impl StreamFilter {
         Self {
             state: State::Other,
             parser: Parser::new(),
-            last_printed: LastPrinted { zero_width: false },
+            seen: Seen::default(),
             screen: 0,
             columns: 0,
             repeats: 0,
@@ -144,11 +144,10 @@ impl StreamFilter {
     }
 
     fn pass(&mut self, piece: &[u8], output: &mut impl Parsed) {
-        self.parser.advance(&mut self.last_printed, piece);
-        let was_alternate = output.is_alternate();
+        self.parser.advance(&mut self.seen, piece);
         output.advance(piece);
         // A report ends the piece before it, so the two stay in their order.
-        if was_alternate && !output.is_alternate() {
+        if std::mem::take(&mut self.seen.leaves_screen) {
             self.reports.leave_screen();
         }
     }

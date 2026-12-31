@@ -653,3 +653,5 @@
   the outcome stands. A list that was scrolled hid it.
 - 2026-12-31: The first window is wholly on the screen, with its title and above the taskbar, also on a
   screen that is smaller than the window at its scale. Before, only a saved place was moved there.
+- 2026-12-31: The icon of Qwen goes away with Qwen also after an external editor has run in it. The
+  editor leaves the screen that Qwen has drawn on, so its end did not change the screen any more.

@@ -89,7 +89,7 @@ impl StreamFilter {
                     start = i;
                     // The parser is inside the sequence. ESC starts a new one, CAN
                     // only aborts it.
-                    if self.last_printed.zero_width || limited > self.repeats {
+                    if self.seen.zero_width || limited > self.repeats {
                         self.pass(b"\x18", output);
                         start = i + 1;
                     } else {

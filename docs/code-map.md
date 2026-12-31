@@ -61,7 +61,8 @@ A new module or rule adds its line here.
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
   strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
-  clipboard, `stream/programs.rs` the reports of programs and what ends them, also the end of the alternate screen), `model.rs` keeps the terminal,
+  clipboard, `stream/programs.rs` the reports of programs and what ends them, also each `CSI ? 1049 l`,
+  whatever screen the terminal shows: `stream/state.rs` sees it), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
