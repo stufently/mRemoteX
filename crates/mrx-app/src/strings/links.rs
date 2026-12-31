@@ -9,8 +9,7 @@ pub const OPEN_LINK_TITLE: &str = "Open this link?";
 pub fn link_doubt(doubt: Doubt) -> &'static str {
     match doubt {
         Doubt::MayBeCut => {
-            "The link ends where the program had no more space. This part of the address may not be \
-             all of it:"
+            "The address may go on after the end of the link, so this may not be all of it:"
         }
         Doubt::OtherText => "The text of the link looks like another address. It leads to:",
     }

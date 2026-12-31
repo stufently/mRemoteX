@@ -383,6 +383,8 @@
   the status bar shows where it really leads. An address that may be cut, or whose text names another
   one, is opened only after a question. Beside a link the program in the terminal gets the click as before.
   The pointer alone makes no new copy of the screen.
+- 2026-12-31: A web link whose text goes on with a sign such as a picture (`https://example.com/📁/report`) is
+  opened only after a question. The part before the sign opened at once.
 - 2026-12-31: Checklist for stage 5 on a real Windows: `docs/stage5-check.md`.
 
 ### Changed
