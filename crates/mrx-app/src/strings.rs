@@ -66,19 +66,21 @@ pub const CLOSE: &str = "Close";
 pub const COPY_FAILED: &str = "Could not copy: another program is using the clipboard";
 pub const KEY_ORDER_OFF: &str = "Keyboard order protection is off";
 
-/// The commit that this program was built from. Only GitHub Actions names it.
+/// The version of this program and the commit that it was built from. Only GitHub Actions names the
+/// commit.
 pub fn build() -> String {
     build_name(option_env!("GITHUB_SHA"))
 }
 
 fn build_name(commit: Option<&str>) -> String {
     let short = commit.and_then(|commit| commit.get(..7));
-    short.unwrap_or("local build").to_owned()
+    let version = env!("CARGO_PKG_VERSION");
+    format!("{version} ({})", short.unwrap_or("local build"))
 }
 
 /// The tester has to say which build it was.
 pub fn window_title() -> String {
-    format!("{APP_TITLE} ({})", build())
+    format!("{APP_TITLE} {}", build())
 }
 
 pub fn memory(private_bytes: u64, working_set: u64) -> String {
@@ -99,11 +101,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn build_is_a_short_commit() {
+    fn build_is_a_version_and_a_short_commit() {
         let commit = "0123456789abcdef0123456789abcdef01234567";
-        assert_eq!(build_name(Some(commit)), "0123456");
-        assert_eq!(build_name(Some("")), "local build");
-        assert_eq!(build_name(None), "local build");
-        assert_eq!(window_title(), format!("mRemoteX ({})", build()));
+        let version = env!("CARGO_PKG_VERSION");
+        let local = format!("{version} (local build)");
+        assert_eq!(build_name(Some(commit)), format!("{version} (0123456)"));
+        assert_eq!(build_name(Some("")), local);
+        assert_eq!(build_name(None), local);
+        assert_eq!(window_title(), format!("mRemoteX {}", build()));
     }
 }

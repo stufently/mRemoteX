@@ -360,6 +360,8 @@
   background, and marks all matches that are visible. Nothing is copied, each tab has its own text, and
   that is not saved. Hidden text is not found. In a program with a screen of its own, such as tmux, only
   that screen is searched, and the field says so. `Ctrl+F` still goes to the program.
+- 2026-12-31: The title of the window and the report of the load test name the version of the program next
+  to the commit.
 
 ### Changed
 
