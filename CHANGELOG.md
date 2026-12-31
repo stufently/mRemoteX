@@ -655,3 +655,5 @@
   screen that is smaller than the window at its scale. Before, only a saved place was moved there.
 - 2026-12-31: The icon of Qwen goes away with Qwen also after an external editor has run in it. The
   editor leaves the screen that Qwen has drawn on, so its end did not change the screen any more.
+- 2026-12-31: "Remove" in "Agent status…" deletes a file that the program has made also if somebody has
+  added an empty line to it, and leaves a copy. An empty file stayed there, which is no JSON.
