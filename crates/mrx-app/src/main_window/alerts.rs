@@ -42,7 +42,8 @@ impl Telling {
         self.system.clear(cx).detach();
     }
 
-    /// As soon as an alert is likely: Windows reads the icon when it shows the first one.
+    /// As soon as an agent waits, also while somebody is there: whoever leaves the window later is
+    /// called at once, and Windows reads the icon then.
     fn prepare(&mut self, cx: &App) {
         if !self.is_prepared {
             self.is_prepared = true;
@@ -107,11 +108,11 @@ impl MainWindow {
         telling
             .badge
             .set(waiting.len(), &*telling.system, window, cx);
-        let decision = telling.alerts.decide(&now);
-        let next = telling.alerts.next(&now);
-        if next.is_some() || !decision.show.is_empty() {
+        if now.is_on && !waiting.is_empty() {
             telling.prepare(cx);
         }
+        let decision = telling.alerts.decide(&now);
+        let next = telling.alerts.next(&now);
         for number in decision.take_away {
             cx.dismiss_system_notification(&number.to_string()).detach();
         }
