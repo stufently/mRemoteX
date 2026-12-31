@@ -94,11 +94,9 @@ pub fn rows(found: &Found, goal: Goal) -> Vec<Row> {
                 }
             }
             None => {
-                // A link in any of the folders would lose the file.
+                // A link in any of the folders would lose the file, also one of another agent.
                 let mut agents = found.agents.iter();
-                let is_link = agents.any(|other| {
-                    other.agent == agent.agent && other.file.real == real && other.file.is_link
-                });
+                let is_link = agents.any(|other| other.file.real == real && other.file.is_link);
                 rows.push((real, row(agent, is_link, found.script, goal)));
             }
         }

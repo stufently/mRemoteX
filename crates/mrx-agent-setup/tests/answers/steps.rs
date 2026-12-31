@@ -67,30 +67,48 @@ fn another_file_at_the_path_is_a_change() {
     }
 }
 
-/// The folder with the link can come first or second.
+/// The folder with the link can come first or second, and be one of another agent.
 #[test]
 fn a_file_with_a_link_to_it_does_not_go_away() {
-    let ours = mrx_agent_setup::edit::plan(Agent::Claude, None).unwrap();
-    let ours = format!("c{}", std::str::from_utf8(&ours.new.unwrap()).unwrap());
-    for (first, second, stays) in [
-        (&[][..], &["l"][..], true),
-        (&["l"], &[], true),
-        (&[], &[], false),
+    let new = |agent| {
+        let new = mrx_agent_setup::edit::plan(agent, None).unwrap().new;
+        format!("c{}", std::str::from_utf8(&new.unwrap()).unwrap())
+    };
+    let (ours, of_qwen) = (new(Agent::Claude), new(Agent::Qwen));
+    for (first, other, second, stays) in [
+        (&[][..], "Pclaude", &["l"][..], true),
+        (&["l"], "Pclaude", &[], true),
+        (&[], "Pclaude", &[], false),
+        (&[], "Pcodex", &["l"], true),
     ] {
         let mut parts = [&["r/x"][..], first, &["kfile", &ours]].concat();
         parts.extend([
-            "Pclaude",
-            "f/home/x/.claude-2",
-            "n/home/x/.claude-2/settings.json",
+            other,
+            "f/home/x/.second",
+            "n/home/x/.second/settings.json",
             "r/x",
         ]);
         parts.extend(second);
         parts.extend(["kfile", &ours]);
-        let mut rows = rows(&claude(&parts), Goal::Remove);
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].folders.len(), 2);
-        let step = rows.remove(0).into_step().unwrap();
-        assert_eq!(!step.is_deletion(), stays, "{first:?} {second:?}");
+        // Nobody has a link to this one.
+        parts.extend(["Pqwen", "f/home/x/.qwen", "n/home/x/.qwen/settings.json"]);
+        parts.extend(["r/y", "kfile", &of_qwen]);
+        let rows = rows(&claude(&parts), Goal::Remove);
+        let steps = rows.iter().map(|row| {
+            let goes = row.step().map(|step| step.is_deletion());
+            (row.agent, row.folders.len(), goes)
+        });
+        let steps: Vec<_> = steps.collect();
+        let mut expected = vec![
+            (Agent::Claude, 2, Some(!stays)),
+            (Agent::Qwen, 1, Some(true)),
+        ];
+        if other == "Pcodex" {
+            // The entries of Claude are not its own: nothing to do there.
+            expected[0].1 = 1;
+            expected.insert(1, (Agent::Codex, 1, None));
+        }
+        assert_eq!(steps, expected, "{first:?} {other} {second:?}");
     }
 }
 
