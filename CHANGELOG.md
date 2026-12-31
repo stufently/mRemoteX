@@ -362,6 +362,8 @@
 - 2026-12-31: The CI can publish a full release: the tag `vX.Y.Z` with the version of `Cargo.toml`.
   `vX.Y.Z-test.N` stays a pre-release, and any other tag that begins with `v` is refused before the
   build. Pull requests run the same checks.
+- 2026-12-31: A full release is refused if its commit is not in `main`. `scripts/publish-release.sh`
+  publishes both kinds and takes the kind from the tag itself; its tests run with `test-linux.sh`.
 - 2026-12-31: The README has pictures of the program on Windows, the installation, the search and the web
   links, why sessions of tmux can vanish after the logout, and how to move the data folder. New:
   `docs/moving-from-mremoteng.md`.
@@ -372,6 +374,7 @@
   the status bar shows where it really leads. An address that may be cut, or whose text names another
   one, is opened only after a question. Beside a link the program in the terminal gets the click as before.
   The pointer alone makes no new copy of the screen.
+- 2026-12-31: Checklist for stage 5 on a real Windows: `docs/stage5-check.md`.
 
 ### Changed
 

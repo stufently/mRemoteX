@@ -61,6 +61,7 @@ mkdir -p target
 in_rust --name "mrx-test-linux-$$" -- bash -euc '
     python3 -I -B scripts/test_source_notices.py
     python3 -I -B scripts/test_check_tag.py
+    python3 -I -B scripts/test_publish_release.py
     cargo fmt --all --check
     cargo clippy -p mrx-agent -p mrx-agent-setup -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --all-targets --locked -- -D warnings
     cargo test -p mrx-agent -p mrx-agent-setup -p mrx-core -p mrx-import -p mrx-local -p mrx-store -p mrx-term -p mrx-tmux -p mrx-ssh --locked --no-run

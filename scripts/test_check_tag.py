@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "check-tag.sh"
-CARGO = '[workspace.package]\nversion = "0.1.0"\n\n[workspace.dependencies]\nserde = { version = "=1.0.230" }\n'
+CARGO = '[workspace.package]\nversion = "0.1.0"\nrust-version = "1.100"\n\n[workspace.dependencies]\nserde = { version = "=1.0.230" }\n'
 
 
 def check(*arguments, cargo=CARGO):
@@ -56,6 +56,9 @@ class CheckTag(unittest.TestCase):
             "v0.1.0-test.1-rc.1",
             "v0.1.0+1",
             "xv0.1.0",
+            "vv0.1.0-test.1",
+            "v0.1.0-testx1",
+            "v0x1x0-test.1",
             "v0.1.0\nkind=full",
             "v0.1.0-test.1\nkind=full",
         ):
@@ -65,6 +68,8 @@ class CheckTag(unittest.TestCase):
     def test_a_version_that_is_not_understood(self):
         for version in ("", 'version = "0.1"\n', 'version = "0.1.0-rc.1"\n', CARGO + CARGO):
             self.assert_refused("v0.1.0", cargo=version)
+        for version in ("", "0.1.0-rc.1", "beta0.1.0"):
+            self.assert_refused(f"v{version}", cargo=f'version = "{version}"\n')
 
 
 if __name__ == "__main__":

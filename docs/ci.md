@@ -28,6 +28,9 @@ Read this before you change the CI, the packaging, a dependency or the license l
 - The job `tag` comes first, and all others wait for it. For a tag that begins with `v` it runs
   `scripts/check-tag.sh`: `v<version>-test.N` is a test release, `v<version>` a full one, and any
   other tag stops the run before something is built. Its cases are in `scripts/test_check_tag.py`.
-- The job `release` runs only for such a tag. A test release is a pre-release and never the latest
-  one; a full release becomes the latest. The texts for both are in `ci.yml`, because this job takes
-  nothing from the repository. Change the text of a test release with each stage.
+- The job `release` runs only for such a tag, after all other jobs. It has the only token that can
+  write and runs `scripts/publish-release.sh`, which takes the kind from the tag itself. A test release
+  is a pre-release and never the latest one, from any branch. A full release becomes the latest, and
+  its commit must be in `main`: merge first, then push the tag. A tag that has a release or was moved
+  is refused. `scripts/test_publish_release.py` runs the script with a `gh` that publishes nothing.
+- The texts of both are in `scripts/release-notes`. Change the one of a test release with each stage.

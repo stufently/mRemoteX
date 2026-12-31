@@ -23,20 +23,16 @@ jobs:
   tag:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      version: ${{ steps.tag.outputs.version }}
-      kind: ${{ steps.tag.outputs.kind }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.ref_type == 'tag'
         with:
           persist-credentials: false
       - name: Check the tag of a release
-        id: tag
         if: github.ref_type == 'tag'
         env:
           TAG: ${{ github.ref_name }}
-        run: scripts/check-tag.sh "$TAG" >> "$GITHUB_OUTPUT"
+        run: scripts/check-tag.sh "$TAG"
 
   linux:
     needs: tag
@@ -172,9 +168,8 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # Publishes the ZIP of this run: as a pre-release, or as the latest release if the tag is the
-  # version alone. Only a pushed tag starts it. It has the only token that can write, so it checks
-  # out nothing and runs nothing from the repository or its dependencies.
+  # Publishes the ZIP of this run, if every other job has passed. Only a pushed tag starts it. It has
+  # the only token that can write, so it runs one script of the commit of the tag and nothing else.
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [tag, linux, windows, local-shells-windows-2022, licenses, package]
@@ -183,6 +178,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # All commits and branches: a full release must be in main.
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mRemoteX-windows-x64.zip
@@ -192,105 +192,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.tag.outputs.version }}
-          KIND: ${{ needs.tag.outputs.kind }}
           SHA256: ${{ needs.package.outputs.sha256 }}
-        run: |
-          fail() {
-            echo "::error::$1"
-            exit 1
-          }
-
-          [[ -n "$VERSION" && "$TAG" == "v$VERSION" ]] || fail "The tag was not checked."
-          case "$KIND" in
-            test) prerelease=--prerelease latest=--latest=false ;;
-            full) prerelease=--prerelease=false latest=--latest ;;
-            *) fail "Nobody knows what kind of release this is." ;;
-          esac
-
-          # Drafts are in this list too.
-          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
-          if grep -Fxq -- "$TAG" <<< "$releases"; then
-            fail "The release $TAG exists, maybe as a draft. Use the next number or delete the draft."
-          fi
-          check_tag() {
-            local commit
-            commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)"
-            [[ "$commit" == "$GITHUB_SHA" ]] || fail "The tag $TAG was moved to another commit."
-          }
-          check_tag
-
-          zip="mRemoteX-$VERSION-windows-x64.zip"
-          mv mRemoteX-windows-x64.zip "$zip"
-          echo "$SHA256  $zip" > "$zip.sha256"
-          sha256sum -c "$zip.sha256" || fail "This is not the ZIP of the package job."
-
-          if [[ "$KIND" == test ]]; then
-          cat > notes.md << EOF
-          **Тестовая сборка, не для повседневной работы.** mRemoteX — программа для Windows 10 и 11 (x64), которая открывает SSH-подключения к серверам во вкладках. Это ранняя версия: есть дерево серверов, сохранённые пароли, мастер-пароль, импорт из mRemoteNG и из SSH config, сессии tmux, состояние AI-агентов. Пока держите в ней только тестовые серверы.
-
-          **Новое: поиск и ссылки.** \`Ctrl+Shift+F\` ищет по тексту вкладки, вместе с тем, что ушло вверх. \`Ctrl\`+щелчок открывает веб-ссылку в браузере; пока \`Ctrl\` нажат, строка состояния показывает её настоящий адрес. Вкладки PowerShell, cmd и WSL после запуска программы открываются сами. У программы появились значок и номер версии в свойствах файла. Что проверить руками: [docs/stage5-check.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/stage5-check.md).
-
-          **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
-
-          **Как запустить.** Скачайте \`$zip\`, распакуйте в новую папку и запустите \`mRemoteX.exe\`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
-
-          **Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Если у вас test.12 или более ранняя, новая сборка переведёт файл вкладок в новый формат, и прежняя его не откроет. Старый файл остаётся рядом: после test.12 это \`session.json.v2\`, а с мастер-паролем \`vault.mrx.v3\`. Перед возвратом на test.12 верните в настройках галочку \`Windows notification when an agent needs your answer\`, если снимали её: иначе прежняя сборка сочтёт настройки повреждёнными и возьмёт значения по умолчанию. Как вернуться, написано в пункте 8 [docs/stage4-check.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/stage4-check.md).
-
-          **Нашли ошибку?** Напишите в [Issues](https://github.com/$GITHUB_REPOSITORY/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
-
-          Лицензии и условия встроенной среды выполнения Microsoft C — в файле \`THIRD-PARTY-LICENSES.html\` в архиве.
-
-          ---
-
-          **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password, import from mRemoteNG and the SSH config, sessions of tmux and the states of AI agents. Use it with test servers for now. Unpack the ZIP and start \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues), without server addresses, logins, passwords or keys.
-
-          **New: search and links.** \`Ctrl+Shift+F\` searches the text of a tab, with its scrollback. \`Ctrl\`+click opens a web link in the browser; while \`Ctrl\` is down, the status bar shows its real address. Tabs of PowerShell, cmd and WSL open by themselves after the start. The program has an icon, and a version in the properties of its file. What to check: [docs/stage5-check.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/stage5-check.md) (in Russian). If the program was pinned to the taskbar and a second icon appears next to it, unpin it and pin it again.
-
-          **Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is \`session.json.v2\`, or \`vault.mrx.v3\` with a master password. Before you go back to test.12, turn \`Windows notification when an agent needs your answer\` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults.
-
-          The licenses and the terms of the built-in Microsoft C runtime are in \`THIRD-PARTY-LICENSES.html\` in the ZIP.
-          EOF
-          else
-          cat > notes.md << EOF
-          **mRemoteX $VERSION** — программа для Windows 10 (1809 и новее) и 11 (x64), которая открывает SSH-подключения к серверам во вкладках: дерево папок и серверов, сохранённые пароли и мастер-пароль, импорт из mRemoteNG и из SSH config, сессии tmux, состояние AI-агентов, поиск по тексту терминала, ссылки, а также PowerShell, cmd и WSL.
-
-          **Как запустить.** Скачайте \`$zip\`, распакуйте в новую папку и запустите \`mRemoteX.exe\`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
-
-          **Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Что изменилось: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md) (на английском).
-
-          **Нашли ошибку?** Напишите в [Issues](https://github.com/$GITHUB_REPOSITORY/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
-
-          Лицензии и условия встроенной среды выполнения Microsoft C — в файле \`THIRD-PARTY-LICENSES.html\` в архиве.
-
-          ---
-
-          **mRemoteX $VERSION** is an SSH terminal with tabs for Windows 10 (1809 or newer) and 11 (x64): a tree of folders and servers, saved passwords and a master password, import from mRemoteNG and the SSH config, sessions of tmux, the states of AI agents, search in the text of a terminal, web links, and PowerShell, cmd and WSL.
-
-          **To start it,** unpack \`$zip\` into a new folder and run \`mRemoteX.exe\`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway".
-
-          **Before an update,** close the program and copy the data folder. What has changed: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md).
-
-          Report problems in [Issues](https://github.com/$GITHUB_REPOSITORY/issues). Everybody can read them: leave out server addresses, logins, passwords and keys.
-
-          The licenses and the terms of the built-in Microsoft C runtime are in \`THIRD-PARTY-LICENSES.html\` in the ZIP.
-          EOF
-          fi
-          cat >> notes.md << EOF
-
-          - SHA-256: \`$SHA256\`
-          - Commit: $GITHUB_SHA
-          EOF
-
-          left="The run stopped after it began a draft of $TAG. If the Releases page shows"
-          left="$left a draft, it is not public: delete it before the next try."
-          trap 'echo "::error::$left"' EXIT
-          gh release create "$TAG" "$zip" "$zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft "$prerelease" --latest=false \
-            --title "mRemoteX $VERSION" --notes-file notes.md
-          # The upload takes time, so look at the tag again. GitHub cannot check the tag
-          # and publish in one step: a moment between these two commands remains.
-          check_tag
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --tag "$TAG" --verify-tag \
-            --draft=false "$prerelease" "$latest"
-          trap - EXIT
+        run: scripts/publish-release.sh

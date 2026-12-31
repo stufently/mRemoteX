@@ -126,6 +126,8 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
   different.
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
 - [docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) (the
-  import), [docs/stage3-check.md](docs/stage3-check.md) (tmux) and
-  [docs/stage4-check.md](docs/stage4-check.md) (agents): what to check on a real Windows (in Russian).
+  import), [docs/stage3-check.md](docs/stage3-check.md) (tmux),
+  [docs/stage4-check.md](docs/stage4-check.md) (agents) and
+  [docs/stage5-check.md](docs/stage5-check.md) (the icon, the search, links): what to check on a real
+  Windows (in Russian).
 - [LICENSE](LICENSE): MIT.
