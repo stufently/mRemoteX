@@ -5,12 +5,12 @@ use std::time::Duration;
 
 use gpui_kit::{Context, Window};
 use mrx_core::{AuthKind, Document, NodeId, NodeKind, SavedTab, Secret};
-use mrx_ssh::{AuthMethod, Begin, ConnectRequest, HostId, PtySize, Timeouts};
+use mrx_ssh::{AuthMethod, Begin, ConnectRequest, HostId, PtySize};
 use mrx_store::DoubleClick;
 use mrx_term::GridSize;
 
 use super::MainWindow;
-use super::quick::Place;
+use super::quick::{Place, timeouts};
 use super::tmux::Begins;
 use crate::login_target::Target;
 use crate::session_tab::{Login, Origin, TabState};
@@ -58,7 +58,7 @@ pub fn request_for(
         user: settings.user.value.ok_or(ConnectProblem::NoUser)?,
         auth,
         size,
-        timeouts: Timeouts::default(),
+        timeouts: timeouts(),
         keepalive: (silence > 0).then(|| Duration::from_secs(silence.into())),
         begin: Begin::Shell,
     })
