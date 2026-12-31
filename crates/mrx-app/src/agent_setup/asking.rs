@@ -14,7 +14,7 @@ use super::{AgentSetup, Busy};
 use crate::strings;
 use crate::tmux::{Printed, new_mark};
 
-/// The agents alone have five seconds to say their versions.
+/// The slowest agent alone has 15 seconds to say its version.
 const SEARCH: ExecLimits = ExecLimits {
     time: Duration::from_secs(30),
     bytes: find::MAX_ANSWER,

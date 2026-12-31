@@ -6,14 +6,14 @@ say() {
 max=1048576 left=4194304
 programs=$nl places=$nl
 
-# What a program says to --version in five seconds. Then it ends with all that it has started: one of
+# What a program says to --version in so many seconds. Then it ends with all that it has started: one of
 # those would keep our pipe open. `timeout` does not end them everywhere.
-version() { # path
+version() { # path, seconds
   {
     setsid "$1" --version </dev/null &
     asked=$!
     {
-      sleep 5
+      sleep "$2"
       kill -9 "-$asked"
     } >/dev/null &
     wait $asked
@@ -29,8 +29,11 @@ program() { # agent, path
   target=$(readlink -f "$2")
   case $programs in *"$nl$1:$target$nl"*) return 0 ;; esac
   programs=$programs$1:$target$nl
+  # Antigravity needs more than five for its first start on a server.
+  seconds=5
+  [ "$1" != antigravity ] || seconds=15
   (
-    answer=$(version "$2")
+    answer=$(version "$2" $seconds)
     say "V$1${n}p$2${n}v$answer"
   ) &
 }

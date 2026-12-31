@@ -659,3 +659,5 @@
   added an empty line to it, and leaves a copy. An empty file stayed there, which is no JSON.
 - 2026-12-31: All of the row of an agent is under the pointer, with the window and the pane: a narrow
   tree cut them off.
+- 2026-12-31: Antigravity has 15 seconds to say its version to "Agent status…", the others five as
+  before. Its first start on a server is slow, and the window said that it has no version.
