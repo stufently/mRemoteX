@@ -13,6 +13,7 @@ mod agent_setup_reading;
 mod agent_setup_removal;
 mod agent_setup_room;
 mod agent_setup_rows;
+mod agent_setup_scroll;
 mod agent_setup_words;
 mod agents;
 mod agents_counted;
