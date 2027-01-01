@@ -13,7 +13,7 @@ async fn the_report_is_announced_once_it_is_copied(cx: &mut TestAppContext) {
     clipboard.held.set(false);
     wait(100, cx);
     let copied = clipboard.copied.borrow().concat();
-    assert!(copied.contains(strings::report::VERSION), "{copied}");
+    assert!(copied.contains(strings::report::BUILD), "{copied}");
     assert_eq!(notices(fixture.window, cx), 1);
 }
 

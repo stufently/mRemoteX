@@ -18,8 +18,9 @@ async fn the_report_names_nobody(cx: &mut TestAppContext) {
     assert!(report.contains("Connected tabs: 0\n"), "{report}");
     fixture.say_connected(cx);
     let report = fixture.report(cx);
-    let build = format!("\nBuild: {}\n", strings::build());
-    assert!(report.contains(&build), "{report}");
+    let build = format!("Build: {}\n", strings::build());
+    assert!(report.starts_with(&build), "{report}");
+    assert_eq!(report.matches(env!("CARGO_PKG_VERSION")).count(), 1);
     assert!(report.contains("Connected tabs: 1\n"), "{report}");
     assert!(!report.contains("Private Bytes now: none"), "{report}");
     for secret in ["127.0.0.1", "admin", "hunter2"] {

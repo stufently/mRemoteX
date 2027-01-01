@@ -50,7 +50,6 @@ impl Display for Report {
         let or_none = |value: Option<String>| value.unwrap_or_else(|| text::NONE.to_owned());
         let widths = || self.connected.iter().map(|(_, size)| size.cols);
 
-        line(text::VERSION, env!("CARGO_PKG_VERSION").to_owned())?;
         line(text::BUILD, self.build.clone())?;
         line(text::SYSTEM, self.system.clone())?;
         line(text::SCALE, strings::percent(self.scale))?;

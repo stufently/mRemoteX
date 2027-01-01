@@ -14,7 +14,6 @@ pub const REPORT_COPIED: &str =
 
 /// The labels of the load test report.
 pub mod report {
-    pub const VERSION: &str = "mRemoteX version";
     pub const BUILD: &str = "Build";
     pub const SYSTEM: &str = "System";
     pub const SCALE: &str = "Display scale";

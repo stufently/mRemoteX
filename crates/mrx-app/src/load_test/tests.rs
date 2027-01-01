@@ -198,7 +198,7 @@ fn an_old_control_line_does_not_count() {
 #[test]
 fn report_has_every_number() {
     let mut report = Report {
-        build: "0123456".into(),
+        build: "0.1.0 (0123456)".into(),
         system: "Windows 10.0.1".into(),
         scale: 1.5,
         grid: GridSize::new(120, 30),
@@ -219,9 +219,7 @@ fn report_has_every_number() {
             control_line: true,
         }),
     };
-    let expected = format!(
-        "mRemoteX version: {}\n\
-         Build: 0123456\n\
+    let expected = "Build: 0.1.0 (0123456)\n\
          System: Windows 10.0.1\n\
          Display scale: 150%\n\
          Grid: 120 x 30\n\
@@ -237,9 +235,7 @@ fn report_has_every_number() {
          Private Bytes after the flood: 105.0 MB\n\
          Output processed: 2048.0 MB\n\
          Longest pause in the output: 0.25 s\n\
-         Control line arrived: yes\n",
-        env!("CARGO_PKG_VERSION")
-    );
+         Control line arrived: yes\n";
     assert_eq!(report.to_string(), expected);
 
     for (validity, text) in [
