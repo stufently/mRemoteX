@@ -1,11 +1,14 @@
 //! How much of the window its two lists get.
 
-use gpui_kit::{Pixels, Window, px};
+use gpui_kit::component::{ActiveTheme as _, window_paddings};
+use gpui_kit::{App, Pixels, Window, px};
 
 use crate::lines::{MOST_ROWS, ROW};
 
-/// The kit keeps so much free above and below a dialog, and again inside of it.
-const EDGES: Pixels = px(64.);
+/// Of a dialog of the kit, above its content and below. Both count: without the border the content
+/// would be higher than its place, and the whole dialog would scroll.
+const PADDING: Pixels = px(16.);
+const BORDER: Pixels = px(1.);
 /// In rem: the title and the buttons, with the gaps. The rest is for the agents and the changes, so
 /// the buttons under them stay on the screen, and the changes stay next to the buttons.
 const TITLE_AND_BUTTONS: f32 = 4.5;
@@ -27,11 +30,14 @@ pub struct Room {
     pub is_low: bool,
 }
 
-pub fn room(window: &Window, has_notice: bool) -> Room {
+pub fn room(window: &Window, has_notice: bool, cx: &App) -> Room {
     let rem = window.rem_size();
     let notice = if has_notice { rem * NOTICE } else { px(0.) };
     let all = window.viewport_size().height;
-    let height = (all - EDGES - rem * TITLE_AND_BUTTONS - notice).max(px(0.));
+    // What the kit keeps free around the dialog, in the window without its shadow.
+    let (shadow, margin) = (window_paddings(window), cx.theme().spacing_tokens().lg);
+    let edges = shadow.top + shadow.bottom + (margin + BORDER + PADDING) * 2.;
+    let height = (all - edges - rem * TITLE_AND_BUTTONS - notice).max(px(0.));
     let rows = ((height * CHANGES - rem * AROUND_LINES) / (rem * ROW)).floor() as usize;
     Room {
         height,

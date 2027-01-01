@@ -2,7 +2,7 @@
 
 use gpui_kit::component::Theme;
 use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
-use gpui_kit::{Bounds, Pixels, Size};
+use gpui_kit::{Bounds, Pixels, ScrollDelta, ScrollEvent, Size, VisualTestContext, point};
 use mrx_core::Agent;
 
 use super::agent_host::*;
@@ -103,6 +103,44 @@ async fn the_window_is_as_high_as_it_can_be(cx: &mut TestAppContext) {
         let left = px(height) - button.bottom();
         assert!(left >= px(16.) && left <= px(64.), "{left:?} of {height}");
     }
+}
+
+/// The dialog of the kit scrolls by itself if its content is higher than its room: then there is a
+/// second scrollbar, and the wheel moves everything.
+#[gpui_kit::test]
+async fn only_the_lists_scroll(cx: &mut TestAppContext) {
+    let host = Host::of(&ALL);
+    let mut wrong = Vec::new();
+    for says in [None, Some("setup-progress"), Some("setup-problem")] {
+        let (fixture, _, _server, wire) = setting_up(&host, cx).await;
+        if says.is_some() {
+            fixture.choose("setup-write", cx);
+        }
+        if says == Some("setup-problem") {
+            wire.say(&|_| Err(ExecError::NoChannel), cx);
+        }
+        for (width, height) in [(640., 400.), (640., 560.), (1274., 701.), (1480., 1000.)] {
+            fixture.resize(size(px(width), px(height)), cx);
+            assert!(says.is_none_or(|says| fixture.has(says, cx)), "{says:?}");
+            // First up: it can still be where the last size has left it.
+            let [top, bottom] = [9., -9.].map(|lines| {
+                // Under it is none of the lists.
+                let position = fixture.bounds_of("setup-changes-label", cx).center();
+                let wheel = ScrollEvent {
+                    position,
+                    delta: ScrollDelta::Lines(point(0., lines)),
+                    ..Default::default()
+                };
+                VisualTestContext::from_window(fixture.window, cx).simulate_event(wheel);
+                fixture.bounds_of("agent-setup", cx).top()
+            });
+            let moved = top - bottom;
+            if moved != px(0.) {
+                wrong.push((width, height, says, moved));
+            }
+        }
+    }
+    assert_eq!(wrong, []);
 }
 
 /// The words about the end stand at the beginning of the list.

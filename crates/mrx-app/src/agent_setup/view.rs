@@ -27,7 +27,7 @@ impl Render for AgentSetup {
             height,
             most_rows,
             is_low,
-        } = room(window, self.busy.is_some() || self.problem.is_some());
+        } = room(window, self.busy.is_some() || self.problem.is_some(), cx);
         let text = || Label::new(strings::SETUP_TEXT).id("setup-text");
         let content = v_flex()
             .gap_3()

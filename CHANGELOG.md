@@ -714,3 +714,5 @@
   port. One of them once said that a password had left before the answer about the key of the server.
 - 2027-01-01: Update of `zbus` (5.19.3 and 6.12.0) and `zgvariant` (2.1.0) for RUSTSEC-2026-0751 and
   RUSTSEC-2026-0752. Only GPUI on Linux uses them, they are not in the Windows exe.
+- 2027-01-01: "Agent status…" has no second scrollbar at its right edge any more, and the wheel moves only
+  its lists. The border of the dialog was not counted, so the content was 2 pixels higher than its place.
