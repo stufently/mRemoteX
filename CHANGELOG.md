@@ -722,3 +722,5 @@
   `Build`.
 - 2027-01-01: The checklist for stage 5 says when a tab of a server waits for Enter, after `Ctrl+Tab`, and
   that a click connects it at once.
+- 2027-01-01: A long name of a server in the title of "Agent status…" no longer pushes the buttons out of the
+  dialog or brings its second scrollbar back: the title shows 60 letters of it, and the lists get what is left.

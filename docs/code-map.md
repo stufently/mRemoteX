@@ -185,8 +185,8 @@ A new module or rule adds its line here.
   window from outside with `Guarded::close`: otherwise it takes keys while it fades away.
   The status of agents is set up in `agent_setup.rs`, a window that alone calls `mrx-agent-setup`:
   `agent_setup/asking.rs` sends its scripts, `shown.rs` has the answer and what is chosen of it,
-  `changes.rs` what the button would do, `outcome.rs` what the files say after it. `room.rs` divides
-  the height, `head.rs` is what stands before the agents. The scripts go
+  `changes.rs` what the button would do, `outcome.rs` what the files say after it. `room.rs` says
+  how many lines the changes get, the layout in `view.rs` gives the agents the rest, `head.rs` is what stands before the agents. The scripts go
   through `Sessions::run` (`tmux/monitor/running.rs`), so they wait for the poll and it for them. Only
   `NoChannel` means that nothing has run. The answer has the settings of a person: it stays in
   `Zeroizing`, and `clear` drops it with the window. `tests/tmux/agent_live.rs` runs the window against

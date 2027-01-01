@@ -23,11 +23,8 @@ impl Render for AgentSetup {
             .collect();
         let is_empty = self.shown.is_some() && rows.is_empty();
         let has_shown = self.shown.is_some();
-        let Room {
-            height,
-            most_rows,
-            is_low,
-        } = room(window, self.busy.is_some() || self.problem.is_some(), cx);
+        let has_notice = self.busy.is_some() || self.problem.is_some();
+        let Room { most_rows, is_low } = room(window, has_notice);
         let text = || Label::new(strings::SETUP_TEXT).id("setup-text");
         let content = v_flex()
             .gap_3()
@@ -50,9 +47,10 @@ impl Render for AgentSetup {
                 .child(content),
         );
         let content = scrollbar::always(content, &self.scroll);
-        // Only the agents get lower if there is too little room.
+        // Only the agents get lower if there is too little room: everything around them may shrink
+        // (`min_h_0`), and everything beside them may not.
         let content = v_flex()
-            .max_h(height)
+            .min_h_0()
             .gap_3()
             .child(content)
             .children(has_shown.then(|| self.changes_box(most_rows, cx).flex_shrink_0()));
@@ -69,6 +67,7 @@ impl Render for AgentSetup {
                 }
             })
             .w_full()
+            .min_h_0()
             .gap_3()
             .text_sm()
             .child(content)
@@ -78,14 +77,16 @@ impl Render for AgentSetup {
                     Busy::Writing => strings::WRITING_SETTINGS,
                 })
                 .id("setup-progress")
+                .flex_shrink_0()
             }))
             .children(self.problem.clone().map(|problem| {
                 Label::new(problem)
                     .id("setup-problem")
+                    .flex_shrink_0()
                     .text_color(cx.theme().danger)
             }))
-            .child(self.buttons(cx));
-        self.typing.around(form)
+            .child(self.buttons(cx).flex_shrink_0());
+        self.typing.around(form).flex().flex_col().min_h_0()
     }
 }
 

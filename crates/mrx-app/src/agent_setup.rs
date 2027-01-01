@@ -31,6 +31,7 @@ use crate::double_click::Typing;
 use crate::lines::Lines;
 use crate::strings;
 use crate::tmux::Sessions;
+use crate::visible::short_text;
 use crate::workspace::Workspace;
 use outcome::{Outcome, Sent};
 use row::RowText;
@@ -135,11 +136,11 @@ pub fn open(
     });
     #[cfg(test)]
     LAST.set(Some(view.downgrade()));
-    let title = SharedString::from(strings::agent_status_on(name));
+    let title = SharedString::from(strings::agent_status_on(&short_text(name)));
     let shown = view.clone();
     let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         let is_writing = shown.read(cx).busy == Some(Busy::Writing);
-        let closed = shown.clone();
+        let (closed, shown) = (shown.clone(), shown.clone());
         dialog
             .title(title.clone())
             .width(px(680.))
@@ -149,7 +150,8 @@ pub fn open(
             .on_ok(|_, _, _| false)
             .on_cancel(move |_, _, _| !is_writing)
             .on_close(move |_, _, cx| closed.update(cx, |this, _| this.clear()))
-            .child(shown.clone())
+            // Not as a child: those scroll all together, and here only the lists are to.
+            .content(move |content, _, _| content.min_h_0().child(shown.clone()))
     });
     view.update(cx, |this, cx| {
         this.dialog = Some(dialog);
