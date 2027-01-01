@@ -4907,7 +4907,7 @@ dependencies = [
  "tokio",
  "unicode-width",
  "windows 0.62.2",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
 ]
 
@@ -4946,7 +4946,7 @@ dependencies = [
  "polling",
  "rustix",
  "tempfile",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4977,7 +4977,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.30",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
 ]
 

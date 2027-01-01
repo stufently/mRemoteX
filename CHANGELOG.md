@@ -449,6 +449,8 @@
 - 2027-01-01: Rust 1.101.0 instead of 1.100.1. The oldest version that builds the program stays 1.100.
 - 2027-01-01: Updates of `serde_json` (1.0.158), `thiserror` (2.0.30), `tokio` (1.55.1) and of what other
   libraries bring along. `uuid` and `ryu` stay: a person has to read the notes of their new versions first.
+- 2027-01-01: `windows-sys` 0.101.0 instead of 0.61.2 for our own calls of Windows. Other libraries
+  still bring 0.61.2 along.
 
 ### Fixed
 
