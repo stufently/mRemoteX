@@ -446,6 +446,7 @@
   which one waits. Any other command is typed as it is.
 - 2026-12-31: A local shell of the last time starts by itself when its tab is shown for the first time,
   the one on the screen at once. Before, it waited for a click or Enter.
+- 2027-01-01: Rust 1.101.0 instead of 1.100.1. The oldest version that builds the program stays 1.100.
 
 ### Fixed
 

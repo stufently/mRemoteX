@@ -21,7 +21,7 @@ esac
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # The same version as in rust-toolchain.toml.
-rust=1.100.1
+rust=1.101.0
 run="mrx-fixture-$$"
 export MRX_FIXTURE_DIR="$PWD/target/fixture/$run"
 compose=(docker compose --project-name "$run" --file tests/fixture/compose.yml)

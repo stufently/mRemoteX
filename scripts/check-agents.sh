@@ -28,7 +28,7 @@ oldest)
 esac
 
 # The same version as in rust-toolchain.toml.
-rust=1.100.1
+rust=1.101.0
 run="mrx-ag-$$"
 image="mrx-ag-agents:$versions"
 lab="$PWD/target/agents/$run"
