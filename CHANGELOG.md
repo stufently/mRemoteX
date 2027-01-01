@@ -728,3 +728,5 @@
   search before.
 - 2027-01-01: "Copy report" has a line `Taskbar number`: how many agents wait, which number the program gave to
   the taskbar button last and what Windows said, how often it did so, and how many new buttons there were.
+- 2027-01-01: An older number of waiting agents can no longer replace a newer one on the taskbar button, if the
+  number changes while the program waits for the taskbar.
