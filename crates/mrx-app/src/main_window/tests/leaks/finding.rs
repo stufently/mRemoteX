@@ -10,7 +10,7 @@ pub fn run(fixture: &Fixture, cx: &mut TestAppContext) {
     fixture.press("ctrl-shift-f", cx);
     fixture.find(SECRET, cx);
     assert!(fixture.value_of("find", cx) == SECRET);
-    assert!(fixture.value_of("find-result", cx) == strings::NO_MATCHES);
+    assert!(fixture.find_says(cx).as_deref() == Some(strings::NO_MATCHES));
     tell("finding", format!("{:?}", Searched::Nothing));
     fixture.press("escape", cx);
     assert!(!fixture.has("find", cx));

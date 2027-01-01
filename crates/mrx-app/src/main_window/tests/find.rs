@@ -41,7 +41,8 @@ impl Fixture {
         self.found(cx).map(|(place, _)| place)
     }
 
-    fn find_says(&self, cx: &mut TestAppContext) -> Option<String> {
+    /// What a screen reader says of the end of the search.
+    pub fn find_says(&self, cx: &mut TestAppContext) -> Option<String> {
         self.announced(cx).pop()
     }
 
