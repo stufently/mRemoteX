@@ -720,3 +720,5 @@
   of a terminal. Before, one had to look for these words beside the field.
 - 2027-01-01: The text of "Copy report" names the version once, together with the commit, in the line
   `Build`.
+- 2027-01-01: The checklist for stage 5 says when a tab of a server waits for Enter, after `Ctrl+Tab`, and
+  that a click connects it at once.
