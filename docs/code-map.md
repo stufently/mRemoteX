@@ -122,7 +122,8 @@ A new module or rule adds its line here.
   is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
   window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
   the text. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
-  the end of old notifications, their icon); tests have another one. `alerts/icon.rs` alone writes the file
+  the end of old notifications, their icon); tests have another one. `alerts/button.rs` keeps the number that
+  the button should have and what Windows has said to it, only for the report. `alerts/icon.rs` alone writes the file
   of that icon, `mremotex.png` in the data folder, as soon as an agent waits, and replaces what has its
   name instead of writing to it. An error there is never shown. `Agents` gets the
   tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call. Everything that

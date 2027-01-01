@@ -3,6 +3,7 @@
 //! clock; `main_window/alerts.rs` carries it out, and `System` is what GPUI has not.
 
 mod badge;
+mod button;
 #[cfg(any(windows, test))]
 mod icon;
 #[cfg(any(windows, test))]
@@ -21,6 +22,7 @@ use mrx_core::Agent;
 use crate::agents::waiting::{Place, Waiting};
 use crate::strings;
 pub use badge::Badge;
+pub use button::{Outcome, Told};
 pub use system::{NoSystem, System};
 
 /// A question has to last so long. Whoever answers at once is not disturbed.

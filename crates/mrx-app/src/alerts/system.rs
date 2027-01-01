@@ -3,6 +3,8 @@
 use gpui_kit::{App, Task, Window};
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use super::Told;
+
 /// Nothing here tells of an error: without alerts the window and the terminals still work. Tests
 /// have another one, because they must leave nothing on a computer.
 pub trait System {
@@ -15,6 +17,9 @@ pub trait System {
 
     /// The number on the taskbar button. Zero takes it away.
     fn show_number(&self, count: usize, window: &Window, cx: &App);
+
+    /// How the last call for that number has ended. The report is the only place that says it.
+    fn told(&self) -> Told;
 
     /// Something comes each time when there is a new taskbar button, without a number. Only the
     /// first call gets it.
@@ -33,6 +38,10 @@ impl System for NoSystem {
     fn flash(&self, _: &Window) {}
 
     fn show_number(&self, _: usize, _: &Window, _: &App) {}
+
+    fn told(&self) -> Told {
+        Told::default()
+    }
 
     fn new_buttons(&self) -> Option<UnboundedReceiver<()>> {
         None

@@ -4,6 +4,7 @@ use super::super::alerting::{alerts, there};
 use super::alerts::{ASKS_NOW, LONG, WORKS, at, away, claude};
 use super::listed::listed;
 use super::*;
+use crate::alerts::Outcome;
 use crate::settings;
 
 impl Fixture {
@@ -45,6 +46,27 @@ async fn a_new_taskbar_button_gets_the_number(cx: &mut TestAppContext) {
     system.new_button.send(()).unwrap();
     cx.run_until_parked();
     assert_eq!(*system.numbers.borrow(), [1, 1]);
+}
+
+/// Nothing else says why the number is not on the button.
+#[gpui_kit::test]
+async fn the_report_says_what_became_of_the_number(cx: &mut TestAppContext) {
+    let (fixture, _, _server, wire) = listed(&at(0, &[]), cx).await;
+    let taskbar = |cx: &mut TestAppContext| {
+        let report = fixture.report(cx);
+        let mut lines = report.lines();
+        let line = lines.find_map(|line| line.strip_prefix("Taskbar number: "));
+        line.expect("no line").to_owned()
+    };
+    let nothing = "waiting agents 0; never set; calls 0; new buttons 0";
+    assert_eq!(taskbar(cx), nothing);
+    let system = fixture.system.clone();
+    system.outcome.set(Outcome::Failed(-1));
+    fixture.next_poll(&wire, &at(3, &[claude(ASKS_NOW, 2)]), cx);
+    system.new_button.send(()).unwrap();
+    cx.run_until_parked();
+    let failed = "waiting agents 1; last set to 1, error 0xFFFFFFFF; calls 2; new buttons 1";
+    assert_eq!(taskbar(cx), failed);
 }
 
 /// A click on one that stays would lead nowhere.

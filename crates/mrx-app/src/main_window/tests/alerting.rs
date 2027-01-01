@@ -6,12 +6,14 @@ use gpui_kit::{SystemNotificationResponse, Task, VisualTestContext};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::*;
-use crate::alerts::System;
+use crate::alerts::{Outcome, System, Told};
 
 pub struct TestSystem {
     pub prepared: Cell<u32>,
     pub flashes: Cell<u32>,
     pub numbers: RefCell<Vec<usize>>,
+    /// What Windows would say to each of them.
+    pub outcome: Cell<Outcome>,
     pub cleared: Cell<u32>,
     pub new_button: UnboundedSender<()>,
     buttons: RefCell<Option<UnboundedReceiver<()>>>,
@@ -24,6 +26,7 @@ impl Default for TestSystem {
             prepared: Cell::default(),
             flashes: Cell::default(),
             numbers: RefCell::default(),
+            outcome: Cell::new(Outcome::Shown),
             cleared: Cell::default(),
             new_button,
             buttons: RefCell::new(Some(buttons)),
@@ -42,6 +45,15 @@ impl System for TestSystem {
 
     fn show_number(&self, count: usize, _: &Window, _: &App) {
         self.numbers.borrow_mut().push(count);
+    }
+
+    fn told(&self) -> Told {
+        let numbers = self.numbers.borrow();
+        numbers.last().map_or_else(Told::default, |count| Told {
+            count: *count,
+            outcome: self.outcome.get(),
+            calls: numbers.len() as u32,
+        })
     }
 
     fn new_buttons(&self) -> Option<UnboundedReceiver<()>> {

@@ -1,7 +1,8 @@
 //! The load test and its report.
 
 use super::mb;
-use crate::load_test::Validity;
+use crate::alerts::{Outcome, Told};
+use crate::load_test::{Taskbar, Validity};
 
 pub const LOAD_TEST: &str = "Load test";
 pub const LOAD_TEST_WARNING: &str = "Load test types commands into the shells of your tabs: \
@@ -23,6 +24,7 @@ pub mod report {
     pub const NARROWEST: &str = "Narrowest terminal (columns)";
     pub const WIDEST: &str = "Widest terminal (columns)";
     pub const PRIVATE: &str = "Private Bytes now";
+    pub const TASKBAR: &str = "Taskbar number";
     pub const FLOOD: &str = "Last flood";
     pub const FLOOD_VALID: &str = "Flood valid";
     pub const FLOOD_BEFORE: &str = "Private Bytes before the flood";
@@ -50,6 +52,23 @@ pub fn windows(version: &str, computer: &str, program: &str) -> String {
         String::new()
     };
     format!("Windows {version}, {computer}{emulation}")
+}
+
+/// Everything that tells why the number is not there. Only numbers: no agent and no server.
+pub fn taskbar(taskbar: &Taskbar) -> String {
+    let Told {
+        count,
+        outcome,
+        calls,
+    } = taskbar.told;
+    let last = match outcome {
+        Outcome::NeverAsked => "never set".to_owned(),
+        Outcome::Shown => format!("last set to {count}, accepted"),
+        Outcome::NoWindow => format!("last set to {count}, but there was no window"),
+        Outcome::Failed(code) => format!("last set to {count}, error 0x{code:08X}"),
+    };
+    let (waiting, buttons) = (taskbar.waiting, taskbar.new_buttons);
+    format!("waiting agents {waiting}; {last}; calls {calls}; new buttons {buttons}")
 }
 
 pub fn flood_state(running: bool, seconds: u64) -> String {
@@ -89,6 +108,33 @@ pub fn flood_status(running: bool, seconds: u64, bytes: u64, measured: bool) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_taskbar_line_says_how_the_last_call_has_ended() {
+        for (outcome, text) in [
+            (Outcome::NeverAsked, "never set"),
+            (Outcome::Shown, "last set to 4, accepted"),
+            (Outcome::NoWindow, "last set to 4, but there was no window"),
+            (
+                // As Windows writes it.
+                Outcome::Failed(0x8000_4005_u32.cast_signed()),
+                "last set to 4, error 0x80004005",
+            ),
+        ] {
+            let told = Told {
+                count: 4,
+                outcome,
+                calls: 2,
+            };
+            let line = taskbar(&Taskbar {
+                waiting: 5,
+                told,
+                new_buttons: 1,
+            });
+            let expected = format!("waiting agents 5; {text}; calls 2; new buttons 1");
+            assert_eq!(line, expected);
+        }
+    }
 
     #[test]
     fn the_system_line_shows_emulation() {

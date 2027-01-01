@@ -69,7 +69,7 @@ impl MainWindow {
         cx.notify();
     }
 
-    fn report(&self, scale: f32) -> Report {
+    fn report(&self, scale: f32, cx: &Context<Self>) -> Report {
         let connected = self.tabs.iter().filter(|tab| tab.is_connected());
         Report {
             build: strings::build(),
@@ -78,6 +78,7 @@ impl MainWindow {
             grid: self.grid,
             connected: connected.map(SessionTab::measure).collect(),
             private_bytes: self.memory.as_ref().ok().map(|memory| memory.private_bytes),
+            taskbar: self.taskbar(cx),
             flood: self.flood.as_ref().map(Flood::report),
         }
     }
@@ -86,7 +87,7 @@ impl MainWindow {
         // The report must not catch the hidden terminals before they follow.
         self.settle_tabs(cx);
         self.memory = memory_usage();
-        let report = self.report(window.scale_factor()).to_string();
+        let report = self.report(window.scale_factor(), cx).to_string();
         clipboard::copy(report, window, cx, |window, cx| {
             window.push_notification(readable::notice(strings::REPORT_COPIED), cx);
         });

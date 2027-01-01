@@ -6,7 +6,7 @@ mod traffic;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub use report::{FloodReport, Report, Validity};
+pub use report::{FloodReport, Report, Taskbar, Validity};
 use traffic::Counts;
 pub use traffic::{CountingSink, Traffic};
 

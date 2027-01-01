@@ -1,5 +1,6 @@
 //! Notifications and the number on the taskbar button.
 
+mod taskbar;
 mod words;
 
 use std::rc::Rc;
@@ -17,6 +18,8 @@ use crate::{readable, settings, strings};
 pub(super) struct Telling {
     alerts: Alerts,
     badge: Badge,
+    /// How many taskbar buttons Windows has made.
+    new_buttons: u32,
     system: Rc<dyn System>,
     /// For the next question that has lasted long enough.
     timer: Option<(Instant, Task<()>)>,
@@ -29,6 +32,7 @@ impl Telling {
         Self {
             alerts: Alerts::default(),
             badge: Badge::default(),
+            new_buttons: 0,
             system,
             timer: None,
             is_prepared: false,
@@ -82,7 +86,8 @@ impl MainWindow {
             cx.spawn_in(window, async move |main, cx| {
                 while buttons.recv().await.is_some() {
                     let _ = main.update_in(cx, |main, window, cx| {
-                        let telling = &main.telling;
+                        let telling = &mut main.telling;
+                        telling.new_buttons += 1;
                         telling.badge.show_again(&*telling.system, window, cx);
                     });
                 }

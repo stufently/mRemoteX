@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use mrx_term::GridSize;
 
+use crate::alerts::Told;
 use crate::strings;
 
 pub struct Report {
@@ -16,7 +17,15 @@ pub struct Report {
     /// Scrollback and size of the terminal in each connected tab.
     pub connected: Vec<(usize, GridSize)>,
     pub private_bytes: Option<u64>,
+    pub taskbar: Taskbar,
     pub flood: Option<FloodReport>,
+}
+
+/// The number of agents that wait on the taskbar button.
+pub struct Taskbar {
+    pub waiting: usize,
+    pub told: Told,
+    pub new_buttons: u32,
 }
 
 /// Do the numbers come from a flood that ran for its whole time?
@@ -62,6 +71,7 @@ impl Display for Report {
         let widest = widths().max().map(|cols| cols.to_string());
         line(text::WIDEST, or_none(widest))?;
         line(text::PRIVATE, or_none(self.private_bytes.map(strings::mb)))?;
+        line(text::TASKBAR, strings::taskbar(&self.taskbar))?;
 
         let Some(flood) = &self.flood else {
             return line(text::FLOOD, text::NONE.to_owned());

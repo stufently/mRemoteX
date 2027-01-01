@@ -1,4 +1,5 @@
 use super::*;
+use crate::alerts::{Outcome, Told};
 
 use mrx_term::GridSize;
 
@@ -207,6 +208,15 @@ fn report_has_every_number() {
             (9_000, GridSize::new(80, 30)),
         ],
         private_bytes: Some(300 * MB),
+        taskbar: Taskbar {
+            waiting: 4,
+            told: Told {
+                count: 4,
+                outcome: Outcome::Shown,
+                calls: 3,
+            },
+            new_buttons: 1,
+        },
         flood: Some(FloodReport {
             validity: Validity::Valid,
             running: false,
@@ -228,6 +238,7 @@ fn report_has_every_number() {
          Narrowest terminal (columns): 80\n\
          Widest terminal (columns): 120\n\
          Private Bytes now: 300.0 MB\n\
+         Taskbar number: waiting agents 4; last set to 4, accepted; calls 3; new buttons 1\n\
          Last flood: ended after 61 s\n\
          Flood valid: yes\n\
          Private Bytes before the flood: 100.0 MB\n\

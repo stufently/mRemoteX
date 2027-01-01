@@ -726,3 +726,5 @@
   dialog or brings its second scrollbar back: the title shows 60 letters of it, and the lists get what is left.
 - 2027-01-01: A screen reader says the end of each search in a terminal, also if it is the same as that of the
   search before.
+- 2027-01-01: "Copy report" has a line `Taskbar number`: how many agents wait, which number the program gave to
+  the taskbar button last and what Windows said, how often it did so, and how many new buttons there were.

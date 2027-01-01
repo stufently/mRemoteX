@@ -7,13 +7,15 @@ mod number;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::{App, Task, Window};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use windows::UI::Notifications::ToastNotificationManager;
 use windows::core::{HSTRING, Result};
 
-use super::{APP_ID, System};
+use super::button::Button;
+use super::{APP_ID, Outcome, System, Told};
 use crate::clipboard;
 use buttons::Hooks;
 
@@ -21,6 +23,7 @@ pub struct Windows {
     /// The data folder, for the icon.
     folder: PathBuf,
     new_buttons: RefCell<Option<UnboundedReceiver<()>>>,
+    button: Rc<Button>,
     _hooks: Hooks,
 }
 
@@ -31,6 +34,7 @@ impl Windows {
         Self {
             folder: folder.to_owned(),
             new_buttons: RefCell::new(Some(new_buttons)),
+            button: Rc::default(),
             _hooks: buttons::watch(events),
         }
     }
@@ -54,16 +58,25 @@ impl System for Windows {
     }
 
     fn show_number(&self, count: usize, window: &Window, cx: &App) {
+        self.button.want(count);
         let Some(handle) = clipboard::windows::handle(window) else {
-            return;
+            return self.button.carry_out(&|_| Outcome::NoWindow);
         };
         let scale = window.scale_factor();
         // Not here: the taskbar is another process, and while this thread waits for it, the window
         // gets messages. In an update of GPUI they would be lost.
+        let button = self.button.clone();
         cx.spawn(async move |_| {
-            let _ = number::show(handle, count, scale);
+            button.carry_out(&|count| match number::show(handle, count, scale) {
+                Ok(()) => Outcome::Shown,
+                Err(error) => Outcome::Failed(error.code().0),
+            });
         })
         .detach();
+    }
+
+    fn told(&self) -> Told {
+        self.button.last()
     }
 
     fn new_buttons(&self) -> Option<UnboundedReceiver<()>> {
