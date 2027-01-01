@@ -121,7 +121,7 @@ A new module or rule adds its line here.
   person types there, `agents/mark.rs` the words, `agents/question.rs` which question
   is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
   window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
-  the text. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
+  the text, `main_window/alerts/taskbar.rs` the line of the report about the taskbar button. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
   the end of old notifications, their icon); tests have another one. `alerts/button.rs` keeps the number that
   the button should have and what Windows has said to it, for the report, and brings a newer number after an older one. `alerts/icon.rs` alone writes the file
   of that icon, `mremotex.png` in the data folder, as soon as an agent waits, and replaces what has its

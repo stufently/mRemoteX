@@ -2,6 +2,8 @@
 
 **Новое: поиск и ссылки.** `Ctrl+Shift+F` ищет по тексту вкладки, вместе с тем, что ушло вверх. `Ctrl`+щелчок открывает веб-ссылку в браузере; пока `Ctrl` нажат, строка состояния показывает её настоящий адрес. Вкладки PowerShell, cmd и WSL после запуска программы открываются сами. У программы появились значок и номер версии в свойствах файла. Что проверить руками: [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md).
 
+**После test.17.** Исправлены замечания: в окне `Agent status…` нет лишней прокрутки, экранный диктор сам произносит итог поиска, `Copy report` показывает, что Windows ответила на число ждущих агентов. Обновлены библиотеки, в том числе та, что рисует окна. Если какое-то окно, меню или кнопка выглядит не так, как раньше, напишите.
+
 **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
 
 **Как запустить.** Скачайте `{zip}`, распакуйте в новую папку и запустите `mRemoteX.exe`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
@@ -17,6 +19,8 @@
 **Test build, not for daily work.** mRemoteX is an SSH terminal with tabs for Windows 10 and 11 (x64), an early version with a tree of servers, saved passwords, a master password, import from mRemoteNG and the SSH config, sessions of tmux and the states of AI agents. Use it with test servers for now. Unpack the ZIP and start `mRemoteX.exe`. It is not signed, so Windows SmartScreen warns: "More info" → "Run anyway". Report problems in [Issues](https://github.com/{repository}/issues), without server addresses, logins, passwords or keys.
 
 **New: search and links.** `Ctrl+Shift+F` searches the text of a tab, with its scrollback. `Ctrl`+click opens a web link in the browser; while `Ctrl` is down, the status bar shows its real address. Tabs of PowerShell, cmd and WSL open by themselves after the start. The program has an icon, and a version in the properties of its file. What to check: [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md) (in Russian). If the program was pinned to the taskbar and a second icon appears next to it, unpin it and pin it again.
+
+**Since test.17:** `Agent status…` has no second scrollbar, a screen reader says the end of a search by itself, and `Copy report` shows what Windows said to the number of waiting agents. The libraries are updated, also the one that draws the windows: please report a window, a menu or a button that looks wrong.
 
 **Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notification when an agent needs your answer` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults.
 
