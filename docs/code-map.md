@@ -92,7 +92,7 @@ A new module or rule adds its line here.
   to poll a server and over which connection, `retry.rs` when a tab connects again, `queue.rs` which tab is next and whether a saved
   password may still be sent; the time is a parameter there. The ids of a window and a pane are for commands, `Place` has what a person
   sees. `tests/versions` runs the commands
-  with tmux 3.0a, 3.4, 3.6a, 3.8a and a commit of the main branch (3.9 is not released yet:
+  with tmux 3.0a, 3.4, 3.6a, 3.8b and a commit of the main branch (3.9 is not released yet:
   `Dockerfile.next`) in the containers of `tests/fixture/tmux`; never with the tmux
   of the host.
 - `mrx-local/src`: `shells.rs` finds the shells and `wsl.rs` asks WSL; `session.rs` runs a shell on

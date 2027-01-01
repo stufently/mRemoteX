@@ -4,10 +4,10 @@ FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         bison gcc libc6-dev libevent-dev libncurses-dev make pkg-config
-ADD --checksum=sha256:fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9 \
-    https://github.com/tmux/tmux/releases/download/3.8a/tmux-3.8a.tar.gz /src/
+ADD --checksum=sha256:689bbbcd98b9c70fdca7b40227548ee4d55bf158899a29e9002bdbe011e10e88 \
+    https://github.com/tmux/tmux/releases/download/3.8b/tmux-3.8b.tar.gz /src/
 RUN cd /src \
-    && tar -xzf tmux-3.8a.tar.gz --strip-components=1 \
+    && tar -xzf tmux-3.8b.tar.gz --strip-components=1 \
     && ./configure --prefix=/usr/local \
     && make -j "$(nproc)" install
 

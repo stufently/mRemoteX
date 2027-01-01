@@ -14,8 +14,8 @@ versions=${1:-current}
 shift || true
 case $versions in
 current)
-    claude=2.1.358 qwen=0.35.0 codex=0.180.0 agy=1.6.6 opencode=2.7.0
-    agy_sha256=8a08c31c539213dea27050f72fc2cb040c22c98c7ad16a21d3c392b6fd76a163
+    claude=2.1.358 qwen=0.36.0 codex=0.180.0 agy=1.6.7 opencode=2.7.0
+    agy_sha256=5b977614001ccb9463753b89073c78ad2a38cb1f28f411512f9f1764e8d7f597
     ;;
 oldest)
     claude=2.1.335 qwen=0.26.9 codex=0.165.0 agy=1.5.30 opencode=2.4.0

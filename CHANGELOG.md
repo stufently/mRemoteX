@@ -454,6 +454,7 @@
 - 2027-01-01: gpui-kit 1.2.0 instead of 1.1.0; GPUI itself stays 0.3.0. In a menu the item with the check
   mark is chosen when it opens, and typing the beginning of a name or Home and End go to an item. Home and
   End also work in the tree, and Left goes from a row to the one above it in the tree.
+- 2027-01-01: The tests use tmux 3.8b instead of 3.8a, Qwen Code 0.36.0 and Antigravity 1.6.7.
 
 ### Fixed
 

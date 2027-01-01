@@ -17,7 +17,7 @@ pub const AGENTS: [Agent; 5] = [
     Agent::Qwen,
     Agent::OpenCode,
 ];
-/// tmux 3.0a, 3.4, 3.6a, 3.8a and the one after it, see tests/fixture/compose.yml.
+/// tmux 3.0a, 3.4, 3.6a, 3.8b and the one after it, see tests/fixture/compose.yml.
 pub const SERVERS: [&str; 5] = ["tmux-3-0", "tmux-3-4", "sshd", "tmux-3-8", "tmux-next"];
 /// The last one also has the tools of busybox, see `Stand::hook`.
 pub const SHELLS: [&str; 3] = ["dash", "bash --posix", "busybox sh"];

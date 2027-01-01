@@ -39,7 +39,7 @@ pub static SERVERS: [Server; 5] = [
     server("tmux-3-0", 0, "3.0a"),
     server("tmux-3-4", 4, "3.4"),
     server("sshd", 6, "3.6a"),
-    server("tmux-3-8", 8, "3.8a"),
+    server("tmux-3-8", 8, "3.8b"),
     // Not released yet: it calls itself "next-3.9".
     server("tmux-next", 9, "3.9"),
 ];
