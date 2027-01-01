@@ -41,8 +41,13 @@ impl Fixture {
         self.found(cx).map(|(place, _)| place)
     }
 
-    fn find_says(&self, id: &'static str, cx: &mut TestAppContext) -> Option<String> {
-        self.has(id, cx).then(|| self.value_of(id, cx))
+    fn find_says(&self, cx: &mut TestAppContext) -> Option<String> {
+        self.announced(cx).pop()
+    }
+
+    fn find_hint(&self, cx: &mut TestAppContext) -> Option<String> {
+        self.has("find-hint", cx)
+            .then(|| self.value_of("find-hint", cx))
     }
 }
 
@@ -110,11 +115,7 @@ async fn keys_and_buttons_go_from_match_to_match(cx: &mut TestAppContext) {
     ] {
         fixture.press(key, cx);
         assert_eq!(fixture.match_at(cx), Some((0, row)), "{key}");
-        assert_eq!(
-            fixture.find_says("find-result", cx).as_deref(),
-            says,
-            "{key}"
-        );
+        assert_eq!(fixture.find_says(cx).as_deref(), says, "{key}");
     }
     for (button, row) in [("find-older", 0), ("find-newer", 1)] {
         fixture.click(button, cx);
@@ -131,9 +132,28 @@ async fn keys_and_buttons_go_from_match_to_match(cx: &mut TestAppContext) {
     fixture.press("x", cx);
     fixture.press("enter", cx);
     assert_eq!(fixture.match_at(cx), None);
-    let says = fixture.find_says("find-result", cx);
+    let says = fixture.find_says(cx);
     assert_eq!(says.as_deref(), Some(strings::NO_MATCHES));
     assert_eq!(line.take(), "");
+}
+
+/// The keyboard is in the field, and nobody looks for a text beside it.
+#[gpui_kit::test]
+async fn a_screen_reader_says_how_the_search_has_ended(cx: &mut TestAppContext) {
+    let (fixture, _line) = showing("one two", cx).await;
+    fixture.press(OPEN, cx);
+    let nothing: [&str; 0] = [];
+    for (text, says) in [("one", &nothing[..]), ("x", &[strings::NO_MATCHES])] {
+        fixture.find(text, cx);
+        assert_eq!(fixture.announced(cx), says, "{text}");
+        // Once: the element has the text as its name and as its value.
+        let read = fixture.read_aloud(cx);
+        assert_eq!(read.matches(strings::NO_MATCHES).count(), 2 * says.len());
+        fixture.press(OPEN, cx);
+    }
+    fixture.find("two", cx);
+    fixture.press("enter", cx);
+    assert_eq!(fixture.announced(cx), [strings::FOUND_FROM_THE_OTHER_END]);
 }
 
 #[gpui_kit::test]
@@ -160,10 +180,10 @@ async fn each_tab_has_its_own_search(cx: &mut TestAppContext) {
     assert!(!fixture.has("find", cx));
     fixture.press(OPEN, cx);
     fixture.find("two", cx);
-    assert!(fixture.find_says("find-result", cx).is_some());
+    assert!(fixture.find_says(cx).is_some());
     fixture.press("ctrl-tab", cx);
     assert_eq!(fixture.value_of("find", cx), "one");
-    assert_eq!(fixture.find_says("find-result", cx), None);
+    assert_eq!(fixture.find_says(cx), None);
     // Its terminal has the keyboard, as after every change of the tab.
     fixture.press("ctrl-tab", cx);
     assert_eq!(fixture.value_of("find", cx), "two");
@@ -173,10 +193,10 @@ async fn each_tab_has_its_own_search(cx: &mut TestAppContext) {
 async fn a_program_with_a_screen_of_its_own_is_named(cx: &mut TestAppContext) {
     let (fixture, _line) = showing("needle", cx).await;
     fixture.press(OPEN, cx);
-    assert_eq!(fixture.find_says("find-hint", cx), None);
+    assert_eq!(fixture.find_hint(cx), None);
     fixture.writes(0, "\x1b[?1049h", cx);
     fixture.find("needle", cx);
-    let says = ["find-result", "find-hint"].map(|id| fixture.find_says(id, cx));
+    let says = [fixture.find_says(cx), fixture.find_hint(cx)];
     let expected = [strings::NO_MATCHES, strings::ONLY_THE_SCREEN];
     assert_eq!(says, expected.map(|text| Some(text.to_owned())));
 }

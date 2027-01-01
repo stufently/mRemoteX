@@ -213,7 +213,8 @@ A new module or rule adds its line here.
   the window, the first and the saved one: both fit on the screen, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
   `saver/master.rs` carry it out. A new saved part of the document belongs into
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
-  text from outside safe to show, `readable.rs` is for what a screen reader must find,
+  text from outside safe to show, `readable.rs` is for what a screen reader must find
+  or say by itself,
   `scrollbar.rs` for a list where a person must see that there is more, `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
 
 `mrx-app/windows` has the drawings of the icon, what `scripts/make-icon.sh` makes of them and the

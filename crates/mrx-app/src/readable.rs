@@ -5,7 +5,9 @@ use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
-use gpui_kit::{Div, Role, SharedString, Stateful, TestSupportExt as _, div, px, rems};
+use gpui_kit::{
+    AnyView, App, Div, Role, SharedString, Stateful, TestSupportExt as _, Window, div, px, rems,
+};
 
 /// A text in the window itself. It is not read aloud when it changes, as a countdown does.
 pub fn text(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
@@ -35,12 +37,28 @@ pub fn line_with_hint(
         .aria_value(all)
         .min_w_0()
         .truncate()
-        .tooltip(move |window, cx| {
-            let hint = hint.clone();
-            Tooltip::element(move |_, _| self::text("whole-text", hint.clone()).test_support())
-                .max_w(px(480.))
-                .build(window, cx)
-        })
+        .tooltip(whole_text(hint))
+}
+
+/// A short text in one line that is read aloud when it appears or changes, for what a person has to
+/// hear who is somewhere else in the window. All of it is under the pointer.
+pub fn spoken_line(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    // This one has no role, so a screen reader finds the text only once.
+    div()
+        .id(id)
+        .min_w_0()
+        .tooltip(whole_text(text.clone()))
+        .child(LiveRegion::new("spoken", text).truncate())
+}
+
+fn whole_text(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    move |window, cx| {
+        let text = text.clone();
+        Tooltip::element(move |_, _| self::text("whole-text", text.clone()).test_support())
+            .max_w(px(480.))
+            .build(window, cx)
+    }
 }
 
 /// The explanation under the title of a dialog. The kit draws it and gives it to the dialog, so

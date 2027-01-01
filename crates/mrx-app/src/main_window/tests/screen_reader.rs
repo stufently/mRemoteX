@@ -25,6 +25,18 @@ impl Fixture {
         texts.collect::<Vec<_>>().join("\n")
     }
 
+    /// What it says by itself as soon as it appears. Only a `LiveRegion` of the kit has this role.
+    pub fn announced(&self, cx: &mut TestAppContext) -> Vec<String> {
+        let tree = self.accessibility_tree(cx);
+        let nodes = tree.split("\"aria\": {").skip(1);
+        let nodes = nodes.filter(|node| node.contains("\"role\": \"Status\""));
+        let texts = nodes.filter_map(|node| {
+            let (_, text) = node.split_once("\"label\": \"")?;
+            Some(text.split_once('"')?.0.to_owned())
+        });
+        texts.collect()
+    }
+
     /// What a dialog explains: a screen reader says it when the dialog opens, and finds it once
     /// more as an element inside.
     fn explains(&self, text: &str, cx: &mut TestAppContext) {

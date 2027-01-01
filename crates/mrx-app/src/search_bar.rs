@@ -145,11 +145,8 @@ impl Render for SearchBar {
         };
         let hint = self.view.read(cx).is_alternate();
         let hint = hint.then_some(strings::ONLY_THE_SCREEN);
-        let texts = [("find-result", result), ("find-hint", hint)];
-        let texts = texts.into_iter().filter_map(|(id, text)| {
-            let line = readable::line(id, text?);
-            Some(line.test_support())
-        });
+        let result = result.map(|text| readable::spoken_line("find-result", text).test_support());
+        let hint = hint.map(|text| readable::line("find-hint", text).test_support());
         let older = ("find-older", IconName::ChevronUp, strings::FIND_OLDER);
         let newer = ("find-newer", IconName::ChevronDown, strings::FIND_NEWER);
         let close = ("find-close", IconName::Close, strings::CLOSE_FIND);
@@ -193,7 +190,8 @@ impl Render for SearchBar {
             )
             .child(self.button(older, |this, cx| this.find(SearchDirection::Older, cx), cx))
             .child(self.button(newer, |this, cx| this.find(SearchDirection::Newer, cx), cx))
-            .children(texts)
+            .children(result)
+            .children(hint)
             .child(self.button(close, |_, cx| cx.emit(Closed), cx))
     }
 }

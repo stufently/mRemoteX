@@ -716,3 +716,5 @@
   RUSTSEC-2026-0752. Only GPUI on Linux uses them, they are not in the Windows exe.
 - 2027-01-01: "Agent status…" has no second scrollbar at its right edge any more, and the wheel moves only
   its lists. The border of the dialog was not counted, so the content was 2 pixels higher than its place.
+- 2027-01-01: A screen reader says "No matches" and "Continued from the other end" by itself in the search
+  of a terminal. Before, one had to look for these words beside the field.
