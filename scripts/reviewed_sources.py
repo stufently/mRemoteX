@@ -22,7 +22,7 @@ READ = {
             "Apache-2.0 OR ISC OR MIT-0: used under Apache-2.0",
     },
     ("ignore", "0.4.35"): {"src/default_types.rs": "names of license files to search for"},
-    ("ryu", "1.0.23"): {"src/lib.rs": "only the paper about the algorithm has such a license"},
+    ("ryu", "1.0.24"): {"src/lib.rs": "only the paper about the algorithm has such a license"},
 }  # fmt: skip
 
 # Pointers that need no file: {crate: {paths as in the message: reason}}.
@@ -40,7 +40,7 @@ NO_SUCH_FILE = {
         "src/PATENTS": "a word of the W3C license",
     },
     ("string_cache", "0.8.9"): {"src/COPYRIGHT": "its repository does not have it either"},
-    ("uuid", "1.30.0"): {
+    ("uuid", "1.30.1"): {
         "src/external/COPYRIGHT": "src/external is code of uuid itself, licenses/ has the file",
         "src/external/LICENSE-APACHE": "src/external is code of uuid itself, the file is at the top",
         "src/external/LICENSE-MIT": "src/external is code of uuid itself, the file is at the top",

@@ -447,8 +447,9 @@
 - 2026-12-31: A local shell of the last time starts by itself when its tab is shown for the first time,
   the one on the screen at once. Before, it waited for a click or Enter.
 - 2027-01-01: Rust 1.101.0 instead of 1.100.1. The oldest version that builds the program stays 1.100.
-- 2027-01-01: Updates of `serde_json` (1.0.158), `thiserror` (2.0.30), `tokio` (1.55.1) and of what other
-  libraries bring along. `uuid` and `ryu` stay: a person has to read the notes of their new versions first.
+- 2027-01-01: Updates of `serde_json` (1.0.158), `thiserror` (2.0.30), `tokio` (1.55.1), `uuid` (1.30.1) and
+  of what other libraries bring along. The notes about the licenses of `uuid` and `ryu` (1.0.24) were
+  checked again: their license texts are the same.
 - 2027-01-01: `windows-sys` 0.101.0 instead of 0.61.2 for our own calls of Windows. Other libraries
   still bring 0.61.2 along.
 - 2027-01-01: gpui-kit 1.2.0 instead of 1.1.0; GPUI itself stays 0.3.0. In a menu the item with the check
