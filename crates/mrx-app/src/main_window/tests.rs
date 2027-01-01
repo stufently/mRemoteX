@@ -19,6 +19,7 @@ mod files;
 mod find;
 mod find_links;
 mod find_over;
+mod find_spoken;
 mod fixture;
 mod foreign;
 mod import;
