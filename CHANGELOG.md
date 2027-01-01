@@ -451,6 +451,9 @@
   libraries bring along. `uuid` and `ryu` stay: a person has to read the notes of their new versions first.
 - 2027-01-01: `windows-sys` 0.101.0 instead of 0.61.2 for our own calls of Windows. Other libraries
   still bring 0.61.2 along.
+- 2027-01-01: gpui-kit 1.2.0 instead of 1.1.0; GPUI itself stays 0.3.0. In a menu the item with the check
+  mark is chosen when it opens, and typing the beginning of a name or Home and End go to an item. Home and
+  End also work in the tree, and Left goes from a row to the one above it in the tree.
 
 ### Fixed
 
