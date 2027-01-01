@@ -146,6 +146,24 @@ async fn four_at_once_are_one_alert(cx: &mut TestAppContext) {
     let titles: Vec<_> = alerts(cx).into_iter().map(|(title, _)| title).collect();
     assert_eq!(titles, ["4 agents are waiting"]);
     assert_eq!(fixture.system.flashes.get(), 1);
+    assert_eq!(*fixture.system.numbers.borrow(), [4]);
+}
+
+#[gpui_kit::test]
+async fn four_tabs_at_once_are_all_in_the_number(cx: &mut TestAppContext) {
+    let (fixture, id, _server, _wire) = away(&at(0, &[]), cx).await;
+    for index in 1..4 {
+        fixture.open_server(id, cx);
+        fixture.event(index, SessionEvent::Connected, cx);
+    }
+    for index in 0..4 {
+        fixture.writes(index, ASKS, cx);
+    }
+    assert_eq!(fixture.system.numbers.borrow().last(), Some(&4));
+    fixture.wait(LONG, cx);
+    assert_eq!(fixture.system.numbers.borrow().last(), Some(&4));
+    let titles: Vec<_> = alerts(cx).into_iter().map(|(title, _)| title).collect();
+    assert_eq!(titles, ["4 agents are waiting"]);
 }
 
 /// It can be a command with a password in it.
