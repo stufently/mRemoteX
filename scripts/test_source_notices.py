@@ -13,6 +13,7 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))  # Python does not do this with -I.
 
 import license_page  # noqa: E402
+import reviewed_sources  # noqa: E402
 import source_notices  # noqa: E402
 
 CRATE = ("example", "1.0.0")
@@ -106,10 +107,11 @@ class SourceNotices(unittest.TestCase):
         self.assertEqual(look("a.rs", 'let s = "SPDX-License-Identifier: ";\n'), [])
 
     def test_read_file_passes(self):
-        # The file of this crate in READ.
+        # The file of this crate in READ, whose version changes with each update.
+        (crate,) = (crate for crate in reviewed_sources.READ if crate[0] == "ryu")
         text = "// SPDX-License-Identifier: SSPL-1.0\n// GPL\n"
-        self.assertEqual(look("src/lib.rs", text, crate=("ryu", "1.0.23")), [])
-        self.assert_stops("src/other.rs", text, crate=("ryu", "1.0.23"))
+        self.assertEqual(look("src/lib.rs", text, crate=crate), [])
+        self.assert_stops("src/other.rs", text, crate=crate)
 
     def test_pointer_in_a_subfolder_needs_that_file(self):
         for folder in ("third_party", "vendor", "external"):

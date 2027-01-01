@@ -87,7 +87,7 @@ PINNED = {
     "tiny-skia-0.12.0.NOTICE.txt":
         "c43b9a9b1387ed53d2c49263838261129a010e280e3a174a792242c3e2c98db9",
     # github.com/uuid-rs/uuid, COPYRIGHT at 168eb39ed1e20b7d5c45c2e1ee4570015d6e11ca
-    "uuid-1.30.0.COPYRIGHT":
+    "uuid-1.30.1.COPYRIGHT":
         "b4b2c0de2a05de3372d5c828128413ce82bb7dba2272487b7729f09cc3d3519d",
     # github.com/servo/html5ever, COPYRIGHT at 17f3d6356a9f50aa6c35272c99c15db1c8c2ef6e
     "xml5ever-0.18.1.COPYRIGHT":
