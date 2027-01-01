@@ -703,3 +703,5 @@
   agent has a link to it. Only the first folder counted, and the link of another one led to nothing.
 - 2026-12-31: The tests that read the log of sshd no longer count an earlier login from the same client
   port. One of them once said that a password had left before the answer about the key of the server.
+- 2027-01-01: Update of `zbus` (5.19.3 and 6.12.0) and `zgvariant` (2.1.0) for RUSTSEC-2026-0751 and
+  RUSTSEC-2026-0752. Only GPUI on Linux uses them, they are not in the Windows exe.
