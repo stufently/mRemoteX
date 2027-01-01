@@ -37,6 +37,16 @@ impl Fixture {
         texts.collect()
     }
 
+    /// Who the system thinks they are. One with another number is new to it.
+    pub fn announced_elements(&self, cx: &mut TestAppContext) -> Vec<String> {
+        let tree = self.accessibility_tree(cx);
+        let nodes = tree.split("\"accesskit_id\": \"").skip(1);
+        let nodes = nodes.filter(|node| node.contains("\"role\": \"Status\""));
+        nodes
+            .filter_map(|node| Some(node.split_once('"')?.0.to_owned()))
+            .collect()
+    }
+
     /// What a dialog explains: a screen reader says it when the dialog opens, and finds it once
     /// more as an element inside.
     fn explains(&self, text: &str, cx: &mut TestAppContext) {

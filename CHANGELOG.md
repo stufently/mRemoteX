@@ -724,3 +724,5 @@
   that a click connects it at once.
 - 2027-01-01: A long name of a server in the title of "Agent status…" no longer pushes the buttons out of the
   dialog or brings its second scrollbar back: the title shows 60 letters of it, and the lists get what is left.
+- 2027-01-01: A screen reader says the end of each search in a terminal, also if it is the same as that of the
+  search before.

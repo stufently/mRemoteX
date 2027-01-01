@@ -41,15 +41,16 @@ pub fn line_with_hint(
 }
 
 /// A short text in one line that is read aloud when it appears or changes, for what a person has to
-/// hear who is somewhere else in the window. All of it is under the pointer.
-pub fn spoken_line(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+/// hear who is somewhere else in the window. With another `turn` the same text is read once more. All
+/// of it is under the pointer.
+pub fn spoken_line(id: &'static str, turn: usize, text: impl Into<SharedString>) -> Stateful<Div> {
     let text = text.into();
     // This one has no role, so a screen reader finds the text only once.
     div()
         .id(id)
         .min_w_0()
         .tooltip(whole_text(text.clone()))
-        .child(LiveRegion::new("spoken", text).truncate())
+        .child(LiveRegion::new(("spoken", turn), text).truncate())
 }
 
 fn whole_text(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

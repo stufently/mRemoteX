@@ -34,6 +34,27 @@ async fn a_screen_reader_says_how_the_search_has_ended(cx: &mut TestAppContext) 
     assert_eq!(fixture.announced(cx), [strings::FOUND_FROM_THE_OTHER_END]);
 }
 
+/// The system says only what is new: a changed text, or an element that was not there.
+#[gpui_kit::test]
+async fn the_same_end_is_said_again_after_each_search(cx: &mut TestAppContext) {
+    let (fixture, _line) = showing("one two", cx).await;
+    for (text, says) in [
+        ("x", strings::NO_MATCHES),
+        ("two", strings::FOUND_FROM_THE_OTHER_END),
+    ] {
+        fixture.press(OPEN, cx);
+        fixture.find(text, cx);
+        fixture.press("enter", cx);
+        let first = fixture.announced_elements(cx);
+        assert_eq!(fixture.announced_elements(cx), first, "nobody has searched");
+        fixture.press("enter", cx);
+        let second = fixture.announced_elements(cx);
+        assert_eq!((first.len(), second.len()), (1, 1));
+        assert_ne!(first, second, "{text}");
+        assert_eq!(fixture.announced(cx), [says]);
+    }
+}
+
 /// The buttons show only icons.
 #[gpui_kit::test]
 async fn a_screen_reader_finds_the_names_of_the_search(cx: &mut TestAppContext) {

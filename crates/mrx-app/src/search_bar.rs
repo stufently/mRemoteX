@@ -38,6 +38,8 @@ pub struct SearchBar {
     view: Entity<TerminalView>,
     text: Entity<InputState>,
     last: Option<Searched>,
+    /// How many searches have ended.
+    ends: usize,
     /// No search for this text has come to its end.
     is_new: bool,
     /// The match is where the field would be at the top.
@@ -61,6 +63,7 @@ impl SearchBar {
             }),
             cx.subscribe(&view, |this, _, end: &Searched, cx| {
                 this.last = Some(*end);
+                this.ends += 1;
                 this.is_new = false;
                 this.make_room(cx);
                 cx.notify();
@@ -70,6 +73,7 @@ impl SearchBar {
             view,
             text,
             last: None,
+            ends: 0,
             is_new: false,
             at_bottom: false,
             _events: events,
@@ -138,15 +142,14 @@ impl SearchBar {
 
 impl Render for SearchBar {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let says = |text| readable::spoken_line("find-result", self.ends, text).test_support();
         let result = match self.last {
             None | Some(Searched::Found) => None,
-            Some(Searched::FoundFromTheOtherEnd) => Some(strings::FOUND_FROM_THE_OTHER_END),
-            Some(Searched::Nothing) => Some(strings::NO_MATCHES),
+            Some(Searched::FoundFromTheOtherEnd) => Some(says(strings::FOUND_FROM_THE_OTHER_END)),
+            Some(Searched::Nothing) => Some(says(strings::NO_MATCHES)),
         };
-        let hint = self.view.read(cx).is_alternate();
-        let hint = hint.then_some(strings::ONLY_THE_SCREEN);
-        let result = result.map(|text| readable::spoken_line("find-result", text).test_support());
-        let hint = hint.map(|text| readable::line("find-hint", text).test_support());
+        let own = self.view.read(cx).is_alternate();
+        let own = own.then(|| readable::line("find-hint", strings::ONLY_THE_SCREEN).test_support());
         let older = ("find-older", IconName::ChevronUp, strings::FIND_OLDER);
         let newer = ("find-newer", IconName::ChevronDown, strings::FIND_NEWER);
         let close = ("find-close", IconName::Close, strings::CLOSE_FIND);
@@ -191,7 +194,7 @@ impl Render for SearchBar {
             .child(self.button(older, |this, cx| this.find(SearchDirection::Older, cx), cx))
             .child(self.button(newer, |this, cx| this.find(SearchDirection::Newer, cx), cx))
             .children(result)
-            .children(hint)
+            .children(own)
             .child(self.button(close, |_, cx| cx.emit(Closed), cx))
     }
 }
