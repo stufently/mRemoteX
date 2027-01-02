@@ -147,7 +147,7 @@ impl MainWindow {
         session: Option<&SavedSession>,
         size: GridSize,
         begins: Begins,
-        cx: &Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Result<(ConnectRequest, Login), &'static str> {
         let workspace = self.stage.workspace().cloned();
         let workspace = workspace.ok_or(strings::SERVER_IS_GONE)?;
@@ -157,9 +157,10 @@ impl MainWindow {
         if session.is_some_and(|session| account != tmux::account(session)) {
             return Err(strings::ACCOUNT_CHANGED);
         }
-        let (_, mut request, mut login) = self
-            .prepare(server, size, cx)
-            .map_err(strings::connect_problem)?;
+        let (_, mut request, mut login) = match self.prepare(server, size, cx) {
+            Ok(prepared) => prepared,
+            Err(problem) => return Err(self.explain(problem, cx)),
+        };
         if let AuthMethod::Password(saved) = &mut request.auth
             && !self.logins.refusals.may_send_saved(&account, document)
         {

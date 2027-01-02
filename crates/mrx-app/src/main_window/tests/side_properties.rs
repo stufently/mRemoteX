@@ -125,6 +125,12 @@ async fn what_is_missing_shows_the_properties(cx: &mut TestAppContext) {
     assert!(fixture.properties(cx).is_some());
 
     fixture.click("hide-properties", cx);
+    fixture.choose_in_menu("192.0.2.1", strings::NEW_SESSION, cx);
+    fixture.replace_text("session-name", "billing", cx);
+    fixture.choose("session-create", cx);
+    assert!(fixture.properties(cx).is_some(), "for tmux too");
+
+    fixture.click("hide-properties", cx);
     fixture.choose_in_menu("192.0.2.1", "Duplicate", cx);
     assert!(fixture.properties(cx).is_some());
 }

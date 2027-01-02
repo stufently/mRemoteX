@@ -156,7 +156,11 @@ impl MainWindow {
     }
 
     /// What is missing is in the properties, and the text says so.
-    fn explain(&mut self, problem: ConnectProblem, cx: &mut Context<Self>) -> &'static str {
+    pub(super) fn explain(
+        &mut self,
+        problem: ConnectProblem,
+        cx: &mut Context<Self>,
+    ) -> &'static str {
         match problem {
             ConnectProblem::Gone => {}
             ConnectProblem::NoUser | ConnectProblem::NoKeyFile => self.show_properties(cx),
