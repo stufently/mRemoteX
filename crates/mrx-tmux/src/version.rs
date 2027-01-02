@@ -39,9 +39,13 @@ impl Version {
         self >= Self::OLDEST
     }
 
-    /// Whether `tmux -T RGB` turns on all colors. Before 3.2 it is an error, and 3.2 was not
-    /// tried.
-    pub(crate) fn takes_features(self) -> bool {
-        self >= Self { major: 3, minor: 3 }
+    /// What our terminal can do and tmux does not expect of it: all colors and, from 3.4 on, links
+    /// (OSC 8), which it would leave out. Before 3.2 the option is an error, and 3.2 was not tried.
+    pub(crate) fn features(self) -> &'static str {
+        match (self.major, self.minor) {
+            (..3, _) | (3, ..3) => "",
+            (3, 3) => " -T RGB",
+            _ => " -T RGB,hyperlinks",
+        }
     }
 }

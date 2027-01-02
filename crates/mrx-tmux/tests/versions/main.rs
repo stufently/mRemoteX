@@ -9,6 +9,7 @@ mod common;
 mod copying;
 mod create;
 mod life;
+mod links;
 mod many;
 mod names;
 mod one_channel;
