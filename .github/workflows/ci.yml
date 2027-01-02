@@ -24,7 +24,7 @@ env:
   AWS_LC_SYS_PREBUILT_NASM: "1"
   # A part of the key of every cache. Another number makes new ones: needed after a change of the
   # profiles in Cargo.toml, which the key does not see.
-  RUST_CACHE_NUMBER: "2"
+  RUST_CACHE_NUMBER: "3"
 
 jobs:
   # Before anything is built. Without a tag there is nothing to check, and the job is green: if it
