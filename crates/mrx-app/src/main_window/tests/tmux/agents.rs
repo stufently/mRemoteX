@@ -30,8 +30,12 @@ async fn an_agent_is_in_the_tree(cx: &mut TestAppContext) {
     assert_eq!(fixture.rows(cx), ["web-01", &all, &claude, codex]);
     assert_eq!(
         fixture.menu_of(codex, cx),
-        [strings::OPEN, strings::END_SESSION]
+        [strings::OPEN, strings::PIN, strings::END_SESSION]
     );
+    // It pins its session.
+    fixture.choose_in_menu(codex, strings::PIN, cx);
+    assert_eq!(fixture.rows(cx)[1], format!("{all}, pinned"));
+    fixture.choose_in_menu(codex, strings::UNPIN, cx);
     // Nothing closes these rows.
     fixture.select(&all, cx);
     fixture.press("left", cx);

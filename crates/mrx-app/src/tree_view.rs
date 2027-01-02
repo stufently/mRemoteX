@@ -142,6 +142,7 @@ impl TreeView {
         if is_other_tree || self.shown.1 != document.session.expanded {
             self.rebuild(cx);
         }
+        self.follow_sessions(cx);
     }
 
     fn rebuild(&mut self, cx: &mut Context<Self>) {

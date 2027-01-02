@@ -1,8 +1,8 @@
 //! Between the types of the file and those of `mrx-core`.
 
 use super::{
-    Account, Agent, AgentJson, AnswerJson, DataFile, FoldersJson, SavedSession, SavedTab, SeenEnd,
-    SeenJson, SessionJson, SessionState, TabJson,
+    Account, Agent, AgentJson, AnswerJson, DataFile, FoldersJson, PinnedJson, SavedSession,
+    SavedTab, SeenEnd, SeenJson, SessionJson, SessionState, TabJson,
 };
 
 impl From<&SessionState> for SessionJson {
@@ -10,6 +10,10 @@ impl From<&SessionState> for SessionJson {
         let folders = session.folders.iter().map(|(&server, paths)| FoldersJson {
             server,
             paths: paths.clone(),
+        });
+        let pinned = session.pinned.iter().map(|(&server, names)| PinnedJson {
+            server,
+            names: names.clone(),
         });
         let launch = session.launch.iter();
         let answers = session.clipboard.iter().cloned();
@@ -31,6 +35,7 @@ impl From<&SessionState> for SessionJson {
                 })
                 .collect(),
             seen: session.seen.iter().cloned().map(SeenJson::from).collect(),
+            pinned: pinned.collect(),
         }
     }
 }
@@ -38,6 +43,7 @@ impl From<&SessionState> for SessionJson {
 impl From<SessionJson> for SessionState {
     fn from(file: SessionJson) -> Self {
         let folders = file.folders.into_iter();
+        let pinned = file.pinned.into_iter();
         let launch = file.launch.into_iter();
         let answers = file.clipboard.into_iter().map(|answer| {
             let AnswerJson {
@@ -58,6 +64,7 @@ impl From<SessionJson> for SessionState {
                 .collect(),
             clipboard: answers.collect(),
             seen: file.seen.into_iter().map(SeenEnd::from).collect(),
+            pinned: pinned.map(|of| (of.server, of.names)).collect(),
         };
         session.tidy();
         session

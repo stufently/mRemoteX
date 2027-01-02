@@ -1,5 +1,6 @@
 //! What the window opens again and remembers, with its limits.
 
+mod pins;
 mod seen;
 
 use std::collections::BTreeMap;
@@ -29,6 +30,9 @@ pub struct SessionState {
     pub clipboard: Vec<(Account, bool)>,
     /// The oldest one first.
     pub seen: Vec<SeenEnd>,
+    /// The names of sessions that stand first under their server, the oldest pin first. A session
+    /// that is made again with the same name is pinned, too.
+    pub pinned: BTreeMap<NodeId, Vec<String>>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -169,6 +173,7 @@ impl SessionState {
             .retain(|agent, command| is_command(command) && command != agent.default_command());
         self.drop_old_answers();
         seen::tidy(&mut self.seen);
+        pins::tidy(&mut self.pinned);
     }
 
     fn drop_old_answers(&mut self) {

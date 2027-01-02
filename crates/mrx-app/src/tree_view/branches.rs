@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use gpui_kit::{Context, SharedString};
 use mrx_agent::Status;
-use mrx_core::NodeId;
+use mrx_core::{NodeId, SessionState};
 use mrx_tmux::SessionKey;
 use mrx_tmux::watch::Rows;
 
@@ -89,6 +89,7 @@ pub struct SessionRow {
     /// Safe to show.
     pub name: SharedString,
     pub caption: Option<&'static str>,
+    pub is_pinned: bool,
     /// Nobody knows whether it is still there.
     pub is_old: bool,
     pub agents: Vec<InPane>,
@@ -104,8 +105,12 @@ impl SessionRow {
     }
 }
 
-/// Only the servers with something to show.
-pub fn branches(sessions: &Sessions, agents: &Agents) -> BTreeMap<NodeId, Branch> {
+/// Only the servers with something to show. What is pinned comes first.
+pub fn branches(
+    sessions: &Sessions,
+    agents: &Agents,
+    saved: &SessionState,
+) -> BTreeMap<NodeId, Branch> {
     let branches = sessions.servers().map(|server| {
         let rows = sessions.rows(server);
         let old = match rows {
@@ -114,7 +119,7 @@ pub fn branches(sessions: &Sessions, agents: &Agents) -> BTreeMap<NodeId, Branch
             Rows::Disconnected(_) => Some(strings::DISCONNECTED),
         };
         let known = known_sessions(rows).iter();
-        let known: Vec<_> = known
+        let mut known: Vec<_> = known
             .map(|session| SessionRow {
                 key: session.key,
                 name: visible_text(&session.name).into(),
@@ -125,10 +130,13 @@ pub fn branches(sessions: &Sessions, agents: &Agents) -> BTreeMap<NodeId, Branch
                         State::InUse => strings::SESSION_IN_USE,
                     })
                 }),
+                // By its real name: two can look the same.
+                is_pinned: saved.is_pinned(server, &session.name),
                 is_old: old.is_some(),
                 agents: agents.of_session(server, &session.key).to_vec(),
             })
             .collect();
+        known.sort_by_key(|session| !session.is_pinned);
         let caption = old.filter(|_| known.is_empty());
         let branch = Branch {
             tabs: agents.in_tabs(server).collect(),
@@ -154,9 +162,11 @@ impl TreeView {
         tabs.find(|found| found.id == tab)
     }
 
-    /// The sessions of the servers have been asked for again, or an agent does something else.
+    /// The sessions of the servers have been asked for again, an agent does something else, or a
+    /// session was pinned.
     pub(super) fn follow_sessions(&mut self, cx: &mut Context<Self>) {
-        let now = branches(self.sessions.read(cx), self.agents.read(cx));
+        let saved = &self.workspace.read(cx).document.session;
+        let now = branches(self.sessions.read(cx), self.agents.read(cx), saved);
         if self.branches != now {
             self.branches = now;
             self.rebuild(cx);

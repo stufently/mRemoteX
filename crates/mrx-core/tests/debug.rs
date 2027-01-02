@@ -70,6 +70,7 @@ fn debug_texts_name_only_the_kind() {
         launch: [(Agent::Claude, text())].into(),
         clipboard: vec![(account.clone(), true)],
         seen: vec![seen.clone()],
+        pinned: [(id, vec![text()])].into(),
         ..SessionState::default()
     };
     for (shown, kind) in [

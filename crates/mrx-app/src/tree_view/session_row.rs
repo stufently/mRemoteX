@@ -1,12 +1,15 @@
 //! The sessions of tmux under a server. They are not in the document, so nothing here renames,
 //! moves or deletes them.
 
+use gpui_kit::assets::IconName as Pictures;
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::tree::TreeEntry;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, ClickEvent, Context, MouseButton, WeakEntity, div, px};
+use gpui_kit::{
+    AnyElement, App, ClickEvent, Context, MouseButton, TestSupportExt as _, WeakEntity, div, px,
+};
 use mrx_core::NodeId;
 use mrx_tmux::SessionKey;
 use mrx_tmux::watch::Rows;
@@ -18,6 +21,7 @@ use super::row::Dragged;
 use super::{TreeRequest, TreeView};
 use crate::agents::{Mark, icon::icon};
 use crate::strings;
+use crate::tmux::known_sessions;
 
 impl TreeView {
     pub(super) fn session_row(
@@ -41,7 +45,16 @@ impl TreeView {
             .pr(Scrollbar::width())
             .text_sm()
             .when(session.is_old, |this| this.text_color(grey))
-            .child(div().size_4().flex_shrink_0())
+            .child(
+                // Always there, so a pin moves nothing and takes no room from the name.
+                div()
+                    .size_4()
+                    .flex_shrink_0()
+                    .children(session.is_pinned.then(|| {
+                        let pin = Icon::new(Pictures::Pin).small().text_color(grey);
+                        div().id("pinned").test_support().child(pin)
+                    })),
+            )
             .child(match Mark::of_session(&session.agents) {
                 Some(mark) => icon(("agent-status", index), &mark, cx).into_any_element(),
                 None => Icon::new(IconName::Frame)
@@ -89,7 +102,32 @@ pub fn menu(
     let end = item(strings::END_SESSION, view, move |_, _, cx| {
         cx.emit(TreeRequest::EndSession(server, key));
     });
-    menu.item(open).separator().item(end.disabled(!is_live))
+    let mut sessions = known_sessions(tree.sessions.read(cx).rows(server)).iter();
+    let pin = sessions.find(|session| session.key == key).map(|session| {
+        let name = session.name.clone();
+        let is_pinned = tree
+            .workspace
+            .read(cx)
+            .document
+            .session
+            .is_pinned(server, &name);
+        let label = if is_pinned {
+            strings::UNPIN
+        } else {
+            strings::PIN
+        };
+        item(label, view, move |view, _, cx| {
+            view.workspace.update(cx, |workspace, cx| {
+                workspace.set_pinned(server, name.clone(), !is_pinned, cx);
+            });
+        })
+    });
+    let menu = menu.item(open);
+    let menu = match pin {
+        Some(pin) => menu.item(pin),
+        None => menu,
+    };
+    menu.separator().item(end.disabled(!is_live))
 }
 
 /// What the menu of a server says about its sessions.

@@ -54,6 +54,10 @@ pub const SESSION_IN_USE: &str = "in use";
 pub const IN_TAB: &str = "tab";
 pub const DISCONNECTED: &str = "disconnected";
 pub const NO_DATA: &str = "no data";
+pub const PIN: &str = "Pin";
+pub const UNPIN: &str = "Unpin";
+/// Of a session that stands first under its server.
+pub const PINNED: &str = "pinned";
 pub const END_SESSION: &str = "End session…";
 pub const END: &str = "End session";
 /// tmux has said that it does so.

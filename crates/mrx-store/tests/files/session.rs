@@ -78,6 +78,16 @@ fn version_3_is_read_as_it_was_written() {
     let written: Value = serde_json::from_slice(&json).unwrap();
     assert_eq!(written, version_3());
 
+    // Only a file with a pin has the field: programs up to test.22 refuse it.
+    let mut pinned = version_3();
+    pinned["pinned"] = json!([{"server": uuid(1), "names": ["billing", "in\u{202e}voices"]}]);
+    let with_pins = read(&pinned);
+    assert!(with_pins.is_pinned(node_id(1), "in\u{202e}voices"));
+    assert!(!with_pins.is_pinned(node_id(2), "billing"));
+    let json = session_to_json(&with_pins).unwrap();
+    let written: Value = serde_json::from_slice(&json).unwrap();
+    assert_eq!(written, pinned);
+
     // Version 2 is the same without what is new.
     let expected = SessionState {
         seen: Vec::new(),
@@ -107,6 +117,8 @@ fn what_is_over_a_limit_does_not_damage_a_file() {
     file["seen"] = (1..=1001).map(end).collect();
     file["seen"][1000]["stamp"] = json!(long);
 
+    file["pinned"] = json!([{"server": uuid(1), "names": [long, "billing", "billing"]}]);
+
     let document = Document {
         session: read(&file),
         ..Document::default()
@@ -128,6 +140,8 @@ fn what_is_over_a_limit_does_not_damage_a_file() {
     );
     // The strange one goes first.
     assert_eq!((session.seen.len(), session.seen[0].pane), (1000, 1));
+
+    assert_eq!(session.pinned[&node_id(1)], ["billing"]);
 
     let json = vault_to_json(&Document::default(), &Sums::new()).unwrap();
     let mut vault: Value = serde_json::from_slice(&json).unwrap();
