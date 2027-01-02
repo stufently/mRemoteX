@@ -79,14 +79,19 @@ pub fn open(owner: Option<HWND>, memory: GUID, folder: Option<&Path>) -> Answer 
     unsafe {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        // First of all: the rest of the dialog belongs to this name then.
+        let remembers = dialog.SetClientGuid(&raw const memory).is_ok();
         dialog.SetOptions(FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM)?;
-        // Without these two it is a dialog all the same. The folder may not exist.
-        let _ = dialog.SetClientGuid(&raw const memory);
+        // Without a folder it is a dialog all the same. It may not exist.
         if let Some(folder) = folder
             && let Ok(folder) =
                 SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder), None)
         {
-            let _ = dialog.SetDefaultFolder(&folder);
+            // Without a memory of its own the last folder of all dialogs would come first.
+            let _ = match remembers {
+                true => dialog.SetDefaultFolder(&folder),
+                false => dialog.SetFolder(&folder),
+            };
         }
         match dialog.Show(owner) {
             Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => return Ok(None),

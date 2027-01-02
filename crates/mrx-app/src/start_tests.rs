@@ -138,8 +138,9 @@ fn a_program_with_a_file_dialog() {
     // Windows remembers nothing for it: the test chooses no file.
     let memory = GUID::from_u128(0x3151b0f1_4aa3_4657_aecc_4824470075bd);
     let answer = open(None, memory, Some(folder.path()));
-    user.join().unwrap();
+    // Before the other thread: without a dialog that one would wait for a minute.
     assert_eq!(answer, Ok(None));
+    user.join().unwrap();
 }
 
 /// The texts of everything in a window. The address of a file dialog is one.

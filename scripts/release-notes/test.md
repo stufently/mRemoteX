@@ -4,7 +4,7 @@
 
 **После test.17.** Исправлены замечания: в окне `Agent status…` нет лишней прокрутки, экранный диктор сам произносит итог поиска, `Copy report` показывает, что Windows ответила на число ждущих агентов. Обновлены библиотеки, в том числе та, что рисует окна. Если какое-то окно, меню или кнопка выглядит не так, как раньше, напишите.
 
-**После test.18.** Кнопка `Browse…` для файла ключа открывает папку `.ssh` вашего пользователя, а не «Документы». Дальше Windows запоминает папку, где вы выбрали ключ.
+**После test.18.** Кнопка `Browse…` для файла ключа открывает папку `.ssh` вашего пользователя, если она есть, а не «Документы». Дальше Windows запоминает папку, где вы выбрали ключ.
 
 **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
 
@@ -24,7 +24,7 @@
 
 **Since test.17:** `Agent status…` has no second scrollbar, a screen reader says the end of a search by itself, and `Copy report` shows what Windows said to the number of waiting agents. The libraries are updated, also the one that draws the windows: please report a window, a menu or a button that looks wrong.
 
-**Since test.18:** `Browse…` for a key file begins in the folder `.ssh` of your user and not in the documents. After that Windows remembers where you have chosen a key.
+**Since test.18:** `Browse…` for a key file begins in the folder `.ssh` of your user, if it is there, and not in the documents. After that Windows remembers where you have chosen a key.
 
 **Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notification when an agent needs your answer` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults.
 
