@@ -28,10 +28,7 @@ use crate::double_click::Shown;
 use crate::lines::Lines;
 use crate::strings;
 use crate::workspace::Workspace;
-#[cfg(test)]
 pub use computer::Computer;
-#[cfg(not(test))]
-use computer::Computer;
 pub use reading::ReadError;
 use saving::Saving;
 use state::{Busy, Step};

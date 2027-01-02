@@ -216,7 +216,7 @@ A new module or rule adds its line here.
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes
   text from outside safe to show, `readable.rs` is for what a screen reader must find
   or say by itself,
-  `scrollbar.rs` for a list where a person must see that there is more, `check_box.rs` for check boxes, `choose_file.rs` for files, `test_program.rs` for processes.
+  `scrollbar.rs` for a list where a person must see that there is more, `check_box.rs` for check boxes, `choose_file.rs` for files (each purpose has a folder to begin in), `test_program.rs` for processes.
 
 `mrx-app/windows` has the drawings of the icon, what `scripts/make-icon.sh` makes of them and the
 resources of the exe (`mremotex.rc`); `mrx-app/build.rs` adds the version.

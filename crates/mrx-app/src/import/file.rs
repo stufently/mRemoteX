@@ -9,7 +9,7 @@ use mrx_import::Contents;
 use super::ImportWindow;
 use super::reading::{Loaded, ReadError, Vault, on_thread, read};
 use super::state::{Busy, Preview, Step};
-use crate::choose_file::choose_file;
+use crate::choose_file::{Wanted, choose_file};
 use crate::double_click::Shown;
 use crate::strings;
 
@@ -86,14 +86,20 @@ impl ImportWindow {
         if !self.can_choose() {
             return;
         }
-        choose_file(window, cx, |this, chosen, window, cx| match chosen {
-            Ok(path) if this.can_choose() => this.choose(path, window, cx),
-            Ok(_) => {}
-            Err(problem) => {
-                this.problem = Some(problem.into());
-                cx.notify();
-            }
-        });
+        let wanted = Wanted::Import(self.source);
+        choose_file(
+            wanted,
+            window,
+            cx,
+            |this, chosen, window, cx| match chosen {
+                Ok(path) if this.can_choose() => this.choose(path, window, cx),
+                Ok(_) => {}
+                Err(problem) => {
+                    this.problem = Some(problem.into());
+                    cx.notify();
+                }
+            },
+        );
     }
 
     fn read(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {

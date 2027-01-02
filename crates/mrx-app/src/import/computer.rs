@@ -46,16 +46,21 @@ impl Computer {
 
     /// Where the program keeps its file if nobody has changed that.
     pub fn usual_file(&self, source: OriginSource) -> Option<PathBuf> {
-        let folder = match source {
-            OriginSource::MremoteNg => PathBuf::from(self.variable("APPDATA")?).join("mRemoteNG"),
-            OriginSource::SshConfig => self.home.join(".ssh"),
-        };
         let name = match source {
             OriginSource::MremoteNg => "confCons.xml",
             OriginSource::SshConfig => "config",
         };
+        Some(self.usual_folder(source)?.join(name))
+    }
+
+    /// The folder of that file. The one of OpenSSH has the keys, too.
+    pub fn usual_folder(&self, source: OriginSource) -> Option<PathBuf> {
+        let folder = match source {
+            OriginSource::MremoteNg => PathBuf::from(self.variable("APPDATA")?).join("mRemoteNG"),
+            OriginSource::SshConfig => self.home.join(".ssh"),
+        };
         // A relative one would depend on the folder that the program starts in.
-        Some(folder.join(name)).filter(|path| path.is_absolute())
+        Some(folder).filter(|path| path.is_absolute())
     }
 
     pub fn machine(self) -> Machine {

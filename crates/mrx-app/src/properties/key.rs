@@ -14,7 +14,7 @@ use super::edit::make;
 use super::fields::{Field, first_key, login_with_key, other_keys, remove_key};
 use super::secrets::OwnSecret;
 use crate::changes::Make;
-use crate::choose_file::choose_file;
+use crate::choose_file::{Wanted, choose_file};
 use crate::strings;
 use crate::visible::visible_text;
 
@@ -105,15 +105,20 @@ impl Properties {
         let Some(id) = self.node else {
             return;
         };
-        choose_file(window, cx, move |this, chosen, window, cx| match chosen {
-            // The user can have gone to another node meanwhile.
-            Ok(path) if this.node == Some(id) => {
-                this.reset(Field::Key, window, cx);
-                let change = make(id, first_key(path));
-                this.change(change, Some(Field::Key), None, window, cx);
-            }
-            Ok(_) => {}
-            Err(problem) => this.show_problem(Field::Key, problem.into(), cx),
-        });
+        choose_file(
+            Wanted::Key,
+            window,
+            cx,
+            move |this, chosen, window, cx| match chosen {
+                // The user can have gone to another node meanwhile.
+                Ok(path) if this.node == Some(id) => {
+                    this.reset(Field::Key, window, cx);
+                    let change = make(id, first_key(path));
+                    this.change(change, Some(Field::Key), None, window, cx);
+                }
+                Ok(_) => {}
+                Err(problem) => this.show_problem(Field::Key, problem.into(), cx),
+            },
+        );
     }
 }

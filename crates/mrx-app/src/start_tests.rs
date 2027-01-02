@@ -1,20 +1,20 @@
 //! The real program and the real file dialog, with the rule for DLLs. Both need a desktop
 //! and a Direct3D device; the CI runner has one without a graphics card.
 
-use std::cell::Cell;
 use std::env;
 use std::path::PathBuf;
 use std::process;
-use std::rc::Rc;
 use std::thread::{self, sleep};
 use std::time::Duration;
 
-use gpui_kit::PathPromptOptions;
-use windows_sys::Win32::Foundation::HWND;
+use windows::core::GUID;
+use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowTextW, IDCANCEL, PostMessageW, WM_CLOSE, WM_COMMAND,
+    EnumChildWindows, GetWindowTextW, IDCANCEL, PostMessageW, WM_CLOSE, WM_COMMAND,
 };
+use windows_sys::core::BOOL;
 
+use crate::choose_file::windows::open;
 use crate::instance::find_window;
 use crate::system::{self, dll_tests};
 use crate::test_program::{self, TestProgram, is_started_by_a_test};
@@ -116,28 +116,42 @@ fn a_program_with_a_file_dialog() {
     }
     system::only_system_dlls().unwrap();
     end_after(1);
-    let user = thread::spawn(|| {
+    // No other window has this name in it.
+    let folder = tempfile::Builder::new()
+        .prefix("mrx-keys-")
+        .tempdir()
+        .unwrap();
+    let name = folder
+        .path()
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
+    // Without the folder on the screen this waits until the program is ended.
+    let user = thread::spawn(move || {
         with_window(
-            |_| true,
+            |window| parts(window).iter().any(|text| text.contains(&name)),
             |window| post(window, WM_COMMAND, IDCANCEL as usize),
         );
     });
-    let cancelled = Rc::new(Cell::new(false));
-    let result = cancelled.clone();
-    gpui_kit::application().run(move |cx| {
-        let answer = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: None,
-        });
-        cx.spawn(async move |cx| {
-            let answer = answer.await;
-            result.set(matches!(answer, Ok(Ok(None))));
-            cx.update(|cx| cx.quit());
-        })
-        .detach();
-    });
+    // Windows remembers nothing for it: the test chooses no file.
+    let memory = GUID::from_u128(0x3151b0f1_4aa3_4657_aecc_4824470075bd);
+    let answer = open(None, memory, Some(folder.path()));
     user.join().unwrap();
-    assert!(cancelled.get(), "the dialog did not open");
+    assert_eq!(answer, Ok(None));
+}
+
+/// The texts of everything in a window. The address of a file dialog is one.
+fn parts(window: HWND) -> Vec<String> {
+    unsafe extern "system" fn add(part: HWND, texts: LPARAM) -> BOOL {
+        // SAFETY: the pointer is from `parts`, which waits and does not use it meanwhile.
+        let texts = unsafe { &mut *(texts as *mut Vec<String>) };
+        texts.push(title(part));
+        1
+    }
+    let mut texts = Vec::new();
+    // SAFETY: `add` has the signature that Windows wants, and it is called only until this returns.
+    unsafe { EnumChildWindows(window, Some(add), &raw mut texts as LPARAM) };
+    texts
 }

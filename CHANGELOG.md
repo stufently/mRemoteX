@@ -731,3 +731,6 @@
   the taskbar button last and what Windows said, how often it did so, and how many new buttons there were.
 - 2027-01-01: An older number of waiting agents can no longer replace a newer one on the taskbar button, if the
   number changes while the program waits for the taskbar.
+- 2027-01-02: "Browse…" for a key file begins in the folder `.ssh` of the user, and that of an import in the
+  folder of mRemoteNG or `.ssh`. Windows showed the documents. Once a file is chosen, Windows begins where that
+  one was, for keys and for each import by itself.
