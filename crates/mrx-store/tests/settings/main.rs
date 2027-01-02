@@ -33,6 +33,8 @@ fn other() -> Settings {
         tree_width: 300,
         double_click: DoubleClick::Sessions,
         notifications: false,
+        notify_ended: false,
+        notify_messages: false,
         side_hidden: true,
     }
 }
@@ -66,6 +68,8 @@ fn settings_have_no_connection_data() {
         "/connect_timeout_secs",
         "/double_click",
         "/notifications",
+        "/notify_ended",
+        "/notify_messages",
         "/right_click_pastes",
         "/scrollback",
         "/side_hidden",
@@ -121,11 +125,13 @@ fn later_settings_are_in_the_file_only_if_they_are_unusual() {
     let usual = Settings {
         double_click: DoubleClick::Shell,
         notifications: true,
+        notify_ended: true,
+        notify_messages: true,
         side_hidden: false,
         ..other()
     };
     save_settings(dir.path(), &usual).unwrap();
-    for name in ["double_click", "notifications", "side_hidden"] {
+    for name in ["double_click", "notifications", "notify", "side_hidden"] {
         assert!(!text(dir.path()).contains(name), "{name}");
     }
     assert_eq!(load_settings(dir.path()), (usual, None));
