@@ -44,6 +44,17 @@ fn an_end_that_is_no_news_takes_its_alert_away() {
     }
 }
 
+/// Each change of an agent asks for a decision, and an old end can stay for hours.
+#[test]
+fn an_old_end_is_kept_once() {
+    let mut agents = Agents::new();
+    agents.ends(1, 0).is_new = false;
+    for second in 0..9 {
+        agents.shown(second as f32);
+    }
+    assert_eq!(agents.alerts.told.len(), 1);
+}
+
 #[test]
 fn ends_and_questions_do_not_mix() {
     let mut agents = Agents::new();

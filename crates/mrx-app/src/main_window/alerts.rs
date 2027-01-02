@@ -12,7 +12,7 @@ use gpui_kit::{App, Context, SystemNotification, Window};
 use mrx_term::Message;
 
 use super::MainWindow;
-use crate::alerts::{News, Now, System, Wanted, ask_permission};
+use crate::alerts::{News, Now, System, Wanted};
 use crate::settings;
 pub(super) use telling::Telling;
 
@@ -42,11 +42,15 @@ impl MainWindow {
         // Somebody can come back from the settings of Windows.
         cx.observe_window_activation(window, |main, window, cx| {
             if window.is_window_active() && main.stage.agents().is_some() {
-                ask_permission(&main.telling.system, cx);
+                main.telling.ask(cx);
             }
         })
         .detach();
-        settings::follow_value(wanted, Self::update_alerts, window, cx);
+        let changed = |main: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            main.telling.ask(cx);
+            main.update_alerts(window, cx);
+        };
+        settings::follow_value(wanted, changed, window, cx);
         if let Some(mut buttons) = system.new_buttons() {
             cx.spawn_in(window, async move |main, cx| {
                 while buttons.recv().await.is_some() {
@@ -131,7 +135,7 @@ impl MainWindow {
         let alerts = &telling.alerts;
         telling.messages.retain(|tab, _| alerts.needs_message(*tab));
         if is_new {
-            ask_permission(&telling.system, cx);
+            telling.ask(cx);
         }
         self.wait_for_alerts(next, now, window, cx);
     }

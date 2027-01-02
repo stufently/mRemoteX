@@ -89,7 +89,9 @@ impl Alerts {
         let old = now.ends().filter(|(about, is_new)| {
             !is_new || !now.wanted.ended || now.looked_at.contains(&about.place)
         });
-        self.told.extend(old.map(|(about, _)| about));
+        let old = old.map(|(about, _)| about);
+        let old: Vec<_> = old.filter(|about| !self.told.contains(about)).collect();
+        self.told.extend(old);
         let mut take_away = self.take_away(now);
 
         let calls = self.untold(now);

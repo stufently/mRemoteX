@@ -8,6 +8,7 @@ use gpui_kit::{App, Task};
 use mrx_term::Message;
 
 use crate::alerts::{Alerts, Badge, System, ask_permission};
+use crate::settings;
 
 pub(in crate::main_window) struct Telling {
     pub(super) alerts: Alerts,
@@ -46,7 +47,15 @@ impl Telling {
     /// which never gets there, must not touch those of the first.
     pub(in crate::main_window) fn clear_old(&self, cx: &App) {
         self.system.clear(cx).detach();
-        ask_permission(&self.system, cx);
+        self.ask(cx);
+    }
+
+    /// Whether Windows shows our alerts. Whoever wants none is left alone: the program leaves no trace
+    /// of its name in Windows then.
+    pub(super) fn ask(&self, cx: &App) {
+        if settings::current(cx).notifications {
+            ask_permission(&self.system, cx);
+        }
     }
 
     /// As soon as there is an agent or a message: an agent that has finished calls at once, and

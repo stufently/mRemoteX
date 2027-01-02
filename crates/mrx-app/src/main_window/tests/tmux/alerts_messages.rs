@@ -9,6 +9,8 @@ use super::*;
 use crate::terminal_view::REPORT_PAUSE;
 
 const FINISHED: &str = "\x1b]9;Task finished\x07";
+const WORKS_NOW: &str = "\x1b]7501;state=working:app=claude-code\x07";
+const DONE: &str = "\x1b]7501;state=done:app=claude-code\x07";
 
 fn from(title: &str, text: &str) -> (String, String) {
     (title.to_owned(), text.to_owned())
@@ -92,7 +94,18 @@ async fn an_agent_does_not_call_twice(cx: &mut TestAppContext) {
     let (fixture, _server) = two_tabs(cx).await;
     fixture.writes(0, &format!("{ASKS}{FINISHED}"), cx);
     fixture.wait(LONG, cx);
-    assert_eq!(alerts(cx), [from("Claude is waiting", "web-01")]);
+    let mut expected = vec![from("Claude is waiting", "web-01")];
+    assert_eq!(alerts(cx), expected);
+    // The message comes alone, before the alert of the state or after it.
+    fixture.writes(0, WORKS_NOW, cx);
+    for (state, title) in [(ASKS, "Claude is waiting"), (DONE, "Claude has finished")] {
+        fixture.writes(0, state, cx);
+        fixture.wait(Duration::from_secs(1), cx);
+        fixture.writes(0, FINISHED, cx);
+        fixture.wait(LONG, cx);
+        expected.push(from(title, "web-01"));
+        assert_eq!(alerts(cx), expected);
+    }
 
     let ours = |tmux: Tmux| Tmux {
         clients: vec![(OURS, 3)],
@@ -114,6 +127,21 @@ async fn an_agent_does_not_call_twice(cx: &mut TestAppContext) {
             );
         }
     }
+}
+
+/// Otherwise the last question of the agent would come back with it.
+#[gpui_kit::test]
+async fn a_message_is_no_report_of_an_agent(cx: &mut TestAppContext) {
+    let (fixture, _server) = two_tabs(cx).await;
+    fixture.writes(1, ASKS, cx);
+    fixture.window(cx, |window, cx| window.input("y", cx));
+    fixture.show_tab(0, cx);
+    fixture.wait(REPORT_PAUSE, cx);
+    fixture.writes(1, FINISHED, cx);
+    // Less than an agent has to go on after an answer.
+    fixture.wait(Duration::from_secs(7), cx);
+    assert!(alerts(cx).is_empty());
+    assert_eq!(*fixture.system.numbers.borrow(), [1, 0]);
 }
 
 #[gpui_kit::test]

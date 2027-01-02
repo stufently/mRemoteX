@@ -48,11 +48,14 @@ impl MainWindow {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
-        tab.take_report();
+        // Before the report: the state that comes with a message has to be known.
         let message = tab.terminal().agent.take_message();
-        let report = tab.agent().cloned();
-        if let Some(agents) = self.stage.agents() {
-            agents.update(cx, |agents, cx| agents.tab(id, report, cx));
+        if tab.terminal().agent.has_report() {
+            tab.take_report();
+            let report = tab.agent().cloned();
+            if let Some(agents) = self.stage.agents() {
+                agents.update(cx, |agents, cx| agents.tab(id, report, cx));
+            }
         }
         // After the report: its state can say the same.
         if let Some(message) = message {

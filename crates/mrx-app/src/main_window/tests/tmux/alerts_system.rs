@@ -20,15 +20,19 @@ async fn the_setting_stops_the_alerts_but_not_the_number(cx: &mut TestAppContext
     let (fixture, _, _server, wire) = listed(&at(0, &[]), cx).await;
     let system = fixture.system.clone();
     fixture.switch_alerts(false, cx);
+    let asked = system.asked.get();
+    fixture.leave_window(cx);
+    fixture.window(cx, |window, _| window.activate_window());
     fixture.leave_window(cx);
     fixture.next_poll(&wire, &at(3, &[claude(ASKS_NOW, 2)]), cx);
     fixture.wait(LONG, cx);
     assert!(alerts(cx).is_empty());
     assert_eq!(system.flashes.get(), 0);
     assert_eq!(*system.numbers.borrow(), [1]);
-    assert_eq!(system.prepared.get(), 0);
+    assert_eq!((system.prepared.get(), system.asked.get()), (0, asked));
 
     fixture.switch_alerts(true, cx);
+    assert!(system.asked.get() > asked);
     assert_eq!(there(cx).len(), 1);
     fixture.switch_alerts(false, cx);
     assert!(there(cx).is_empty());

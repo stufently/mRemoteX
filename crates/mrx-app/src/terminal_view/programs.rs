@@ -1,6 +1,7 @@
 //! What the agent in a terminal says about itself, and the last message of a program there, for every
 //! tab: an agent in the background is the one that somebody waits for.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use mrx_agent::Raw;
@@ -18,6 +19,8 @@ pub const REPORT_PAUSE: Duration = Duration::from_millis(100);
 #[derive(Default)]
 pub struct AgentReports {
     records: Mutex<Records>,
+    /// There is a report since the last `has_report`.
+    has_report: AtomicBool,
     message: Mutex<Option<Message>>,
     /// Several at once count as one.
     news: Notify,
@@ -35,6 +38,7 @@ impl AgentReports {
             counts |= records.apply(event);
         }
         if counts {
+            self.has_report.store(true, Ordering::Release);
             self.news.notify_one();
         }
     }
@@ -52,6 +56,7 @@ impl AgentReports {
     /// The session is over, and its programs with it.
     pub fn clear(&self) {
         if self.records.lock().clear() {
+            self.has_report.store(true, Ordering::Release);
             self.news.notify_one();
         }
     }
@@ -60,6 +65,12 @@ impl AgentReports {
     /// Or until there is a message.
     pub async fn news(&self) {
         self.news.notified().await;
+    }
+
+    /// Whether the agent has said something since the last call, or is gone. The same report once more
+    /// would mean that it has: a question that is answered would be a new one.
+    pub fn has_report(&self) -> bool {
+        self.has_report.swap(false, Ordering::Acquire)
     }
 
     /// The last report. None: there is no agent.

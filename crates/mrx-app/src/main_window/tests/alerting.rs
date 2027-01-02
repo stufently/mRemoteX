@@ -16,6 +16,8 @@ pub struct TestSystem {
     pub outcome: Cell<Outcome>,
     /// What Windows says about notifications.
     pub permission: Cell<Permission>,
+    /// How often it was asked.
+    pub asked: Cell<u32>,
     pub cleared: Cell<u32>,
     pub new_button: UnboundedSender<()>,
     buttons: RefCell<Option<UnboundedReceiver<()>>>,
@@ -30,6 +32,7 @@ impl Default for TestSystem {
             numbers: RefCell::default(),
             outcome: Cell::new(Outcome::Shown),
             permission: Cell::new(Permission::Given),
+            asked: Cell::default(),
             cleared: Cell::default(),
             new_button,
             buttons: RefCell::new(Some(buttons)),
@@ -64,6 +67,7 @@ impl System for TestSystem {
     }
 
     fn permission(&self, _: &App) -> Task<Permission> {
+        self.asked.set(self.asked.get() + 1);
         Task::ready(self.permission.get())
     }
 
