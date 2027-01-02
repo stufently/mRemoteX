@@ -227,3 +227,12 @@ resources of the exe (`mremotex.rc`); `mrx-app/build.rs` adds the version.
 
 After `TerminalModel::resize`, call `free_unused` once the size stays: the terminal library keeps up
 to twice the memory. `MainWindow` does this for all tabs.
+
+## Android
+
+- `android/Main.java` owns the phone's profile list, document picker and tab navigation.
+  `Terminal.java` draws snapshots and reads the clipboard only for a user-initiated paste.
+  `bridge.c` passes byte arrays to `android/src/lib.rs`, the sole Android caller of
+  `spawn_session`. It duplicates a selected key descriptor for `mrx-ssh/auth/key_file.rs`
+  and saves phone trust through `KnownHostsFile`. `import.rs` projects desktop documents to
+  public profile fields. `sessions.rs` runs tmux polls and selects sessions by identity.

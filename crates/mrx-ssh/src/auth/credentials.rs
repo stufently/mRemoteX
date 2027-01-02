@@ -23,6 +23,12 @@ pub(super) static DECRYPTING: Semaphore = Semaphore::const_new(1);
 const MAX_TRIES: usize = 3;
 
 pub enum AuthMethod {
+    /// Android grants access to a document through an already open file.
+    #[cfg(target_os = "android")]
+    KeyDocument {
+        file: std::fs::File,
+        passphrase: Option<SecretString>,
+    },
     /// `None`: the user is asked.
     Password(Option<SecretString>),
     /// OpenSSH, PEM or PuTTY (.ppk) private keys, tried in this order. The passphrase
@@ -52,6 +58,17 @@ impl Credentials {
         read_limit: Duration,
     ) -> Result<Self, SshError> {
         let (paths, mut passphrase) = match auth {
+            #[cfg(target_os = "android")]
+            AuthMethod::KeyDocument { file, passphrase } => {
+                let key = load_key(PathBuf::new(), passphrase, prompt, read_limit, move || {
+                    super::key_file::decode_file(file)
+                })
+                .await?;
+                return Ok(Self::Keys {
+                    keys: vec![key],
+                    unusable: None,
+                });
+            }
             AuthMethod::Password(password) => return Ok(Self::Password(password)),
             AuthMethod::KeyFiles { paths, passphrase } => (paths, passphrase),
         };
@@ -60,7 +77,15 @@ impl Credentials {
         for path in paths {
             // Gone after the first file, whether it was needed or not.
             let own_passphrase = passphrase.take();
-            match load_key(path, own_passphrase, prompt, read_limit).await {
+            match load_key(
+                path.clone(),
+                own_passphrase,
+                prompt,
+                read_limit,
+                move || open_key(&path),
+            )
+            .await
+            {
                 Ok(key) => keys.push(key),
                 Err(SshError::LoginCancelled) => return Err(SshError::LoginCancelled),
                 Err(error) => {
@@ -80,13 +105,11 @@ async fn load_key(
     mut passphrase: Option<SecretString>,
     prompt: &dyn LoginPrompt,
     read_limit: Duration,
+    open: impl FnOnce() -> Result<KeyFile, SshError> + Send + 'static,
 ) -> Result<Arc<PrivateKey>, SshError> {
     // The disk may be slow. Nobody waits for the file of another tab: it may be on a
     // dead network drive. Then the thread stays behind, nothing can stop it.
-    let file = spawn_blocking({
-        let path = path.clone();
-        move || open_key(&path)
-    });
+    let file = spawn_blocking(open);
     let file = timeout(read_limit, file)
         .await
         .map_err(|_| SshError::KeyFileTimeout)?;

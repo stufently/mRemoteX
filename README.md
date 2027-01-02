@@ -2,7 +2,8 @@
 
 Native SSH connection manager with tabs, a tree of servers and local shells.
 
-Needs Windows 10 version 1809 or newer, or Windows 11, x64.
+The desktop app needs Windows 10 version 1809 or newer, or Windows 11, x64.
+For phones, see the [Android preview](docs/android.md).
 
 This is an early version for tests. Do not use it for daily work yet.
 

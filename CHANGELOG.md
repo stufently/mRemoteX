@@ -4,6 +4,9 @@
 
 ### Added
 
+- 2027-01-02: Android preview with SSH tabs, touch input, tmux sessions and agent reports,
+  manual profiles and one-time Windows import. See [Android](docs/android.md).
+
 - 2026-12-24: Cargo workspace with `mrx-term`, `mrx-ssh` and `mrx-app`, an empty
   application window, Linux checks in Docker, and CI that builds the Windows ZIP
   and checks dependency licenses.

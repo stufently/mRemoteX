@@ -22,7 +22,11 @@ pub(super) enum KeyFile {
 
 /// Reads the file. This derives nothing from a passphrase.
 pub(super) fn open_key(path: &Path) -> Result<KeyFile, SshError> {
-    let text = read_key_file(path).map_err(|error| match error.kind() {
+    decode_file(File::open(path).map_err(|_| SshError::KeyFileUnreadable)?)
+}
+
+pub(super) fn decode_file(file: File) -> Result<KeyFile, SshError> {
+    let text = read_key_file(file).map_err(|error| match error.kind() {
         // All key formats are text, and this file is not.
         io::ErrorKind::InvalidData => SshError::KeyFileInvalid,
         _ => SshError::KeyFileUnreadable,
@@ -51,11 +55,9 @@ pub(super) fn decrypt_key(
         .map_err(|_| SshError::WrongPassphrase)
 }
 
-fn read_key_file(path: &Path) -> io::Result<SecretString> {
+fn read_key_file(file: File) -> io::Result<SecretString> {
     let mut text = String::new();
-    File::open(path)?
-        .take(MAX_KEY_FILE)
-        .read_to_string(&mut text)?;
+    file.take(MAX_KEY_FILE).read_to_string(&mut text)?;
     // Editors of Windows put it there.
     if text.starts_with(BYTE_ORDER_MARK) {
         text.remove(0);

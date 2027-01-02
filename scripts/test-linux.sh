@@ -14,7 +14,7 @@ set -euo pipefail
 parts=(lint agents setup crates window)
 agents=(-p mrx-agent -p mrx-tmux)
 setup=(-p mrx-agent-setup)
-crates=(-p mrx-core -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store -p mrx-term)
+crates=(-p mrx-android -p mrx-core -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store -p mrx-term)
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # The crates that cargo downloads. The CI has them outside of the workspace, because its cache takes
