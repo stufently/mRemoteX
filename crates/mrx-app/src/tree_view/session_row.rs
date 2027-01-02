@@ -20,8 +20,8 @@ use super::parts::{STEP, caption};
 use super::row::Dragged;
 use super::{TreeRequest, TreeView};
 use crate::agents::{Mark, icon::icon};
-use crate::strings;
-use crate::tmux::known_sessions;
+use crate::tmux::{State, known_sessions};
+use crate::{readable, strings};
 
 impl TreeView {
     pub(super) fn session_row(
@@ -44,7 +44,7 @@ impl TreeView {
             // The scrollbar lies over the rows.
             .pr(Scrollbar::width())
             .text_sm()
-            .when(session.is_old, |this| this.text_color(grey))
+            .when(session.old.is_some(), |this| this.text_color(grey))
             .child(
                 // Always there, so a pin moves nothing and takes no room from the name.
                 div()
@@ -70,7 +70,10 @@ impl TreeView {
                     .child(session.name.clone()),
             )
             .children(session.only_agent().map(|name| caption(name.into())))
-            .children(session.caption.map(|text| caption(text.into())))
+            .child(match session.old {
+                Some(why) => caption(why.into()).into_any_element(),
+                None => state_icon(index, session.state, cx).into_any_element(),
+            })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 this.on_row_click(row, event, window, cx);
@@ -86,6 +89,24 @@ impl TreeView {
             }))
             .into_any_element()
     }
+}
+
+/// Who shows the session. Without anybody the place stays empty, so that nothing moves.
+fn state_icon(index: usize, state: Option<State>, cx: &App) -> impl IntoElement + use<> {
+    let (icon, hint) = match state {
+        Some(State::Open) => (Pictures::AppWindow, strings::SESSION_OPEN_HINT),
+        Some(State::InUse) => (Pictures::User, strings::SESSION_IN_USE_HINT),
+        None => return div().size_4().flex_shrink_0().into_any_element(),
+    };
+    let icon = Icon::new(icon).small();
+    div()
+        .id(("session-state", index))
+        .test_support()
+        .size_4()
+        .flex_shrink_0()
+        .child(icon.text_color(cx.theme().muted_foreground))
+        .tooltip(readable::whole_text(hint.into()))
+        .into_any_element()
 }
 
 pub fn menu(

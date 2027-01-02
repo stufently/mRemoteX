@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use gpui_kit::assets::{Assets, icon_assets};
 use gpui_kit::{AssetSource, SharedString};
 
-icon_assets!(More, [Pin]);
+icon_assets!(More, [AppWindow, Pin]);
 
 pub struct Icons;
 
@@ -33,7 +33,7 @@ mod tests {
     /// The kit has more names than pictures, and draws nothing for the others.
     #[test]
     fn every_icon_has_a_picture() {
-        for icon in [IconName::Pin, IconName::Bell] {
+        for icon in [IconName::AppWindow, IconName::Pin, IconName::User] {
             let path = icon.path();
             assert!(Icons.load(&path).unwrap().is_some(), "{path}");
         }

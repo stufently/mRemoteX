@@ -88,14 +88,22 @@ pub struct SessionRow {
     pub key: SessionKey,
     /// Safe to show.
     pub name: SharedString,
-    pub caption: Option<&'static str>,
+    pub state: Option<State>,
     pub is_pinned: bool,
-    /// Nobody knows whether it is still there.
-    pub is_old: bool,
+    /// Nobody knows whether it is still there, and this says why.
+    pub old: Option<&'static str>,
     pub agents: Vec<InPane>,
 }
 
 impl SessionRow {
+    /// What its icon or the text in the place of that says.
+    pub fn words(&self) -> Option<&'static str> {
+        self.old.or(self.state.map(|state| match state {
+            State::Open => strings::SESSION_OPEN,
+            State::InUse => strings::SESSION_IN_USE,
+        }))
+    }
+
     /// One agent has no row for itself.
     pub fn only_agent(&self) -> Option<&'static str> {
         match self.agents.as_slice() {
@@ -123,16 +131,10 @@ pub fn branches(
             .map(|session| SessionRow {
                 key: session.key,
                 name: visible_text(&session.name).into(),
-                caption: old.or_else(|| {
-                    let state = sessions.state(server, &session.key)?;
-                    Some(match state {
-                        State::Open => strings::SESSION_OPEN,
-                        State::InUse => strings::SESSION_IN_USE,
-                    })
-                }),
+                state: sessions.state(server, &session.key),
                 // By its real name: two can look the same.
                 is_pinned: saved.is_pinned(server, &session.name),
-                is_old: old.is_some(),
+                old,
                 agents: agents.of_session(server, &session.key).to_vec(),
             })
             .collect();

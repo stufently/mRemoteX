@@ -37,7 +37,7 @@ impl Builder<'_> {
             nodes.insert(row.key(), row);
             let mark = Mark::of_session(&session.agents).map(|mark| mark.words);
             let pinned = session.is_pinned.then_some(strings::PINNED);
-            let captions = session.caption.into_iter().chain(pinned).map(Into::into);
+            let captions = session.words().into_iter().chain(pinned).map(Into::into);
             let captions = mark.into_iter().chain(captions);
             let label = captions.fold(session.name.clone(), |label, caption| {
                 strings::row_with_caption(&label, &caption).into()
