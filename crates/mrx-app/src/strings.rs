@@ -95,8 +95,8 @@ pub fn memory_unknown(error: impl Display) -> String {
     format!("Memory: unknown ({error})")
 }
 
-pub fn tabs_and_grid(tabs: usize, size: GridSize) -> String {
-    format!("Tabs: {tabs}    Grid: {}", grid(size))
+pub fn numbers(memory: &str, tabs: usize, size: GridSize) -> String {
+    format!("{memory}    Tabs: {tabs}    Grid: {}", grid(size))
 }
 
 #[cfg(test)]

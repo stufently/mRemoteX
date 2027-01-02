@@ -94,11 +94,19 @@ impl MainWindow {
             .collect()
     }
 
-    fn status_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    /// For testers.
+    fn numbers(&self) -> String {
         let memory = match &self.memory {
             Ok(memory) => strings::memory(memory.private_bytes, memory.working_set),
             Err(error) => strings::memory_unknown(error),
         };
+        strings::numbers(&memory, self.tabs.len(), self.grid)
+    }
+
+    fn status_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let numbers = self
+            .load_test
+            .then(|| readable::text("status-numbers", self.numbers()).test_support());
         let flood = self.flood.as_ref().map(|flood| {
             let flood = flood.report();
             let measured = flood.memory_after.is_some();
@@ -118,8 +126,7 @@ impl MainWindow {
             // In the place of everything else: a cut address says less than it seems.
             .children(link.map(|link| readable::line("link-address", link).flex_1().test_support()))
             .when(!has_link, |this| {
-                this.child(memory)
-                    .child(strings::tabs_and_grid(self.tabs.len(), self.grid))
+                this.children(numbers)
                     .children(flood)
                     .children((!self.keys_in_order).then_some(strings::KEY_ORDER_OFF))
                     .child(div().flex_1())

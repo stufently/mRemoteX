@@ -133,7 +133,7 @@ async fn load_test_needs_its_flag(cx: &mut TestAppContext) {
         let fixture = Fixture::open(dir, (start, end), cx).await;
         fixture.wait_for_an_answer(cx);
         assert!(fixture.has("connect", cx));
-        for id in ["load-test", "copy-report"] {
+        for id in ["load-test", "copy-report", "status-numbers"] {
             assert_eq!(fixture.has(id, cx), flag, "{id}");
         }
     }

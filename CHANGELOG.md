@@ -736,3 +736,5 @@
   one was, for keys and for each import by itself.
 - 2027-01-02: The window is dark from the first start on. A theme that was chosen stays, also "Like Windows".
 - 2027-01-02: The question about another login has the button "OK" instead of "Change".
+- 2027-01-02: Private Bytes, Working Set, the number of tabs and the grid are at the bottom only with
+  `--load-test`.
