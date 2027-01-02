@@ -34,6 +34,7 @@ use gpui_kit::{
 use mrx_term::{GridSize, InputMode, Screen};
 
 use keys::{KeyAction, key_action};
+pub use links::LinkClick;
 use links::Links;
 use mouse::Mouse;
 use pace::Pace;

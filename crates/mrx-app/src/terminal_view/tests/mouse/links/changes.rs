@@ -89,19 +89,23 @@ async fn an_address_that_changes_under_the_click_is_not_opened(cx: &mut TestAppC
     assert!(cx.opened_url().is_none() && !fixture.asks(cx));
 }
 
+/// The output of an agent moves the text between the press and the release.
 #[gpui_kit::test]
-async fn text_that_has_moved_is_not_opened(cx: &mut TestAppContext) {
-    let fixture = with_link(cx).await;
-    // Another row, and two cells to the right, where the same address is still under the pointer.
-    for movement in ["\x1b[H\x1b[L", "\x1b[2;1H\x1b[2@"] {
-        let row = if movement.ends_with('L') { 0.5 } else { 1.5 };
-        fixture.hover((6.5, row), cx);
-        assert!(fixture.underlined(cx).is_some());
-        fixture.down_with(ctrl(), LEFT, (6.5, row), 1, cx);
-        fixture.output(movement);
+async fn a_click_counts_for_the_link_that_was_pressed(cx: &mut TestAppContext) {
+    // Another row, two cells to the right, nothing at all, and only another row is new.
+    for change in [
+        "\x1b[H\x1b[L",
+        "\x1b[H\x1b[2@",
+        "\x1b[H\x1b[2K",
+        "\x1b[5;1H12s",
+    ] {
+        let fixture = with_link(cx).await;
+        fixture.hover((6.5, 0.5), cx);
+        fixture.down_with(ctrl(), LEFT, (6.5, 0.5), 1, cx);
+        fixture.output(change);
         fixture.frame(cx);
-        fixture.up_with(ctrl(), (6.5, row), cx);
-        assert_eq!(cx.opened_url(), None, "{movement:?}");
+        fixture.up_with(ctrl(), (6.5, 0.5), cx);
+        assert_eq!(cx.opened_url().as_deref(), Some(LINK), "{change:?}");
     }
 }
 

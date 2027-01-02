@@ -1,38 +1,42 @@
-//! Web links: Ctrl shows the one under the pointer, a click with it opens it.
+//! Web links: Ctrl shows the one under the pointer, a click with it opens it, and one with Shift, too,
+//! copies its address.
 //!
-//! The server can change the text at any moment. So only that is opened which a person could see in
-//! the last frame, underlined and in the status bar, and which is still there at the release.
+//! The server can change the text at any moment. So a click is for the link that a person could see
+//! in the last frame before it, underlined and in the status bar. Its text may move until the release,
+//! as it does above the output of an agent, but another link in its place ends the click.
+
+mod click;
 
 use std::rc::Rc;
 use std::sync::atomic::Ordering;
 
 use gpui_kit::{
-    Context, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Window,
+    Context, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    Window,
 };
 use mrx_term::{Link, TerminalModel, WebAddress};
 
 use super::TerminalView;
 use super::place::Place;
-use crate::open_address::{ask_first, open_address};
+pub use click::LinkClick;
 
 #[derive(Default)]
 pub(super) struct Links {
     /// The pointer is there, and no button is held for something else.
     over: Option<Place>,
-    /// Ctrl is held, and nothing else.
-    is_wanted: bool,
+    /// By the keys that are held.
+    click: Option<LinkClick>,
     /// Of the copy of the model that is drawn next.
     current: Option<Rc<Link>>,
     /// Of the last frame.
     drawn: Option<Rc<Link>>,
     /// The left button went down on it.
-    pressed: Option<Rc<Link>>,
+    pressed: Option<(Rc<Link>, LinkClick)>,
 }
 
 impl Links {
     fn place(&self) -> Option<Place> {
-        self.over.filter(|_| self.is_wanted)
+        self.over.filter(|_| self.click.is_some())
     }
 
     /// Until the pointer moves. A new size comes while the window is drawn, after its status bar.
@@ -63,11 +67,14 @@ impl Links {
         let is_there = self.current == self.drawn && link.has_cell(place.row, place.col);
         is_there.then_some(link)
     }
-}
 
-/// AltGr is Ctrl and Alt, and Shift takes the mouse from a program.
-fn is_wanted(modifiers: Modifiers) -> bool {
-    modifiers.control && !modifiers.shift && !modifiers.alt && !modifiers.platform
+    /// Whether the release at this place ends a click on the link.
+    fn is_clicked(&self, link: &Link, place: Place) -> bool {
+        let now = self.current.as_ref();
+        let now = now.filter(|now| now.has_cell(place.row, place.col));
+        let is_same = |now: &Rc<Link>| (&now.address, now.doubt) == (&link.address, link.doubt);
+        link.has_cell(place.row, place.col) && now.is_none_or(is_same)
+    }
 }
 
 impl TerminalView {
@@ -76,13 +83,18 @@ impl TerminalView {
         Some(&self.links.current.as_ref()?.address)
     }
 
+    /// For the status bar, too.
+    pub fn link_click(&self) -> Option<LinkClick> {
+        self.links.click
+    }
+
     pub(super) fn on_modifiers_changed(
         &mut self,
         event: &ModifiersChangedEvent,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.point_at(self.links.over, is_wanted(event.modifiers), cx);
+        self.point_at(self.links.over, LinkClick::with(event.modifiers), cx);
     }
 
     /// `hovered`: the pointer is over the terminal and nothing covers it.
@@ -99,19 +111,22 @@ impl TerminalView {
         let is_free = event.pressed_button.is_none() || self.links.pressed.is_some();
         let over = self.place_inside(event.position);
         let over = over.filter(|_| hovered && is_free);
-        self.point_at(over, is_wanted(event.modifiers), cx);
+        self.point_at(over, LinkClick::with(event.modifiers), cx);
     }
 
     pub(super) fn leave_link(&mut self, cx: &mut Context<Self>) {
         self.links.pressed = None;
-        self.point_at(None, false, cx);
+        self.point_at(None, None, cx);
     }
 
     /// The link must be of the copy of the model that is on the screen. New output makes another copy in
     /// one of the next frames, and that looks here again.
-    fn point_at(&mut self, over: Option<Place>, is_wanted: bool, cx: &mut Context<Self>) {
+    fn point_at(&mut self, over: Option<Place>, click: Option<LinkClick>, cx: &mut Context<Self>) {
         let last = self.links.place();
-        (self.links.over, self.links.is_wanted) = (over, is_wanted);
+        if self.links.click != click && self.links.current.is_some() {
+            cx.notify();
+        }
+        (self.links.over, self.links.click) = (over, click);
         let place = self.links.place();
         if last.map(Place::cell) == place.map(Place::cell) {
             return;
@@ -138,15 +153,16 @@ impl TerminalView {
     /// Whether the press is for a link. Then nobody else gets it, nor the release.
     pub(super) fn press_link(&mut self, event: &MouseDownEvent) -> bool {
         self.links.pressed = None;
-        if event.button != MouseButton::Left || !is_wanted(event.modifiers) {
+        let click = LinkClick::with(event.modifiers).filter(|_| event.button == MouseButton::Left);
+        let Some(click) = click else {
             return false;
-        }
+        };
         let place = self.place_inside(event.position);
         let Some(link) = place.and_then(|place| self.links.seen(place)).cloned() else {
             return false;
         };
         // The first click of a double click has opened it.
-        self.links.pressed = (event.click_count == 1).then_some(link);
+        self.links.pressed = (event.click_count == 1).then_some((link, click));
         true
     }
 
@@ -157,21 +173,17 @@ impl TerminalView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(link) = self.links.pressed.take() else {
+        let Some((link, click)) = self.links.pressed.take() else {
             return;
         };
         let place = self.place_inside(event.position).filter(|_| hovered);
-        let seen = place.and_then(|place| self.links.seen(place));
-        if !is_wanted(event.modifiers) || seen != Some(&link) {
+        let is_clicked = place.is_some_and(|place| self.links.is_clicked(&link, place));
+        // A hand can let go of Shift first. Pressed later, it asks for something else.
+        let is_held =
+            [Some(click), Some(LinkClick::Open)].contains(&LinkClick::with(event.modifiers));
+        if !is_held || !is_clicked {
             return;
         }
-        match link.doubt {
-            None => open_address(&link.address, cx),
-            Some(doubt) => {
-                let address = link.address.clone();
-                // The view is in use here, and the dialog has to look at the window.
-                window.defer(cx, move |window, cx| ask_first(address, doubt, window, cx));
-            }
-        }
+        click.run(&link, window, cx);
     }
 }

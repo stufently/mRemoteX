@@ -44,9 +44,12 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   goes to older matches and `Shift+Enter` to newer ones. It finds plain text on the screen and in the
   scrollback of the tab. tmux, vim and others keep their own history, so there only the screen is
   searched, and the field says so.
-- Web links: hold `Ctrl` and click. While `Ctrl` is held the link is underlined, and the status bar shows
-  where it really leads. Only `http` and `https` open. If the address may be cut, or the text of the link
-  names another one, the program asks first.
+- Web links: `Ctrl` and a click open a link, `Ctrl+Shift` and a click copy its address. While `Ctrl` is held
+  the link is underlined, and the status bar shows where it really leads. An address that an agent has broken
+  over several lines is one link, and so are words with an address behind them (inside tmux from 3.4 on, in
+  sessions opened from the tree). Only `http` and `https` open. If the address may be cut, a program
+  has broken it over several lines, it has no `https://` in the text (`github.com/owner/repo`), or the text
+  of the link names another one, mRemoteX asks first.
 - Tabs with PowerShell, the Command Prompt and WSL. They come back at the next start: the one on the
   screen starts at once, the others when you first open them.
 - Import from mRemoteNG (`confCons.xml`, on request with its saved passwords) and from the config of

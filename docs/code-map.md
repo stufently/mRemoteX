@@ -68,7 +68,9 @@ A new module or rule adds its line here.
   meanwhile (`search/find.rs` goes through the cells, `search/found.rs` selects a match and knows whether
   its text is still there, `search/marks.rs` marks what is on the screen), `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
   `link.rs` finds the web link in a cell: `link/written.rs` in the text, `link/marked.rs` one of OSC 8, whose
-  text can name another host (`link/claim.rs`). `link/address.rs` (`WebAddress::parse`) alone decides which
+  text can name another host (`link/claim.rs`). `link/follow.rs` goes through a text without a space,
+  `link/joined.rs` alone decides which rows may be one address (always a question), `link/bare.rs` which
+  text without `https://` is an address. `link/address.rs` (`WebAddress::parse`) alone decides which
   address may be opened: a change there is one of a filter for hostile servers. No `Debug` shows an address.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/key_file.rs` alone reads a
@@ -106,7 +108,7 @@ A new module or rule adds its line here.
   `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`, `blocks.rs` (block
   elements), `picture.rs` (the last one of a program, after a loss), `keys.rs`, `ime.rs`, `mouse.rs`,
   `place.rs` (the cell under the pointer), `selection.rs`, `wheel.rs`, `paste.rs`, `links.rs` (what
-  Ctrl shows and a click opens: only a link of the last frame). Only `open_address.rs` gives an address
+  Ctrl shows and a click is for: only a link of the last frame; `links/click.rs` opens or copies it). Only `open_address.rs` gives an address
   to the system, and only a `WebAddress` after a click: a test counts the calls. Copy text only with
   `clipboard.rs`. Text from a server gets there only through `main_window/clipboard.rs`, which
   looks up the answer for the login each time; `terminal_view/copies.rs` keeps the last text, and only

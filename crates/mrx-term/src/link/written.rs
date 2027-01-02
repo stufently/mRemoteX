@@ -1,32 +1,30 @@
 //! Links in ordinary text.
 
 use alacritty_terminal::Term;
-use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::Point;
 
 use super::address::WebAddress;
-use super::{Doubt, EMPTY, Link, visible_row};
+use super::follow::text_around;
+use super::joined::Seam;
+use super::{Doubt, EMPTY, Link, bare, visible_row};
 use crate::model::GridSize;
 use crate::screen::{is_wide, shows_space};
-use crate::selection::{after, before};
-
-/// How far a text is followed each way, in cells. A longer address is refused anyway, and output
-/// without spaces can fill the whole scrollback.
-const MAX_CELLS: usize = 2 * 2048;
+use crate::selection::after;
 
 pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Link> {
     if ends_text(term, point) {
         return None;
     }
-    let mut points = follow(term, point, before)?;
-    points.reverse();
-    points.push(point);
-    points.extend(follow(term, point, after)?);
+    let (points, seams) = text_around(term, point)?;
     let mut goes_on = goes_on(term, *points.last()?);
-    let letters = points.into_iter().flat_map(|at| letters_at(term, at));
+    let letters = points.iter().flat_map(|at| letters_at(term, *at));
     let mut letters: Vec<_> = letters.collect();
 
-    let start = start(&letters)?;
+    let (start, end, has_scheme) = address_at(&letters, point)?;
+    if end < letters.len() {
+        letters.truncate(end);
+        goes_on = false;
+    }
     if let Some('\'') = start.checked_sub(1).map(|at| letters[at].0) {
         let end = letters[start..].iter().position(|(c, _)| *c == '\'');
         if let Some(end) = end {
@@ -40,18 +38,58 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
     if !(first..=last).contains(&point) {
         return None;
     }
-    let text: String = letters[..kept].iter().map(|(c, _)| c).collect();
+    let mut text: String = letters[..kept].iter().map(|(c, _)| c).collect();
+    if !has_scheme {
+        text.insert_str(0, "https://");
+    }
+    let points: Vec<_> = points
+        .into_iter()
+        .filter(|at| (first..=last).contains(at))
+        .collect();
+    let end = letters.last()?.1;
+    // A row after the address was no part of it, but the row of its end was full.
+    let was_full = |seam: &Seam| last < seam.begin && seam.end <= end;
     let is_cut = goes_on
-        || is_cut(term, letters.last()?.1)
+        || is_cut(term, end)
+        || seams.iter().any(was_full)
         || letters[kept..].iter().filter(|(c, _)| *c == '.').count() > 2;
+    let is_joined = |seam: &Seam| first < seam.begin && seam.begin <= last;
     Some(Link {
         address: WebAddress::parse(&text)?,
-        doubt: is_cut.then_some(Doubt::MayBeCut),
-        cells: cells(term, size, first, last),
+        // The one that matters most: the question shows the address with its scheme anyway.
+        doubt: if seams.iter().any(is_joined) {
+            Some(Doubt::Joined)
+        } else if is_cut {
+            Some(Doubt::MayBeCut)
+        } else {
+            (!has_scheme).then_some(Doubt::NoScheme)
+        },
+        cells: cells(term, size, &points),
     })
 }
 
-/// Where the first address begins. Another one in it is a part of it.
+/// From where to where the address around this cell can be, and whether it has a scheme. The first one
+/// counts, and another one in it is a part of it. One without a scheme ends at a bracket, as in
+/// `[github.com/a/b](https://example.com/)`.
+fn address_at(letters: &[(char, Point)], point: Point) -> Option<(usize, usize, bool)> {
+    let text: Vec<_> = letters.iter().map(|(c, _)| *c).collect();
+    let mut from = 0;
+    loop {
+        let (written, bare) = (start(&letters[from..]), bare::start(&text[from..]));
+        let first = written.into_iter().chain(bare).min()?;
+        let (begin, has_scheme) = (from + first, written == Some(first));
+        let closes = |c: &char| !has_scheme && ")]}".contains(*c);
+        match text[begin..].iter().position(closes) {
+            Some(length) if letters[begin + length].1 <= point => from = begin + length,
+            length => {
+                let end = length.map_or(text.len(), |length| begin + length);
+                return Some((begin, end, has_scheme));
+            }
+        }
+    }
+}
+
+/// Where the first address with a scheme begins.
 fn start(letters: &[(char, Point)]) -> Option<usize> {
     let begins = |at: usize, scheme: &str| {
         let mut rest = letters[at..].iter().map(|(c, _)| c.to_ascii_lowercase());
@@ -114,23 +152,6 @@ fn goes_on<T>(term: &Term<T>, end: Point) -> bool {
             .contains(c)
 }
 
-/// The cells after this one. `None`: there is no end near enough.
-fn follow<T>(
-    term: &Term<T>,
-    mut point: Point,
-    step: impl Fn(&Term<T>, Point) -> Option<Point>,
-) -> Option<Vec<Point>> {
-    let mut points = Vec::new();
-    for _ in 0..MAX_CELLS {
-        match step(term, point).filter(|next| !ends_text(term, *next)) {
-            Some(next) => point = next,
-            None => return Some(points),
-        }
-        points.push(point);
-    }
-    None
-}
-
 /// A character and its cell, and after it the marks on it.
 fn letters_at<T>(term: &Term<T>, point: Point) -> impl Iterator<Item = (char, Point)> {
     let cell = &term.grid()[point];
@@ -141,7 +162,7 @@ fn letters_at<T>(term: &Term<T>, point: Point) -> impl Iterator<Item = (char, Po
 }
 
 /// Letters of all scripts can be in an address, but not their signs.
-fn ends_text<T>(term: &Term<T>, point: Point) -> bool {
+pub(super) fn ends_text<T>(term: &Term<T>, point: Point) -> bool {
     if shows_space(&term.grid()[point.line][..], point.column.0) {
         return true;
     }
@@ -156,22 +177,16 @@ fn ends_text<T>(term: &Term<T>, point: Point) -> bool {
             })
 }
 
-fn cells<T>(term: &Term<T>, size: GridSize, first: Point, last: Point) -> Vec<(u16, u16, u16)> {
-    let lines = (first.line.0..=last.line.0).map(alacritty_terminal::index::Line);
-    let rows = lines.filter_map(|line| {
-        let row = visible_row(term, size, line)?;
-        let start = if line == first.line {
-            first.column.0
-        } else {
-            0
-        };
-        let end = if line == last.line {
-            let is_wide = is_wide(&term.grid()[line][..], last.column.0);
-            last.column.0 + usize::from(is_wide)
-        } else {
-            term.last_column().0
-        };
-        Some((row, start as u16, end as u16))
+/// The parts of the rows on the screen.
+fn cells<T>(term: &Term<T>, size: GridSize, points: &[Point]) -> Vec<(u16, u16, u16)> {
+    let parts = points.chunk_by(|one, next| one.line == next.line);
+    let parts = parts.filter_map(|part| {
+        let (first, last) = (part[0], part[part.len() - 1]);
+        let row = visible_row(term, size, first.line)?;
+        // Both halves of the last character.
+        let is_wide = is_wide(&term.grid()[last.line][..], last.column.0);
+        let end = last.column.0 + usize::from(is_wide);
+        Some((row, first.column.0 as u16, end as u16))
     });
-    rows.collect()
+    parts.collect()
 }
