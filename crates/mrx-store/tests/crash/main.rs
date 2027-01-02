@@ -77,11 +77,12 @@ fn operations<T>(
     (first, look(&disk).operations())
 }
 
-/// For a transition that the first error ends: what fails together with number `a`. That is only
-/// `a`, one of the next operations, where the program takes back what it has done, or the last one.
-/// An error between them meets the next try, as if it were the first error.
-fn second(a: usize, end: usize) -> impl Iterator<Item = usize> {
-    (a..end.min(a + 5)).chain([end])
+/// For a transition that the first error ends: what fails together with number `a`. That is `a`
+/// alone, every operation up to `ended`, where the program takes back what it has done, some of
+/// the next try, or the last one. `ended` is the number after the last operation if only `a`
+/// fails. A later error meets the next try, as if it were the first error.
+fn second(a: usize, ended: usize, end: usize) -> impl Iterator<Item = usize> {
+    (a..ended.max(a + 5)).chain([end])
 }
 
 fn store(disk: &Shared) -> Box<Store> {

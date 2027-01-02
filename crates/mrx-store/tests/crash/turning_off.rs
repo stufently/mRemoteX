@@ -121,7 +121,10 @@ fn errors_while_turning_off_hide_no_save() {
     for a in first..end {
         // The reason if nothing else fails.
         let mut alone = None;
-        for b in second(a, end + 1) {
+        let (_, ended) = operations(&before.clone().fail([a]), store, |mut store| {
+            let _ = off(&mut store);
+        });
+        for b in second(a, ended, end + 1) {
             let context = format!("failed {a} and {b}");
             let disk = share(before.clone().fail([a, b]));
             let mut store = store(&disk);

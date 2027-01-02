@@ -114,7 +114,10 @@ fn an_answer_works_after_errors() {
             assert!(answer(waiting).is_ok());
         });
         for a in first..end {
-            for b in second(a, end) {
+            let (_, ended) = operations(&before.clone().fail([a]), open, |waiting| {
+                let _ = answer(waiting);
+            });
+            for b in second(a, ended, end) {
                 let context = format!("{keep:?}, failed {a} and {b}");
                 let disk = share(before.clone().fail([a, b]));
                 let mut result = answer(open(&disk));
