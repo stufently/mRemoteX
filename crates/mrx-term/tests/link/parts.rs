@@ -36,6 +36,16 @@ fn the_rows_of_an_address_name_no_other_host() {
             other,
         ),
         (
+            "after other text",
+            link("id=1", "https://example.com/a/") + " and\r\n" + &link("id=1", "bank.com/c"),
+            other,
+        ),
+        (
+            "behind other text",
+            link("id=1", "https://example.com/a/") + "\r\n- " + &link("id=1", "bank.com/c"),
+            other,
+        ),
+        (
             "alone",
             "\r\n".to_owned() + &link("id=1", "bank.com/c"),
             other,

@@ -97,7 +97,7 @@ pub(super) fn pane(cells: &[Cell], column: usize) -> Option<(usize, usize)> {
 }
 
 /// The first column of the text in the lower row, after the marks of a quotation that both have.
-fn begin(upper: &[Cell], lower: &[Cell], left: usize, right: usize) -> Option<usize> {
+pub(super) fn begin(upper: &[Cell], lower: &[Cell], left: usize, right: usize) -> Option<usize> {
     (left..=right).find(|at| {
         let c = lower[*at].c;
         !is_space(lower, *at) && !(QUOTES.contains(&c) && upper[*at].c == c)
@@ -128,7 +128,7 @@ fn word(cells: &[Cell], start: usize, last: usize) -> Vec<char> {
     columns.map(|at| cells[at].c).collect()
 }
 
-fn is_space(cells: &[Cell], column: usize) -> bool {
+pub(super) fn is_space(cells: &[Cell], column: usize) -> bool {
     let cell = &cells[column];
     shows_space(cells, column) || !cell.flags.intersects(EMPTY) && cell.c.is_whitespace()
 }
