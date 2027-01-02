@@ -58,6 +58,8 @@ fn the_last_answer_is_read() {
         ("claude-2.1.358-ask-130", None),
         ("codex-0.180.0-bash-130", None),
         ("codex-0.180.0-ask-130", None),
+        // A command that is too long for its dialog.
+        ("codex-0.180.0-big-130", None),
     ] {
         let (agent, screen) = sample(name);
         assert_eq!(said(agent, &screen).as_deref(), expected, "{name}");

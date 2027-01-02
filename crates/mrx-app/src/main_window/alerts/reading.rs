@@ -175,6 +175,8 @@ impl MainWindow {
             agent,
             ..
         } = &reading;
+        // The box can have gone off since.
+        let seen = seen.filter(|_| settings::current(cx).notify_text);
         self.show_alert(alert, message.as_ref(), *agent, seen.as_ref(), cx);
     }
 

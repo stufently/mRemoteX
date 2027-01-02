@@ -61,7 +61,11 @@ fn with_answer(words: String, text: Option<String>) -> String {
         return words;
     };
     // The program can send the marks of a list or of bold letters, which the screen does not have.
-    let letters = |text: &str| text.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let letters = |text: &str| {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect::<String>()
+    };
     let answer = letters(&text);
     // The name of the agent can stand before it, and the answer has colons of its own.
     let names = words.match_indices(": ").map(|(at, sign)| at + sign.len());

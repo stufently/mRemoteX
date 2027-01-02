@@ -135,6 +135,23 @@ async fn whoever_wants_no_text_gets_none(cx: &mut TestAppContext) {
     assert_eq!(found, (vec![plain], 0));
 }
 
+/// The box can go off while the screen is being read.
+#[gpui_kit::test]
+async fn a_text_that_comes_too_late_for_the_setting_is_left_out(cx: &mut TestAppContext) {
+    let bash = (ASKS_NOW, "claude-2.1.358-bash-70");
+    let (fixture, _, _server, wire) = away(&at(0, &[claude(WORKS, 0)]), cx).await;
+    shows(&wire, 300, bash.0, bash.1);
+    wire.is_slow.set(true);
+    fixture.next_poll(&wire, &at(3, &[claude(ASKS_NOW, 3)]), cx);
+    until_look(1, &fixture, &wire, &at(6, &[claude(ASKS_NOW, 3)]), cx);
+    fixture.window(cx, |_, cx| {
+        settings::change(cx, |settings| settings.notify_text = false);
+    });
+    let late = PaneScreen::of(300, "claude", bash.0, &sample(bash.1));
+    wire.say(&|n| Ok(late.output(n)), cx);
+    assert_eq!(alerts(cx), [told("Claude is waiting", "billing on web-01")]);
+}
+
 /// The state comes from the agent, and the text from the terminal of the tab.
 #[gpui_kit::test]
 async fn a_tab_without_tmux_has_the_text_too(cx: &mut TestAppContext) {
