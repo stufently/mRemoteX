@@ -156,7 +156,8 @@ async fn every_event_is_read_to_its_end() {
             (Agent::Codex, "end", "", "long"),
         ] {
             let hook = stand.hook(shell, agent, word);
-            let job = format!("cat $d/{input} | {variables} {hook}; echo ${{PIPESTATUS[@]}}");
+            // The `cat` of this server ends well even if nobody reads.
+            let job = format!("busybox cat $d/{input} | {variables} {hook}; echo ${{PIPESTATUS[@]}}");
             let said = stand.job(program(agent), &job).await;
             assert_eq!(
                 said, "0 0\n",
