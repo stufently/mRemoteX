@@ -1,16 +1,15 @@
 //! Addresses that a program has broken over several rows by itself. Agents do so with each text, and
 //! the terminal knows nothing of it.
 //!
-//! Two rows belong together if the upper one is full, or ends where a long word may be broken and
+//! Nothing proves that two rows are one address: the lower one can be a line of its own, such as a
+//! password, so the person is always asked. They may be one if the upper one is full, or ends where a long word may be broken and
 //! the next part of it had no place, and if the lower one begins where the text of the upper one does.
 
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::cell::{Cell, Flags};
-use alacritty_terminal::vte::ansi::{Color, NamedColor};
 
-use super::evidence::is_plain;
 use super::written::ends_text;
 use super::{EMPTY, bare};
 use crate::screen::shows_space;
@@ -19,18 +18,13 @@ use crate::screen::shows_space;
 const QUOTES: [char; 5] = ['>', '▎', '▌', '▏', '┃'];
 /// A program breaks a long word after these.
 const BREAKS: [char; 3] = ['/', '?', '-'];
+/// The longest word, such as the first one of the next sentence, that may follow by chance.
+const WORD: usize = 14;
 
 /// Between two rows.
 pub(super) struct Seam {
     pub(super) end: Point,
     pub(super) begin: Point,
-    /// How long a text in one row can be.
-    pub(super) width: usize,
-    /// The last character of the upper row, and the first word of the lower one.
-    pub(super) last: char,
-    pub(super) word: Vec<char>,
-    /// Both are underlined, or in a color that other text beside them does not have.
-    pub(super) is_styled: bool,
 }
 
 /// The text of this cell goes on in the next row.
@@ -76,8 +70,7 @@ fn seam<T>(term: &Term<T>, line: Line, column: usize) -> Option<Seam> {
     if is_mark(&word) && (after..=right).any(|at| !is_space(lower, at)) {
         return None;
     }
-    let last = upper[end].c;
-    let had_no_place = BREAKS.contains(&last) && first_part(&word) > right - end;
+    let had_no_place = BREAKS.contains(&upper[end].c) && first_part(&word) > right - end;
     // Codex leaves one cell free beside a table.
     let is_full = end == right || end + 1 == right && !is_plain(&word);
     if !(is_full || had_no_place) || !starts(upper, left, end).contains(&begin) {
@@ -86,17 +79,11 @@ fn seam<T>(term: &Term<T>, line: Line, column: usize) -> Option<Seam> {
     Some(Seam {
         end: end_at,
         begin: begin_at,
-        width: right + 1 - begin,
-        last,
-        is_styled: is_styled(&upper[end], &lower[begin], || {
-            upper[left..=end].iter().chain(&lower[begin..=right])
-        }),
-        word,
     })
 }
 
 /// The columns between the borders around this one.
-fn pane(cells: &[Cell], column: usize) -> Option<(usize, usize)> {
+pub(super) fn pane(cells: &[Cell], column: usize) -> Option<(usize, usize)> {
     let is_border = |cell: &Cell| matches!(cell.c, '│' | '┃' | '║' | '┆' | '┇' | '┊' | '┋' | '├'..='┫' | '┼'..='╋' | '╞'..='╣');
     if is_border(&cells[column]) {
         return None;
@@ -151,17 +138,6 @@ fn looks_same(one: &Cell, other: &Cell) -> bool {
     look(one) == look(other)
 }
 
-fn is_styled<'a, T: Iterator<Item = &'a Cell>>(
-    one: &Cell,
-    other: &Cell,
-    around: impl Fn() -> T,
-) -> bool {
-    let is_underlined = |cell: &Cell| cell.flags.intersects(Flags::ALL_UNDERLINES);
-    is_underlined(one) && is_underlined(other)
-        || one.fg != Color::Named(NamedColor::Foreground)
-            && around().any(|cell| !cell.c.is_whitespace() && cell.fg != one.fg)
-}
-
 /// Before a point of a list or the words of an agent: `-`, `●`, `12.`.
 fn is_mark(word: &[char]) -> bool {
     match word {
@@ -172,6 +148,12 @@ fn is_mark(word: &[char]) -> bool {
             .iter()
             .all(|c| "-*+>#".contains(*c) || !c.is_ascii() && !c.is_alphanumeric()),
     }
+}
+
+/// A short word or number, as in any sentence.
+fn is_plain(word: &[char]) -> bool {
+    let all = |is: fn(char) -> bool| word.iter().all(|c| is(*c) || "-'.,;:!?()\"".contains(*c));
+    word.len() <= WORD && (all(char::is_alphabetic) || all(|c| c.is_ascii_digit()))
 }
 
 /// How many cells come before the next place for a break.

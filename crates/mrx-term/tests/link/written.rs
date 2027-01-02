@@ -110,6 +110,8 @@ fn a_link_at_the_edge_may_go_on() {
         ("https://example.com/", cut),
         ("https://example.com/\r\n  abc", cut),
         ("https://example.com/ abc", cut),
+        // What the next row adds is no part of it.
+        ("https://a.example/ab\r\n).", cut),
         // Its last character would not be a part of it.
         ("https://example.com.\r\n  evil.org", cut),
         ("https://example.com\r\nabc", None),

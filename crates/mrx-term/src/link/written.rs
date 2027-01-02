@@ -4,8 +4,8 @@ use alacritty_terminal::Term;
 use alacritty_terminal::index::Point;
 
 use super::address::WebAddress;
-use super::evidence::belong_together;
 use super::follow::text_around;
+use super::joined::Seam;
 use super::{Doubt, EMPTY, Link, bare, visible_row};
 use crate::model::GridSize;
 use crate::screen::{is_wide, shows_space};
@@ -20,11 +20,11 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
     let letters = points.iter().flat_map(|at| letters_at(term, *at));
     let mut letters: Vec<_> = letters.collect();
 
-    let text: Vec<_> = letters.iter().map(|(c, _)| *c).collect();
-    let (written, bare) = (start(&letters), bare::start(&text));
-    // The first one: another one in it is a part of it.
-    let start = written.into_iter().chain(bare).min()?;
-    let has_scheme = written == Some(start);
+    let (start, end, has_scheme) = address_at(&letters, point)?;
+    if end < letters.len() {
+        letters.truncate(end);
+        goes_on = false;
+    }
     if let Some('\'') = start.checked_sub(1).map(|at| letters[at].0) {
         let end = letters[start..].iter().position(|(c, _)| *c == '\'');
         if let Some(end) = end {
@@ -46,18 +46,18 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
         .into_iter()
         .filter(|at| (first..=last).contains(at))
         .collect();
+    let end = letters.last()?.1;
+    // A row after the address was no part of it, but the row of its end was full.
+    let was_full = |seam: &Seam| last < seam.begin && seam.end <= end;
     let is_cut = goes_on
-        || is_cut(term, letters.last()?.1)
+        || is_cut(term, end)
+        || seams.iter().any(was_full)
         || letters[kept..].iter().filter(|(c, _)| *c == '.').count() > 2;
-    // After the two slashes of the scheme.
-    let host = if has_scheme { 8 } else { 0 };
-    let mut path = letters[..kept].iter().skip(host);
-    let path = path.find(|(c, _)| "/?#".contains(*c));
-    let path = path.map(|(_, at)| *at);
+    let is_joined = |seam: &Seam| first < seam.begin && seam.begin <= last;
     Some(Link {
         address: WebAddress::parse(&text)?,
         // The one that matters most: the question shows the address with its scheme anyway.
-        doubt: if !belong_together(&letters[..kept], path, &points, &seams) {
+        doubt: if seams.iter().any(is_joined) {
             Some(Doubt::Joined)
         } else if is_cut {
             Some(Doubt::MayBeCut)
@@ -68,7 +68,28 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
     })
 }
 
-/// Where the first address begins. Another one in it is a part of it.
+/// From where to where the address around this cell can be, and whether it has a scheme. The first one
+/// counts, and another one in it is a part of it. One without a scheme ends at a bracket, as in
+/// `[github.com/a/b](https://example.com/)`.
+fn address_at(letters: &[(char, Point)], point: Point) -> Option<(usize, usize, bool)> {
+    let text: Vec<_> = letters.iter().map(|(c, _)| *c).collect();
+    let mut from = 0;
+    loop {
+        let (written, bare) = (start(&letters[from..]), bare::start(&text[from..]));
+        let first = written.into_iter().chain(bare).min()?;
+        let (begin, has_scheme) = (from + first, written == Some(first));
+        let closes = |c: &char| !has_scheme && ")]}".contains(*c);
+        match text[begin..].iter().position(closes) {
+            Some(length) if letters[begin + length].1 <= point => from = begin + length,
+            length => {
+                let end = length.map_or(text.len(), |length| begin + length);
+                return Some((begin, end, has_scheme));
+            }
+        }
+    }
+}
+
+/// Where the first address with a scheme begins.
 fn start(letters: &[(char, Point)]) -> Option<usize> {
     let begins = |at: usize, scheme: &str| {
         let mut rest = letters[at..].iter().map(|(c, _)| c.to_ascii_lowercase());

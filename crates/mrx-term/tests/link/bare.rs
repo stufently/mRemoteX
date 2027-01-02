@@ -55,3 +55,27 @@ fn a_doubt_about_the_rest_of_the_address_comes_first() {
         assert!(is_doubtful(&found, Some(doubt)), "{line}");
     }
 }
+
+#[test]
+fn it_ends_at_a_bracket_and_another_address_can_follow() {
+    let t = term(80, 2, "[github.com/owner/repo](https://example.org/)");
+    for (col, expected) in [
+        (
+            1,
+            Some(("https://github.com/owner/repo", Some(Doubt::NoScheme))),
+        ),
+        (
+            21,
+            Some(("https://github.com/owner/repo", Some(Doubt::NoScheme))),
+        ),
+        (22, None),
+        (23, None),
+        (24, Some(("https://example.org/", None))),
+    ] {
+        let found = t.link_at(0, col);
+        let found = found
+            .as_ref()
+            .map(|link| (link.address.as_str(), link.doubt));
+        assert_eq!(found, expected, "{col}");
+    }
+}

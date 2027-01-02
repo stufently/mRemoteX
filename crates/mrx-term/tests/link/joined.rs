@@ -2,6 +2,35 @@
 
 use super::*;
 
+/// Checks the link of the first row, and that each cell of it gives the same one. It is never sure: the
+/// rows could be lines of their own.
+fn check(name: &str, cols: u16, rows: &[&str], path: &str) {
+    let t = term(cols, rows.len() as u16 + 1, &rows.join("\r\n"));
+    let column = rows[0].chars().collect::<Vec<_>>();
+    let column = column
+        .windows(4)
+        .position(|part| part == ['h', 't', 't', 'p']);
+    let found = t.link_at(0, column.unwrap() as u16).unwrap();
+    assert_eq!(
+        found.address.as_str(),
+        format!("https://a.example/{path}"),
+        "{name}"
+    );
+    assert!(is_doubtful(&found, Some(Doubt::Joined)), "{name}");
+    let mut count = 0;
+    for &(row, first, last) in &found.cells {
+        for col in first..=last {
+            assert!(
+                t.link_at(row, col).is_some_and(|link| link == found),
+                "{name} {row} {col}"
+            );
+            count += 1;
+        }
+    }
+    // Nothing else is underlined: no border, no space before a row.
+    assert_eq!(count, found.address.as_str().len(), "{name}");
+}
+
 #[test]
 fn rows_that_belong_together_are_one_link() {
     for (name, cols, rows) in [
@@ -84,6 +113,23 @@ fn rows_that_belong_together_are_one_link() {
             ],
         ),
     ] {
-        check(name, cols, rows, "a/1aaaaaaaaaaaaaaaaaaab/c1", None);
+        check(name, cols, rows, "a/1aaaaaaaaaaaaaaaaaaab/c1");
+    }
+}
+
+#[test]
+fn whatever_the_next_row_has_is_shown_in_the_question() {
+    for (name, upper, lower, path) in [
+        ("a word", "https://a.example/ab", "next one", "abnext"),
+        ("a setting", "https://a.example/a?", "T=1&b=2", "a?T=1&b=2"),
+        ("a part of the host", "abcd https://a.examp", "le/a1", "a1"),
+        (
+            "an address in it",
+            "https://a.example/ab",
+            "&u=https://b.example",
+            "ab&u=https://b.example",
+        ),
+    ] {
+        check(name, 20, &[upper, lower], path);
     }
 }
