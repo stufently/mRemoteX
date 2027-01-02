@@ -132,3 +132,28 @@ async fn a_problem_is_shown_without_the_line(cx: &mut TestAppContext) {
     assert!(!fixture.has("address", cx));
     assert!(fixture.above_tabs(cx) > px(0.));
 }
+
+#[gpui_kit::test]
+async fn a_wrong_address_is_named_as_long_as_the_line_is_there(cx: &mut TestAppContext) {
+    let fixture = Fixture::for_user(cx).await;
+    let (_server, port) = silent_server();
+    fixture.here(None, "web-01", port, cx);
+    let is_named = |cx: &mut TestAppContext| fixture.texts(cx).contains(strings::BAD_PORT);
+    for has_tabs in [false, true] {
+        if has_tabs {
+            fixture.press(OPEN, cx);
+        } else {
+            fixture.click("address", cx);
+        }
+        fixture.type_text("web-01:0", cx);
+        fixture.press("enter", cx);
+        assert!(is_named(cx));
+        // Another tab: only the first one takes the line away.
+        fixture.double_click_row("web-01", cx);
+        assert_eq!(fixture.has("address", cx), has_tabs);
+        assert_eq!(is_named(cx), has_tabs);
+    }
+    fixture.click("address", cx);
+    fixture.press("escape", cx);
+    assert!(!is_named(cx));
+}

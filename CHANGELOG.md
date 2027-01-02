@@ -755,3 +755,4 @@
   next start. What was typed there is kept. Older programs refuse the settings while they are hidden.
 - 2027-01-02: A question that comes up while the tree and the properties are being hidden has the keyboard: Enter
   and Escape went to the server.
+- 2027-01-02: What is wrong with the address of a quick connection is shown as long as its line is there.

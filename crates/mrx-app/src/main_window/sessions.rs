@@ -85,7 +85,11 @@ impl MainWindow {
     }
 
     pub(super) fn show_new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        (self.problem, self.address_problem) = (None, None);
+        self.problem = None;
+        // It belongs to the line, which the first tab takes away.
+        if !self.has_quick_line() {
+            self.address_problem = None;
+        }
         self.show_active(window, cx);
         self.scroll_to_active_tab();
     }
