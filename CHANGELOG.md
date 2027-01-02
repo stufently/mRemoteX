@@ -388,12 +388,14 @@
 - 2026-12-31: Checklist for stage 5 on a real Windows: `docs/stage5-check.md`.
 - 2027-01-02: Ctrl, Shift and a click copy the address of a web link. Until then they did nothing. The status
   bar says what a click does, and the notice says if the address is doubtful.
-- 2027-01-02: Links that a program sets itself (OSC 8) work inside tmux 3.4 and newer: tmux left them out,
-  because it did not know that our terminal has them. The settings of the server stay as they are. Claude
-  and Codex give their links this way.
+- 2027-01-02: Links that a program sets itself (OSC 8) work inside tmux 3.4 and newer if the session is
+  opened from the tree: tmux left them out, because it did not know that our terminal has them. The
+  settings of the server stay as they are. Claude and Codex give their links this way.
 - 2027-01-02: An address that a program has broken over several rows is one link, also in a list, a quotation,
   a table or a pane of tmux. It opens at once if the rows surely belong together and after a question
   otherwise. An address without `https://`, such as `github.com/owner/repo`, opens after a question.
+- 2027-01-02: A click counts for the link that was pressed, also if new output has moved its text before the
+  release. Another link in its place ends the click.
 
 ### Changed
 
