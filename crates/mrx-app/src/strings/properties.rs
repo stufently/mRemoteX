@@ -90,6 +90,6 @@ pub fn remove_key(number: usize, path: &str) -> String {
     format!("{REMOVE} key {number}: {path}")
 }
 
-pub fn more_keys(count: usize) -> String {
+pub fn and_more(count: usize) -> String {
     format!("and {count} more")
 }

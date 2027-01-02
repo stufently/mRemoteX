@@ -69,6 +69,7 @@ impl MainWindow {
         let tabs = self.tabs.iter().filter(|tab| tab.is_connected());
         let tabs = tabs.map(|tab| TabNow {
             id: tab.id,
+            title: tab.title.clone(),
             server: same_server(tab, document),
             client: tab.client_pid(),
             has_agent: tab.agent().is_some(),
@@ -78,6 +79,14 @@ impl MainWindow {
             on_screen: self.on_screen().filter(|_| window.is_window_active()),
         };
         agents.update(cx, |agents, cx| agents.sync(open, cx));
+    }
+
+    /// Call it after the titles have changed without anything else.
+    pub(super) fn name_tabs(&self, cx: &mut Context<Self>) {
+        if let Some(agents) = self.stage.agents() {
+            let titles = self.tabs.iter().map(|tab| (tab.id, &tab.title));
+            agents.update(cx, |agents, cx| agents.name_tabs(titles, cx));
+        }
     }
 
     /// None: no agent, or the tab has no connection that could say something.

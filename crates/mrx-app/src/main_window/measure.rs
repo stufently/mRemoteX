@@ -32,6 +32,7 @@ impl MainWindow {
         for tab in self.tabs.iter_mut() {
             tab.update_title();
         }
+        self.name_tabs(cx);
         cx.notify();
     }
 

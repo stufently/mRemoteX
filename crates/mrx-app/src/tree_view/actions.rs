@@ -76,6 +76,7 @@ impl TreeView {
             RowId::Session(server, key) => {
                 return cx.emit(TreeRequest::OpenSession(server, key));
             }
+            RowId::Tab(_, tab) => return cx.emit(TreeRequest::OpenTab(tab)),
             RowId::Agent(server, key, pane) => {
                 let mut agents = self.agents.read(cx).of_session(server, &key).iter();
                 if let Some(agent) = agents.find(|agent| agent.pane == pane) {

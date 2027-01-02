@@ -85,7 +85,7 @@ impl Properties {
             Label::new(text).id(id).text_xs().text_color(muted)
         };
         let more = keys.len().saturating_sub(SHOWN_KEYS);
-        let more = (more > 0).then(|| note("more-keys", strings::more_keys(more)));
+        let more = (more > 0).then(|| note("more-keys", strings::and_more(more)));
         let title = note("other-keys", strings::OTHER_KEYS.to_owned());
         Some(v_flex().gap_1().child(title).children(rows).children(more))
     }

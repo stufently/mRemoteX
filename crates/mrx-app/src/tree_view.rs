@@ -2,6 +2,7 @@
 
 mod actions;
 mod agent_row;
+mod bell;
 mod branches;
 mod clipboard_menu;
 mod count;
@@ -13,10 +14,12 @@ mod menu;
 mod new_server;
 mod parts;
 mod rename;
+mod request;
 mod row;
 mod rows;
 mod selection;
 mod session_row;
+mod tab_row;
 mod view;
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -28,8 +31,6 @@ use gpui_kit::{
 };
 use mrx_agent::Status;
 use mrx_core::{NodeId, Tree};
-use mrx_tmux::SessionKey;
-use mrx_tmux::pane::PaneTarget;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::agents::Agents;
@@ -40,6 +41,7 @@ use branches::{Branch, RowId};
 use drag::Drop;
 pub use menu::ask_to_copy;
 use rename::Renaming;
+pub use request::{Selected, TreeRequest};
 use rows::{Below, Found, Rows, folders_of};
 
 const KEY_CONTEXT: &str = "Servers";
@@ -57,23 +59,6 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-f", FindNode, context),
     ]);
 }
-
-/// What the window has to do for a server.
-pub enum TreeRequest {
-    Open(NodeId),
-    ReplaceKey(NodeId),
-    OpenSession(NodeId, SessionKey),
-    OpenAgent(NodeId, SessionKey, PaneTarget),
-    EndSession(NodeId, SessionKey),
-    NewSession(NodeId),
-    AgentStatus(NodeId),
-    /// The tree and the properties.
-    HideSide,
-    ShowSide,
-}
-
-/// Another node is selected, or none. For a session it is the server.
-pub struct Selected(pub Option<NodeId>);
 
 pub struct TreeView {
     workspace: Entity<Workspace>,

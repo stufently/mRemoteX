@@ -24,7 +24,9 @@ impl TreeView {
         let id = match self.nodes.get(key) {
             Some(&RowId::Node(id)) => id,
             // The agents of a session are always there.
-            Some(RowId::Session(..) | RowId::Agent(..)) => return self.rebuild(cx),
+            Some(RowId::Session(..) | RowId::Agent(..) | RowId::Tab(..)) => {
+                return self.rebuild(cx);
+            }
             None => return,
         };
         let node = self.workspace.read(cx).document.tree.get(id);

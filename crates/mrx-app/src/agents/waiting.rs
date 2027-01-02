@@ -2,8 +2,9 @@
 
 use std::time::{Duration, Instant};
 
+use gpui_kit::App;
 use mrx_agent::PaneId;
-use mrx_core::Agent;
+use mrx_core::{Agent, NodeId};
 use mrx_tmux::SessionKey;
 use mrx_tmux::pane::PaneTarget;
 
@@ -58,18 +59,23 @@ impl Agents {
         panes.map(|(id, _)| Place::Pane(*id)).collect()
     }
 
-    /// Goes round: the one that waits longest of those that were not given yet.
-    pub fn next_waiting(&mut self) -> Option<Place> {
-        let all = self.waiting().into_iter();
-        let all: Vec<Visit> = all
-            .map(|agent| (agent.place, agent.question.since))
-            .collect();
+    /// Goes round: the one that waits longest of those that were not given yet. `below` as for
+    /// `waiting_below`.
+    pub fn next_waiting(&mut self, below: Option<NodeId>, cx: &App) -> Option<Place> {
+        let visits = |waiting: Vec<Waiting>| -> Vec<Visit> {
+            let waiting = waiting.into_iter();
+            waiting
+                .map(|agent| (agent.place, agent.question.since))
+                .collect()
+        };
+        let all = visits(self.waiting());
         self.visited.retain(|visit| all.contains(visit));
-        let next = all.iter().find(|visit| !self.visited.contains(visit));
+        let here = visits(self.waiting_below(below, cx));
+        let next = here.iter().find(|visit| !self.visited.contains(visit));
         if next.is_none() {
-            self.visited.clear();
+            self.visited.retain(|visit| !here.contains(visit));
         }
-        let next = next.or(all.first())?;
+        let next = next.or(here.first())?;
         self.visited.push(*next);
         Some(next.0)
     }

@@ -10,7 +10,7 @@ use mrx_tmux::SessionKey;
 use mrx_tmux::watch::Rows;
 
 use super::TreeView;
-use crate::agents::{Agents, InPane};
+use crate::agents::{Agents, InPane, InTab};
 use crate::strings;
 use crate::tmux::{Sessions, State, known_sessions};
 use crate::visible::visible_text;
@@ -23,6 +23,8 @@ pub enum RowId {
     Session(NodeId, SessionKey),
     /// In this pane of the session.
     Agent(NodeId, SessionKey, u32),
+    /// The agent in this tab without tmux.
+    Tab(NodeId, u64),
 }
 
 impl RowId {
@@ -42,6 +44,7 @@ impl RowId {
             Self::Agent(server, key, pane) => {
                 format!("{}/{pane}", Self::Session(server, key).key()).into()
             }
+            Self::Tab(server, tab) => format!("{server}/tab-{tab}").into(),
         }
     }
 
@@ -49,35 +52,35 @@ impl RowId {
     pub fn session(self) -> Option<Self> {
         match self {
             Self::Agent(server, key, _) => Some(Self::Session(server, key)),
-            Self::Node(_) | Self::Session(..) => None,
+            Self::Node(_) | Self::Session(..) | Self::Tab(..) => None,
         }
     }
 
-    /// The node itself, or the server of the session.
+    /// The node itself, or the server of the others.
     pub fn node(self) -> NodeId {
         match self {
-            Self::Node(id) | Self::Session(id, _) | Self::Agent(id, ..) => id,
+            Self::Node(id) | Self::Session(id, _) | Self::Agent(id, ..) | Self::Tab(id, _) => id,
         }
     }
 
     pub fn only_node(self) -> Option<NodeId> {
         match self {
             Self::Node(id) => Some(id),
-            Self::Session(..) | Self::Agent(..) => None,
+            Self::Session(..) | Self::Agent(..) | Self::Tab(..) => None,
         }
     }
 }
 
-/// What the tree shows of the sessions of one server.
+/// What the tree shows under one server.
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct Branch {
+    /// The agents without a session.
+    pub tabs: Vec<InTab>,
     pub sessions: Vec<SessionRow>,
     /// Of the server itself, when there is no row that could say it.
     pub caption: Option<&'static str>,
     /// The most important status here, and whether it is a guess.
     pub agents: Option<(Status, bool)>,
-    /// Only of the agents that have no row: in tabs without tmux.
-    pub without_row: Option<(Status, bool)>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -128,10 +131,10 @@ pub fn branches(sessions: &Sessions, agents: &Agents) -> BTreeMap<NodeId, Branch
             .collect();
         let caption = old.filter(|_| known.is_empty());
         let branch = Branch {
+            tabs: agents.in_tabs(server).collect(),
             sessions: known,
             caption,
             agents: agents.of_server(server),
-            without_row: agents.without_row(server),
         };
         (server, branch)
     });
@@ -144,6 +147,11 @@ impl TreeView {
     pub(super) fn session(&self, server: NodeId, key: &SessionKey) -> Option<&SessionRow> {
         let mut sessions = self.branches.get(&server)?.sessions.iter();
         sessions.find(|session| session.key == *key)
+    }
+
+    pub(super) fn tab(&self, server: NodeId, tab: u64) -> Option<&InTab> {
+        let mut tabs = self.branches.get(&server)?.tabs.iter();
+        tabs.find(|found| found.id == tab)
     }
 
     /// The sessions of the servers have been asked for again, or an agent does something else.

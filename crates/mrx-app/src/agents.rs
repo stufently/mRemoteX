@@ -6,6 +6,7 @@ mod drawn;
 mod entry;
 pub mod icon;
 mod mark;
+mod places;
 pub mod question;
 mod refresh;
 mod screen;
@@ -15,7 +16,7 @@ pub mod waiting;
 use std::collections::{BTreeMap, HashSet};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use gpui_kit::{Context, Entity, Subscription, Task};
+use gpui_kit::{Context, Entity, SharedString, Subscription, Task};
 use mrx_agent::{PaneId, Raw, Seen, Status};
 use mrx_core::{Agent, NodeId};
 use mrx_tmux::SessionKey;
@@ -27,12 +28,14 @@ use drawn::Drawn;
 pub use drawn::InPane;
 use entry::Entry;
 pub use mark::Mark;
+pub use places::InTab;
 use question::{Before, Heard};
 use waiting::Visit;
 
 /// A tab with a connection that works.
 pub struct TabNow {
     pub id: u64,
+    pub title: SharedString,
     /// Of the tree. None: a quick connection or a local shell, or the server has another login now.
     pub server: Option<NodeId>,
     /// The process of its client of tmux.
@@ -165,7 +168,7 @@ impl Agents {
             let mut tabs = open.tabs.iter();
             tabs.any(|tab| tab.id == *id)
         });
-        self.open = open;
+        self.take_open(open, cx);
         self.look(cx);
         self.refresh(cx);
     }
@@ -174,11 +177,6 @@ impl Agents {
     /// guess. None: no agent, or nobody knows what it does now.
     pub fn of_server(&self, server: NodeId) -> Option<(Status, bool)> {
         self.drawn.servers.get(&server)?.all
-    }
-
-    /// Only of the agents that have no row under their server.
-    pub fn without_row(&self, server: NodeId) -> Option<(Status, bool)> {
-        self.drawn.servers.get(&server)?.without_row
     }
 
     /// The agents in the panes of a session.

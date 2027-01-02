@@ -3,6 +3,7 @@
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
 use mrx_agent::PaneId;
+use mrx_core::NodeId;
 
 use super::going::AgentTarget;
 use super::same_server;
@@ -17,6 +18,16 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.go_to_waiting(None, window, cx);
+    }
+
+    /// `below`: only on this server, or on those in this folder.
+    pub(in crate::main_window) fn go_to_waiting(
+        &mut self,
+        below: Option<NodeId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // An open question is about something else.
         if window.has_active_dialog(cx) {
             return;
@@ -24,7 +35,7 @@ impl MainWindow {
         let Some(agents) = self.stage.agents() else {
             return;
         };
-        let target = match agents.update(cx, |agents, _| agents.next_waiting()) {
+        let target = match agents.update(cx, |agents, cx| agents.next_waiting(below, cx)) {
             Some(Place::Tab(id)) => Some(AgentTarget::Tab(id)),
             Some(Place::Pane(pane)) => self.target_of(pane, cx),
             None => None,

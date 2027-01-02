@@ -29,7 +29,6 @@ pub struct OfServer {
     pub is_live: bool,
     pub sessions: BTreeMap<SessionKey, Vec<InPane>>,
     pub all: Option<(Status, bool)>,
-    pub without_row: Option<(Status, bool)>,
 }
 
 /// An agent in a session. The numbers are those of tmux.
@@ -88,7 +87,7 @@ impl Agents {
             is_here && drawn.counted.contains(&tab.id)
         });
         let tabs = tabs.filter_map(|tab| drawn.tabs.get(&tab.id));
-        let tabs: Vec<_> = tabs.map(|sign| &sign.shown).collect();
+        let in_tabs = tabs.map(|sign| &sign.shown);
         let mut panes = HashSet::new();
         let in_panes = of_sessions.values().flatten();
         // The sessions of one group have the same panes.
@@ -96,8 +95,7 @@ impl Agents {
         let in_panes = in_panes.map(|found| &found.sign.shown);
         OfServer {
             is_live: live.is_some(),
-            all: summary(in_panes.chain(tabs.iter().copied())),
-            without_row: summary(tabs.iter().copied()),
+            all: summary(in_panes.chain(in_tabs)),
             sessions: of_sessions,
         }
     }

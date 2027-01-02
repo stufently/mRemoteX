@@ -134,7 +134,10 @@ async fn an_answer_in_a_tab_without_tmux_counts(cx: &mut TestAppContext) {
     let wire = fixture.shell(id, cx);
     wire.find(&Tmux::new(&[]), cx);
     fixture.writes(0, ASKS, cx);
-    let row = |status: &str| [format!("web-01, agents: {status}")];
+    let row = |status: &str| {
+        let agent = format!("web-01, Claude: {status}, tab");
+        ["web-01".to_owned(), agent]
+    };
     assert_eq!(fixture.rows(cx), row("needs your answer (question)"));
     fixture.window(cx, |window, cx| window.input("y", cx));
     // Such an agent says at once that it goes on. This one does not, so nobody knows.

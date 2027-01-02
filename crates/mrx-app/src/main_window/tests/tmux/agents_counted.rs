@@ -34,9 +34,8 @@ async fn an_agent_in_a_tab_counts_once(cx: &mut TestAppContext) {
     fixture.writes(0, ASKS, cx);
     let tab = (Agent::Claude, Place::Tab(1));
     assert_eq!(fixture.waiting(cx), [tab]);
-    // There is no other row that could say it.
-    let alone = "web-01, agents: needs your answer (question)";
-    assert_eq!(fixture.rows(cx), [alone]);
+    let of_tab = "web-01, Claude: needs your answer (question), tab";
+    assert_eq!(fixture.rows(cx), ["web-01", of_tab]);
 
     let inside = Tmux {
         clients: vec![(99, 3)],
@@ -59,8 +58,8 @@ async fn an_agent_in_a_tab_counts_once(cx: &mut TestAppContext) {
     fixture.wait(PAUSE, cx);
     wire.find(&codex, cx);
     assert_eq!(fixture.waiting(cx), [tab]);
-    assert_eq!(fixture.rows(cx)[0], alone);
-    let row = fixture.rows(cx)[1].clone();
+    assert_eq!(fixture.rows(cx)[1], of_tab);
+    let row = fixture.rows(cx)[2].clone();
     let ours = Tmux {
         clients: vec![(4711, 3)],
         ..claude

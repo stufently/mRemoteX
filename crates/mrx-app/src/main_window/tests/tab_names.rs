@@ -41,7 +41,7 @@ async fn the_title_of_a_program_leaves_the_name(cx: &mut TestAppContext) {
         fixture.program_says(title, cx);
         assert_eq!(fixture.titles(cx), [shown]);
         fixture.click("all-tabs", cx);
-        assert_eq!(fixture.menu(cx), [shown]);
+        assert_eq!(fixture.menu(cx), [format!("{shown}, Connected")]);
         fixture.press("escape", cx);
     }
     // At the start it is as good as in front.
