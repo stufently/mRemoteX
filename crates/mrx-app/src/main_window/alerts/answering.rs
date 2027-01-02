@@ -4,6 +4,7 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
+use mrx_core::Agent;
 use mrx_ssh::ExecError;
 use mrx_tmux::ask::{self, Pressed};
 
@@ -66,7 +67,7 @@ impl MainWindow {
                 });
                 let place = Place::Tab(id);
                 return match is_sent {
-                    true => self.is_answered(place, cx),
+                    true => self.is_answered(asked.agent, place, cx),
                     false => {
                         self.answer_failed(Some(place), strings::QUESTION_CHANGED, window, cx);
                     }
@@ -98,16 +99,17 @@ impl MainWindow {
             };
             let place = Place::Pane(pane);
             let _ = main.update_in(cx, |main, window, cx| match problem {
-                None => main.is_answered(place, cx),
+                None => main.is_answered(asked.agent, place, cx),
                 Some(problem) => main.answer_failed(Some(place), problem, window, cx),
             });
         })
         .detach();
     }
 
-    /// As if the person had typed it there.
-    fn is_answered(&self, place: Place, cx: &mut Context<Self>) {
-        if let Some(agents) = self.stage.agents() {
+    /// As if the person had typed it there. Qwen can ask twice at once and says nothing between the
+    /// answers, so it waits until it says something else.
+    fn is_answered(&self, agent: Agent, place: Place, cx: &mut Context<Self>) {
+        if let Some(agents) = self.stage.agents().filter(|_| agent != Agent::Qwen) {
             agents.update(cx, |agents, cx| agents.answered(place, cx));
         }
     }

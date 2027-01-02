@@ -16,10 +16,11 @@ const WORKS_NOW: &str = "\x1b]7501;state=working:app=claude-code\x07";
 
 /// Claude asks with this on its screen, and its alert is there. Gives its tag.
 async fn called(name: &str, cx: &mut TestAppContext) -> (Fixture, TcpListener, Wire, String) {
-    let (fixture, _, server, wire) = away(&at(0, &[claude(WORKS, 0)]), cx).await;
+    let agent = name.split('-').next().unwrap();
+    let (fixture, _, server, wire) = away(&at(0, &[(300, agent, WORKS, 0)]), cx).await;
     shows(&wire, 300, ASKS_NOW, name);
     for second in [3, 6, 9, 12] {
-        fixture.next_poll(&wire, &at(second, &[claude(ASKS_NOW, 3)]), cx);
+        fixture.next_poll(&wire, &at(second, &[(300, agent, ASKS_NOW, 3)]), cx);
     }
     let tag = there(cx).pop().expect("nobody was called");
     (fixture, server, wire, tag)
@@ -68,6 +69,17 @@ async fn a_button_sends_one_key(cx: &mut TestAppContext) {
         assert!(!fixture.is_active(cx), "nobody has to leave their work");
         assert_eq!(fixture.notices(cx), 0);
     }
+}
+
+/// It can have a second question at the same time, and says nothing between the answers.
+#[gpui_kit::test]
+async fn qwen_waits_until_it_says_something_else(cx: &mut TestAppContext) {
+    let (fixture, _server, wire, tag) = called("qwen-0.36.0-bash-130", cx).await;
+    fixture.respond(&tag, Some(&id_of("No", cx)), cx);
+    wire.say(&said("~SENT\n~R0\n", ""), cx);
+    assert_eq!(*fixture.system.numbers.borrow(), [1]);
+    fixture.next_poll(&wire, &at(20, &[(300, "qwen", WORKS, 19)]), cx);
+    assert_eq!(*fixture.system.numbers.borrow(), [1, 0]);
 }
 
 /// The person has to know that the agent still waits, or that nobody knows it.
@@ -187,7 +199,11 @@ async fn a_tab_without_tmux_gets_the_key_too(cx: &mut TestAppContext) {
         let (tag, id) = (there(cx).pop().unwrap(), id_of("No", cx));
         // Between the last look of the window and the press.
         fixture.update(cx, |main, _, _| {
-            main.tabs.iter().next().unwrap().show(&change)
+            let tab = main.tabs.iter().next().unwrap();
+            tab.show(&change);
+            // The window does not know it yet, so only this keeps the key back.
+            let question = tab.screen_of(mrx_core::Agent::Claude).1;
+            assert_eq!(question.is_some(), change != WORKS_NOW, "{change:?}");
         });
         fixture.respond(&tag, Some(&id), cx);
         fixture.respond(&tag, Some(&id), cx);

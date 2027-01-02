@@ -36,7 +36,9 @@ pub fn text_of(dialog: &Dialog) -> String {
 /// The digit that gives an answer, and the words of the agent for it. Empty: this question can only be
 /// answered in the terminal.
 pub fn buttons(dialog: &Dialog) -> Vec<(u8, String)> {
-    let is_seen = dialog.is_whole && fits(&text_of(dialog)) && is_plain(dialog);
+    // `text_of` leaves out empty lines, and those of a command can be a part of what it does.
+    let has_gap = dialog.content.iter().any(|line| line.trim().is_empty());
+    let is_seen = dialog.is_whole && !has_gap && fits(&text_of(dialog)) && is_plain(dialog);
     let buttons: Vec<_> = match dialog.kind {
         _ if !is_seen => Vec::new(),
         Kind::Permission => {
@@ -206,6 +208,8 @@ mod tests {
                 &codex_yes_no,
             ),
             (codex, "$ touch /tmp/made", &format!("$ {long}y"), &[]),
+            // An empty line in the command.
+            (claude, "touch /tmp/made", "echo 'a\n\n   b'", &[]),
             // As many letters, but wide ones.
             (
                 codex,
