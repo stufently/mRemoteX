@@ -418,6 +418,8 @@
   takes the defaults: turn both on before going back.
 - 2027-01-02: "Copy report" says how many notifications Windows was asked to show, how many were clicked and
   whether Windows shows them. If it does not, the settings say so, too.
+- 2027-01-02: [docs/notifications.md](docs/notifications.md) says how a server can send notifications, also through tmux,
+  and has a hook with which Claude Code sends the beginning of its answer.
 
 ### Changed
 
