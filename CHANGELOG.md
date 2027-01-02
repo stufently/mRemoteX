@@ -465,6 +465,9 @@
   them.
 - 2027-01-02: The tab of an agent that waits is underlined and tinted. The list of all tabs has an icon for each
   tab and says in words what the tab or its agent does.
+- 2027-01-02: An agent in a tab without tmux is "maybe waiting" as soon as you have typed an answer there. Before,
+  it was not counted any more, but for 10 seconds its icon still said that it needs your answer. The same goes
+  for the few seconds between the next report of a hook and the change of the icon.
 
 ### Fixed
 
@@ -775,3 +778,5 @@
 - 2027-01-02: `Ctrl+D` in a tab whose session is over closes the tab, in any layout, and the last line says so.
   Not within half a second after the end, nor while the key is still held: then it was meant for the shell. A
   key that is held when its tab closes does nothing in the next one.
+- 2027-01-02: An agent that waits in a tab without tmux is not lost any more when another one of the same kind is
+  in a session of tmux that somebody has open elsewhere.
