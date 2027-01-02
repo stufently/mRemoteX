@@ -39,6 +39,9 @@ Read this before you change the CI, the packaging, a dependency or the license l
 - In `Cargo.toml` the crates that draw and encrypt are optimized also for tests: these take a third of the
   time so. `mrx-core`, too: a big import has a limit of time in its test. The checks for an overflow stay.
   Debug information is off in the CI and in the script.
+- Measured on the runner and not worth it: `rust-lld` links the tests as fast as `link.exe`; "fat" LTO takes longer.
+  UPX makes the program a fourth as large, but it starts in 0.84 s instead of 0.14 and takes 67 MB of private memory
+  instead of 28.
 - Caches: one for each job, without the crates of the workspace. `CARGO_HOME` must be outside of the
   workspace: rust-cache drops all crates that are inside. After a change of `[profile]` raise
   `RUST_CACHE_NUMBER`, or the crates are built again in every run. A cache of only some bytes in the log of
