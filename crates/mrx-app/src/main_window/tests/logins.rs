@@ -39,6 +39,7 @@ async fn login_change_asks_first(cx: &mut TestAppContext) {
     );
     fixture.window(cx, |window, cx| window.drag(from, to, cx));
     fixture.asks_about("web-01", cx);
+    assert_eq!(fixture.label_of("login-agree", cx), "OK");
     assert!(unchanged(cx));
     fixture.press("enter", cx);
     assert!(!fixture.has_dialog(cx) && unchanged(cx));

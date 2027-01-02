@@ -65,6 +65,7 @@ pub use units::*;
 pub const APP_TITLE: &str = "mRemoteX";
 pub const CANCEL: &str = "Cancel";
 pub const CLOSE: &str = "Close";
+pub const OK: &str = "OK";
 pub const COPY_FAILED: &str = "Could not copy: another program is using the clipboard";
 pub const KEY_ORDER_OFF: &str = "Keyboard order protection is off";
 

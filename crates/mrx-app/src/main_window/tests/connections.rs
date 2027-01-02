@@ -180,6 +180,14 @@ impl Fixture {
         self.frame(cx);
     }
 
+    /// What a screen reader calls it.
+    pub fn label_of(&self, id: &'static str, cx: &mut TestAppContext) -> String {
+        self.frame(cx);
+        self.window(cx, |window, _| {
+            window.find(id).label().unwrap_or_default().to_owned()
+        })
+    }
+
     pub fn value_of(&self, id: &'static str, cx: &mut TestAppContext) -> String {
         self.frame(cx);
         self.window(cx, |window, _| {

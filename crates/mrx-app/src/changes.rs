@@ -118,7 +118,7 @@ fn go_on(
         title: strings::LOGIN_CHANGES.into(),
         text: vec![strings::LOGIN_CHANGES_TEXT.into()],
         names: strings::some_of(names.collect()),
-        agree: ("login-agree", strings::CHANGE),
+        agree: ("login-agree", strings::OK),
     };
     let asked = workspace.clone();
     ask(

@@ -735,3 +735,4 @@
   folder of mRemoteNG or `.ssh`, if that folder is there. Windows showed the documents. Once a file is chosen, Windows begins where that
   one was, for keys and for each import by itself.
 - 2027-01-02: The window is dark from the first start on. A theme that was chosen stays, also "Like Windows".
+- 2027-01-02: The question about another login has the button "OK" instead of "Change".

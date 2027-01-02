@@ -34,7 +34,6 @@ pub const LOGIN_CHANGES: &str = "Use saved passwords or keys for another login?"
 pub const LOGIN_CHANGES_TEXT: &str = "After this change these servers get a saved password or a \
     key without a question, at another address or port, for another user, or a different one \
     than before:";
-pub const CHANGE: &str = "Change";
 
 /// How many servers a question names.
 const NAMED: usize = 10;
