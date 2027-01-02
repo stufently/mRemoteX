@@ -24,7 +24,7 @@ impl Fixture {
     fn saved(self, cx: &mut TestAppContext) -> Settings {
         self.window(cx, |_, cx| settings::save(cx));
         assert!(self.close(cx));
-        assert_eq!(self.end.finish(LONG), End::Done);
+        assert_eq!(self.end.finish_all(LONG), End::Done);
         load_settings(self.dir.path()).0
     }
 }

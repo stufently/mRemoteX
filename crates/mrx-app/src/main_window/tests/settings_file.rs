@@ -66,6 +66,6 @@ async fn settings_that_were_not_read_are_not_replaced(cx: &mut TestAppContext) {
     // The end saves the place of the window.
     fixture.window(cx, |_, cx| settings::save(cx));
     assert!(fixture.close(cx));
-    assert_eq!(fixture.end.finish(LONG), End::Done);
+    assert_eq!(fixture.end.finish_all(LONG), End::Done);
     assert_eq!(load_settings(fixture.dir.path()), (good, None));
 }
