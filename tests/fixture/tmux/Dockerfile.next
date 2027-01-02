@@ -22,6 +22,8 @@ RUN apt-get update \
     && useradd --create-home --shell /bin/bash mrx \
     && echo 'LANG=C.UTF-8' >/etc/default/locale
 
+# The tests here are about tmux. The coreutils of this Ubuntu take 3 to 10 ms to start, see ../Dockerfile.
+RUN for tool in /usr/bin/gnu*; do ln -s "$tool" "/usr/local/bin/${tool#/usr/bin/gnu}"; done
 COPY --from=build /usr/local/bin/tmux /usr/local/bin/
 COPY sshd_config /etc/ssh/sshd_fixture
 COPY --chmod=755 entrypoint.sh /usr/local/bin/
