@@ -46,7 +46,6 @@ impl TestProgram {
     }
 }
 
-#[cfg(windows)]
 /// Waits for the end of the program. Its test must have run and passed.
 pub fn run(mut command: Command) {
     let output = command.output().unwrap();

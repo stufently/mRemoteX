@@ -60,6 +60,7 @@ mod tests {
     use mrx_term::{GridSize, Offers, TerminalModel};
 
     use super::*;
+    use crate::test_program::{self, TestProgram, is_started_by_a_test};
 
     const MB: u64 = 1024 * 1024;
 
@@ -99,7 +100,7 @@ mod tests {
         }
         // To see with --nocapture.
         println!("MB: {empty} empty, {full} full, {wider:?} wider");
-        // Without freeing it is almost 300 MB more. Other tests run at the same time.
+        // Without freeing it is almost 300 MB more.
         // The allocator of Linux keeps free memory below memory in use.
         let (_, wider) = wider[wider.len() - 1];
         assert!(
@@ -108,9 +109,21 @@ mod tests {
         );
     }
 
-    /// One test for both: they must not see the memory of each other.
+    /// In a program of its own: the other tests take and free memory at the same time, those of a
+    /// master password 64 MB at once.
     #[test]
     fn memory_is_measured_and_given_back() {
+        let program = TestProgram::copy_as(test_program::NAME);
+        test_program::run(program.command("memory::tests::a_program_with_full_terminals"));
+    }
+
+    /// One after the other: they must not see the memory of each other.
+    #[test]
+    #[ignore = "memory_is_measured_and_given_back starts it"]
+    fn a_program_with_full_terminals() {
+        if !is_started_by_a_test() {
+            return;
+        }
         memory_usage_is_not_zero();
         wider_full_terminals_give_the_memory_back();
     }
@@ -120,16 +133,17 @@ mod tests {
         assert!(before.private_bytes > 0, "{before:?}");
         assert!(before.working_set > 0, "{before:?}");
 
-        // Touched pages count in both numbers. Other tests can free as much between the
-        // two measurements, but not every time.
-        let grew = (0..10).any(|_| {
-            let before = memory_usage().unwrap();
-            let block = std::hint::black_box(vec![1_u8; 64 << 20]);
-            let after = memory_usage().unwrap();
-            drop(block);
-            after.private_bytes >= before.private_bytes + 32 * MB
-                && after.working_set >= before.working_set + 32 * MB
-        });
-        assert!(grew);
+        // Touched pages count in both numbers.
+        let block = std::hint::black_box(vec![1_u8; 64 << 20]);
+        let after = memory_usage().unwrap();
+        drop(block);
+        assert!(
+            after.private_bytes >= before.private_bytes + 32 * MB,
+            "{after:?}"
+        );
+        assert!(
+            after.working_set >= before.working_set + 32 * MB,
+            "{after:?}"
+        );
     }
 }
