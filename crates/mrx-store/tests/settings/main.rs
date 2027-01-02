@@ -88,6 +88,7 @@ fn settings_have_no_connection_data() {
 fn settings_come_back() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(load_settings(dir.path()), (Settings::default(), None));
+    assert_eq!(Settings::default().theme, ThemeChoice::Dark);
     assert!(files(dir.path()).is_empty(), "reading writes nothing");
     for settings in [other(), Settings::default()] {
         save_settings(dir.path(), &settings).unwrap();

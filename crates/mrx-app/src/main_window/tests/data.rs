@@ -45,7 +45,7 @@ async fn settings_of_a_slow_disk_come_later(cx: &mut TestAppContext) {
     let (go_on, wait) = channel();
     let dir = tempfile::tempdir().unwrap();
     let saved = Settings {
-        theme: ThemeChoice::Dark,
+        theme: ThemeChoice::Light,
         scrollback: 500,
         ..Settings::default()
     };
@@ -58,13 +58,13 @@ async fn settings_of_a_slow_disk_come_later(cx: &mut TestAppContext) {
     });
     let fixture = Fixture::open(dir, start, cx).await;
     fixture.window(cx, |_, cx| {
-        assert!(!cx.theme().mode.is_dark());
+        assert!(cx.theme().mode.is_dark());
         settings::save(cx);
     });
     go_on.send(()).unwrap();
     fixture.wait_for_an_answer(cx);
     fixture.window(cx, |_, cx| {
-        assert!(cx.theme().mode.is_dark());
+        assert!(!cx.theme().mode.is_dark());
         assert_eq!(settings::current(cx).scrollback, 500);
     });
     assert!(super::files::files(fixture.dir.path()) == before);

@@ -18,10 +18,9 @@ use json::SettingsJson;
 const NAME: &str = "settings.json";
 const VERSION: u32 = 1;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
-    #[default]
     System,
     Light,
     Dark,
@@ -72,7 +71,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            theme: ThemeChoice::System,
+            theme: ThemeChoice::Dark,
             right_click_pastes: true,
             scrollback: 10_000,
             connect_timeout_secs: 15,

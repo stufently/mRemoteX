@@ -734,3 +734,4 @@
 - 2027-01-02: "Browse…" for a key file begins in the folder `.ssh` of the user, and that of an import in the
   folder of mRemoteNG or `.ssh`, if that folder is there. Windows showed the documents. Once a file is chosen, Windows begins where that
   one was, for keys and for each import by itself.
+- 2027-01-02: The window is dark from the first start on. A theme that was chosen stays, also "Like Windows".
