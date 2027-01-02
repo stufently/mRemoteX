@@ -50,11 +50,10 @@ impl Agents {
         all
     }
 
-    /// Those that waited when their server was heard for the last time.
+    /// Those that waited or had finished when their server was heard for the last time.
     pub fn unheard(&self) -> Vec<Place> {
         let panes = self.panes.iter();
-        let panes =
-            panes.filter(|(id, entry)| !self.is_heard(id.server) && entry.waits().is_some());
+        let panes = panes.filter(|(id, entry)| !self.is_heard(id.server) && entry.is_news());
         panes.map(|(id, _)| Place::Pane(*id)).collect()
     }
 

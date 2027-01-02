@@ -1,8 +1,8 @@
 //! The load test and its report.
 
 use super::mb;
-use crate::alerts::{Outcome, Told};
-use crate::load_test::{Taskbar, Validity};
+use crate::alerts::{Outcome, Permission, Told};
+use crate::load_test::{Notified, Taskbar, Validity};
 
 pub const LOAD_TEST: &str = "Load test";
 pub const LOAD_TEST_WARNING: &str = "Load test types commands into the shells of your tabs: \
@@ -25,6 +25,7 @@ pub mod report {
     pub const WIDEST: &str = "Widest terminal (columns)";
     pub const PRIVATE: &str = "Private Bytes now";
     pub const TASKBAR: &str = "Taskbar number";
+    pub const NOTIFIED: &str = "Notifications";
     pub const FLOOD: &str = "Last flood";
     pub const FLOOD_VALID: &str = "Flood valid";
     pub const FLOOD_BEFORE: &str = "Private Bytes before the flood";
@@ -69,6 +70,21 @@ pub fn taskbar(taskbar: &Taskbar) -> String {
     };
     let (waiting, buttons) = (taskbar.waiting, taskbar.new_buttons);
     format!("waiting agents {waiting}; {last}; calls {calls}; new buttons {buttons}")
+}
+
+/// Everything that tells why a notification does not come. No names and no texts.
+pub fn notified(notified: &Notified) -> String {
+    let says = match notified.permission {
+        Permission::Unasked => "has not answered".to_owned(),
+        Permission::Given => "says enabled".to_owned(),
+        Permission::OffForUser => "says disabled for the user".to_owned(),
+        Permission::OffForProgram => "says disabled for this program".to_owned(),
+        Permission::OffByPolicy => "says disabled by policy".to_owned(),
+        Permission::OffByManifest => "says disabled by the manifest".to_owned(),
+        Permission::Unknown(code) => format!("does not know: 0x{code:08X}"),
+    };
+    let (asked, clicks) = (notified.asked, notified.clicks);
+    format!("asked Windows to show {asked}; clicks {clicks}; Windows {says}")
 }
 
 pub fn flood_state(running: bool, seconds: u64) -> String {

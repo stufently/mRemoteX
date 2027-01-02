@@ -9,10 +9,12 @@ use super::super::*;
 use super::window::texts;
 use super::{SECRET, tell};
 use crate::clipboard::tests::{HeldClipboard, wait};
+use crate::terminal_view::REPORT_PAUSE;
 
 pub fn run(fixture: &Fixture, cx: &mut TestAppContext) {
     let clipboard = HeldClipboard::install(cx);
     fixture.click_tab(0, cx);
+    what_a_program_says(fixture, cx);
     what_an_agent_says(fixture, cx);
     fixture.copies(0, SECRET, cx);
     let shown = texts("server copies", fixture, cx);
@@ -44,6 +46,20 @@ pub fn run(fixture: &Fixture, cx: &mut TestAppContext) {
     fixture.window(cx, |window, cx| window.clear_notifications(cx));
 }
 
+/// A message of a program is meant for the notification, and it goes nowhere else.
+fn what_a_program_says(fixture: &Fixture, cx: &mut TestAppContext) {
+    VisualTestContext::from_window(fixture.window, cx).deactivate_window();
+    let message = format!("\x1b]777;notify;Build;{SECRET}\x07");
+    fixture.writes(0, &message, cx);
+    let alerts = cx.shown_system_notifications();
+    assert_eq!(alerts.len(), 1);
+    assert!(alerts[0].body.contains(SECRET));
+    texts("server copies", fixture, cx);
+    fixture.window(cx, |window, _| window.activate_window());
+    // The window looks at the next report only then.
+    fixture.wait(REPORT_PAUSE, cx);
+}
+
 /// The message of an agent can have the text of a command.
 fn what_an_agent_says(fixture: &Fixture, cx: &mut TestAppContext) {
     let message = STANDARD.encode(SECRET);
@@ -61,8 +77,10 @@ fn what_an_agent_says(fixture: &Fixture, cx: &mut TestAppContext) {
     texts("server copies", fixture, cx);
     VisualTestContext::from_window(fixture.window, cx).deactivate_window();
     fixture.wait(Duration::from_secs(6), cx);
-    let alerts = cx.shown_system_notifications();
-    assert_eq!(alerts.len(), 1);
+    // Without the message of the program, which has the secret.
+    let alerts = cx.shown_system_notifications().split_off(1);
+    let titles: Vec<_> = alerts.iter().map(|alert| alert.title.as_str()).collect();
+    assert!(titles.contains(&"Codex is waiting"), "{titles:?}");
     tell("alerts", format!("{alerts:?}"));
     fixture.window(cx, |window, _| window.activate_window());
     cx.run_until_parked();

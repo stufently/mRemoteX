@@ -33,7 +33,7 @@ impl Agents {
         if let Some(entry) = self.tabs.get_mut(&tab.id) {
             entry.look();
         }
-        let Some(pane) = self.pane_in(tab, cx) else {
+        let Some(pane) = self.pane_in(tab, self.sessions.read(cx)) else {
             return;
         };
         if let Some(end) = self.panes.get_mut(&pane).and_then(Entry::look) {

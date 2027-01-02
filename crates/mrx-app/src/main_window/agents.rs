@@ -7,6 +7,7 @@ pub(super) use going::AgentTarget;
 
 use gpui_kit::{Context, Task, Window};
 use mrx_core::{Document, NodeId};
+use mrx_tmux::SessionKey;
 
 use super::MainWindow;
 use super::tmux::server_of;
@@ -15,14 +16,14 @@ use crate::login_target::Target;
 use crate::session_tab::SessionTab;
 use crate::terminal_view::REPORT_PAUSE;
 
-/// Passes each new report to the window. A hidden terminal looks at nothing, so this does not
+/// Passes each new report and message to the window. A hidden terminal looks at nothing, so this does not
 /// depend on its view.
-pub(super) fn hear(tab: &SessionTab, cx: &Context<MainWindow>) -> Task<()> {
+pub(super) fn hear(tab: &SessionTab, window: &Window, cx: &Context<MainWindow>) -> Task<()> {
     let (id, terminal) = (tab.id, tab.terminal());
-    cx.spawn(async move |main, cx| {
+    cx.spawn_in(window, async move |main, cx| {
         loop {
             terminal.agent.news().await;
-            let update = main.update(cx, |main, cx| main.agent_reported(id, cx));
+            let update = main.update_in(cx, |main, window, cx| main.agent_reported(id, window, cx));
             if update.is_err() {
                 return;
             }
@@ -41,15 +42,21 @@ fn same_server(tab: &SessionTab, document: &Document) -> Option<NodeId> {
 }
 
 impl MainWindow {
-    /// The agent of this tab has said something, perhaps the same as before, or it is gone.
-    fn agent_reported(&mut self, id: u64, cx: &mut Context<Self>) {
+    /// The agent of this tab has said something, perhaps the same as before, or it is gone. Or
+    /// another program has a message.
+    fn agent_reported(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
         tab.take_report();
+        let message = tab.terminal().agent.take_message();
         let report = tab.agent().cloned();
         if let Some(agents) = self.stage.agents() {
             agents.update(cx, |agents, cx| agents.tab(id, report, cx));
+        }
+        // After the report: its state can say the same.
+        if let Some(message) = message {
+            self.message_arrived(id, message, window, cx);
         }
     }
 
@@ -83,10 +90,21 @@ impl MainWindow {
     /// None: no agent, or the tab has no connection that could say something.
     pub(super) fn agent_mark(&self, tab: &SessionTab, cx: &Context<Self>) -> Option<Mark> {
         let agents = self.stage.agents().filter(|_| tab.is_connected())?;
+        agents.read(cx).of_tab(tab.id, self.session_in(tab, cx))
+    }
+
+    /// An agent in this tab surely says what it does.
+    pub(super) fn has_status(&self, tab: &SessionTab, cx: &Context<Self>) -> bool {
+        let agents = self.stage.agents().filter(|_| tab.is_connected());
+        agents.is_some_and(|agents| {
+            let session = self.session_in(tab, cx);
+            agents.read(cx).has_status(tab.id, session)
+        })
+    }
+
+    fn session_in(&self, tab: &SessionTab, cx: &Context<Self>) -> Option<(NodeId, SessionKey)> {
         let document = &self.stage.workspace()?.read(cx).document;
-        let session = tab
-            .shows()
-            .and_then(|(key, _)| Some((same_server(tab, document)?, key)));
-        agents.read(cx).of_tab(tab.id, session)
+        let (key, _) = tab.shows()?;
+        Some((same_server(tab, document)?, key))
     }
 }

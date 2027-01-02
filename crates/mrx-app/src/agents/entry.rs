@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use mrx_agent::{Pane, Raw, Shown, Source, Stamp, Status};
 use mrx_core::Agent;
 
+use super::ended::{self, End, Stamped};
 use super::question::{Before, Question, Stamps};
 
 pub struct Entry {
@@ -24,6 +25,8 @@ pub struct Entry {
     /// The stamp of the last report. Outer None: there was no report yet.
     stamp: Option<Option<Stamp>>,
     question: Option<Question>,
+    /// The turn that is over.
+    over: Option<Stamped>,
 }
 
 /// What is drawn of it.
@@ -46,6 +49,7 @@ impl Entry {
             typed: None,
             stamp: None,
             question: None,
+            over: None,
         }
     }
 
@@ -72,10 +76,14 @@ impl Entry {
             let server_now = Duration::from_secs(server_now);
             self.waited = server_now.saturating_sub(since_1970(stamp));
         }
+        let last = self.stamp.replace(stamp.clone());
+        let is_known = last.is_some();
         let stamps = Stamps {
             now: stamp.clone(),
-            last: self.stamp.replace(stamp.clone()),
+            last: last.flatten(),
         };
+        let over = self.over.take();
+        self.over = ended::next(over, raw.as_ref(), &stamps, (before, is_known), now);
         // The same end can be told again.
         let told = raw
             .as_ref()
@@ -123,6 +131,23 @@ impl Entry {
                 .filter(|_| is_over),
             shown,
         })
+    }
+
+    /// Nobody has seen it, and its pause is over: the agent can go on until then.
+    pub fn ended(&self, now: Instant) -> Option<End> {
+        let (end, _) = self.over.as_ref()?;
+        let expected = match end.has_failed {
+            true => Status::Error,
+            false => Status::Done,
+        };
+        let is_in_pause = self.next_change().is_some_and(|then| now < then);
+        let is_over = self.pane.shown(now)?.status == expected;
+        (is_over && !is_in_pause).then_some(*end)
+    }
+
+    /// A person may have heard of it.
+    pub fn is_news(&self) -> bool {
+        self.over.is_some() || self.waits().is_some()
     }
 
     pub fn next_change(&self) -> Option<Instant> {

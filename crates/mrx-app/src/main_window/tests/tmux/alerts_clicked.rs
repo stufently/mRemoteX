@@ -9,7 +9,7 @@ use super::going::{OURS, on_screen};
 use super::listed::PAUSE;
 use super::*;
 
-const GONE: &str = "The agent of this notification was not found.";
+const GONE: &str = "The agent or the tab of this notification was not found.";
 
 /// Claude is on the screen of our client, and Codex behind it.
 fn codex(second: u64, state: &str) -> Tmux {

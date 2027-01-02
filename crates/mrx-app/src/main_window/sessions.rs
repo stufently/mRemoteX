@@ -27,7 +27,7 @@ impl MainWindow {
         self.last_tab += 1;
         let id = self.last_tab;
         let mut tab = SessionTab::new(id, origin, self.grid, cx);
-        tab.agent_news = Some(hear(&tab, cx));
+        tab.agent_news = Some(hear(&tab, window, cx));
         cx.subscribe(&tab.view, |main, _, GridChanged(size), cx| {
             main.grid_changed(*size, cx);
         })
@@ -184,5 +184,6 @@ impl MainWindow {
         self.show_active(window, cx);
         self.scroll_to_active_tab();
         self.show_questions(window, cx);
+        self.update_alerts(window, cx);
     }
 }

@@ -77,16 +77,6 @@ async fn a_question_that_lasts_calls_once(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-async fn whoever_is_there_is_not_called(cx: &mut TestAppContext) {
-    let (fixture, _, _server, wire) = listed(&at(0, &[claude(WORKS, 0)]), cx).await;
-    fixture.next_poll(&wire, &at(3, &[claude(ASKS_NOW, 2)]), cx);
-    fixture.wait(LONG, cx);
-    assert!(alerts(cx).is_empty());
-    fixture.leave_window(cx);
-    assert_eq!(alerts(cx).len(), 1, "the agent still waits");
-}
-
-#[gpui_kit::test]
 async fn an_answer_in_time_calls_nobody(cx: &mut TestAppContext) {
     let ours = |tmux: Tmux| Tmux {
         clients: vec![(super::going::OURS, 3)],
@@ -113,19 +103,25 @@ async fn an_answer_in_time_calls_nobody(cx: &mut TestAppContext) {
     }
 }
 
-/// They are no reason to call, but whoever surely waits has a number.
+/// A guess is no reason to call. A question from before the start is one: nobody has heard of it.
 #[gpui_kit::test]
-async fn guesses_and_old_questions_call_nobody(cx: &mut TestAppContext) {
+async fn old_questions_call_and_guesses_do_not(cx: &mut TestAppContext) {
     let codex = (301, "codex", "blocked:maybe", 0);
     let first = at(20, &[claude(ASKS_NOW, 0), codex]);
     let (fixture, _, _server, wire) = away(&first, cx).await;
     fixture.wait(LONG, cx);
-    assert!(alerts(cx).is_empty());
+    let asks = || {
+        (
+            "Claude is waiting".to_owned(),
+            "billing on web-01".to_owned(),
+        )
+    };
+    assert_eq!(alerts(cx), [asks()]);
     assert_eq!(*fixture.system.numbers.borrow(), [1]);
     wire.find(&at(80, &[claude(WORKS, 79), codex]), cx);
     fixture.next_poll(&wire, &at(83, &[claude(ASKS_NOW, 82), codex]), cx);
     fixture.wait(LONG, cx);
-    assert_eq!(alerts(cx).len(), 1, "this one is new");
+    assert_eq!(alerts(cx), [asks(), asks()]);
 }
 
 /// An agent that begins with a question was not there before.
