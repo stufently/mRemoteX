@@ -30,6 +30,15 @@ pub fn address(host: &HostId) -> String {
     }
 }
 
+/// The name of a connection and what a program there has set.
+pub fn named_title(name: &str, title: &str) -> String {
+    format!("{name} — {title}")
+}
+
+pub fn tab_hint(name: &str, address: &str) -> String {
+    format!("{name}\n{address}")
+}
+
 pub fn shell_exited(status: u32) -> String {
     format!("{CONNECTION_CLOSED} (exit status {status})")
 }

@@ -165,7 +165,7 @@ async fn a_new_session_does_not_keep_the_old_title(cx: &mut TestAppContext) {
     };
     show("\x1b]0;root@old\x07", cx);
     fixture.event(0, SessionEvent::Failed(SshError::ConnectionLost), cx);
-    assert_eq!(fixture.titles(cx), ["root@old"]);
+    assert_eq!(fixture.titles(cx), ["web-01 — root@old"]);
     let name = "web-02".to_owned();
     fixture.run(Command::Rename { id, name }, cx);
     fixture.press_enter_later(cx);

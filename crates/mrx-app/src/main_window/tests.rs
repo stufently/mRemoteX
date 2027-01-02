@@ -67,6 +67,7 @@ mod shells;
 mod sizes;
 mod state;
 mod tab_bar;
+mod tab_names;
 mod tmux;
 mod top_level;
 mod tree;

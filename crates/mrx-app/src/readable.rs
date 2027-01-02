@@ -53,7 +53,8 @@ pub fn spoken_line(id: &'static str, turn: usize, text: impl Into<SharedString>)
         .child(LiveRegion::new(("spoken", turn), text).truncate())
 }
 
-fn whole_text(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+/// For a tooltip.
+pub fn whole_text(text: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |window, cx| {
         let text = text.clone();
         Tooltip::element(move |_, _| self::text("whole-text", text.clone()).test_support())

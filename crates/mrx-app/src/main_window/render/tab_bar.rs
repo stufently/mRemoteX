@@ -13,7 +13,7 @@ use super::super::MainWindow;
 use super::session::dot;
 use crate::agents::icon::icon;
 use crate::local_shells::{self, Choose};
-use crate::strings;
+use crate::{readable, strings};
 
 impl MainWindow {
     /// The button opens a menu with the shells of this computer.
@@ -78,6 +78,7 @@ impl MainWindow {
             };
             Tab::new()
                 .label(tab.title.clone())
+                .tooltip(readable::whole_text(tab.hint()))
                 .when_some(mark, |this, mark| {
                     this.aria_label(strings::row_with_caption(&tab.title, &mark.words))
                 })
