@@ -31,7 +31,8 @@ Read this before you change the CI, the packaging, a dependency or the license l
   the others do on the servers of a part, so their programs run one after the other, in parts of their own.
   Only `agents` starts the servers with other versions of tmux: to build them takes half a minute. Linux
   tests spend most of their time on starting programs (the coreutils of Ubuntu 26.04 take 3 to 10 ms, those
-  of GNU 1 ms, so the fixture has both) and on the key of a master password (11 ms each, thousands of them). `windows` runs what can differ there: the program
+  of GNU 1 ms, so the fixture has both) and on the key of a master password (11 ms each, thousands of them).
+  `windows` runs what can differ there: the program
   but for its tests of tmux, `mrx-local`, and the tests of `mrx-store`, `mrx-ssh` and `mrx-import` that
   write files, use DPAPI, sockets or the paths of Windows. A power loss (`crash`, two tests of `upgrade`)
   is a disk in memory, so Linux is enough. A new test program that has something of Windows, also only
