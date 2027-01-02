@@ -47,6 +47,16 @@ async fn the_status_bar_has_the_real_address(cx: &mut TestAppContext) {
     fixture.hover_cell(1, 0, cx);
     let address = "https://xn--bnk-6cd.example/";
     assert_eq!(fixture.value_of("link-address", cx), address);
+    assert_eq!(fixture.value_of("link-click", cx), "Click to open:");
+    // The pointer stays.
+    let shift = Modifiers {
+        shift: true,
+        ..Modifiers::control()
+    };
+    VisualTestContext::from_window(fixture.window, cx).simulate_modifiers_change(shift);
+    fixture.frame(cx);
+    assert_eq!(fixture.value_of("link-address", cx), address);
+    assert_eq!(fixture.value_of("link-click", cx), "Click to copy:");
 
     // The end of a long host says whose it is.
     let long = format!("https://{}evil.example/a", "bank.com.".repeat(12));

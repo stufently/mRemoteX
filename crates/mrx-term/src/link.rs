@@ -2,7 +2,10 @@
 //! is not certain is a `Doubt` for the person or no link at all.
 
 mod address;
+mod bare;
 mod claim;
+mod follow;
+mod joined;
 mod marked;
 mod written;
 
@@ -34,6 +37,10 @@ pub enum Doubt {
     MayBeCut,
     /// The text looks like an address of another host.
     OtherText,
+    /// The rows that it was put together from may not belong together.
+    Joined,
+    /// The text has no `https://`, so it may be the name of a file.
+    NoScheme,
 }
 
 impl Link {

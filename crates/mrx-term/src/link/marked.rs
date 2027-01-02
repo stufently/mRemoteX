@@ -10,17 +10,20 @@ use super::{Doubt, EMPTY, Link};
 use crate::model::GridSize;
 use crate::screen::{is_wide, shows_space};
 
-/// All visible parts of the link: a program can write between them.
+/// All visible parts of the link: a program can write between them. Each row of an address that was
+/// broken is no name of its own.
 pub(super) fn link<T>(term: &Term<T>, size: GridSize, target: &Hyperlink) -> Option<Link> {
     let address = WebAddress::parse(target.uri())?;
     let mut cells: Vec<(u16, u16, u16)> = Vec::new();
-    let mut text = String::new();
+    // What is written, with the row where it ends.
+    let mut texts: Vec<(u16, String)> = Vec::new();
     for row in 0..size.rows {
         let line = Line(i32::from(row) - term.grid().display_offset() as i32);
         let line = &term.grid()[line][..];
         for column in 0..size.cols {
             let cell = &line[usize::from(column)];
-            if cell.hyperlink().as_ref() != Some(target) || shows_space(line, column.into()) {
+            let is_part = (cell.hyperlink()).is_some_and(|link| is_same(&link, target));
+            if !is_part || shows_space(line, column.into()) {
                 continue;
             }
             match cells.last_mut() {
@@ -33,21 +36,59 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, target: &Hyperlink) -> Opt
                         *at + 1 == row && *last + width >= size.cols && column == 0
                     });
                     if !goes_on {
-                        text.push(' ');
+                        texts.push((row, String::new()));
                     }
                     cells.push((row, column, column));
                 }
             }
-            if !cell.flags.intersects(EMPTY) {
-                // Without the marks: they can be invisible and part a name.
-                text.push(cell.c);
+            if let Some((end, text)) = texts.last_mut() {
+                *end = row;
+                if !cell.flags.intersects(EMPTY) {
+                    // Without the marks: they can be invisible and part a name.
+                    text.push(cell.c);
+                }
             }
         }
     }
+    let text = without_address(&texts, target.uri());
     let doubt = names_other_host(&text, &address).then_some(Doubt::OtherText);
     Some(Link {
         address,
         doubt,
         cells,
     })
+}
+
+/// A program that gives a link no name can set it again for each few letters. Then the terminal, or
+/// tmux before it, makes up a name for each.
+fn is_same(one: &Hyperlink, other: &Hyperlink) -> bool {
+    let is_made_up =
+        |link: &Hyperlink| link.id().ends_with("_alacritty") || link.id().starts_with("tmux");
+    one == other || is_made_up(one) && is_made_up(other) && one.uri() == other.uri()
+}
+
+/// Leaves out what is the address itself, from its start and from row to row.
+fn without_address(texts: &[(u16, String)], address: &str) -> String {
+    let mut rest = String::new();
+    // How much of the address the last text has come to, and its row.
+    let mut done = (0, 0);
+    for (row, text) in texts {
+        let goes_on = |from: usize| {
+            address[from..]
+                .starts_with(text.as_str())
+                .then(|| from + text.len())
+        };
+        let next = (done.0 > 0 && *row == done.1 + 1)
+            .then(|| goes_on(done.0))
+            .flatten();
+        match next.or_else(|| goes_on(0)) {
+            Some(end) => done = (end % address.len(), *row),
+            None => {
+                done = (0, 0);
+                rest.push(' ');
+                rest.push_str(text);
+            }
+        }
+    }
+    rest
 }
