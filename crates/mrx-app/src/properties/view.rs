@@ -10,8 +10,7 @@ use mrx_core::{Node, NodeKind, Resolved, SecretKind};
 
 use super::fields::{Field, sourced};
 use super::{Properties, TextField};
-use crate::visible::visible_text;
-use crate::{readable, strings};
+use crate::strings;
 
 impl Render for Properties {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -119,14 +118,7 @@ impl Properties {
                     this.reset(field, window, cx);
                 }))
                 .child(
-                    div()
-                        .id((ids.input, 2_usize))
-                        .flex_1()
-                        .min_w_0()
-                        .when(field == Field::Key, |this| {
-                            let path = visible_text(&input.read(cx).text().to_string());
-                            this.tooltip(readable::whole_text(path.into()))
-                        })
+                    self.with_path(field, &input.read(cx).text().to_string())
                         .child(
                             Input::new(input)
                                 .id(ids.input)
@@ -137,9 +129,10 @@ impl Properties {
             false => {
                 let (value, from) = field.value(node, settings);
                 let tree = &self.workspace.read(cx).document.tree;
+                let shown = self.value(ids.input, sourced(&value, from, tree), cx);
                 h_flex()
                     .gap_1()
-                    .child(self.value(ids.input, sourced(&value, from, tree), cx))
+                    .child(self.with_path(field, &value).child(shown))
             }
         };
         let browse = (field == Field::Key).then(|| {

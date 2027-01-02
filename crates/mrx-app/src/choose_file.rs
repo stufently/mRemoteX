@@ -49,11 +49,6 @@ pub fn choose_file<V: 'static>(
     let chosen = ask(wanted, window, cx);
     cx.spawn_in(window, async move |this, cx| {
         let chosen = match chosen.await {
-            // Not on the thread of the window: the disk can be slow.
-            Ok(Some(path)) if wanted == Wanted::Key => {
-                let private = cx.background_executor().spawn(async { private_key(path) });
-                Ok(private.await)
-            }
             Ok(Some(path)) => Ok(path),
             Err(NoWindow) => Err(strings::NO_FILE_DIALOG),
             // Cancelled.
@@ -64,8 +59,23 @@ pub fn choose_file<V: 'static>(
     .detach();
 }
 
-/// The private key next to a public one: a login needs that one, and the two look the same in the
-/// window.
+/// `then` gets the private key if this is the public one next to it: a login needs that one, and the
+/// two look the same in the window of the system. The disk can be slow, so much can have changed
+/// until then, too.
+pub fn find_private_key<V: 'static>(
+    path: PathBuf,
+    window: &Window,
+    cx: &mut Context<V>,
+    then: impl FnOnce(&mut V, PathBuf, &mut Window, &mut Context<V>) + 'static,
+) {
+    let found = cx.background_executor().spawn(async { private_key(path) });
+    cx.spawn_in(window, async move |this, cx| {
+        let path = found.await;
+        let _ = this.update_in(cx, |this, window, cx| then(this, path, window, cx));
+    })
+    .detach();
+}
+
 fn private_key(path: PathBuf) -> PathBuf {
     let is_public = path
         .extension()

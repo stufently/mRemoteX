@@ -6,7 +6,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, Window};
+use gpui_kit::{App, Context, Div, Stateful, Window, div};
 use mrx_core::{Command, Node, NodeId, Resolved, SecretKind};
 
 use super::Properties;
@@ -14,9 +14,9 @@ use super::edit::make;
 use super::fields::{Change, Field, login_with_key, other_keys, remove_key};
 use super::secrets::OwnSecret;
 use crate::changes::Make;
-use crate::choose_file::{Wanted, choose_file};
-use crate::strings;
+use crate::choose_file::{Wanted, choose_file, find_private_key};
 use crate::visible::visible_text;
+use crate::{readable, strings};
 
 /// How many keys the list shows: one out of a file can be of any length.
 const SHOWN_KEYS: usize = 50;
@@ -111,14 +111,50 @@ impl Properties {
             cx,
             move |this, chosen, window, cx| match chosen {
                 // The user can have gone to another node meanwhile.
-                Ok(path) if this.node == Some(id) => {
-                    this.reset(Field::Key, window, cx);
-                    let change = make(id, Change::Key(path));
-                    this.change(change, Some(Field::Key), None, window, cx);
-                }
+                Ok(path) if this.node == Some(id) => this.take_key(id, path, window, cx),
                 Ok(_) => {}
                 Err(problem) => this.show_problem(Field::Key, problem.into(), cx),
             },
         );
+    }
+
+    /// The keys of the node, and what is in the field or about to be.
+    fn key_now(&self, cx: &App) -> (Option<Vec<PathBuf>>, String, bool) {
+        let tree = &self.workspace.read(cx).document.tree;
+        let node = self.node.and_then(|id| tree.get(id));
+        let keys = node.and_then(|node| node.own.key_files.clone());
+        let field = self.text(Field::Key);
+        (keys, field.input.read(cx).text().to_string(), field.opened)
+    }
+
+    /// The place of a text, with all of the path of a key under the pointer.
+    pub(super) fn with_path(&self, field: Field, text: &str) -> Stateful<Div> {
+        let path = (field == Field::Key && !text.is_empty()).then(|| visible_text(text));
+        div()
+            .id((field.ids().input, 2_usize))
+            .flex_1()
+            .min_w_0()
+            .when_some(path, |this, path| {
+                this.tooltip(readable::whole_text(path.into()))
+            })
+    }
+
+    /// A file that was chosen for this node.
+    pub fn take_key(
+        &mut self,
+        id: NodeId,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let seen = self.key_now(cx);
+        find_private_key(path, window, cx, move |this, path, window, cx| {
+            // What the user has done since then counts more.
+            if this.node == Some(id) && this.key_now(cx) == seen {
+                this.reset(Field::Key, window, cx);
+                let change = make(id, Change::Key(path));
+                this.change(change, Some(Field::Key), None, window, cx);
+            }
+        });
     }
 }

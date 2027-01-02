@@ -11,7 +11,7 @@ use mrx_core::{Before, Import, NodeId, OriginSource, Tree};
 use super::ImportWindow;
 use super::state::Step;
 use crate::changes::{self, Outcome};
-use crate::choose_file::{Wanted, choose_file};
+use crate::choose_file::{Wanted, choose_file, find_private_key};
 use crate::properties::use_key;
 use crate::question::Question;
 use crate::strings;
@@ -86,7 +86,9 @@ impl ImportWindow {
             window,
             cx,
             move |this, chosen, window, cx| match chosen {
-                Ok(path) => this.set_key(id, path, None, window, cx),
+                Ok(path) => find_private_key(path, window, cx, move |this, path, window, cx| {
+                    this.set_key(id, path, None, window, cx);
+                }),
                 Err(problem) => this.set_problem(id, Some(problem.into()), cx),
             },
         );

@@ -758,3 +758,5 @@
 - 2027-01-02: What is wrong with the address of a quick connection is shown as long as its line is there.
 - 2027-01-02: A tab also begins with the name of its connection if the title has it only further back, where it is
   cut off.
+- 2027-01-02: A key that was chosen on a slow disk does not replace what was typed or set meanwhile. The whole path
+  of an inherited key is under the pointer, too.

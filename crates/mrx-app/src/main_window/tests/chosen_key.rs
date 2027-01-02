@@ -125,3 +125,67 @@ async fn the_end_of_a_long_path_is_in_view(cx: &mut TestAppContext) {
     fixture.wait(Duration::from_secs(2), cx);
     assert_eq!(fixture.value_of("whole-text", cx), path);
 }
+
+#[gpui_kit::test]
+async fn an_inherited_path_is_under_the_pointer(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    let folder = fixture.folder(None, "EU", cx);
+    let path = format!("/home/somebody/{}id_ed25519", "a-long-folder/".repeat(6));
+    fixture.set(folder, cx, |own| {
+        own.key_files = Some(vec![path.clone().into()])
+    });
+    fixture.server(Some(folder), "web-01", cx);
+    fixture.double_click_row("EU", cx);
+    fixture.select("web-01", cx);
+    fixture.window(cx, |window, cx| {
+        let at = window.find(("prop-key", 1_usize)).bounds().center();
+        window.pointer_move(at, None, cx);
+    });
+    fixture.wait(Duration::from_secs(2), cx);
+    assert!(fixture.has("whole-text", cx));
+    assert_eq!(fixture.value_of("whole-text", cx), path);
+}
+
+/// The disk is slow, and the user goes on.
+#[gpui_kit::test]
+async fn a_late_answer_changes_nothing(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    let id = fixture.folder(None, "EU", cx);
+    fixture.set(id, cx, |own| own.key_files = Some(vec!["old".into()]));
+    fixture.select("EU", cx);
+    let properties = |main: &MainWindow, _: &App| main.stage.properties().unwrap().clone();
+    let properties = fixture.main.read_with(cx, properties);
+    let workspace = fixture.workspace(cx).unwrap();
+    for by_typing in [true, false] {
+        fixture.click("prop-key", cx);
+        fixture.press("end", cx);
+        // Nothing else runs until the end of this.
+        fixture.window(cx, |window, cx| {
+            properties.update(cx, |properties, cx| {
+                properties.take_key(id, "chosen".into(), window, cx);
+            });
+            if by_typing {
+                return window.input("er", cx);
+            }
+            workspace.update(cx, |workspace, cx| {
+                let props = Props {
+                    key_files: Some(vec!["other".into()]),
+                    ..Props::default()
+                };
+                let set = mrx_core::Command::SetProps { id, props };
+                workspace
+                    .run(set, mrx_core::LoginChange::Allow, cx)
+                    .unwrap();
+            });
+        });
+        let (key, text) = match by_typing {
+            true => ("old", "older"),
+            false => ("other", "other"),
+        };
+        assert_eq!(fixture.own(id, cx).key_files, Some(vec![key.into()]));
+        assert_eq!(fixture.value_of("prop-key", cx), text);
+        fixture.press("escape", cx);
+    }
+}
