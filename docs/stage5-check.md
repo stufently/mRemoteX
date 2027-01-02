@@ -359,7 +359,9 @@ PowerShell, cmd и WSL после запуска открываются сами
    Start-Sleep 5; Write-Host -NoNewline "$([char]27)]9;Task finished$([char]7)"
    ```
 
-   В tmux без агентов. С версии 3.3 сначала включите `tmux set -g allow-passthrough on`, раньше включать нечего:
+   В tmux без агентов. С версии 3.3 сначала включите пропуск только для этой панели:
+   `tmux set -p allow-passthrough on`, раньше включать нечего. После проверки верните как было:
+   `tmux set -pu allow-passthrough`. Настройку всего сервера (`-g`) не меняйте.
 
    ```sh
    sleep 5; printf '\033Ptmux;\033\033]9;Task finished\007\033\\'
