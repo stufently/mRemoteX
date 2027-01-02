@@ -548,6 +548,9 @@
   at 93 MB/s instead of 60 and plain text at 79 instead of 67.
 - 2027-01-02: Output in a terminal does not draw the tree and the properties again. Measured on Linux with 60 servers
   in the tree, a frame takes 0.72 ms instead of 2.41. With a screen reader everything is drawn as before.
+- 2027-01-02: The same Linux tests take less time. Measured on 4 processors: `setup` 41 s instead of 75, `agents` 52
+  instead of 68 although it has the tests of `mrx-core` and `mrx-term` now, `crates` 62 instead of 89. The test
+  servers have tools that start faster, and only the tests of agents and tmux wait for each other.
 
 ### Fixed
 
