@@ -23,7 +23,7 @@ use saving::Line;
 use session::session;
 
 impl Render for MainWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.hold_active_tab();
         if let Stage::Starting(unlock) = &self.stage {
             let theme = cx.theme();
@@ -65,7 +65,7 @@ impl Render for MainWindow {
             .on_action(cx.listener(Self::find_in_terminal))
             .on_action(cx.listener(Self::open_quick_line))
             .on_action(cx.listener(Self::toggle_side))
-            .child(self.with_side(sessions, cx))
+            .child(self.with_side(sessions, window, cx))
             .into_any_element()
     }
 }

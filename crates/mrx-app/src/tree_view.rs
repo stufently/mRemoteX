@@ -98,7 +98,11 @@ impl TreeView {
         let events = [
             cx.observe(&workspace, |this, _, cx| this.follow(cx)),
             cx.observe(&sessions, |this, _, cx| this.follow_sessions(cx)),
-            cx.observe(&agents, |this, _, cx| this.follow_sessions(cx)),
+            cx.observe(&agents, |this, _, cx| {
+                this.follow_sessions(cx);
+                // The rows ask them who waits and where, also if the rows are the same.
+                cx.notify();
+            }),
             cx.observe(&list, |this, _, cx| this.take_selection(cx)),
             cx.subscribe(&list, |this, _, event, cx| match event {
                 TreeEvent::Expanded(key) => this.set_open(key, true, cx),

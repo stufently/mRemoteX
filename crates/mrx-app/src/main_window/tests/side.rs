@@ -61,6 +61,30 @@ async fn the_side_goes_and_comes_back(cx: &mut TestAppContext) {
     assert!(fixture.has_side(cx));
 }
 
+/// A terminal is drawn up to 60 times in a second, and its side costs more than itself. A screen
+/// reader finds only what is drawn.
+#[gpui_kit::test]
+async fn a_terminal_draws_its_side_only_for_a_screen_reader(cx: &mut TestAppContext) {
+    let (fixture, _line, _server) = Fixture::for_user_with_tab(cx).await;
+    fixture.select("web-01", cx);
+    fixture.frame(cx);
+    // Nobody tells the properties of this. Drawn anew, they have nothing to show.
+    let workspace = fixture.workspace(cx).unwrap();
+    workspace.update(cx, |workspace, _| std::mem::take(&mut workspace.document));
+    let draws_side = |cx: &mut TestAppContext| {
+        let active = |main: &MainWindow, _: &App| main.tabs.active_tab().unwrap().view.clone();
+        let view = fixture.main.read_with(cx, active);
+        view.update(cx, |_, cx| cx.notify());
+        fixture.has("not-selected", cx)
+    };
+    assert!(!draws_side(cx));
+    fixture.accessibility_tree(cx);
+    // Not only in the frame after the reader has come.
+    assert!(draws_side(cx));
+    let tree = fixture.window(cx, |window, _| window.debug_a11y_tree_json());
+    assert!(tree.unwrap().contains(strings::NOT_SELECTED));
+}
+
 #[gpui_kit::test]
 async fn the_button_fits_into_the_narrowest_side(cx: &mut TestAppContext) {
     let fixture = Fixture::for_user(cx).await;
