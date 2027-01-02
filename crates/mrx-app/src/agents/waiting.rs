@@ -80,8 +80,19 @@ impl Agents {
         Some(next.0)
     }
 
+    /// The session to name for this pane and to open, and where the agent is in it. All sessions of a
+    /// group have the pane. One that a tab shows comes first.
+    pub fn session_of(&self, pane: PaneId) -> Option<(SessionKey, PaneTarget)> {
+        let is_open = |session| {
+            let mut tabs = self.open.tabs.iter();
+            tabs.any(|tab| tab.session == Some(session) && tab.server == Some(pane.server))
+        };
+        self.sessions_with(pane)
+            .min_by_key(|(session, _)| !is_open(*session))
+    }
+
     /// The live sessions that have an agent in this pane, and where it is.
-    pub fn sessions_with(&self, pane: PaneId) -> impl Iterator<Item = (SessionKey, PaneTarget)> {
+    fn sessions_with(&self, pane: PaneId) -> impl Iterator<Item = (SessionKey, PaneTarget)> {
         let server = self.drawn.servers.get(&pane.server);
         let sessions = server.into_iter().flat_map(|server| &server.sessions);
         let sessions = sessions.filter(move |(key, _)| {

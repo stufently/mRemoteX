@@ -55,8 +55,13 @@ async fn an_agent_in_a_tab_has_a_row(cx: &mut TestAppContext) {
     fixture.wait(TICK, cx);
     let works = "web-01 — fix it, Claude: working, tab";
     assert_eq!(fixture.rows(cx), ["web-01", works, "billing"]);
-    fixture.close_tab(0, cx);
-    assert_eq!(fixture.rows(cx), ["web-01", "billing"]);
+    // The rows have the order of the tabs.
+    fixture.writes(1, ASKS, cx);
+    assert_eq!(fixture.rows(cx), ["web-01", works, ROW, "billing"]);
+    fixture.update(cx, |main, window, cx| main.move_tab(0, 1, window, cx));
+    assert_eq!(fixture.rows(cx), ["web-01", ROW, works, "billing"]);
+    fixture.close_tab(1, cx);
+    assert_eq!(fixture.rows(cx), ["web-01", ROW, "billing"]);
 }
 
 /// The one on the other server has waited longer.

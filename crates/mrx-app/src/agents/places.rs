@@ -72,9 +72,7 @@ impl Agents {
             Place::Pane(pane) => {
                 let tree = &self.workspace.read(cx).document.tree;
                 let server = tree.get(pane.server).map(|node| node.name.as_str());
-                // All sessions of a group have the pane, so each of them is right.
-                let session = self.sessions_with(pane).next();
-                let session = session.and_then(|(key, _)| {
+                let session = self.session_of(pane).and_then(|(key, _)| {
                     let sessions = self.sessions.read(cx);
                     sessions.saved(pane.server, &key)
                 });
@@ -107,6 +105,11 @@ impl Agents {
 
     pub(super) fn take_open(&mut self, open: Open, cx: &mut Context<Self>) {
         self.name_tabs(open.tabs.iter().map(|tab| (tab.id, &tab.title)), cx);
+        // The hints name these.
+        let shown = |open: &Open| -> Vec<_> { open.tabs.iter().map(|tab| tab.session).collect() };
+        if shown(&self.open) != shown(&open) {
+            cx.notify();
+        }
         self.open = open;
     }
 }

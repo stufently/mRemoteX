@@ -38,6 +38,8 @@ pub struct TabNow {
     pub title: SharedString,
     /// Of the tree. None: a quick connection or a local shell, or the server has another login now.
     pub server: Option<NodeId>,
+    /// What it shows of tmux.
+    pub session: Option<SessionKey>,
     /// The process of its client of tmux.
     pub client: Option<u32>,
     pub has_agent: bool,

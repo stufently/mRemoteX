@@ -71,6 +71,7 @@ impl MainWindow {
             id: tab.id,
             title: tab.title.clone(),
             server: same_server(tab, document),
+            session: tab.shows().map(|(key, _)| key),
             client: tab.client_pid(),
             has_agent: tab.agent().is_some(),
         });

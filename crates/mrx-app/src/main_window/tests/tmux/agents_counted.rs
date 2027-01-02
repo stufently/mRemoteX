@@ -53,6 +53,23 @@ async fn an_agent_in_a_tab_counts_once(cx: &mut TestAppContext) {
         ]
     );
 
+    // Nobody is lost for another Claude: one that works, one that a hook tells of, which only tmux
+    // without the state has, and one for two tabs.
+    let works = inside.clone().hears(300, ["working", "", ""]);
+    let old = inside.clone().hook(300, "claude", "blocked:question", 20);
+    for (other, count) in [(&works, 1), (&old, 2), (&claude, 1)] {
+        fixture.wait(PAUSE, cx);
+        wire.find(other, cx);
+        let waiting = fixture.waiting(cx);
+        assert_eq!(waiting.len(), count);
+        assert_eq!(waiting.contains(&tab), !std::ptr::eq(other, &claude));
+    }
+    let _second = fixture.shell(id, cx);
+    fixture.writes(1, ASKS, cx);
+    assert_eq!(fixture.waiting(cx).len(), 3);
+    fixture.close_tab(1, cx);
+    assert_eq!(fixture.waiting(cx).len(), 1);
+
     // Other agents than that one, and a client that is one of our tabs.
     let codex = inside.clone().hook(300, "codex", "working:none", 20);
     fixture.wait(PAUSE, cx);
@@ -86,6 +103,17 @@ async fn sessions_of_one_group_have_the_same_agent(cx: &mut TestAppContext) {
     ];
     assert_eq!(fixture.rows(cx), rows);
     assert_eq!(fixture.waiting(cx), [(Agent::Claude, pane(id, 300))]);
+
+    // The one that a tab shows is named, and a click goes there.
+    fixture.client(&rows[2], 4711, &tmux, cx);
+    let named = fixture.label_of("waiting-agents", cx);
+    assert!(
+        named.ends_with("Claude in session \"billing-2\" on web-01"),
+        "{named}"
+    );
+    fixture.show_tab(0, cx);
+    fixture.click("waiting-agents", cx);
+    assert_eq!((fixture.tabs(cx), fixture.active(cx)), (2, Some(1)));
 }
 
 #[gpui_kit::test]
