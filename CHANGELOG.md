@@ -745,3 +745,5 @@
   sets. The pointer on a tab shows the name and the address.
 - 2027-01-02: A public key in the place of the private one is named as such, and so is an EC key in the old
   format with a passphrase, which was asked for again and again. A mark of UTF-8 in front of a key is no error.
+- 2027-01-02: "Browse…" takes the private key if somebody chooses the public one next to it, and a key that is
+  set in the properties is what the login is with from then on. The saved password stays.

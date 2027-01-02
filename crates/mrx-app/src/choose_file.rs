@@ -49,6 +49,11 @@ pub fn choose_file<V: 'static>(
     let chosen = ask(wanted, window, cx);
     cx.spawn_in(window, async move |this, cx| {
         let chosen = match chosen.await {
+            // Not on the thread of the window: the disk can be slow.
+            Ok(Some(path)) if wanted == Wanted::Key => {
+                let private = cx.background_executor().spawn(async { private_key(path) });
+                Ok(private.await)
+            }
             Ok(Some(path)) => Ok(path),
             Err(NoWindow) => Err(strings::NO_FILE_DIALOG),
             // Cancelled.
@@ -57,6 +62,19 @@ pub fn choose_file<V: 'static>(
         let _ = this.update_in(cx, |this, window, cx| then(this, chosen, window, cx));
     })
     .detach();
+}
+
+/// The private key next to a public one: a login needs that one, and the two look the same in the
+/// window.
+fn private_key(path: PathBuf) -> PathBuf {
+    let is_public = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pub"));
+    let private = path.with_extension("");
+    match is_public && private.is_file() {
+        true => private,
+        false => path,
+    }
 }
 
 /// The window of GPUI cannot begin in a folder.

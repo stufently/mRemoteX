@@ -10,6 +10,8 @@ pub enum Change {
     Name(String),
     Host(String),
     Description(String),
+    /// Takes the place of the first one, and is what the login is with.
+    Key(PathBuf),
     Own(Box<dyn Fn(&mut Props)>),
 }
 
@@ -21,12 +23,8 @@ impl Change {
 
 // A passphrase opens the key that it was saved for, the first one, so it goes with that key.
 
-/// This key takes the place of the first one. The others stay.
-pub fn first_key(path: PathBuf) -> Change {
-    Change::own(move |own| put_first(own, &path))
-}
-
-/// The same, and from now on the login is with the keys.
+/// This key takes the place of the first one, and the others stay. From now on the login is with
+/// the keys.
 pub fn login_with_key(path: PathBuf) -> Change {
     Change::own(move |own| {
         put_first(own, &path);
@@ -34,7 +32,7 @@ pub fn login_with_key(path: PathBuf) -> Change {
     })
 }
 
-fn put_first(own: &mut Props, path: &PathBuf) {
+pub fn put_first(own: &mut Props, path: &PathBuf) {
     let old = own.key_files.take().unwrap_or_default();
     if old.first() != Some(path) {
         own.passphrase = None;
@@ -104,7 +102,7 @@ mod tests {
             (Some(""), "x", false),
             (None, "x", false),
         ] {
-            let result = after(old, &first_key("x".into()));
+            let result = after(old, &login_with_key("x".into()));
             assert_eq!(result, (Some(keys(new)), stays), "{old:?}");
         }
     }

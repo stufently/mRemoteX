@@ -8,7 +8,7 @@ use mrx_core::{Node, NodeKind, Resolved, Source, Tree, clean_description, clean_
 
 use crate::strings;
 use crate::visible::visible_text;
-pub use change::{Change, first_key, inherit_keys, login_with_key, other_keys, remove_key};
+pub use change::{Change, inherit_keys, login_with_key, other_keys, put_first, remove_key};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Field {
@@ -143,7 +143,7 @@ impl Field {
             },
             Self::User => Change::own(move |props| props.user.clone_from(&own)),
             Self::Key => match (own, keys.first()) {
-                (Some(path), _) => first_key(path.into()),
+                (Some(path), _) => Change::Key(path.into()),
                 (None, Some(first)) => remove_key(first.clone()),
                 (None, None) => inherit_keys(),
             },

@@ -4,6 +4,7 @@ mod answer_first;
 mod answers;
 mod asking;
 mod check_boxes;
+mod chosen_key;
 mod click_outside;
 mod clipboard;
 mod closing;

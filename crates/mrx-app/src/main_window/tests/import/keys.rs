@@ -106,6 +106,21 @@ async fn a_key_is_only_for_servers_without_a_password(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn a_folder_gets_the_private_key_next_to_a_public_one(cx: &mut TestAppContext) {
+    let fixture = Fixture::importing(STANDARD, cx).await;
+    fixture.import_all(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let [private, public] = ["id", "id.pub"].map(|name| dir.path().join(name));
+    for file in [&private, &public] {
+        std::fs::write(file, "").unwrap();
+    }
+    fixture.choose_key(0, public.to_str().unwrap(), cx);
+    fixture.choose("login-agree", cx);
+    let prod = fixture.named("Prod", cx);
+    assert_eq!(fixture.own(prod, cx).key_files, Some(vec![private]));
+}
+
+#[gpui_kit::test]
 async fn a_folder_that_has_gone_gets_no_key(cx: &mut TestAppContext) {
     let fixture = Fixture::importing(STANDARD, cx).await;
     fixture.import_all(cx);

@@ -1,0 +1,100 @@
+//! A key file that is chosen for a node in the properties.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use mrx_core::{AuthKind, Props, SecretKind};
+
+use super::*;
+
+const PASSWORD: &str = "correct horse";
+
+impl Fixture {
+    /// The window of the system gives this file.
+    fn browse(&self, path: &Path, cx: &mut TestAppContext) {
+        self.click("prop-key-browse", cx);
+        cx.simulate_path_prompt_response(|_| Some(vec![path.to_owned()]));
+        cx.run_until_parked();
+        self.frame(cx);
+    }
+
+    fn type_key(&self, path: &Path, cx: &mut TestAppContext) {
+        self.click("prop-key-own", cx);
+        self.type_and_leave("prop-key", path.to_str().unwrap(), cx);
+    }
+}
+
+#[gpui_kit::test]
+async fn the_private_key_next_to_a_public_one_is_taken(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["id", "id.pub", "a.b", "a.b.PUB", "alone.pub", "folder.pub"] {
+        fs::write(dir.path().join(name), "").unwrap();
+    }
+    fs::create_dir(dir.path().join("folder")).unwrap();
+    // Without a server in it nothing logs in, so nobody is asked.
+    let id = fixture.folder(None, "EU", cx);
+    fixture.select("EU", cx);
+    for (chosen, expected) in [
+        ("id.pub", "id"),
+        ("id", "id"),
+        ("a.b.PUB", "a.b"),
+        ("alone.pub", "alone.pub"),
+        ("folder.pub", "folder.pub"),
+    ] {
+        fixture.set(id, cx, |own| own.key_files = None);
+        fixture.browse(&dir.path().join(chosen), cx);
+        let keys = fixture.own(id, cx).key_files;
+        assert_eq!(keys, Some(vec![dir.path().join(expected)]), "{chosen}");
+    }
+}
+
+/// Otherwise the server goes on asking for a password, and nobody knows why.
+#[gpui_kit::test]
+async fn a_chosen_key_is_the_way_to_log_in(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    let ways: [fn(&Fixture, &Path, &mut TestAppContext); 2] = [Fixture::browse, Fixture::type_key];
+    for (name, choose) in ["web-01", "web-02"].into_iter().zip(ways) {
+        let id = fixture.server(None, name, cx);
+        fixture.save_password(id, PASSWORD, cx);
+        fixture.select(name, cx);
+        let before = fixture.own(id, cx);
+        let path = PathBuf::from("keys/new");
+        choose(&fixture, &path, cx);
+        // One question about both changes.
+        assert!(fixture.has("login-agree", cx), "{name}");
+        fixture.press("escape", cx);
+        assert!(!fixture.has_dialog(cx));
+        assert!(fixture.own(id, cx) == before, "{name}: nobody has agreed");
+
+        choose(&fixture, &path, cx);
+        fixture.choose("login-agree", cx);
+        assert!(!fixture.has_dialog(cx));
+        let expected = Props {
+            auth: Some(AuthKind::KeyFile),
+            key_files: Some(vec![path]),
+            ..before
+        };
+        assert!(fixture.own(id, cx) == expected, "{name}");
+        let saved = fixture.saved_secret(id, SecretKind::Password, cx);
+        assert_eq!(saved.as_deref(), Some(PASSWORD), "{name}");
+    }
+}
+
+#[gpui_kit::test]
+async fn a_login_with_a_key_stays_inherited(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    let folder = fixture.folder(None, "EU", cx);
+    fixture.set(folder, cx, |own| own.auth = Some(AuthKind::KeyFile));
+    let id = fixture.server(Some(folder), "web-01", cx);
+    fixture.double_click_row("EU", cx);
+    fixture.select("web-01", cx);
+    fixture.type_key(Path::new("keys/new"), cx);
+    fixture.choose("login-agree", cx);
+    let own = fixture.own(id, cx);
+    assert_eq!(own.key_files, Some(vec!["keys/new".into()]));
+    assert_eq!(own.auth, None);
+}

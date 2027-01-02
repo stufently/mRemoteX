@@ -17,14 +17,14 @@ fn keys(names: &[&str]) -> Option<Vec<PathBuf>> {
 }
 
 impl Fixture {
-    /// A selected server with these keys. It logs in with a password, so that a change of them
-    /// is no other login.
+    /// A selected folder with these keys. Without a server in it a change of them is no other
+    /// login.
     async fn with_keys(names: &[&str], cx: &mut TestAppContext) -> (Self, NodeId) {
         let fixture = Self::new(cx).await;
         fixture.make_tall(cx);
-        let id = fixture.server(None, "web-01", cx);
+        let id = fixture.folder(None, "EU", cx);
         fixture.set(id, cx, |own| own.key_files = keys(names));
-        fixture.select("web-01", cx);
+        fixture.select("EU", cx);
         (fixture, id)
     }
 
@@ -158,8 +158,13 @@ async fn a_key_can_come_from_the_window_of_the_system(cx: &mut TestAppContext) {
 /// A key can log in without a question, so another list of them is another login.
 #[gpui_kit::test]
 async fn removing_a_key_that_is_in_use_asks(cx: &mut TestAppContext) {
-    let (fixture, id) = Fixture::with_keys(&["a", "b"], cx).await;
-    fixture.set(id, cx, |own| own.auth = Some(AuthKind::KeyFile));
+    let (fixture, folder) = Fixture::with_keys(&["a", "b"], cx).await;
+    let id = fixture.server(Some(folder), "web-01", cx);
+    fixture.set(id, cx, |own| {
+        (own.auth, own.key_files) = (Some(AuthKind::KeyFile), keys(&["a", "b"]));
+    });
+    fixture.double_click_row("EU", cx);
+    fixture.select("web-01", cx);
     fixture.remove(0, cx);
     assert!(fixture.has("login-agree", cx));
     fixture.press("enter", cx);

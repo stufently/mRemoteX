@@ -3,10 +3,10 @@
 use std::rc::Rc;
 
 use gpui_kit::{App, Context, SharedString, Window};
-use mrx_core::{Command, Document, NodeId, SecretKind};
+use mrx_core::{AuthKind, Command, Document, NodeId, SecretKind};
 
 use super::closing::tell_not_done;
-use super::fields::{Change, Field};
+use super::fields::{Change, Field, put_first};
 use super::{Properties, TextField, Then};
 use crate::changes::{self, Make, Outcome};
 use crate::strings;
@@ -167,6 +167,15 @@ pub(super) fn make(id: NodeId, change: Change) -> Make {
                 id,
                 text: text.clone(),
             },
+            Change::Key(path) => {
+                let mut props = node.own.clone();
+                put_first(&mut props, path);
+                // A key that nothing logs in with is of no use. One that is inherited stays so.
+                if document.tree.resolve(id)?.auth.value == AuthKind::Password {
+                    props.auth = Some(AuthKind::KeyFile);
+                }
+                Command::SetProps { id, props }
+            }
             Change::Own(change) => {
                 let mut props = node.own.clone();
                 change(&mut props);
