@@ -1,0 +1,92 @@
+#!/usr/bin/python3 -I
+"""Send one OSC 9 without putting response text in argv, files or logs."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def notification(agent, text):
+    if not isinstance(text, str):
+        text = ""
+    text = re.sub(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u206f\ud800-\udfff]", "", text)
+    text = re.sub(r"[\s\x00-\x1f\x7f-\x9f]+", " ", text).strip()
+    body = f"{agent}: {text}" if text else f"{agent} has finished"
+    if len(body) > 200:
+        body = body[:199] + "…"
+    return "\033]9;" + body + "\a"
+
+
+def passthrough(pane, sequence):
+    if not re.fullmatch(r"%[0-9]+", pane):
+        return
+    target = subprocess.check_output(
+        ["/usr/bin/tmux", "display-message", "-p", "-t", pane, "#{pane_id} #{pane_tty}"],
+        timeout=0.5, stderr=subprocess.DEVNULL, text=True,
+    ).strip()
+    if not re.fullmatch(pane + r" /dev/pts/[0-9]+", target):
+        return
+    fd = os.open(target.split()[1], os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    try:
+        if os.isatty(fd) and os.fstat(fd).st_uid == os.getuid():
+            os.write(fd, ("\033Ptmux;\033" + sequence + "\033\\").encode())
+    finally:
+        os.close(fd)
+
+
+def antigravity_text(event):
+    # Stop supplies the transcript path. Never search the user's other conversations.
+    try:
+        conversation = event["conversationId"]
+        if event.get("error") or event.get("terminationReason") == "ERROR":
+            return ""
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", conversation):
+            return ""
+        logs = Path.home() / ".gemini/antigravity-cli/brain" / conversation / ".system_generated/logs"
+        path = Path(event["transcriptPath"])
+        if (path.parent != logs or path.name not in ("transcript.jsonl", "transcript_full.jsonl")
+                or path.resolve() != path or not path.is_file()):
+            return ""
+        with path.open("rb") as stream:
+            stream.seek(max(0, os.fstat(stream.fileno()).st_size - 262144))
+            last = json.loads(stream.read(262144).splitlines()[-1])
+        if (last.get("source"), last.get("type"), last.get("status")) == ("MODEL", "PLANNER_RESPONSE", "DONE"):
+            return last.get("content")
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):
+        pass
+    return ""
+
+
+def handle(agent, send=passthrough):
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        event = {}
+    if not isinstance(event, dict):
+        event = {}
+    if agent == "Antigravity":
+        if (event.get("fullyIdle") is not True or not event.get("conversationId")
+                or event["conversationId"] != event.get("rootConversationId")
+                or event.get("terminationReason") == "USER_CANCELED"):
+            return {}
+        text = antigravity_text(event)
+    else:
+        if any(task.get("status") == "running" for task in event.get("background_tasks") or []):
+            return {}
+        text = "" if event.get("hook_event_name") == "StopFailure" else event.get("last_assistant_message")
+    sequence = notification(agent, text)
+    if os.getenv("TMUX_PANE"):
+        send(os.environ["TMUX_PANE"], sequence)
+    elif agent == "Qwen":
+        return {"terminalSequence": sequence}
+    return {}
+
+
+if __name__ == "__main__":
+    try:
+        result = handle(sys.argv[1])
+    except Exception:
+        result = {}
+    print(json.dumps(result))

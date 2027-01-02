@@ -132,8 +132,8 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
 
 - [docs/moving-from-mremoteng.md](docs/moving-from-mremoteng.md): the import from mRemoteNG and what is
   different.
-- [docs/notifications.md](docs/notifications.md): notifications from your servers, and how Claude Code can
-  send its answer in one.
+- [docs/notifications.md](docs/notifications.md): notifications from your servers, and how Claude
+  Code, Codex, Qwen Code, Antigravity and OpenCode can send their answer in one.
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
 - [docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) (the
   import), [docs/stage3-check.md](docs/stage3-check.md) (tmux),
