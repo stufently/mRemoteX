@@ -47,12 +47,12 @@ pub fn shell_not_found(id: &str, name: &str) -> String {
 
 /// The last line of a terminal whose shell is over for this reason.
 pub fn start_again_line(reason: &str) -> String {
-    format!("{reason}. Press Enter to start it again.")
+    format!("{reason}. Press Enter to start it again, Ctrl+D to close the tab.")
 }
 
 /// The same if there was no shell.
 pub fn try_again_line(reason: &str) -> String {
-    format!("{reason}. Press Enter to try again.")
+    format!("{reason}. Press Enter to try again, Ctrl+D to close the tab.")
 }
 
 #[cfg(test)]
@@ -62,7 +62,7 @@ mod tests {
     #[test]
     fn a_shell_says_how_it_ended() {
         let line = |code| start_again_line(&shell_ended(code));
-        let again = "Press Enter to start it again.";
+        let again = "Press Enter to start it again, Ctrl+D to close the tab.";
         assert_eq!(
             line(Some(0)),
             format!("The shell has ended (code 0). {again}")
@@ -75,7 +75,7 @@ mod tests {
         assert_eq!(
             try_again_line(&shell_failed("Access\u{202e} is denied. (os error 5)")),
             "The shell did not start: Access\u{fffd} is denied. (os error 5). \
-             Press Enter to try again."
+             Press Enter to try again, Ctrl+D to close the tab."
         );
     }
 

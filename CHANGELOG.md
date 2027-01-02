@@ -767,3 +767,6 @@
 - 2027-01-02: The window is also dark for those who update. Up to test.18 the file of the settings had "Like
   Windows" although nobody had chosen it. Who wants that theme chooses it once more; older programs refuse
   the settings with it.
+- 2027-01-02: `Ctrl+D` in a tab whose session is over closes the tab, in any layout, and the last line says so.
+  Not within half a second after the end, nor while the key is still held: then it was meant for the shell. A
+  key that is held when its tab closes does nothing in the next one.

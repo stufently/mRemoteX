@@ -7,6 +7,7 @@ mod check_boxes;
 mod chosen_key;
 mod click_outside;
 mod clipboard;
+mod close_key;
 mod closing;
 mod conflict;
 mod connecting;

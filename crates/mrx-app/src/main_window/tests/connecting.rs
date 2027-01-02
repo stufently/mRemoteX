@@ -5,7 +5,7 @@ use gpui_kit::{KeyDownEvent, Keystroke, VisualTestContext};
 use super::line::has_connection;
 use super::*;
 
-const LOST: &str = "Connection lost. Press Enter to reconnect.";
+const LOST: &str = "Connection lost. Press Enter to reconnect, Ctrl+D to close the tab.";
 
 #[gpui_kit::test]
 async fn double_click_opens_another_tab(cx: &mut TestAppContext) {

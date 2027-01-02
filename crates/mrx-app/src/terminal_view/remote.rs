@@ -12,6 +12,9 @@ use super::TerminalView;
 use super::mouse::Mouse;
 use crate::double_click::Shown;
 
+/// The end of the input for a shell, in any layout.
+const CTRL_D: &[u8] = b"\x04";
+
 /// What the window needs of a session.
 pub trait Remote {
     fn send(&self, bytes: Vec<u8>);
@@ -80,6 +83,11 @@ pub struct Reconnect;
 
 impl EventEmitter<Reconnect> for TerminalView {}
 
+/// The user has pressed Ctrl+D in a terminal without a session.
+pub struct Leave;
+
+impl EventEmitter<Leave> for TerminalView {}
+
 /// The session has got input of a person: keys, text or a paste, and not the mouse.
 pub struct Typed;
 
@@ -114,12 +122,22 @@ impl TerminalView {
         session.is_some()
     }
 
-    /// Not the Enter that was meant for the program a moment ago, nor one that is still held.
-    pub(super) fn on_key_without_session(&self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+    /// `bytes` is what a program would get. Not the key that was meant for it a moment ago, nor
+    /// one that is still held.
+    pub(super) fn on_key_without_session(
+        &self,
+        event: &KeyDownEvent,
+        bytes: &[u8],
+        cx: &mut Context<Self>,
+    ) {
+        if event.is_held || self.ended.is_too_fresh() {
+            return;
+        }
         let key = &event.keystroke;
-        let is_enter = key.key == "enter" && !key.modifiers.modified();
-        if is_enter && !event.is_held && !self.ended.is_too_fresh() {
+        if key.key == "enter" && !key.modifiers.modified() {
             cx.emit(Reconnect);
+        } else if bytes == CTRL_D {
+            cx.emit(Leave);
         }
     }
 }
