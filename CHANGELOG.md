@@ -760,3 +760,6 @@
   cut off.
 - 2027-01-02: A key that was chosen on a slow disk does not replace what was typed or set meanwhile. The whole path
   of an inherited key is under the pointer, too.
+- 2027-01-02: The window is also dark for those who update. Up to test.18 the file of the settings had "Like
+  Windows" although nobody had chosen it. Who wants that theme chooses it once more; older programs refuse
+  the settings with it.

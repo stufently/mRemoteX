@@ -92,11 +92,26 @@ fn settings_come_back() {
     assert_eq!(load_settings(dir.path()), (Settings::default(), None));
     assert_eq!(Settings::default().theme, ThemeChoice::Dark);
     assert!(files(dir.path()).is_empty(), "reading writes nothing");
-    for settings in [other(), Settings::default()] {
+    let like_windows = Settings {
+        theme: ThemeChoice::System,
+        ..other()
+    };
+    for settings in [other(), like_windows, Settings::default()] {
         save_settings(dir.path(), &settings).unwrap();
         assert_eq!(load_settings(dir.path()), (settings, None));
         assert_eq!(files(dir.path()).len(), 1);
     }
+}
+
+/// Up to test.18 every file had "system", also if nobody had chosen a theme.
+#[test]
+fn a_theme_that_nobody_chose_is_the_dark_one() {
+    let dir = tempfile::tempdir().unwrap();
+    save_settings(dir.path(), &other()).unwrap();
+    let old = text(dir.path()).replace("\"dark\"", "\"system\"");
+    assert!(old.contains("\"system\""));
+    fs::write(dir.path().join(NAME), old).unwrap();
+    assert_eq!(load_settings(dir.path()), (other(), None));
 }
 
 /// An older program refuses a file with a name that it does not know.
