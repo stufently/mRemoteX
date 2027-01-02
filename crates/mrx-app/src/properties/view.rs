@@ -87,13 +87,14 @@ impl Properties {
         } = self.text(field);
         let ids = field.ids();
         let is_own = *opened || field.own_text(node).is_some();
+        let in_folder = node.parent.is_some();
         let switch = (!ids.own.is_empty()).then(|| {
             ButtonGroup::new(ids.input)
                 .xsmall()
                 .outline()
                 .child(
                     Button::new(ids.own)
-                        .label(strings::OWN)
+                        .label(strings::own(in_folder))
                         .selected(is_own)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if !is_own {
@@ -103,7 +104,7 @@ impl Properties {
                 )
                 .child(
                     Button::new(ids.inherit)
-                        .label(strings::INHERIT)
+                        .label(strings::inherit(in_folder))
                         .selected(!is_own)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.inherit(field, window, cx);

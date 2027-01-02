@@ -16,8 +16,9 @@ use crate::tree_view::ask_to_copy;
 
 impl Properties {
     pub(super) fn auth(&self, node: &Node, settings: &Resolved, cx: &Context<Self>) -> Div {
+        let inherit = strings::inherit(node.parent.is_some());
         let choices = [
-            ("prop-auth-inherit", strings::INHERIT, None),
+            ("prop-auth-inherit", inherit, None),
             (
                 "prop-auth-password",
                 strings::WITH_PASSWORD,
@@ -90,15 +91,18 @@ impl Properties {
                     this.choose_source(kind, source, window, cx);
                 }))
         };
+        let tree = &self.workspace.read(cx).document.tree;
+        let node = self.node.and_then(|id| tree.get(id));
+        let in_folder = node.is_some_and(|node| node.parent.is_some());
         // A passphrase is not inherited without its key.
         let asks = own == OwnSecret::Ask || (!is_password && own == OwnSecret::Inherited);
         let group = ButtonGroup::new(input)
             .xsmall()
             .outline()
-            .children(
-                is_password
-                    .then(|| source(inherit, strings::INHERIT, None, own == OwnSecret::Inherited)),
-            )
+            .children(is_password.then(|| {
+                let label = strings::inherit(in_folder);
+                source(inherit, label, None, own == OwnSecret::Inherited)
+            }))
             .child(source(
                 ask,
                 strings::ASK_EVERY_TIME,
@@ -115,7 +119,6 @@ impl Properties {
                         }
                     })),
             );
-        let tree = &self.workspace.read(cx).document.tree;
         let is_there = match resolved.value {
             Secret::Saved(id) => self.workspace.read(cx).document.secrets.get(id).is_some(),
             Secret::Ask => false,

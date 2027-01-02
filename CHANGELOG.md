@@ -738,3 +738,5 @@
 - 2027-01-02: The question about another login has the button "OK" instead of "Change".
 - 2027-01-02: Private Bytes, Working Set, the number of tabs and the grid are at the bottom only with
   `--load-test`.
+- 2027-01-02: The switches of a server or a folder that is in no folder say "Default" and "Custom": there is
+  nothing to inherit.

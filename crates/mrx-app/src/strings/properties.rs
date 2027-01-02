@@ -1,7 +1,20 @@
 //! The properties of a folder or a server.
 
-pub const OWN: &str = "Own";
-pub const INHERIT: &str = "Inherit";
+/// The two parts of a switch. Without a folder around it a node inherits nothing.
+pub fn own(in_folder: bool) -> &'static str {
+    match in_folder {
+        true => "Own",
+        false => "Custom",
+    }
+}
+
+pub fn inherit(in_folder: bool) -> &'static str {
+    match in_folder {
+        true => "Inherit",
+        false => "Default",
+    }
+}
+
 pub const PROPERTY_NAME: &str = "Name";
 pub const PROPERTY_HOST: &str = "Host";
 pub const PROPERTY_TYPE: &str = "Type";
