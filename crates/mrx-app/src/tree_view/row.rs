@@ -13,7 +13,6 @@ use super::TreeView;
 use super::branches::RowId;
 use super::drag::{Drop, drop_target};
 use super::parts::{STEP, caption};
-use crate::agents::icon::icon;
 use crate::strings;
 use dragged::DragLabel;
 pub use dragged::Dragged;
@@ -26,6 +25,9 @@ impl TreeView {
             }
             Some(RowId::Agent(server, key, pane)) => {
                 return self.agent_row(index, (server, key, pane), entry, cx);
+            }
+            Some(RowId::Tab(server, tab)) => {
+                return self.tab_row(index, entry.depth(), (server, tab), cx);
             }
             Some(RowId::Node(id)) => {
                 let look = self.look(id, entry.is_expanded(), cx);
@@ -70,7 +72,7 @@ impl TreeView {
             )
             .children(
                 look.mark
-                    .map(|mark| icon(("agent-status", index), &mark, cx)),
+                    .map(|mark| self.bell(index, id, &mark, look.is_waited_for, cx)),
             )
             .when_some(look.color, |row, color| row.text_color(color));
         let content = match self.renaming.as_ref().filter(|renaming| renaming.id == id) {

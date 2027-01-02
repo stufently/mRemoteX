@@ -20,6 +20,8 @@ pub struct Look {
     pub caption: Option<SharedString>,
     /// Of the agents that have no row of their own now.
     pub mark: Option<Mark>,
+    /// One of them waits for a person.
+    pub is_waited_for: bool,
 }
 
 impl TreeView {
@@ -40,6 +42,14 @@ impl TreeView {
                 Some(visible_text(protocol).into()),
             ),
         };
+        let mark = self.marks.get(&id).copied().map(Mark::of_all);
+        let agents = self.agents.read(cx);
+        let waiting = match mark {
+            Some(_) => agents.waiting_below(Some(id), cx),
+            None => Vec::new(),
+        };
+        let is_waited_for = !waiting.is_empty();
+        let places = agents.places(&waiting, cx);
         Some(Look {
             icon,
             kind: match node.kind {
@@ -49,7 +59,8 @@ impl TreeView {
             name: visible_text(&node.name).into(),
             color,
             caption,
-            mark: self.marks.get(&id).copied().map(Mark::of_all),
+            mark: mark.map(|mark| mark.with_places(&places)),
+            is_waited_for,
         })
     }
 }

@@ -5,7 +5,12 @@ use std::time::{Duration, UNIX_EPOCH};
 use mrx_agent::{Reason, Status};
 use mrx_core::Agent;
 
+use super::{agents_wait, and_more};
 use crate::system::local_time;
+use crate::visible::short_text;
+
+/// How many agents a hint names.
+const NAMED: usize = 10;
 
 pub const NEXT_AGENT: &str = "Next waiting agent";
 pub const NO_AGENT_WAITS: &str = "No agent is waiting for you.";
@@ -52,6 +57,32 @@ pub fn agent_is(agent: Agent, now: Status, guess: bool) -> String {
 /// The most important status of several.
 pub fn agents_are(now: Status, guess: bool) -> String {
     format!("agents: {}", status(now, guess))
+}
+
+/// A title can come from a program on a server.
+pub fn agent_in_tab(agent: Agent, title: &str) -> String {
+    format!("{} in tab \"{}\"", agent_name(agent), short_text(title))
+}
+
+pub fn agent_in_session(agent: Agent, session: &str, server: &str) -> String {
+    let (agent, session) = (agent_name(agent), short_text(session));
+    format!("{agent} in session \"{session}\" on {}", short_text(server))
+}
+
+/// The places of agents under a line of text.
+pub fn in_lines(text: &str, places: &[String]) -> String {
+    let mut lines = vec![text.to_owned()];
+    lines.extend(places.iter().take(NAMED).cloned());
+    if places.len() > NAMED {
+        lines.push(and_more(places.len() - NAMED));
+    }
+    lines.join("\n")
+}
+
+/// On the button over the tabs, also for a screen reader.
+pub fn who_waits(places: &[String]) -> String {
+    let count = agents_wait(places.len());
+    in_lines(&format!("{count} (Ctrl+Shift+J)"), places)
 }
 
 /// `since_1970` is by the clock of the server.

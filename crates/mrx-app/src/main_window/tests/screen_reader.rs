@@ -161,9 +161,12 @@ async fn every_button_has_a_name(cx: &mut TestAppContext) {
     let _line = fixture.open_server(id, cx);
     assert_eq!(fixture.active(cx), Some(1));
     fixture.click("all-tabs", cx);
-    let titles = fixture.titles(cx);
-    assert_eq!(fixture.menu(cx), titles);
-    fixture.choose_item(&titles[0], cx);
+    let titles = fixture.titles(cx).into_iter();
+    let lines: Vec<_> = titles
+        .map(|title| format!("{title}, Connecting…"))
+        .collect();
+    assert_eq!(fixture.menu(cx), lines);
+    fixture.choose_item(&lines[0], cx);
     assert_eq!(fixture.active(cx), Some(0));
 }
 

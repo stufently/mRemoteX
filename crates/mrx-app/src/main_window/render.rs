@@ -1,5 +1,6 @@
 //! How the window looks.
 
+mod all_tabs;
 mod clipboard_bar;
 mod load_test;
 mod saving;
@@ -7,6 +8,7 @@ mod session;
 mod side;
 mod start;
 mod tab_bar;
+mod waiting;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};

@@ -50,6 +50,8 @@ pub fn turn_after(why: &str) -> String {
 // In the tree.
 pub const SESSION_OPEN: &str = "open";
 pub const SESSION_IN_USE: &str = "in use";
+/// After an agent that has no session.
+pub const IN_TAB: &str = "tab";
 pub const DISCONNECTED: &str = "disconnected";
 pub const NO_DATA: &str = "no data";
 pub const END_SESSION: &str = "End session…";

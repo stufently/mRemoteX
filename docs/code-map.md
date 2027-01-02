@@ -121,7 +121,7 @@ A new module or rule adds its line here.
   `agents.rs` (`Agents`, one for the window) has the agents of all panes and tabs and alone tells the tree
   and the tabs what to show. `agents/drawn.rs` is that picture and says which tab counts, `agents/seen.rs`
   what a person has seen, `agents/waiting.rs` who waits and who is next, `agents/screen.rs` which pane a tab shows and that a
-  person types there, `agents/mark.rs` the words, `agents/question.rs` which question
+  person types there, `agents/mark.rs` the words, `agents/places.rs` in which tab or session each one is, `agents/question.rs` which question
   is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
   window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
   the text, `main_window/alerts/taskbar.rs` the line of the report about the taskbar button. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
@@ -199,7 +199,10 @@ A new module or rule adds its line here.
   `tests/fixture`, by hand: no CI job has both.
   `tree_view/main_menu.rs` is the menu above the tree, `menu.rs` the one of a row.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
-  `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents.
+  `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents,
+  `tab_row.rs` the agent of a tab without tmux, `bell.rs` the icon of what is folded, `request.rs` what the tree asks the window to do. `rows/inside.rs` alone says what stands under a server.
+  `main_window/render/waiting.rs` has the button over the tabs and the mark of a tab that waits, `all_tabs.rs` the list of all tabs.
+  Who waits comes only from `Agents::waiting`, so the button, the bells, the key and the taskbar say the same.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause
   (`tmux/again.rs`), the saved tabs after the start and the connection only for the list. Each of them
   waits in the queue of `Refusals`, and only `start_waiting` begins it; `sync_sessions` calls that after

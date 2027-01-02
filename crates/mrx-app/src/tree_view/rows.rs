@@ -1,5 +1,7 @@
 //! Which nodes the tree shows, and in what order.
 
+mod inside;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use gpui_kit::SharedString;
@@ -7,7 +9,6 @@ use gpui_kit::component::tree::TreeItem;
 use mrx_agent::{Status, most_important};
 use mrx_core::{NodeId, NodeKind, Tree};
 
-use super::agent_row;
 use super::branches::{Branch, RowId};
 use super::count::below;
 use crate::agents::Mark;
@@ -136,7 +137,7 @@ impl Builder<'_> {
             nodes.insert(key.clone(), RowId::Node(id));
             let (is_open, children) = match node.kind {
                 NodeKind::Server { .. } => {
-                    (!self.below.folded.contains(&id), self.sessions(id, nodes))
+                    (!self.below.folded.contains(&id), self.inside(id, nodes))
                 }
                 NodeKind::Folder | NodeKind::Foreign { .. } => {
                     let inside = self.items(Some(id), all || matches, nodes);
@@ -167,32 +168,7 @@ impl Builder<'_> {
                 most_important(inside.filter_map(|id| self.branch(id)?.agents))
             }
             false if self.below.folded.contains(&id) => self.branch(id)?.agents,
-            false => self.branch(id)?.without_row,
+            false => None,
         }
-    }
-
-    fn sessions(&self, server: NodeId, nodes: &mut HashMap<SharedString, RowId>) -> Vec<TreeItem> {
-        let sessions = self.branch(server).into_iter().flat_map(|b| &b.sessions);
-        let items = sessions.map(|session| {
-            let row = RowId::Session(server, session.key);
-            nodes.insert(row.key(), row);
-            let mark = Mark::of_session(&session.agents).map(|mark| mark.words);
-            let captions = mark.into_iter().chain(session.caption.map(Into::into));
-            let label = captions.fold(session.name.clone(), |label, caption| {
-                strings::row_with_caption(&label, &caption).into()
-            });
-            // One agent is in the row of the session.
-            let several = session.agents.iter().filter(|_| session.agents.len() > 1);
-            let agents = several.map(|agent| {
-                let row = RowId::Agent(server, session.key, agent.pane);
-                nodes.insert(row.key(), row);
-                TreeItem::new(row.key(), agent_row::label(agent))
-            });
-            let agents: Vec<_> = agents.collect();
-            TreeItem::new(row.key(), label)
-                .expanded(true)
-                .children(agents)
-        });
-        items.collect()
     }
 }

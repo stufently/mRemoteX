@@ -87,14 +87,14 @@ fn a_wait_lasts_as_long_as_nothing_else_comes() {
     assert_eq!(stand.waiting(), Some(18));
 }
 
-/// The former status is on the screen for the pause, but nobody is waited for any more.
+/// The former status is on the screen for the pause, but as a guess: nobody is waited for any more.
 #[test]
 fn a_wait_ends_with_the_report_and_not_with_its_pause() {
     for raw in [hook(Status::Done, 6), maybe(hook(ASKS, 6))] {
         let mut stand = Stand::working(Agent::Codex);
         stand.poll(3, hook(ASKS, 3));
         stand.poll(6, raw.clone());
-        assert_eq!(stand.look(6), confirmed(ASKS), "{raw:?}");
+        assert_eq!(stand.look(6), Some((ASKS, true)), "{raw:?}");
         assert_eq!(stand.waiting(), None, "{raw:?}");
         stand.typed(7);
         assert_eq!(stand.look(7), MAYBE_WORKING, "{raw:?}");

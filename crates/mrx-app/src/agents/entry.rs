@@ -24,6 +24,7 @@ pub struct Entry {
     /// The stamp of the last report. Outer None: there was no report yet.
     stamp: Option<Option<Stamp>>,
     question: Option<Question>,
+    source: Option<Source>,
 }
 
 /// What is drawn of it.
@@ -46,6 +47,7 @@ impl Entry {
             typed: None,
             stamp: None,
             question: None,
+            source: None,
         }
     }
 
@@ -64,6 +66,7 @@ impl Entry {
 
     /// `server_now`: seconds, 0 if nobody knows. For a tab without tmux the time of this computer.
     pub fn update(&mut self, raw: Option<Raw>, server_now: u64, before: Before, now: Instant) {
+        self.source = raw.as_ref().map(|raw| raw.source);
         let stamp = raw.as_ref().and_then(|raw| raw.stamp.clone());
         let is_end = raw.as_ref().is_some_and(|raw| raw.status == Status::Done);
         if self.found == now
@@ -123,6 +126,12 @@ impl Entry {
                 .filter(|_| is_over),
             shown,
         })
+    }
+
+    /// Whether tmux can have passed it on to the terminal around it. Only 3.9 does, and it gives the
+    /// state to the poll, too. Of OpenCode the poll takes the hook there all the same.
+    pub fn is_passed_on(&self) -> bool {
+        self.source == Some(Source::Tmux) || self.agent == Agent::OpenCode
     }
 
     pub fn next_change(&self) -> Option<Instant> {

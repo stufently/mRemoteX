@@ -136,7 +136,6 @@ async fn a_tab_without_tmux_says_when_the_agent_was_done(cx: &mut TestAppContext
     assert_eq!(hint(&fixture, cx), "Claude: working");
 }
 
-/// It has no row but the one of its server.
 #[gpui_kit::test]
 async fn a_tab_without_tmux_is_seen_too(cx: &mut TestAppContext) {
     const DONE: &str = "\x1b]7501;state=done:app=claude-code\x07";
@@ -144,7 +143,7 @@ async fn a_tab_without_tmux_is_seen_too(cx: &mut TestAppContext) {
     let _other = fixture.shell(id, cx);
     fixture.writes(0, DONE, cx);
     fixture.wait(Duration::from_secs(5), cx);
-    assert_eq!(fixture.rows(cx), ["web-01, agents: done"]);
+    assert_eq!(fixture.rows(cx), ["web-01", "web-01, Claude: done, tab"]);
     fixture.update(cx, |main, window, cx| main.select_tab(0, window, cx));
-    assert_eq!(fixture.rows(cx), ["web-01, agents: idle"]);
+    assert_eq!(fixture.rows(cx), ["web-01", "web-01, Claude: idle, tab"]);
 }

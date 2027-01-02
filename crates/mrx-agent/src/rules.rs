@@ -125,9 +125,11 @@ impl Pane {
         event.raw.stamp.clone()
     }
 
-    /// None: before the first update.
+    /// None: before the first update. A question is sure only while `waiting_since` says so: what is
+    /// shown and what is counted are the same.
     pub fn shown(&self, now: Instant) -> Option<Shown> {
         let (status, guess) = self.view(now)?;
+        let guess = guess || matches!(status, Status::NeedsInput(_)) && self.waiting.is_none();
         let event = self.event.as_ref().filter(|_| self.reported);
         // It belongs to the state it came with.
         let message = event

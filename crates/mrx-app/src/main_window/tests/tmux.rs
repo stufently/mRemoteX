@@ -65,6 +65,8 @@ mod typed;
 mod unanswered;
 mod unasked;
 mod unchanged;
+mod waiting_rows;
+mod who_waits;
 mod windows;
 pub mod wire;
 

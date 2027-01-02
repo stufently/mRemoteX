@@ -12,6 +12,12 @@ pub const NOT_CONNECTED_YET: &str = "Not connected yet";
 pub const CONNECTING: &str = "Connecting…";
 pub const CONNECTED: &str = "Connected";
 pub const CONNECTION_CLOSED: &str = "Connection closed";
+
+// In the list of all tabs, where a longer reason has no room.
+pub const TRYING_AGAIN: &str = "Trying again";
+pub const NO_CONNECTION: &str = "No connection";
+pub const SHELL_IS_OVER: &str = "Not running";
+
 pub const SESSION_BROKE: &str =
     "Connection closed: the session stopped because of an internal error.";
 
