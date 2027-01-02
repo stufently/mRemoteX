@@ -386,6 +386,20 @@
 - 2026-12-31: A web link whose text goes on with a sign such as a picture (`https://example.com/📁/report`) is
   opened only after a question. The part before the sign opened at once.
 - 2026-12-31: Checklist for stage 5 on a real Windows: `docs/stage5-check.md`.
+- 2027-01-02: A notification of Windows when an agent has finished or has stopped with an error, if nobody
+  sees it: "Claude has finished". One for each turn. It goes when the agent works again or somebody looks
+  at it. What was over before the program knew the agent calls nobody, and neither does a guess.
+- 2027-01-02: Programs can notify: `OSC 9;text` and `OSC 777;notify;title;text` from a tab that nobody sees,
+  on a server, in tmux with passthrough or in a local shell. The title is "Message from" and the name of the
+  tab, the text is cleaned and cut, and a click opens the tab. One tab shows one message, and a new one
+  after five seconds at the earliest. `OSC 9;4` (progress) and other commands with a number are no messages,
+  and a bell alone is none. In a tab with an agent whose state is known only the state calls, so that
+  nobody is called twice.
+- 2027-01-02: The settings have two more check boxes, for finished agents and for messages of programs.
+  The file of the settings names them only if they are off. A build up to test.21 refuses such a file and
+  takes the defaults: turn both on before going back.
+- 2027-01-02: "Copy report" says how many notifications Windows was asked to show, how many were clicked and
+  whether Windows shows them. If it does not, the settings say so, too.
 
 ### Changed
 
@@ -456,6 +470,10 @@
   mark is chosen when it opens, and typing the beginning of a name or Home and End go to an item. Home and
   End also work in the tree, and Left goes from a row to the one above it in the tree.
 - 2027-01-01: The tests use tmux 3.8b instead of 3.8a, Qwen Code 0.36.0 and Antigravity 1.6.7.
+- 2027-01-02: A notification about a question also comes while the window is in use, if another tab or pane is
+  on the screen. Before, only the number on the taskbar button told of it. It goes when somebody looks at
+  the agent. The button is marked only while another window is in use. A question from before the
+  start or from a time without a connection calls, too, but never twice.
 
 ### Fixed
 
