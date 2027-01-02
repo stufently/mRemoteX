@@ -1,6 +1,7 @@
 //! The tree and the properties on the left, and what they want from the window.
 
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::resizable::ResizableState;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Window};
 use mrx_core::NodeId;
@@ -10,7 +11,7 @@ use super::MainWindow;
 use super::agents::AgentTarget;
 use crate::agents::Agents;
 use crate::login_target::Target;
-use crate::properties::Properties;
+use crate::properties::{Properties, PropertiesRequest};
 use crate::readable;
 use crate::session_tab::SessionTab;
 use crate::strings;
@@ -22,6 +23,8 @@ use crate::workspace::{NotCleared, Workspace};
 pub(super) struct Side {
     pub tree: Entity<TreeView>,
     pub properties: Entity<Properties>,
+    /// How high the two are, also while one or both are hidden.
+    pub heights: Entity<ResizableState>,
     /// What the servers have.
     pub sessions: Entity<Sessions>,
     /// What the agents there do.
@@ -70,6 +73,17 @@ impl Side {
                 TreeRequest::AgentStatus(server) => main.set_up_agents(server, window, cx),
                 TreeRequest::HideSide => main.hide_side(window, cx),
                 TreeRequest::ShowSide => main.show_side(cx),
+                TreeRequest::HideProperties => main.hide_properties(window, cx),
+                TreeRequest::ShowProperties => main.show_properties(cx),
+            },
+        )
+        .detach();
+        cx.subscribe_in(
+            &properties,
+            window,
+            |main, _, request, window, cx| match request {
+                PropertiesRequest::Hide => main.hide_properties(window, cx),
+                PropertiesRequest::Show => main.show_properties(cx),
             },
         )
         .detach();
@@ -85,6 +99,7 @@ impl Side {
         Self {
             tree,
             properties,
+            heights: cx.new(|_| ResizableState::default()),
             sessions,
             agents,
         }

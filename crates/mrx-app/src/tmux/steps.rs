@@ -25,6 +25,17 @@ impl SessionTab {
         self.tmux.as_ref().unwrap().client.runs_as(pid);
     }
 
+    /// The end of the last connection, on a thread of its own, does not change this client.
+    #[cfg(test)]
+    pub fn new_client(&mut self) {
+        if let Some(tmux) = &mut self.tmux {
+            tmux.client = Arc::default();
+        }
+        if let Some(choosing) = &mut self.choosing {
+            choosing.client = Arc::default();
+        }
+    }
+
     /// The session that is on the screen, and its client.
     pub fn shows(&self) -> Option<(SessionKey, Arc<Client>)> {
         let tmux = self.tmux.as_ref().filter(|_| self.is_connected())?;

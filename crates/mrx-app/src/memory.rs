@@ -35,10 +35,11 @@ pub fn memory_usage() -> io::Result<MemoryUsage> {
     })
 }
 
-/// A stand-in for development on Linux: private pages in RAM and in swap.
+/// A stand-in for development on Linux: private pages in RAM and in swap. The kernel has these
+/// numbers ready. `smaps_rollup` would look at every page, and no thread gets memory meanwhile.
 #[cfg(not(windows))]
 pub fn memory_usage() -> io::Result<MemoryUsage> {
-    let text = std::fs::read_to_string("/proc/self/smaps_rollup")?;
+    let text = std::fs::read_to_string("/proc/self/status")?;
     let sum = |names: &[&str]| -> u64 {
         text.lines()
             .filter_map(|line| line.split_once(':'))
@@ -48,8 +49,8 @@ pub fn memory_usage() -> io::Result<MemoryUsage> {
             .sum()
     };
     Ok(MemoryUsage {
-        private_bytes: sum(&["Private_Clean", "Private_Dirty", "Swap"]),
-        working_set: sum(&["Rss"]),
+        private_bytes: sum(&["RssAnon", "VmSwap"]),
+        working_set: sum(&["VmRSS"]),
     })
 }
 

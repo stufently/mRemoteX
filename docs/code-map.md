@@ -145,12 +145,13 @@ A new module or rule adds its line here.
   session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first
   answer; for an open one `tmux/monitor/switching.rs` sends the command.
   `main_window/quick_line.rs` says when the line for a quick connection is there, and `main_window/hiding.rs`
-  hides the tree with the properties: first `Properties::settle` writes what was typed there.
+  hides the tree with the properties, or only the properties: first `Properties::settle` writes what was typed there.
+  What sends a person to the properties calls `show_properties`; selecting a row does not.
   `main_window/render/side.rs` draws the tree and the properties anew only after their own `cx.notify`: a view
   there must notify after each change of what it reads.
   A paste without text but with a picture is an event (`terminal_view/pictured.rs`): `main_window/pictures.rs` decides
-  whether a Ctrl+V is for an agent (without tmux also for what looks like one) and whether the path may be typed, `pictures/place.rs` sends the picture and looks
-  whether the same pane is still in front, `picture.rs` makes a PNG of what no agent takes and `picture/path.rs`
+  whether a Ctrl+V is for an agent (without tmux also for what looks like one)
+  and whether the path may be typed, `pictures/place.rs` sends the picture and looks whether the same pane is still in front, `picture.rs` makes a PNG of what no agent takes and `picture/path.rs`
   quotes the path. Neither the picture nor the path may get into a log or a `Debug`.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
   `main_window/full_screen.rs` has F11, as a key and not as an action, because only a key says that it is held.

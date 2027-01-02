@@ -139,7 +139,13 @@ impl TreeView {
             cx,
             move |outcome, window, cx| {
                 if let Outcome::Done(Some(id)) = outcome {
-                    this.update(cx, |this, cx| this.reveal(id, window, cx));
+                    this.update(cx, |this, cx| {
+                        this.reveal(id, window, cx);
+                        // The copy of a server needs another host.
+                        if this.is_folder(id, cx) == Some(false) {
+                            cx.emit(TreeRequest::ShowProperties);
+                        }
+                    });
                 } else {
                     changes::tell_failure(outcome, window, cx);
                 }

@@ -2,9 +2,11 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
-use gpui_kit::component::{IconName, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, Pixels, Render, StyleRefinement, Window, px};
+use gpui_kit::{
+    AnyElement, Context, Div, Entity, Pixels, Render, StyleRefinement, Window, div, px,
+};
 use mrx_store::Settings;
 
 use super::super::MainWindow;
@@ -27,12 +29,36 @@ impl MainWindow {
         })
     }
 
+    /// In the place of the hidden properties, under the tree.
+    fn show_properties_button(&self, cx: &Context<Self>) -> Div {
+        let button = Button::new("show-properties")
+            .ghost()
+            .xsmall()
+            .w_full()
+            .accessibility_label(strings::SHOW_PROPERTIES)
+            .tooltip(strings::SHOW_PROPERTIES)
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap_1()
+                    .child(Icon::new(IconName::PanelBottomOpen).xsmall())
+                    .child(strings::PROPERTIES),
+            )
+            .on_click(cx.listener(|main, _, _, cx| main.show_properties(cx)));
+        div()
+            .flex_none()
+            .p_1()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .child(button)
+    }
+
     /// The user can move both borders.
     pub(super) fn with_side(
         &self,
         sessions: impl IntoElement,
         window: &Window,
-        cx: &App,
+        cx: &Context<Self>,
     ) -> AnyElement {
         let Stage::Open { side, .. } = &self.stage else {
             return sessions.into_any_element();
@@ -40,14 +66,28 @@ impl MainWindow {
         if settings::current(cx).side_hidden {
             return sessions.into_any_element();
         }
+        let is_short = settings::current(cx).properties_hidden;
+        let tree = v_flex()
+            .size_full()
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(if_changed(&side.tree, window)),
+            )
+            .children(is_short.then(|| self.show_properties_button(cx)));
         let left = v_resizable("side")
+            .with_state(&side.heights)
             .child(
                 resizable_panel()
                     .size_range(MIN_HEIGHT..Pixels::MAX)
-                    .child(if_changed(&side.tree, window)),
+                    .child(tree),
             )
             .child(
                 resizable_panel()
+                    .visible(!is_short)
+                    // Until somebody moves the border, also if they were hidden at the start.
+                    .size(window.viewport_size().height / 2.)
                     .size_range(MIN_HEIGHT..Pixels::MAX)
                     .child(if_changed(&side.properties, window)),
             );

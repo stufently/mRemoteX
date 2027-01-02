@@ -36,6 +36,9 @@ pub(super) struct SettingsJson {
     /// As above.
     #[serde(default, skip_serializing_if = "is_off")]
     side_hidden: bool,
+    /// As above.
+    #[serde(default, skip_serializing_if = "is_off")]
+    properties_hidden: bool,
 }
 
 fn is_off(on: &bool) -> bool {
@@ -67,6 +70,7 @@ impl From<Settings> for SettingsJson {
             notify_text,
             notify_answer,
             side_hidden,
+            properties_hidden,
         } = settings;
         Self {
             version: VERSION,
@@ -83,6 +87,7 @@ impl From<Settings> for SettingsJson {
             notify_text,
             notify_answer,
             side_hidden,
+            properties_hidden,
         }
     }
 }
@@ -103,6 +108,7 @@ impl From<SettingsJson> for Settings {
             notify_text: file.notify_text,
             notify_answer: file.notify_answer,
             side_hidden: file.side_hidden,
+            properties_hidden: file.properties_hidden,
         }
     }
 }

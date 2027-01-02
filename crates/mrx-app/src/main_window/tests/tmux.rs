@@ -117,6 +117,7 @@ impl Fixture {
             let tab = main.tabs.iter_mut().nth(index).unwrap();
             // What the real connection still says does not count.
             tab.events = None;
+            tab.new_client();
             tab.attach(Some(Rc::new(wire.clone())), cx);
         });
         wire
