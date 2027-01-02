@@ -25,6 +25,33 @@ fn an_end_calls_once() {
     }
 }
 
+/// A program can say that it has finished, or failed, ten times in a second.
+#[test]
+fn a_place_shows_one_end_at_a_time() {
+    let mut agents = Agents::new();
+    let mut shown = Vec::new();
+    for tenth in 0..60 {
+        let heard = agents.start + SECOND * tenth / 10;
+        let end = agents.ends(1, 0);
+        (end.heard, end.has_failed) = (heard, tenth % 2 == 1);
+        if tenth == 20 {
+            agents.ends(2, 2);
+        }
+        let decision = agents.at(tenth as f32 / 10., Alerts::decide);
+        shown.extend(decision.show.iter().map(|alert| (tenth, tabs(alert))));
+    }
+    let expected = [(0, vec![1]), (20, vec![2]), (50, vec![1])];
+    assert_eq!(shown, expected, "another tab has its own pause");
+    let next = agents.at(6., |alerts, now| alerts.next(now));
+    assert_eq!(next, Some(agents.start + SECOND * 10));
+    let last = agents.at(10., Alerts::decide).show;
+    let News::Agents(about) = &last[0].news else {
+        panic!("{last:?}");
+    };
+    assert_eq!(about[0].kind, Kind::Ended { has_failed: true });
+    assert_eq!(agents.at(10., |alerts, now| alerts.next(now)), None);
+}
+
 #[test]
 fn an_end_that_is_no_news_takes_its_alert_away() {
     type Change = fn(&mut Agents);
@@ -71,24 +98,28 @@ fn a_message_calls_only_from_a_tab_that_may_speak() {
     let cases: [(&str, Change, usize); 5] = [
         ("nobody sees the tab", |_| {}, 1),
         ("it is on the screen", |agents| agents.look_at(1), 0),
-        ("its agent speaks", |agents| agents.speaking = vec![2], 0),
+        (
+            "its agent speaks",
+            |agents| agents.speaking = vec![program(2)],
+            0,
+        ),
         ("all are off", |agents| agents.wanted = NONE, 0),
         ("these are off", |agents| agents.wanted.messages = false, 0),
     ];
     for (why, change, expected) in cases {
         let mut agents = Agents::new();
-        agents.speaking = vec![1];
-        agents.alerts.message(1);
+        agents.speaking = vec![program(1)];
+        agents.alerts.message(program(1));
         change(&mut agents);
         assert_eq!(agents.shown(0.).len(), expected, "{why}");
         // Nobody hears of it later.
-        (agents.looked_at, agents.speaking, agents.wanted) = (Vec::new(), vec![1], ALL);
+        (agents.looked_at, agents.speaking, agents.wanted) = (Vec::new(), vec![program(1)], ALL);
         assert!(agents.shown(60.).is_empty(), "{why}");
 
         // The same takes one away that is there.
         let mut agents = Agents::new();
-        agents.speaking = vec![1];
-        agents.alerts.message(1);
+        agents.speaking = vec![program(1)];
+        agents.alerts.message(program(1));
         agents.shown(0.);
         change(&mut agents);
         assert_eq!(agents.gone(1.).len(), 1 - expected, "{why}");
@@ -98,13 +129,13 @@ fn a_message_calls_only_from_a_tab_that_may_speak() {
 #[test]
 fn a_tab_shows_one_message_at_a_time() {
     let mut agents = Agents::new();
-    agents.speaking = vec![1, 2];
-    agents.alerts.message(1);
+    agents.speaking = vec![program(1), program(2)];
+    agents.alerts.message(program(1));
     assert_eq!(agents.shown(0.), [[1]]);
-    agents.alerts.message(1);
+    agents.alerts.message(program(1));
     assert!(agents.shown(1.).is_empty());
-    agents.alerts.message(1);
-    agents.alerts.message(2);
+    agents.alerts.message(program(1));
+    agents.alerts.message(program(2));
     assert_eq!(agents.shown(2.), [[2]], "another tab has its own pause");
     let start = agents.start;
     let next = agents.at(2., |alerts, now| alerts.next(now));

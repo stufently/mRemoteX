@@ -151,6 +151,20 @@ impl Pane {
         })
     }
 
+    /// Whether the agent surely says what it does, by its last report. `shown` can still be a guess:
+    /// a pause goes on, or a person has answered and the next hook is not there yet.
+    pub fn is_known(&self, now: Instant) -> bool {
+        let event = self.event.as_ref().filter(|_| self.reported);
+        event.is_some_and(|event| {
+            let (status, guess) = match event.raw.source {
+                // Its silence can mean that it is gone.
+                Source::Tab => event.view(now),
+                Source::Hook | Source::Tmux => (event.raw.status, event.raw.maybe),
+            };
+            !guess && status != Status::Unknown
+        })
+    }
+
     /// Since when the agent surely waits for a person. It is the time of the first poll that has
     /// brought it, and it ends with input or another report, even if that has a pause.
     pub fn waiting_since(&self) -> Option<Instant> {

@@ -12,7 +12,8 @@ use gpui_kit::{App, Context, SystemNotification, Window};
 use mrx_term::Message;
 
 use super::MainWindow;
-use crate::alerts::{News, Now, System, Wanted};
+use crate::alerts::{News, Now, Speaker, System, Wanted};
+use crate::session_tab::SessionTab;
 use crate::settings;
 pub(super) use telling::Telling;
 
@@ -73,8 +74,11 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) else {
+            return;
+        };
+        self.telling.alerts.message(tab.speaker());
         self.telling.messages.insert(id, message);
-        self.telling.alerts.message(id);
         self.update_alerts(window, cx);
     }
 
@@ -86,7 +90,7 @@ impl MainWindow {
         };
         let (waiting, unheard) = (agents.waiting(), agents.unheard());
         let tabs = self.tabs.iter().filter(|tab| !self.has_status(tab, cx));
-        let speaking: Vec<_> = tabs.map(|tab| tab.id).collect();
+        let speaking: Vec<_> = tabs.map(SessionTab::speaker).collect();
         let now = Now {
             waiting: &waiting,
             ended: agents.ended(),
@@ -118,7 +122,7 @@ impl MainWindow {
         for alert in decision.show {
             let (title, body) = match &alert.news {
                 News::Agents(about) => self.agents_text(about, cx),
-                News::Message(tab) => match self.telling.messages.remove(tab) {
+                News::Message(Speaker { tab, .. }) => match self.telling.messages.remove(tab) {
                     Some(message) => self.message_text(*tab, &message, cx),
                     None => continue,
                 },

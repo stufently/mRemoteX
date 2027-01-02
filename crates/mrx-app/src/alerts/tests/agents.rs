@@ -1,5 +1,7 @@
 //! What some agents do and some programs say, by the second.
 
+use std::time::Instant;
+
 use mrx_core::Agent;
 
 use super::*;
@@ -26,7 +28,7 @@ pub struct Agents {
     pub ended: Vec<Ended>,
     pub unheard: Vec<Place>,
     pub looked_at: Vec<Place>,
-    pub speaking: Vec<u64>,
+    pub speaking: Vec<Speaker>,
     pub wanted: Wanted,
     pub alerts: Alerts,
 }
@@ -115,10 +117,19 @@ impl Agents {
     }
 }
 
+/// A program in this tab.
+pub fn program(tab: u64) -> Speaker {
+    Speaker {
+        tab,
+        attempt: 1,
+        session: None,
+    }
+}
+
 pub fn tabs(alert: &Alert) -> Vec<u64> {
     let about = match &alert.news {
         News::Agents(about) => about,
-        News::Message(tab) => return vec![*tab],
+        News::Message(speaker) => return vec![speaker.tab],
     };
     let tabs = about.iter().map(|about| match about.place {
         Place::Tab(tab) => tab,

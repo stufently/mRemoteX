@@ -22,7 +22,7 @@ pub struct Waiting {
 }
 
 /// Where the agent is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Place {
     Pane(PaneId),
     /// Without tmux.

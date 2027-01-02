@@ -51,7 +51,7 @@ pub struct SessionTab {
     pub events: Option<Task<()>>,
     /// Until the shell starts.
     pub login: Option<Login>,
-    /// The number of the last connection. What a former one still says does not count.
+    /// The number of the last connection or local shell. What a former one still says does not count.
     pub attempt: u64,
     /// Where it has logged in, or tried to.
     pub account: Option<Account>,
@@ -124,7 +124,7 @@ impl SessionTab {
     ) -> mpsc::UnboundedReceiver<SessionEvent> {
         // The task of the last session first: its events are not about this one.
         self.events = None;
-        self.attempt += 1;
+        self.begin();
         self.origin.host = Some(HostId::new(&request.host, request.port));
         self.account = Some(Account {
             host: request.host.clone(),

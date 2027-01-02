@@ -8,7 +8,7 @@ use super::going::{OURS, on_screen};
 use super::*;
 use crate::terminal_view::REPORT_PAUSE;
 
-const FINISHED: &str = "\x1b]9;Task finished\x07";
+pub const FINISHED: &str = "\x1b]9;Task finished\x07";
 const WORKS_NOW: &str = "\x1b]7501;state=working:app=claude-code\x07";
 const DONE: &str = "\x1b]7501;state=done:app=claude-code\x07";
 
@@ -127,6 +127,24 @@ async fn an_agent_does_not_call_twice(cx: &mut TestAppContext) {
             );
         }
     }
+}
+
+/// The pause after an end still shows a guess, but the end is known.
+#[gpui_kit::test]
+async fn a_message_after_the_first_report_is_silent(cx: &mut TestAppContext) {
+    let ours = |tmux: Tmux| Tmux {
+        clients: vec![(OURS, 3)],
+        ..tmux
+    };
+    let silent = ours(at(0, &[]).runs(300, "claude"));
+    let (fixture, _, _server, [wire, _]) = on_screen(&silent, cx).await;
+    fixture.show_tab(0, cx);
+    fixture.next_poll(&wire, &ours(at(6, &[claude("done:none", 6)])), cx);
+    fixture.writes(1, FINISHED, cx);
+    assert!(alerts(cx).is_empty());
+    fixture.wait(Duration::from_secs(5), cx);
+    let done = from("Claude has finished", "billing on web-01");
+    assert_eq!(alerts(cx), [done]);
 }
 
 /// Otherwise the last question of the agent would come back with it.

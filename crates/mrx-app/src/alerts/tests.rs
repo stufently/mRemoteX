@@ -3,7 +3,7 @@ mod others;
 
 use super::*;
 use crate::agents::waiting::Place;
-use agents::{ALL, Agents, NONE, SECOND, tabs};
+use agents::{ALL, Agents, NONE, SECOND, program, tabs};
 
 #[test]
 fn a_question_has_to_last() {

@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use mrx_core::Agent;
+use mrx_tmux::SessionKey;
 
 use crate::agents::ended::Ended;
 use crate::agents::waiting::{Place, Waiting};
@@ -22,12 +23,20 @@ pub struct About {
     pub(super) heard: Instant,
 }
 
+/// The programs of one connection of a tab. A message goes with them: after a new connection, or
+/// with another session of tmux, a click on it would lead to something else.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Speaker {
+    pub tab: u64,
+    pub attempt: u64,
+    pub session: Option<SessionKey>,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum News {
     /// Never empty, and all wait or all have ended. The one that waits longest comes first.
     Agents(Vec<About>),
-    /// Of a program in this tab.
-    Message(u64),
+    Message(Speaker),
 }
 
 /// The settings.
@@ -45,9 +54,9 @@ pub struct Now<'a> {
     pub unheard: &'a [Place],
     /// What a person has in front.
     pub looked_at: &'a [Place],
-    /// The tabs whose messages count. An agent can tell the same by its state and by a message, so
+    /// Whose messages count. An agent can tell the same by its state and by a message, so
     /// one rule is for both: in a tab with an agent whose state is known only the state speaks.
-    pub speaking: &'a [u64],
+    pub speaking: &'a [Speaker],
     pub wanted: Wanted,
     pub now: Instant,
 }
@@ -106,8 +115,8 @@ impl Now<'_> {
         }
     }
 
-    pub(super) fn may_speak(&self, tab: u64) -> bool {
-        let is_seen = self.looked_at.contains(&Place::Tab(tab));
-        self.wanted.messages && !is_seen && self.speaking.contains(&tab)
+    pub(super) fn may_speak(&self, speaker: &Speaker) -> bool {
+        let is_seen = self.looked_at.contains(&Place::Tab(speaker.tab));
+        self.wanted.messages && !is_seen && self.speaking.contains(speaker)
     }
 }

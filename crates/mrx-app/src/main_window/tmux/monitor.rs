@@ -67,6 +67,7 @@ impl MainWindow {
         self.logins.refusals.drop_own(own);
         self.sync_agents(window, cx);
         self.start_waiting(window, cx);
+        self.update_alerts(window, cx);
     }
 
     /// None: the server is not in the tree any more.

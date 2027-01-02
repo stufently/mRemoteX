@@ -5,7 +5,9 @@ use mrx_core::Agent;
 
 use super::agent_name;
 use crate::alerts::Permission;
-use crate::visible::short_text;
+use crate::visible::{cut_text, short_text};
+
+const SESSION_CHARS: usize = 30;
 
 pub const NOTIFICATIONS: &str = "Windows notifications from agents and programs";
 pub const NOTIFICATIONS_NOTE: &str = "Only about a tab that you do not see. A question of an agent \
@@ -73,6 +75,30 @@ pub fn alert_at(what: &str, place: &str) -> String {
     format!("{what}: {place}")
 }
 
+/// Anybody on the server can name a session. It must not push the name that the user has given to
+/// the server out of sight.
 pub fn session_at(session: &str, server: &str) -> String {
-    format!("{} on {}", short_text(session), short_text(server))
+    let words: Vec<_> = session.split_whitespace().collect();
+    let session = cut_text(&words.join(" "), SESSION_CHARS);
+    format!("{session} on {}", short_text(server))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Anybody on the server can name a session.
+    #[test]
+    fn a_session_never_hides_its_server() {
+        let long = "x".repeat(99);
+        let cut = format!("{}… on web-01", "x".repeat(30));
+        let blanks = format!("build{}now", " \u{3000}\t".repeat(40));
+        for (session, expected) in [
+            ("billing", "billing on web-01"),
+            (&long, &cut),
+            (&blanks, "build now on web-01"),
+        ] {
+            assert_eq!(session_at(session, "web-01"), expected);
+        }
+    }
 }

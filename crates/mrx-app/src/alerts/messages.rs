@@ -1,47 +1,47 @@
-//! When the message of a program becomes an alert. A server can send as many as it wants.
+//! When the message of a program becomes an alert.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::time::{Duration, Instant};
+use std::collections::BTreeMap;
+use std::time::Instant;
 
 use super::Now;
-
-/// One tab shows no more than one message in this time.
-const PAUSE: Duration = Duration::from_secs(5);
+use super::news::Speaker;
+use super::pauses::Pauses;
 
 #[derive(Default)]
 pub(super) struct Messages {
-    /// The tabs with a message that nobody has heard of.
-    waiting: BTreeSet<u64>,
-    /// When a tab has shown one, as long as its pause lasts.
-    shown: BTreeMap<u64, Instant>,
+    /// By tab: who has a message that nobody has heard of.
+    waiting: BTreeMap<u64, Speaker>,
+    pauses: Pauses<u64>,
 }
 
 impl Messages {
-    pub fn arrived(&mut self, tab: u64) {
-        self.waiting.insert(tab);
+    pub fn arrived(&mut self, speaker: Speaker) {
+        self.waiting.insert(speaker.tab, speaker);
     }
 
     pub fn is_waiting(&self, tab: u64) -> bool {
-        self.waiting.contains(&tab)
+        self.waiting.contains_key(&tab)
     }
 
-    /// The tabs that show their message now. One that somebody sees, or that must not speak, loses
-    /// it for good.
-    pub fn due(&mut self, now: &Now<'_>) -> Vec<u64> {
-        self.waiting.retain(|tab| now.may_speak(*tab));
-        self.shown.retain(|_, then| *then + PAUSE > now.now);
-        let due = self.waiting.iter().copied();
-        let due: Vec<_> = due.filter(|tab| !self.shown.contains_key(tab)).collect();
-        for tab in &due {
-            self.waiting.remove(tab);
-            self.shown.insert(*tab, now.now);
+    /// Those that show their message now. One that somebody sees, that must not speak or that is
+    /// gone loses it for good.
+    pub fn due(&mut self, now: &Now<'_>) -> Vec<Speaker> {
+        self.waiting.retain(|_, speaker| now.may_speak(speaker));
+        self.pauses.forget_old(now.now);
+        let due = self.waiting.values().copied();
+        let due: Vec<_> = due
+            .filter(|speaker| self.pauses.end(&speaker.tab).is_none())
+            .collect();
+        for speaker in &due {
+            self.waiting.remove(&speaker.tab);
+            self.pauses.begin(speaker.tab, now.now);
         }
         due
     }
 
     /// Call it after `due`.
     pub fn next(&self) -> Option<Instant> {
-        let pauses = self.waiting.iter().filter_map(|tab| self.shown.get(tab));
-        pauses.map(|then| *then + PAUSE).min()
+        let tabs = self.waiting.keys();
+        tabs.filter_map(|tab| self.pauses.end(tab)).min()
     }
 }

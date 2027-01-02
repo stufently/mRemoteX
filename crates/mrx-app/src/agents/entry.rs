@@ -24,6 +24,8 @@ pub struct Entry {
     typed: Option<Instant>,
     /// The stamp of the last report. Outer None: there was no report yet.
     stamp: Option<Option<Stamp>>,
+    /// What it said.
+    text: Option<String>,
     question: Option<Question>,
     /// The turn that is over.
     over: Option<Stamped>,
@@ -33,6 +35,8 @@ pub struct Entry {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Sign {
     pub shown: Shown,
+    /// The agent itself says what it does, also if `shown` is a guess. For the alerts.
+    pub is_known: bool,
     /// When it was done, since 1970: by the clock of the server, for a tab without tmux by ours.
     pub ended: Option<Duration>,
 }
@@ -48,6 +52,7 @@ impl Entry {
             waited: Duration::ZERO,
             typed: None,
             stamp: None,
+            text: None,
             question: None,
             over: None,
         }
@@ -78,10 +83,13 @@ impl Entry {
         }
         let last = self.stamp.replace(stamp.clone());
         let is_known = last.is_some();
+        let text = raw.as_ref().and_then(|raw| raw.message.clone());
         let stamps = Stamps {
             now: stamp.clone(),
             last: last.flatten(),
+            has_same_text: text.is_some() && text == self.text,
         };
+        self.text = text;
         let over = self.over.take();
         self.over = ended::next(over, raw.as_ref(), &stamps, (before, is_known), now);
         // The same end can be told again.
@@ -112,10 +120,10 @@ impl Entry {
         self.pane.typed(now);
     }
 
-    /// Somebody has typed since it waits. Only tmux 3.9 goes on to say that it does.
+    /// Somebody has typed since the question. Only tmux 3.9 goes on to say that the agent waits.
     pub fn is_answered(&self) -> bool {
-        let since = self.pane.waiting_since();
-        since.is_some() && self.typed >= since
+        let question = self.waits().map(|(question, _)| question.heard);
+        question.is_some() && self.typed >= question
     }
 
     pub fn sign(&self, now: Instant) -> Option<Sign> {
@@ -129,6 +137,7 @@ impl Entry {
                 .map(since_1970)
                 .or(self.told)
                 .filter(|_| is_over),
+            is_known: self.pane.is_known(now),
             shown,
         })
     }

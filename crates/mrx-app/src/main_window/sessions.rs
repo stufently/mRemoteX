@@ -89,6 +89,7 @@ impl MainWindow {
         tab.events = Some(listen(events, id, tell, window, cx));
         self.login_begins(id, cx);
         self.remember_tabs(cx);
+        self.update_alerts(window, cx);
         cx.notify();
     }
 
@@ -184,6 +185,5 @@ impl MainWindow {
         self.show_active(window, cx);
         self.scroll_to_active_tab();
         self.show_questions(window, cx);
-        self.update_alerts(window, cx);
     }
 }

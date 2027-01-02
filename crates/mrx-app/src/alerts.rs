@@ -9,24 +9,28 @@ mod button;
 mod icon;
 mod messages;
 mod news;
+mod pauses;
 mod permission;
 #[cfg(any(windows, test))]
 mod picture;
 mod system;
+mod untold;
 #[cfg(windows)]
 mod windows;
 
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui_kit::App;
 
+use crate::agents::waiting::Place;
 use crate::strings;
 pub use badge::Badge;
 pub use button::{Outcome, Told};
 use messages::Messages;
-pub use news::{About, Kind, News, Now, Wanted};
+pub use news::{About, Kind, News, Now, Speaker, Wanted};
+use pauses::Pauses;
 pub use permission::{Permission, ask_permission, permission};
 pub use system::{NoSystem, System};
 
@@ -77,6 +81,8 @@ pub struct Alerts {
     /// Nobody hears of a question or an end twice.
     told: Vec<About>,
     messages: Messages,
+    /// After an end.
+    pauses: Pauses<Place>,
     last: u64,
 }
 
@@ -99,20 +105,27 @@ impl Alerts {
         let due = calls
             .filter(|about| about.heard + HELD <= now.now)
             .collect();
-        let ends = now.ends().map(|(about, _)| about);
-        let ends = ends.filter(|about| !self.told.contains(about)).collect();
+        self.pauses.forget_old(now.now);
+        // Whoever has finished again in the pause is told of the last end.
+        let ends = self.untold_ends(now);
+        let ends: Vec<_> = ends
+            .filter(|about| self.pauses.end(&about.place).is_none())
+            .collect();
+        for about in &ends {
+            self.pauses.begin(about.place, now.now);
+        }
         let mut news = self.grouped(due);
         news.extend(self.grouped(ends));
-        for tab in self.messages.due(now) {
-            let news_of_tab = News::Message(tab);
+        for speaker in self.messages.due(now) {
+            let new = News::Message(speaker);
             self.shown.retain(|alert| {
-                let stays = alert.news != news_of_tab;
+                let stays = alert.news != new;
                 if !stays {
                     take_away.push(alert.number);
                 }
                 stays
             });
-            news.push(news_of_tab);
+            news.push(new);
         }
         let show = news.into_iter().map(|news| {
             self.last += 1;
@@ -124,9 +137,9 @@ impl Alerts {
         Decision { take_away, show }
     }
 
-    /// A program in this tab has a message. Only the last one counts.
-    pub fn message(&mut self, tab: u64) {
-        self.messages.arrived(tab);
+    /// A program there has a message. Only the last one of a tab counts.
+    pub fn message(&mut self, speaker: Speaker) {
+        self.messages.arrived(speaker);
     }
 
     /// It can still come to an alert about the message of this tab.
@@ -144,7 +157,7 @@ impl Alerts {
                     let mut about = about.iter();
                     about.any(|about| self.told.contains(about) && now.needs(about))
                 }
-                News::Message(tab) => now.may_speak(*tab),
+                News::Message(speaker) => now.may_speak(speaker),
             };
             if !stays {
                 gone.push(alert.number);
@@ -164,21 +177,6 @@ impl Alerts {
             }
             _ => vec![News::Agents(due)],
         }
-    }
-
-    /// The questions that somebody has to hear of if they last.
-    fn untold(&self, now: &Now<'_>) -> impl Iterator<Item = About> {
-        let waiting = now.waiting.iter().map(About::waits);
-        // A person who types there knows of it.
-        let calls =
-            waiting.filter(|about| now.needs(about) && !now.looked_at.contains(&about.place));
-        calls.filter(|about| !self.told.contains(about))
-    }
-
-    /// When to decide again without a change.
-    pub fn next(&self, now: &Now<'_>) -> Option<Instant> {
-        let questions = self.untold(now).map(|about| about.heard + HELD);
-        questions.chain(self.messages.next()).min()
     }
 
     /// A person has clicked on it, and it is gone.

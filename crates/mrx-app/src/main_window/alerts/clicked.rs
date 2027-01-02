@@ -29,7 +29,7 @@ impl MainWindow {
     fn target_of_alert(&self, alert: &Alert, cx: &Context<Self>) -> Option<AgentTarget> {
         let place = match &alert.news {
             News::Agents(about) => self.first_of(about, cx)?,
-            News::Message(tab) => Place::Tab(*tab),
+            News::Message(speaker) => Place::Tab(speaker.tab),
         };
         match place {
             Place::Pane(pane) => self.target_of(pane, cx),

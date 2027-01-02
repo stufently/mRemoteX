@@ -21,10 +21,12 @@ pub enum Before {
     Answer,
 }
 
-/// The stamps of the last two reports of one agent.
+/// What tells the last two reports of one agent apart.
 pub struct Stamps {
     pub now: Option<Stamp>,
     pub last: Option<Stamp>,
+    /// False also without a text.
+    pub has_same_text: bool,
 }
 
 /// One question. A wait can have several: what happened without a connection counts anew.
@@ -51,9 +53,13 @@ impl Question {
         before: Before,
         stamps: &Stamps,
     ) -> Self {
-        let nanos = |stamp: &Option<Stamp>| stamp.as_ref().map(since_1970);
-        let is_newer = before == Before::Lost && nanos(&stamps.now) > nanos(&stamps.last);
-        last.filter(|_| !is_newer)
+        let is_other = match (&stamps.now, &stamps.last) {
+            _ if before != Before::Lost => false,
+            (Some(now), Some(last)) => since_1970(now) > since_1970(last),
+            // tmux 3.9 sends no time. One call too many is better than a question nobody hears of.
+            _ => !stamps.has_same_text,
+        };
+        last.filter(|_| !is_other)
             .unwrap_or(Self { since, heard: now })
     }
 }
