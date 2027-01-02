@@ -23,7 +23,7 @@ pub const CREATION_UNKNOWN: &str =
     "It is not known whether the session was created. Look in the tree.";
 /// The last line of the terminal. Enter creates nothing, it opens the window.
 pub const CREATION_UNKNOWN_LINE: &str = "It is not known whether the session was created. Look in \
-     the tree. Press Enter to see what you typed.";
+     the tree. Press Enter to see what you typed, Ctrl+D to close the tab.";
 pub const NO_CREATION: &str = "Nothing was created: the server runs no command.";
 
 /// `server` is safe to show.
