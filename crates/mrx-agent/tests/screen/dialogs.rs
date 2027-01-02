@@ -55,6 +55,18 @@ fn the_dialogs_of_the_real_agents_are_read() {
     }
 }
 
+/// The name of a file can end like the bar that older versions draw.
+#[test]
+fn a_command_of_qwen_keeps_its_last_sign() {
+    let (agent, screen) = sample("qwen-0.36.0-bash-130");
+    for sign in ['│', '█'] {
+        let screen = screen.replace("touch /tmp/made", &format!("touch /tmp/made{sign}"));
+        let dialog = parse(agent, &screen).unwrap();
+        let content = dialog.content.join("\n");
+        assert!(content.ends_with(sign), "{content}");
+    }
+}
+
 /// Everything that makes the dialog another one, or hides a part of it.
 #[test]
 fn a_dialog_that_is_not_whole_is_none() {

@@ -143,10 +143,15 @@ async fn only_a_question_that_is_seen_has_buttons(cx: &mut TestAppContext) {
         let _called = called(name, cx).await;
         assert_eq!(labels(cx), expected, "{name}");
     }
-    let (fixture, _server, wire, _) = called(BASH, cx).await;
+    let (fixture, _server, wire, tag) = called(BASH, cx).await;
+    let id = id_of("Yes", cx);
     fixture.window(cx, |_, cx| {
         settings::change(cx, |settings| settings.notify_answer = false);
     });
+    // Windows still has the buttons from before.
+    fixture.respond(&tag, Some(&id), cx);
+    assert!(wire.polls() == 0 || wire.pressed().is_none());
+    fixture.leave_window(cx);
     fixture.next_poll(&wire, &at(20, &[claude(WORKS, 19)]), cx);
     for second in [23, 26, 29, 32] {
         fixture.next_poll(&wire, &at(second, &[claude(ASKS_NOW, 22)]), cx);

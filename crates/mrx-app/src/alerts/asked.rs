@@ -8,13 +8,15 @@ use crate::visible::visible;
 
 /// Windows shows five, and one of them opens the agent.
 const MOST: usize = 4;
+/// The answers to a permission that are about this one time. Whatever else an agent offers, such as to
+/// allow it always, stays in the terminal.
+const ONCE: [&str; 4] = ["Yes", "Yes, proceed", "Yes, allow once", "No"];
 /// Longer ones are cut in a button. Such an answer stays in the terminal.
-const LABEL: usize = 20;
 const OPTION: usize = 30;
-/// What surely fits into a notification: characters, lines and the width of one.
+/// What surely fits into a notification: characters, lines and the pixels of one.
 pub const CHARS: usize = 300;
 const LINES: usize = 4;
-const WIDTH: usize = 44;
+const WIDTH: usize = 320;
 
 /// The question and what it is about, or the options to choose from.
 pub fn text_of(dialog: &Dialog) -> String {
@@ -38,10 +40,9 @@ pub fn buttons(dialog: &Dialog) -> Vec<(u8, String)> {
     let buttons: Vec<_> = match dialog.kind {
         _ if !is_seen => Vec::new(),
         Kind::Permission => {
-            let short = answers(dialog).map(|(digit, option)| (digit, permission(&option.label)));
-            let short = short.filter(|(_, label)| label.width() <= LABEL);
-            short
-                .map(|(digit, label)| (digit, label.to_owned()))
+            let once = answers(dialog).map(|(digit, option)| (digit, permission(&option.label)));
+            let once = once.filter(|(_, label)| ONCE.contains(label));
+            once.map(|(digit, label)| (digit, label.to_owned()))
                 .collect()
         }
         Kind::Question => {
@@ -86,9 +87,40 @@ fn permission(label: &str) -> &str {
 }
 
 fn fits(text: &str) -> bool {
-    let lines = text.split('\n');
-    let lines = lines.map(|line| line.width().div_ceil(WIDTH).max(1));
+    let lines = text.split('\n').map(rows);
     text.chars().count() <= CHARS && lines.sum::<usize>() <= LINES
+}
+
+/// How many lines Windows makes of this one: a word that does not fit begins the next one.
+fn rows(line: &str) -> usize {
+    let (mut rows, mut used) = (1, 0);
+    for (index, word) in line.split(' ').enumerate() {
+        let space = if index == 0 { 0 } else { pixels(' ') };
+        let word = word.chars().map(pixels).sum::<usize>();
+        if used > 0 && used + space + word > WIDTH {
+            rows += 1;
+            used = word;
+        } else {
+            used += space + word;
+        }
+        while used > WIDTH {
+            rows += 1;
+            used -= WIDTH;
+        }
+    }
+    rows
+}
+
+/// At most so wide is a letter in the font of Windows.
+fn pixels(c: char) -> usize {
+    match c {
+        ' ' | 'i' | 'j' | 'l' | 'I' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' => 4,
+        't' | 'f' | 'r' | '(' | ')' | '[' | ']' | '/' | '-' => 6,
+        'm' | 'M' | 'W' | '@' | '%' => 14,
+        'w' | 'A'..='Z' | '+' | '<' | '=' | '>' | '~' | '&' => 11,
+        ' '..='~' => 8,
+        _ => 16,
+    }
 }
 
 /// Nothing there is hidden, cut or shown in another order.
@@ -146,7 +178,7 @@ mod tests {
     #[test]
     fn whoever_answers_sees_all_of_the_question() {
         let (claude, codex) = ("claude-2.1.358-bash-130", "codex-0.180.0-bash-130");
-        let long = format!("touch /tmp/{}", "x".repeat(119));
+        let long = format!("touch /tmp/{}", "x".repeat(75));
         let (codex_yes_no, qwen) = (
             [(1, "Yes, proceed"), (3, "No")],
             [(1, "Yes, allow once"), (4, "No")],
@@ -173,11 +205,20 @@ mod tests {
                 &format!("$ {long}"),
                 &codex_yes_no,
             ),
+            (codex, "$ touch /tmp/made", &format!("$ {long}y"), &[]),
+            // As many letters, but wide ones.
             (
                 codex,
                 "$ touch /tmp/made",
-                &format!("$ {long}{}", "y".repeat(3)),
+                &format!("$ {}", long.replace('x', "W")),
                 &[],
+            ),
+            // To allow it always is for the terminal.
+            (
+                "qwen-0.36.0-write-130",
+                "",
+                "",
+                &[(1, "Yes, allow once"), (3, "No")],
             ),
             // Not all of it is in the dialog.
             ("codex-0.180.0-write-130", "", "", &[]),

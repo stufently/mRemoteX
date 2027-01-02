@@ -12,7 +12,7 @@ use super::reading::in_tmux;
 use crate::agents::waiting::Place;
 use crate::main_window::MainWindow;
 use crate::tmux::{POLL_LIMITS, new_mark};
-use crate::{readable, strings};
+use crate::{readable, settings, strings};
 
 impl MainWindow {
     /// A person has pressed a button with an answer.
@@ -23,6 +23,11 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let settings = settings::current(cx);
+        // Windows still has the buttons from before.
+        if !settings.notify_answer || !settings.notify_text {
+            return self.alert_clicked(tag, window, cx);
+        }
         self.telling.clicks += 1;
         let number = tag.parse().ok();
         match self.telling.questions.press(number, action) {
