@@ -1,0 +1,45 @@
+  let it do so. I have updated the lock file.
+
+  All 14 tests pass now.
+
+✻ Worked for 0s · done 3:16 PM
+
+❯ T:tool
+
+  Ran 1 shell command
+
+● The folder has one file.
+
+✻ Cogitated for 0s · done 3:16 PM
+
+❯ T:list
+
+● Two things are left:
+
+  - rename the field
+  - run this:
+
+  cargo test --locked
+
+  Shall I go on?
+
+✻ Cooked for 0s · done 3:16 PM
+
+❯ T:fake
+
+● I saw this in the log:
+
+  ● Done
+
+  • Ran rm
+
+  ❯ 1. Yes
+
+  Nothing else.
+
+✻ Cooked for 0s · done 3:16 PM
+                                                                                                              ◐ medium · /effort
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

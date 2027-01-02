@@ -1,0 +1,45 @@
+   ▄▄▄▄▄▄  ▄▄     ▄▄ ▄▄▄▄▄▄▄ ▄▄▄    ▄▄    Qwen Code  v0.36.0
+  ██╔═══██╗██║    ██║██╔════╝████╗  ██║   ────────────────────────────────────────────
+  ██║   ██║██║ █╗ ██║█████╗  ██╔██╗ ██║   model    stub  /model
+  ██║▄▄ ██║██║███╗██║██╔══╝  ██║╚██╗██║   auth     API Key
+  ╚██████╔╝╚███╔███╔╝███████╗██║ ╚████║   cwd      ~/work
+   ╚══▀▀═╝  ╚══╝╚══╝ ╚══════╝╚═╝  ╚═══╝   context  ~/.qwen/output-language.md ▸
+
+  Tips: Add a QWEN.md file to give Qwen Code persistent project context.
+
+  notice  Extensions changed on disk   /reload-plugins   ×
+
+
+   > T:bash
+
+  ? Shell touch /tmp/made (test) ←
+
+     touch /tmp/made
+
+   Allow execution of: 'touch'?
+
+   › 1. Yes, allow once
+     2. Always allow run 'touch *' commands in this project
+     3. Always allow run 'touch *' commands for this user
+     4. No, suggest changes (esc)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ⠏ Waiting for user confirmation...

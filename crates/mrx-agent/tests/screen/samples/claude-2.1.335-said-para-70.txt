@@ -1,0 +1,22 @@
+
+
+❯ T:short
+
+● The build is green, all 14 tests pass.
+
+✻ Cooked for 0s · done 3:23 PM
+
+❯ T:para
+
+● The build failed because the lock file is older than the manifest,
+  so cargo wanted to change it and the flag --locked did not let it do
+  so. I have updated the lock file.
+
+  All 14 tests pass now.
+
+✻ Crunched for 0s · done 3:23 PM
+                                        ctrl+y to paste deleted text
+──────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents

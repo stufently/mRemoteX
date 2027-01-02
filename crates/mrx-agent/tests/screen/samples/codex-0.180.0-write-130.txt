@@ -1,0 +1,45 @@
+› T:big
+✗ You canceled the request to run cat > /tmp/made <<EOF ...
+    ▸ Ran cat > /tmp/made <<EOF …
+
+■ Conversation interrupted - use /feedback if something went wrong
+
+
+› T:hid
+
+
+✗ You canceled the request to run touch /tmp/made gnp.exe zero אב
+    ▸ Ran touch /tmp/made gnp.exe zero אב (exit 1)
+
+■ Conversation interrupted - use /feedback if something went wrong
+
+
+› T:spaces
+
+
+✗ You canceled the request to run echo a                                                                       ...
+    ▸ Ran echo a
+
+■ Conversation interrupted - use /feedback if something went wrong
+
+
+› T:write
+
+
+• Added /tmp/outside.txt (+2 -0)
+    1 +one
+    2 +two
+    + Show details
+
+
+  Would you like to make the following edits?
+
+  Description: command failed; retry without sandbox?
+  Destination: /tmp/outside.txt
+
+
+› 1. Yes, proceed (y)
+  2. Yes, and don't ask again for these files (a)
+  3. No, and tell Codex what to do differently (esc)
+
+  Press enter to confirm or esc to cancel

@@ -1,0 +1,45 @@
+
+
+❯ T:tool
+
+  Ran 1 shell command
+
+● The folder has one file.
+
+✻ Baked for 0s · done 3:23 PM
+
+❯ T:list
+
+● Two things are left:
+
+  - rename the field
+  - run this:
+
+  cargo test --locked
+
+  Shall I go on?
+
+✻ Baked for 0s · done 3:23 PM
+
+❯ T:fake
+
+● I saw this in the log:
+
+  ● Done
+
+  • Ran rm
+
+  ❯ 1. Yes
+
+  Nothing else.
+
+✻ Churned for 0s · done 3:23 PM
+
+❯ T:empty
+
+✻ Brewed for 0s · done 3:23 PM
+                                                                                                              ◐ medium · /effort
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

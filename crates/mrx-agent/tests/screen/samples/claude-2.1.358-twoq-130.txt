@@ -1,0 +1,45 @@
+  ⎿  $ touch /tmp/made <U+202E>gnp.exe<U+202C> <U+200B>zero אב
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:spaces
+
+  Did not run 1 call
+  ⎿  $ echo a ; touch /tmp/other
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:write
+
+● Write(a.txt)
+  ⎿  Rejected write to a.txt
+      1 one
+      2 two
+
+❯ T:edit
+
+● Write(README.md)
+  ⎿  Rejected write to README.md
+      1 new
+
+❯ T:fetch
+
+● Fetch(https://example.com/a)
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:ask
+
+● Declined to answer Claude's questions:
+  ⎿  · Which? (A / B)
+
+❯ T:twoq
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Pick   Way   Submit
+
+  Which?
+  ❯ 1. A
+       a
+    2. B
+       b
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
