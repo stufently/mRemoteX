@@ -99,7 +99,7 @@ Claude Code sends the sequence only from its interactive window, not with `-p`. 
 ## The answer of Codex in the notification
 
 Codex sends the beginning of its answer itself. Put this into `~/.codex/config.toml`. If the file has `[tui]`
-already, add the lines there:
+already, add the lines there, and change those that it has instead of adding them twice:
 
 ```toml
 [tui]
@@ -119,11 +119,19 @@ through as above.
    answer from the agent, makes one line of at most 200 characters and sends it. It writes no files.
 2. Set up your agent. Write your own home directory instead of `/home/me`.
 
-   **Qwen Code:** in `~/.qwen/settings.json` add this entry to both `hooks.Stop` and `hooks.StopFailure`, and
-   keep the others:
+   **Qwen Code:** in `~/.qwen/settings.json`. If the file has `hooks` already, add to them and keep the others:
 
    ```json
-   {"hooks": [{"type": "command", "command": "/usr/bin/python3 -I /home/me/.local/bin/agent-stop-preview Qwen"}]}
+   {
+     "hooks": {
+       "Stop": [
+         {"hooks": [{"type": "command", "command": "/usr/bin/python3 -I /home/me/.local/bin/agent-stop-preview Qwen"}]}
+       ],
+       "StopFailure": [
+         {"hooks": [{"type": "command", "command": "/usr/bin/python3 -I /home/me/.local/bin/agent-stop-preview Qwen"}]}
+       ]
+     }
+   }
    ```
 
    **Antigravity:** in `~/.gemini/config/hooks.json` add `agentPreview`, and keep the others:
