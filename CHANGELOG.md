@@ -525,6 +525,10 @@
   list of all tabs its name is bold, next to the check mark.
 - 2027-01-02: In the tree small icons stand for the words "open" and "in use", a window and a person, and leave more
   room for the name. The words are under the pointer, and a screen reader says them as before.
+- 2027-01-02: A notification shows what Claude Code, Codex or Qwen Code asks, with the command, and what Claude Code
+  or Codex has said last. If the agent has not sent this text itself, the program reads it once from the screen
+  of the agent, for two seconds at most. A message of a program next to an agent without hooks gets it, too.
+  "Show what the agent says" in the settings turns this off.
 
 ### Fixed
 

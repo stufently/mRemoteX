@@ -1,0 +1,45 @@
+› T:tool
+• The folder has one file.
+
+
+› T:list
+
+
+• Two things are left:
+
+  • rename the field
+  • run this:
+
+  cargo test --locked
+
+  Shall I go on?
+
+  Worked for <1s • 15:18
+
+
+› T:fake
+
+
+• I saw this in the log:
+
+  ● Done
+
+  • Ran rm
+
+  ❯ 1. Yes
+
+  Nothing else.
+
+  Worked for <1s • 15:18
+
+
+› T:empty
+
+
+  Worked for <1s • 15:18
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  GPT-6.3 Astra default · ~/work · T:short
+  ← for agents · ? for shortcuts                                                                         ⚠ 1 warning · f2 to view

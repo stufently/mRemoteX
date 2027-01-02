@@ -7,6 +7,7 @@ use std::time::Instant;
 use gpui_kit::{App, Task};
 use mrx_term::Message;
 
+use super::reading::Reading;
 use crate::alerts::{Alerts, Badge, System, ask_permission};
 use crate::settings;
 
@@ -14,6 +15,8 @@ pub(in crate::main_window) struct Telling {
     pub(super) alerts: Alerts,
     /// The last one of a tab, until there is an alert or no need for one. Never in a log.
     pub(super) messages: BTreeMap<u64, Message>,
+    /// By the number of the alert: those that are not shown yet.
+    pub(super) reading: BTreeMap<u64, Reading>,
     pub(super) badge: Badge,
     /// How many taskbar buttons Windows has made.
     pub(super) new_buttons: u32,
@@ -32,6 +35,7 @@ impl Telling {
         Self {
             alerts: Alerts::default(),
             messages: BTreeMap::new(),
+            reading: BTreeMap::new(),
             badge: Badge::default(),
             new_buttons: 0,
             asked: 0,

@@ -1,5 +1,6 @@
 //! The text of the commands and the reading of answers, without a server.
 
+mod ask;
 mod attach;
 mod create;
 mod end;
