@@ -4,6 +4,9 @@
 
 ### Added
 
+- 2027-01-02: Android can hide the terminal header, switch to an open tmux tab
+  from the session list or an alert, and show agent status in the tab chooser.
+
 - 2027-01-02: Android biometric logins, SSH verification prompts, background sessions,
   network reconnect, agent alerts and server badges, tmux management, selection and
   copying, tab gestures, configurable shortcuts, SFTP, favorites, recent connections,

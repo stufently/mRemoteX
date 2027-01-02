@@ -396,6 +396,9 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
             return Some(frame);
         }
         "start" => {
+            if !v.choosing {
+                return None;
+            }
             let (program, first) = v.picker.as_ref()?.start(a[2].as_str()?)?;
             v.first = first;
             if a[2] == "" {

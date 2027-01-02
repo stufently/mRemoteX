@@ -51,7 +51,7 @@ public final class Main extends Activity {
     final Set<String> folded = new HashSet<>();
     final Handler handler = new Handler(Looper.getMainLooper());
     LinearLayout root, body, list, workspace;
-    boolean compact;
+    boolean compact, full;
     SharedPreferences prefs;
     // The old activity may be destroyed after a new one starts: its tabs must not share IDs.
     static int serial;
@@ -67,7 +67,7 @@ public final class Main extends Activity {
         JSONObject profile;
         boolean tmux;
         Terminal terminal;
-        String user, pending, target, resume, badge = "";
+        String user, pending, target, resume, alertTarget, badge = "";
         Vault.Access access;
         boolean online, ever, reopened, question;
         int attempts;
@@ -267,8 +267,31 @@ public final class Main extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Tab t = tabs.get(intent.getIntExtra("tab", 0));
-        if (t != null && asking == null && challenge == null)
-            show(t);
+        if (t != null && asking == null && challenge == null) {
+            String target = t.alertTarget;
+            t.alertTarget = null;
+            Tab match = openTabs(t).get(target);
+            show(match != null ? match : t);
+            if (target != null && match == null) {
+                JSONObject snapshot = call("watch", t.id);
+                JSONArray rows = snapshot.optJSONArray("agents");
+                if (rows != null)
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONArray row = rows.optJSONArray(i);
+                        if (target.equals(row.optString(0))) {
+                            String name = row.optString(1);
+                            if ("Sessions".equals(snapshot.optString("status")))
+                                confirm("Open tmux session " + name + "?", () -> {
+                                    if (current == t) start(t, target);
+                                });
+                            else
+                                note("Agent activity in tmux session " + name);
+                            return;
+                        }
+                    }
+                note("Session no longer available");
+            }
+        }
     }
     void save() {
         prefs.edit().putString("servers", new JSONArray(profiles.values()).toString()).apply();
@@ -282,7 +305,9 @@ public final class Main extends Activity {
         back();
     }
     void back() {
-        if (current != null)
+        if (full)
+            toggleFull();
+        else if (current != null)
             home();
         else
             moveTaskToBack(true);
@@ -306,6 +331,7 @@ public final class Main extends Activity {
         super.onDestroy();
     }
     void header() {
+        full = false;
         workspace = null;
         root.removeAllViews();
         LinearLayout bar = box(false);
@@ -797,7 +823,8 @@ public final class Main extends Activity {
             if (frame.has("screen"))
                 tab.terminal.frame(frame.optJSONObject("screen"));
             names[i] = (tab == current ? "● " : "") + tab.title + "  ·  "
-                + frame.optString("status", "Closed");
+                + frame.optString("status", "Closed")
+                + (tab.badge.isEmpty() ? "" : "\n" + tab.badge);
         }
         secure(new AlertDialog.Builder(this).setItems(names, (d, i) -> show(all[i])));
     }
@@ -860,27 +887,52 @@ public final class Main extends Activity {
             renderList();
         }
     }
+    void toggleFull() {
+        if (current == null || workspace == null || !"Connected".equals(current.state))
+            return;
+        full = !full;
+        adapt();
+        workspace.removeViewAt(1);
+        workspace.addView(current.terminal.tools(compact), compact ? -2 : -1, compact ? -1 : -2);
+        current.terminal.requestFocus();
+    }
     void adapt() {
         if (current == null || workspace == null)
             return;
         boolean small = root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() < dp(230)
             && current.state.equals("Connected") && workspace.getParent() == body;
+        if (!"Connected".equals(current.state))
+            full = false;
+        int visibility = small || full ? View.GONE : View.VISIBLE;
+        root.getChildAt(0).setVisibility(visibility);
+        status.setVisibility(visibility);
         if (small == compact)
             return;
         compact = small;
-        root.getChildAt(0).setVisibility(small ? View.GONE : View.VISIBLE);
-        status.setVisibility(small ? View.GONE : View.VISIBLE);
         workspace.setOrientation(small ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         current.terminal.setLayoutParams(
             new LinearLayout.LayoutParams(small ? 0 : -1, small ? -1 : 0, 1));
         workspace.removeViewAt(1);
         workspace.addView(current.terminal.tools(small), small ? -2 : -1, small ? -1 : -2);
     }
+    static Map<String, Tab> openTabs(Tab source) {
+        Map<String, Tab> open = new HashMap<>();
+        for (Tab tab : tabs.values())
+            if (tab.online && tab.target != null && !tab.target.isEmpty()
+                && tab.profile.optString("id").equals(source.profile.optString("id"))
+                && Objects.equals(tab.user, source.user)
+                && Objects.equals(tab.address, source.address))
+                open.put(tab.target, tab);
+        return open;
+    }
     void sessions(Tab t, JSONObject frame) {
         String rows = frame.optString("sessions");
-        if (rows.equals(lastRows))
+        if (t.resume == null) t.target = null;
+        Map<String, Tab> open = openTabs(t);
+        String signature = rows + open.keySet();
+        if (signature.equals(lastRows))
             return;
-        lastRows = rows;
+        lastRows = signature;
         adapt();
         workspace = null;
         while (body.getChildCount() > 1) body.removeViewAt(1);
@@ -901,13 +953,21 @@ public final class Main extends Activity {
         }
         List<JSONArray> sorted = new ArrayList<>();
         for (int i = 0; i < a.length(); i++) sorted.add(a.optJSONArray(i));
-        sorted.sort(Comparator.comparing(r -> !prefs.getBoolean(pin(t, r), false)));
+        sorted.sort(Comparator.comparing((JSONArray r) -> !prefs.getBoolean(pin(t, r), false))
+                        .thenComparing(r -> !open.containsKey(r.optString(0))));
         for (JSONArray row : sorted) {
             String name = row.optString(1), id = row.optString(0), key = pin(t, row);
             boolean pinned = prefs.getBoolean(key, false);
-            TextView item = action((pinned ? "★ " : "") + name + "  ·  " + row.optInt(4)
+            TextView item = action((pinned ? "★ " : "") + (open.containsKey(id) ? "● " : "")
+                    + name + "  ·  " + row.optInt(4)
                     + " attached\n" + row.optString(2),
-                color(row.optString(2)), () -> start(t, row.optString(0)));
+                color(row.optString(2)), () -> {
+                    Tab existing = openTabs(t).get(id);
+                    if (existing != null)
+                        show(existing);
+                    else
+                        start(t, id);
+                });
             item.setGravity(Gravity.CENTER_VERTICAL);
             pad(item, 12, 12);
             fill(item, PANEL, 10);

@@ -106,7 +106,7 @@ public final class Connections extends Service {
                 live = true;
                 boolean challenge = !f.isNull("challenge") || !f.isNull("question");
                 if (challenge && !t.question)
-                    alert(t, "SSH login needs your attention");
+                    alert(t, "SSH login needs your attention", null);
                 if (t.question && !challenge)
                     notices.cancel(100 + t.id);
                 t.question = challenge;
@@ -145,7 +145,8 @@ public final class Connections extends Service {
                 stopSelf();
         }
     };
-    private void alert(Tab t, String text) {
+    private void alert(Tab t, String text, String target) {
+        t.alertTarget = target;
         if (notices.areNotificationsEnabled())
             notices.notify(100 + t.id, notice(t.id, text));
     }
@@ -173,7 +174,8 @@ public final class Connections extends Service {
                     String event = t.profile.optString("id") + "/" + key + "/" + status
                         + (t.tmux ? "" : "/" + t.id);
                     if (recent.add(event)) {
-                        alert(t, p.optString(1) + " · " + status);
+                        alert(t, p.optString(1) + " · " + status,
+                            t.tmux && !"shell".equals(row.optString(0)) ? row.optString(0) : null);
                         timer.postDelayed(() -> recent.remove(event), 15000);
                     }
                 }

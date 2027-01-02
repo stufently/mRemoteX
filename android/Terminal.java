@@ -273,6 +273,9 @@ final class Terminal extends View {
     public boolean onKeyDown(int code, KeyEvent e) {
         String name = null;
         switch (code) {
+            case KeyEvent.KEYCODE_F11:
+                if (e.getRepeatCount() == 0) app.toggleFull();
+                return true;
             case KeyEvent.KEYCODE_ENTER:
                 name = "enter";
                 break;
@@ -333,6 +336,7 @@ final class Terminal extends View {
         LinearLayout row = app.box(side);
         strip.addView(row);
         strip.setBackgroundColor(Main.PANEL);
+        row.addView(app.action(app.full ? "Exit" : "Full", Main.BLUE, app::toggleFull));
         for (String item : app.prefs.getString("keys", Main.DEFAULT_KEYS).split("\\s+")) {
             switch (item) {
                 case "Ctrl":
