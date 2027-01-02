@@ -111,6 +111,7 @@ impl TerminalView {
 
     /// The keyboard input goes somewhere else, and the release of a button may too.
     pub(super) fn on_blur(&mut self, cx: &mut Context<Self>) {
+        self.pressed_here = false;
         self.mouse.selecting = None;
         self.leave_link(cx);
         self.release_all(self.mouse.last, Modifiers::none());

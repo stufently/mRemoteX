@@ -8,6 +8,8 @@
 
 **После test.19.** Тёмная тема включается и у тех, кто обновляет прежнюю сборку: раньше программа сама записывала «как в Windows», даже если тему никто не выбирал. Если вы выбирали `Like Windows` сами, выберите ещё раз в `Settings…`.
 
+**После test.20.** Когда сеанс закончился, `Ctrl+D` ещё раз закрывает вкладку: и на сервере, и в локальной оболочке, в любой раскладке. Enter, как и раньше, подключает снова.
+
 **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
 
 **Как запустить.** Скачайте `{zip}`, распакуйте в новую папку и запустите `mRemoteX.exe`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
@@ -29,6 +31,8 @@
 **Since test.18:** `Browse…` for a key file begins in the folder `.ssh` of your user, if it is there, and not in the documents. After that Windows remembers where you have chosen a key. If you choose a `.pub` file, the program takes the private key next to it, and logs in with the key from then on. `Ctrl+Shift+B` or the button above the tree hides the tree and the properties and brings them back. With tabs open the line for a quick connection is hidden; `Ctrl+Shift+N` opens it. The theme is dark unless you choose another one. A tab always shows the name of its connection.
 
 **Since test.19:** the dark theme also comes to those who update: earlier builds wrote "Like Windows" by themselves, also if nobody had chosen a theme. If you have chosen `Like Windows` yourself, choose it again in `Settings…`.
+
+**Since test.20:** once a session is over, another `Ctrl+D` closes its tab, for a server and for a local shell, in any keyboard layout. Enter still connects again.
 
 **Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notification when an agent needs your answer` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults. For the same reason bring the tree back to the screen before you go back to test.18 or older, if you have hidden it, and before you go back to test.19 or older choose the theme `Dark` or `Light` if it is `Like Windows`.
 

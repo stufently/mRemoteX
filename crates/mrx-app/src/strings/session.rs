@@ -16,10 +16,12 @@ pub const SESSION_BROKE: &str =
     "Connection closed: the session stopped because of an internal error.";
 
 /// The last line of a terminal without a session.
-pub const WAITING_LINE: &str = "Not connected yet. Press Enter to connect.";
-pub const LOST_LINE: &str = "Connection lost. Press Enter to reconnect.";
-pub const CLOSED_LINE: &str = "Connection closed. Press Enter to reconnect.";
-pub const FAILED_LINE: &str = "Not connected. Press Enter to try again.";
+pub const WAITING_LINE: &str =
+    "Not connected yet. Press Enter to connect, Ctrl+D to close the tab.";
+pub const LOST_LINE: &str = "Connection lost. Press Enter to reconnect, Ctrl+D to close the tab.";
+pub const CLOSED_LINE: &str =
+    "Connection closed. Press Enter to reconnect, Ctrl+D to close the tab.";
+pub const FAILED_LINE: &str = "Not connected. Press Enter to try again, Ctrl+D to close the tab.";
 
 /// Safe to show: the name can come from an imported file.
 pub fn address(host: &HostId) -> String {

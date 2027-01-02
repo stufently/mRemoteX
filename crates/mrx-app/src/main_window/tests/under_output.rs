@@ -7,7 +7,8 @@ use super::line::Line;
 use super::shell_fixture::shell;
 use super::*;
 
-const LOCAL_END: &str = "The shell has ended (code 0). Press Enter to start it again.";
+const LOCAL_END: &str =
+    "The shell has ended (code 0). Press Enter to start it again, Ctrl+D to close the tab.";
 
 /// A window with a local shell or a session in its first tab. Only `show` writes there.
 async fn with_tab(is_local: bool, cx: &mut TestAppContext) -> (Fixture, impl Sized + use<>) {

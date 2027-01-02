@@ -55,7 +55,8 @@ fn wait_until_gone(session: &Weak<Traffic>) {
     }
 }
 
-const ENDED: &str = "The shell has ended (code 3). Press Enter to start it again.";
+const ENDED: &str =
+    "The shell has ended (code 3). Press Enter to start it again, Ctrl+D to close the tab.";
 
 #[gpui_kit::test]
 async fn a_shell_ends_with_its_output_and_starts_again(cx: &mut TestAppContext) {
@@ -128,7 +129,10 @@ async fn a_shell_that_does_not_start_says_why(cx: &mut TestAppContext) {
     let text = fixture.main.read_with(cx, |main, _| {
         main.tabs.active_tab().unwrap().lines().join("")
     });
-    assert!(text.ends_with("Press Enter to try again."), "{text}");
+    assert!(
+        text.ends_with("Press Enter to try again, Ctrl+D to close the tab."),
+        "{text}"
+    );
     fixture.press_enter_later(cx);
     fixture.wait_for_the_end(cx);
     assert_eq!(fixture.reasons(cx), [reason]);

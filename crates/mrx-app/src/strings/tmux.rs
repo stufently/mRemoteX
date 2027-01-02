@@ -23,7 +23,7 @@ pub const SESSION_CAN_END: &str =
 
 // How it has ended.
 pub const DETACHED: &str = "Detached.";
-pub const DETACHED_LINE: &str = "Detached. Press Enter to connect again.";
+pub const DETACHED_LINE: &str = "Detached. Press Enter to connect again, Ctrl+D to close the tab.";
 pub const SESSION_HAS_ENDED: &str = "The session has ended.";
 pub const SESSION_UNKNOWN: &str =
     "tmux has ended. It is not known whether the session is still there.";
@@ -132,7 +132,7 @@ pub fn session_on(session: &SavedSession) -> String {
 
 /// The last line of a terminal. The reason is a sentence.
 pub fn reason_line(reason: &str) -> String {
-    format!("{reason} Press Enter to try again.")
+    format!("{reason} Press Enter to try again, Ctrl+D to close the tab.")
 }
 
 pub fn no_sessions(problem: Unknown) -> &'static str {

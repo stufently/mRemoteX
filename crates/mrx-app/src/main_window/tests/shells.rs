@@ -70,7 +70,7 @@ async fn restored_local_tabs_start_when_they_are_shown(cx: &mut TestAppContext) 
     searches.answer(vec![shell("cmd", "Command Prompt")], cx);
     assert_eq!(states(cx), ["connected", "connected", "ended"]);
     assert_eq!(fixture.reasons(cx), ["gone is not installed any more"]);
-    let line = "gone is not installed any more. Press Enter to try again.";
+    let line = "gone is not installed any more. Press Enter to try again, Ctrl+D to close the tab.";
     assert_eq!(fixture.last_line(2, cx), line);
     // Only the first time: what has ended waits for a person.
     fixture.press("ctrl-tab", cx);

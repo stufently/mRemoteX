@@ -14,7 +14,7 @@ use super::listen::listen;
 use super::tmux::failure;
 use crate::logins::Who;
 use crate::session_tab::{Login, Origin, SessionTab};
-use crate::terminal_view::{GridChanged, HasCopied, Reconnect, Typed};
+use crate::terminal_view::{GridChanged, HasCopied, Leave, Reconnect, Typed};
 
 impl MainWindow {
     /// Without a connection.
@@ -43,6 +43,14 @@ impl MainWindow {
                 main.reconnect(id, window, cx);
             },
         )
+        .detach();
+        cx.subscribe_in(&tab.view, window, move |main, _, _: &Leave, window, cx| {
+            let is_it = |tab: &SessionTab| tab.id == id && tab.can_connect();
+            let index = main.tabs.iter().position(is_it);
+            if let Some(index) = index {
+                main.close_tab(index, window, cx);
+            }
+        })
         .detach();
         cx.subscribe_in(
             &tab.view,

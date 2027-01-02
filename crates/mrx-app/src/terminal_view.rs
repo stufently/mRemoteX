@@ -46,7 +46,7 @@ use crate::input_order::last_scan_code;
 pub use frame::COPY_PAUSE;
 pub use grid::future_grid;
 pub use programs::REPORT_PAUSE;
-pub use remote::{Reconnect, Remote, Typed};
+pub use remote::{Leave, Reconnect, Remote, Typed};
 pub use search::Searched;
 #[cfg(test)]
 pub use search::TYPING_PAUSE;
@@ -85,6 +85,8 @@ pub struct TerminalView {
     /// Since when there is none.
     ended: Shown,
     focus: FocusHandle,
+    /// The key that is held was pressed here, and not in a tab that it has closed.
+    pressed_here: bool,
     visible: bool,
     /// A frame callback is waiting.
     polling: bool,
@@ -126,6 +128,7 @@ impl TerminalView {
             takes_input: false,
             ended: Shown::now(),
             focus: cx.focus_handle(),
+            pressed_here: false,
             visible: true,
             polling: false,
             pace: Pace::default(),
@@ -159,10 +162,16 @@ impl TerminalView {
     }
 
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pressed_here |= !event.is_held;
+        if !self.pressed_here {
+            return cx.stop_propagation();
+        }
         let (shift, scan_code) = (window.modifiers().shift, last_scan_code());
         let mode = self.model_for_input().input_mode();
         match key_action(&event.keystroke, shift, scan_code, mode) {
-            KeyAction::Send(_) if self.session.is_none() => self.on_key_without_session(event, cx),
+            KeyAction::Send(bytes) if self.session.is_none() => {
+                self.on_key_without_session(event, &bytes, cx);
+            }
             KeyAction::Send(bytes) => self.send(bytes, cx),
             KeyAction::Copy => self.copy_selection(window, cx),
             KeyAction::Paste => self.paste_clipboard(window, cx),
