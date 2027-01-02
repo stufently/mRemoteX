@@ -56,6 +56,7 @@ mod opening;
 mod own;
 mod own_again;
 mod passwords;
+mod pictures;
 mod pins;
 mod polls;
 mod pressing;

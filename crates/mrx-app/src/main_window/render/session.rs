@@ -8,6 +8,7 @@ use mrx_core::{NodeId, SavedTab};
 
 use super::super::MainWindow;
 use super::clipboard_bar::clipboard_bar;
+use super::picture::picture_line;
 use crate::session_tab::{SessionTab, TabState};
 use crate::{readable, strings};
 
@@ -49,6 +50,7 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
                     readable::line("session-incomplete", strings::SESSION_INCOMPLETE).test_support()
                 }),
         )
+        .children(picture_line(tab, cx))
         .children(gone_from(tab).map(|server| {
             Button::new("new-session")
                 .xsmall()

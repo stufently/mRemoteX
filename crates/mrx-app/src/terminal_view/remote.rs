@@ -117,6 +117,7 @@ impl TerminalView {
     pub(super) fn transmit(&self, bytes: Vec<u8>) -> bool {
         let session = self.session.as_ref().filter(|_| self.takes_input);
         if let Some(session) = session {
+            self.inputs.note(&bytes);
             session.send(bytes);
         }
         session.is_some()

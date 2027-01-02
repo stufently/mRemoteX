@@ -104,6 +104,20 @@ impl Stand {
         self.exec(self.shell, text).await
     }
 
+    /// Runs a script that reads what follows it, after this text. The login shell gets the command of
+    /// the program, but with the shell of this stand.
+    pub async fn run_with_data(&self, script: Script, first: &str) -> ExecOutput {
+        let end = script.stdin.iter().position(|byte| *byte == b'\n').unwrap();
+        let (length, rest) = script.stdin.split_at(end);
+        let length: usize = str::from_utf8(length).unwrap().parse().unwrap();
+        let start = format!("{}{first}\n", self.start());
+        let mut text = format!("{}\n{start}", length + start.len()).into_bytes();
+        text.extend_from_slice(&rest[1..]);
+        assert!(script.command.contains("/bin/sh"));
+        let command = script.command.replace("/bin/sh", self.shell);
+        self.exec(command.leak(), text).await
+    }
+
     async fn exec(&self, command: &'static str, stdin: Vec<u8>) -> ExecOutput {
         let limits = ExecLimits {
             time: PATIENCE * 10,

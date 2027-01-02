@@ -12,6 +12,7 @@ mod pace;
 mod paint;
 mod paste;
 mod picture;
+mod pictured;
 mod place;
 mod programs;
 mod remote;
@@ -38,6 +39,7 @@ pub use links::LinkClick;
 use links::Links;
 use mouse::Mouse;
 use pace::Pace;
+pub use pictured::Pictured;
 use wheel::Wheel;
 
 use crate::double_click::Shown;
@@ -83,6 +85,7 @@ pub struct TerminalView {
     session: Option<Rc<dyn Remote>>,
     /// There is a shell. What is typed earlier would become a part of the login command.
     takes_input: bool,
+    inputs: pictured::Inputs,
     /// Since when there is none.
     ended: Shown,
     focus: FocusHandle,
@@ -127,6 +130,7 @@ impl TerminalView {
             shared,
             session: None,
             takes_input: false,
+            inputs: Default::default(),
             ended: Shown::now(),
             focus: cx.focus_handle(),
             pressed_here: false,
@@ -173,6 +177,7 @@ impl TerminalView {
             KeyAction::Send(bytes) if self.session.is_none() => {
                 self.on_key_without_session(event, &bytes, cx);
             }
+            KeyAction::Send(bytes) if bytes == pictured::CTRL_V && self.ctrl_v(event, cx) => {}
             KeyAction::Send(bytes) => self.send(bytes, cx),
             KeyAction::Copy => self.copy_selection(window, cx),
             KeyAction::Paste => self.paste_clipboard(window, cx),

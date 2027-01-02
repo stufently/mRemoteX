@@ -37,7 +37,8 @@ A new module or rule adds its line here.
   like this stays. Only a file that is byte for byte ours goes without a copy (`Step::keeps_copy`). `paths.sh` is in both. The settings are secret and not to be trusted: they are only
   in `Zeroizing`, on stdin, in variables of the shell and on pipes, never in an argument of a program,
   in `Debug` or in a file of this computer. `tests/server` runs both in three shells, and ends the
-  writing at each program that it calls.
+  writing at each program that it calls. `picture.rs` (`picture/save.sh`) puts a pasted picture in a new file of its own
+  folder; the bytes follow the script on stdin (`Script::with_data`).
 - `mrx-import/src`: `mremoteng.rs` reads `confCons.xml`, `ssh_config.rs` the config of OpenSSH: only
   its `include.rs` opens files, and nothing is ever run. A bad entry becomes a `Note`: `mrx-core`
   refuses a list with one bad value. `scripts/confcons_vectors.py` makes the files in `tests/data`;
@@ -88,7 +89,7 @@ A new module or rule adds its line here.
 - `mrx-tmux/src`: `poll.rs` asks for the sessions, `ask.rs` looks at the screen of a pane and sends one key if it is still
   the same (`ask/who.rs`: whose), `attach.rs` shows one, `pane.rs` brings a pane to
   the front, `create.rs` and `end.rs` do what their names say; each has the text of
-  its command and reads the answer. `create.rs` alone knows that the default `codex` needs an option. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
+  its command and reads the answer. `front.rs` says what a client shows, to compare it later. `create.rs` alone knows that the default `codex` needs an option. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
   through `quote.rs` and never on a command line; no `Debug` shows it. What tmux says comes out
   as it is: clean it for the screen. `poll/script.rs` has the text of a poll: its shell loop reads
@@ -147,6 +148,10 @@ A new module or rule adds its line here.
   hides the tree with the properties: first `Properties::settle` writes what was typed there.
   `main_window/render/side.rs` draws the tree and the properties anew only after their own `cx.notify`: a view
   there must notify after each change of what it reads.
+  A paste without text but with a picture is an event (`terminal_view/pictured.rs`): `main_window/pictures.rs` decides
+  whether a Ctrl+V is for an agent and whether the path may be typed, `pictures/place.rs` sends the picture and looks
+  whether the same pane is still in front, `picture.rs` makes a PNG of what no agent takes and `picture/path.rs`
+  quotes the path. Neither the picture nor the path may get into a log or a `Debug`.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
   `main_window/full_screen.rs` has F11, as a key and not as an action, because only a key says that it is held.
   While the window fills the screen, `settings/theme.rs` notes no place of it.

@@ -3,6 +3,7 @@
 mod all_tabs;
 mod clipboard_bar;
 mod load_test;
+mod picture;
 mod saving;
 mod session;
 mod side;

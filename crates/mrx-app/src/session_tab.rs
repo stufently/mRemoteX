@@ -61,6 +61,7 @@ pub struct SessionTab {
     pub choosing: Option<Choosing>,
     pub from_server: FromServer,
     pub search: Option<Entity<crate::search_bar::SearchBar>>,
+    pub picture: crate::picture::Pasted,
     /// What it has said last, see `agent`.
     agent: Option<(Agent, Raw)>,
     /// Passes the reports of the agent to the window.
@@ -96,6 +97,7 @@ impl SessionTab {
             choosing: None,
             from_server: FromServer::default(),
             search: None,
+            picture: Default::default(),
             agent: None,
             agent_news: None,
             command: None,

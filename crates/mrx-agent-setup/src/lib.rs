@@ -1,6 +1,7 @@
 //! Sets up the hooks of the agents on a server: finds the agents, changes the text of their settings
 //! and writes it back. This crate has the scripts and reads what they print; whoever calls it runs
-//! them. Nothing changes on the server without `write::script`.
+//! them. Nothing changes on the server without `write::script`, and `picture::script`, which only adds a
+//! file of its own.
 //!
 //! The settings belong to somebody else and can have keys in them. Their bytes stay as they are
 //! around our entries, and where their form leaves a doubt nothing is changed. They are never on a
@@ -12,6 +13,7 @@
 
 pub mod edit;
 pub mod find;
+pub mod picture;
 mod rows;
 mod version;
 pub mod write;

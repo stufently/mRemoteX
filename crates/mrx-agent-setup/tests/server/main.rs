@@ -13,6 +13,7 @@ mod leaks;
 mod links;
 mod locks;
 mod names;
+mod picture;
 mod removal;
 mod stand;
 mod switches;

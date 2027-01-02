@@ -17,6 +17,7 @@ mod listen;
 mod logged_in;
 mod logins;
 mod measure;
+mod pictures;
 mod questions;
 mod quick;
 mod quick_line;

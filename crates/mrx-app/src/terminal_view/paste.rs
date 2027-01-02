@@ -9,7 +9,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Window, div};
+use gpui_kit::{App, ClipboardItem, Context, Window, div};
 use mrx_term::{encode_paste, paste_needs_confirmation};
 
 use super::TerminalView;
@@ -24,12 +24,26 @@ const MAX_PASTE: usize = 16 * 1024 * 1024;
 
 impl TerminalView {
     pub(super) fn paste_clipboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.paste_text(text, window, cx);
+        if let Some(item) = cx.read_from_clipboard() {
+            self.paste_item(item, window, cx);
         }
     }
 
-    pub(super) fn paste_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn paste_item(
+        &mut self,
+        item: ClipboardItem,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match item.text() {
+            Some(text) => self.paste_text(text, window, cx),
+            None => {
+                self.paste_picture(item, false, cx);
+            }
+        }
+    }
+
+    pub fn paste_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         if text.is_empty() || !self.takes_input {
             return;
         }

@@ -10,6 +10,7 @@ pub mod ask;
 pub mod attach;
 pub mod create;
 pub mod end;
+pub mod front;
 mod key;
 mod mark;
 pub mod pane;

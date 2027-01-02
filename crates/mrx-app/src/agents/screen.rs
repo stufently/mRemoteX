@@ -1,6 +1,6 @@
 //! What the tabs have on their screens, and what a person types there.
 
-use gpui_kit::Context;
+use gpui_kit::{App, Context};
 use mrx_agent::PaneId;
 use mrx_core::NodeId;
 use mrx_tmux::SessionKey;
@@ -23,6 +23,16 @@ impl Agents {
             let client = clients.find(|client| Some(client.pid) == tab.client)?;
             Some(client.pane)
         })
+    }
+
+    /// Whether an agent is in front in this tab, as far as somebody knows.
+    pub fn is_in_front(&self, tab: u64, cx: &App) -> bool {
+        let open = self.open.tabs.iter().find(|open| open.id == tab);
+        let pane = open.and_then(|open| self.pane_in(open, self.sessions.read(cx)));
+        match pane {
+            Some(pane) => self.panes.contains_key(&pane),
+            None => self.tabs.contains_key(&tab),
+        }
     }
 
     /// This program has brought the pane to the front in the tab. The next answer with the client

@@ -29,6 +29,7 @@ mod memory;
 mod new_session;
 mod open_address;
 mod password_clipboard;
+mod picture;
 mod properties;
 mod question;
 mod quick_connect;

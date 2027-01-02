@@ -44,9 +44,7 @@ impl EntityInputHandler for TerminalView {
     }
 
     fn paste(&mut self, item: ClipboardItem, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(text) = item.text() {
-            self.paste_text(text, window, cx);
-        }
+        self.paste_item(item, window, cx);
     }
 
     /// Typed or composed text is ready.

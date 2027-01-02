@@ -60,6 +60,7 @@ impl MainWindow {
             },
         )
         .detach();
+        self.follow_pictures(&tab, window, cx);
         self.tabs.push(tab);
         id
     }

@@ -6,6 +6,11 @@ use crate::Mark;
 
 /// The login shell can be fish or tcsh, so it only starts `/bin/sh`, which reads the script.
 const SHELL: &str = "/bin/sh";
+/// Takes the length of a script, the script and then whatever the script reads. A shell that gets its
+/// script on the standard input can read far ahead of it, and `dd` reads not a byte too much. Every
+/// login shell reads this line in the same way: it has no "!", no backslash and no other line.
+const SHELL_WITH_DATA: &str =
+    r#"exec /bin/sh -c 'IFS= read -r n; s=$(dd bs=1 count="$n" 2>/dev/null); eval "$s"'"#;
 /// A command over SSH does not get the PATH of a terminal.
 pub(crate) const PATH: &str =
     r#"PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin"; export PATH"#;
@@ -47,6 +52,15 @@ impl Script {
         Self {
             command: SHELL,
             stdin,
+        }
+    }
+
+    /// The same script with bytes of any kind on its standard input.
+    pub fn with_data(self, data: &[u8]) -> Self {
+        let length = format!("{}\n", self.stdin.len());
+        Self {
+            command: SHELL_WITH_DATA,
+            stdin: [length.as_bytes(), &self.stdin, data].concat(),
         }
     }
 }

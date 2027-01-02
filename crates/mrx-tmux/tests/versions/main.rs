@@ -9,6 +9,7 @@ mod codex;
 mod common;
 mod copying;
 mod create;
+mod front;
 mod life;
 mod links;
 mod many;
