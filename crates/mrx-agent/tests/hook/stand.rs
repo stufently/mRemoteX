@@ -19,7 +19,7 @@ pub const AGENTS: [Agent; 5] = [
 ];
 /// tmux 3.0a, 3.4, 3.6a, 3.8b and the one after it, see tests/fixture/compose.yml.
 pub const SERVERS: [&str; 5] = ["tmux-3-0", "tmux-3-4", "sshd", "tmux-3-8", "tmux-next"];
-/// The last one also has the tools of busybox, see `Stand::hook`.
+/// Each has other tools: those of the server, of GNU and of busybox, see `Stand::hook`.
 pub const SHELLS: [&str; 3] = ["dash", "bash --posix", "busybox sh"];
 /// The shells on one server, and one shell on the others: a version of tmux does not know which shell
 /// calls it.
@@ -33,8 +33,9 @@ pub const SERVERS_AND_SHELLS: [(&str, &[&str]); 5] = [
 /// This server sets no locale.
 const WITHOUT_PAM: u16 = 2227;
 
-/// `serve <name>` runs the jobs that come as files, in its own process. `before` sets the option as
-/// an older hook of the same process did, `value` prints it.
+/// `serve <name>` runs the jobs that come as files, in its own process. It waits at a pipe: looking for
+/// a file again and again kept a processor busy. `before` sets the option as an older hook of the same
+/// process did, `value` prints it.
 const SETUP: &str = r#"pid=$(tmux -L "${d##*/}" display-message -p '#{pid}' 2>/dev/null) && kill $pid && sleep 0.2
 rm -rf "$d"; mkdir -p "$d/home/.mremotex" "$d/bb" "$d/fake"
 cat >"$d/home/.mremotex/agent-status.sh" <<'SCRIPT'
@@ -45,11 +46,13 @@ name=$1 d=${0%/*} pid=$$
 stat=$(cat /proc/$$/stat); set -- ${stat##*) }; start=${20}
 before() { tmux set-option -p -t "$TMUX_PANE" @mremotex_status "1:$1:$2:$pid:$start"; }
 value() { tmux show-options -p -v -t "$TMUX_PANE" @mremotex_status 2>/dev/null; }
+mkfifo "$d/$name.begin" "$d/$name.end"
+# Open both ways: no open waits then. The end of a child would break that off in dash, but not a read.
+exec 8<>"$d/$name.begin" 9<>"$d/$name.end"
 echo "$TMUX_PANE $pid $start" >"$d/$name.up"
-while :; do
-  [ -e "$d/$name.job" ] || { sleep 0.01; continue; }
-  . "$d/$name.job" >"$d/$name.said" 2>&1
-  rm "$d/$name.job"
+while read -r _ <&8; do
+  . "$d/$name.job" >"$d/$name.said" 2>&1 8>&- 9>&-
+  echo >&9
 done
 END
 cp "$d/serve" "$d/qwen"
@@ -149,9 +152,8 @@ impl Stand {
     /// Lets the program `name` run a script and returns all that it has printed.
     pub async fn job(&self, name: &str, script: &str) -> String {
         self.sh(&format!(
-            "cat >$d/{name}.new <<'JOB'\n{script}\nJOB\n\
-             mv $d/{name}.new $d/{name}.job\n\
-             while [ -e $d/{name}.job ]; do sleep 0.01; done; cat $d/{name}.said"
+            "cat >$d/{name}.job <<'JOB'\n{script}\nJOB\n\
+             echo >$d/{name}.begin; read -r _ <$d/{name}.end; cat $d/{name}.said"
         ))
         .await
     }
@@ -163,6 +165,8 @@ impl Stand {
         let d = &self.folder;
         let path = match shell {
             "busybox sh" => format!("{d}/fake:{d}/bb:$PATH"),
+            // Only the Ubuntu of `sshd` has others. See tests/fixture/Dockerfile.
+            "bash --posix" => format!("{d}/fake:/opt/gnu:$PATH"),
             _ => format!("{d}/fake:$PATH"),
         };
         format!("HOME={d}/home PATH={path} setsid -w /bin/sh -c '{command}'")

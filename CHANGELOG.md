@@ -563,6 +563,9 @@
   menu above the tree, also at the next start. The tree gets their room, and a row under it brings them back with the
   height that they had. A new server, a copy of one, one without a user or a key and "Properties" in the menu of a row
   show them again. What was typed there is kept. Older programs refuse the settings while they are hidden.
+- 2027-01-02: The same Linux tests take less time. Measured on 4 processors: `setup` 49 s instead of 75, `agents` 52
+  instead of 68 although it has the tests of `mrx-core` and `mrx-term` now, `crates` 62 instead of 89. The test
+  servers have tools that start faster, and only the tests of agents and tmux wait for each other.
 
 ### Fixed
 

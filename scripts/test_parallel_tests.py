@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent / "parallel_tests.py"
 spec = importlib.util.spec_from_file_location("parallel_tests", SCRIPT)
@@ -59,6 +60,13 @@ class ParallelTests(unittest.TestCase):
         }
         for case, arguments in cases.items():
             self.assertNotEqual(run(*arguments).returncode, 0, case)
+
+    def test_only_programs_that_share_the_servers_wait_for_each_other(self):
+        found = {name: () for name in ("mrx-tmux/b", "mrx-ssh/a", "mrx-agent/c", "mrx-ssh/b")}
+        with mock.patch.object(parallel_tests, "needs_server", lambda: True):
+            work = parallel_tests.queue_of(found, True)
+        taken = [work.get_nowait() for _ in range(work.qsize())]
+        self.assertEqual(taken, [["mrx-agent/c", "mrx-tmux/b"], ["mrx-ssh/a"], ["mrx-ssh/b"]])
 
 
 if __name__ == "__main__":

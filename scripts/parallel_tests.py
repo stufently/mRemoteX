@@ -26,9 +26,23 @@ LONG = (
     "mrx-store/store",
     "mrx-store/master",
     "mrx-import/mremoteng",
-    "mrx-ssh/login_rules",
     "mrx-store/upgrade",
+    "mrx-ssh/login_rules",
+    "mrx-ssh/prompts",
+    "mrx-ssh/exec",
+    "mrx-import/ssh_config",
     "mrx-core/import",
+)
+# Their tests see the processes, the files and the tmux of each other: they are the same user on the same
+# servers. Those of the other crates only log in there.
+SHARE_THE_SERVERS = ("mrx-agent", "mrx-agent-setup", "mrx-tmux")
+# They look for many seconds at something that has to stand still, and need no processor for that. So
+# they take the place of nobody, one after the other.
+MOSTLY_WAIT = (
+    "mrx-ssh/flood_memory",
+    "mrx-ssh/exec_flood",
+    "mrx-local/flood_memory",
+    "mrx-ssh/flood_input",
 )
 MOST_AT_A_TIME = 4
 # On Windows one next to the window, which has as many threads as there are processors. With two the
@@ -95,22 +109,19 @@ def needs_server(program, crate):
 
 
 def queue_of(found, servers):
-    """What one worker takes at a time: all programs that need a server, or a single other one.
-
-    Those are the same user on the same servers. They see the processes, the files and the tmux of
-    each other, so they run one after the other, in the order of cargo.
-    """
+    """What one worker takes at a time: all programs that share the servers, or a single other one."""
     with_server = [name for name in found if servers and needs_server(*found[name])]
-    # First by crate. The messages come in the order in which the builds end.
-    with_server.sort(key=lambda name: name.split("/"))
     if servers and not with_server:
         sys.exit("No test program needs tests/fixture. Are its tests still ignored?")
-    others = [name for name in found if name not in with_server]
+    sharing = [name for name in with_server if name.split("/")[0] in SHARE_THE_SERVERS]
+    # First by crate. The messages come in the order in which the builds end.
+    sharing.sort(key=lambda name: name.split("/"))
+    others = [name for name in found if name not in sharing]
     others.sort(key=lambda name: LONG.index(name) if name in LONG else len(LONG))
     work = Queue()
-    if with_server:
-        print(f"One after the other: {', '.join(with_server)}", flush=True)
-        work.put(with_server)
+    if sharing:
+        print(f"One after the other: {', '.join(sharing)}", flush=True)
+        work.put(sharing)
     for name in others:
         work.put([name])
     return work
@@ -125,7 +136,9 @@ def main():
         wrong = ", ".join(sorted(found.keys() ^ ON_WINDOWS))
         sys.exit(f"Not the test programs of ON_WINDOWS: {wrong}")
     alone = [name for name in found if not servers and name.startswith(ALONE_ON_WINDOWS)]
-    work = queue_of({name: found[name] for name in found if name not in alone}, servers)
+    waiting = [name for name in MOSTLY_WAIT if name in found and name not in alone]
+    queued = {name: found[name] for name in found if name not in alone + waiting}
+    work = queue_of(queued, servers)
     start = time.monotonic()
     lock = threading.Lock()
     failed, passed = [], 0
@@ -177,6 +190,7 @@ def main():
     most = MOST_AT_A_TIME if servers else MOST_ON_WINDOWS
     count = max(2, min(most, os.cpu_count() or 1))
     workers = [threading.Thread(target=worker) for _ in range(count)]
+    workers.append(threading.Thread(target=one_after_the_other, args=(waiting,)))
     for thread in workers:
         thread.start()
     for thread in workers:

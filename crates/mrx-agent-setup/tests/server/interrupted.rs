@@ -32,7 +32,7 @@ done"#;
 /// `$d` are the files as they were and as they have to be, if there are any, and `mine`: our script
 /// that somebody has changed.
 const LOOP: &str = r#"cd "$HOME/.claude"; file=settings.json hook=$HOME/.mremotex/agent-status.sh
-path=$PATH clean=/usr/bin:/bin
+path=$PATH clean=/opt/gnu:/usr/bin:/bin
 bad() { echo "call $stop: $1" >&2; exit 1; }
 mine() {
   [ -e "$d/mine" ] || return 0

@@ -104,33 +104,38 @@ async fn nothing_goes_wrong_for_the_agent() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn a_part_of_the_script_does_nothing() {
+    let shells = SHELLS.map(|shell| tokio::spawn(a_part_does_nothing(shell)));
+    for shell in shells {
+        shell.await.unwrap();
+    }
+}
+
+async fn a_part_does_nothing(shell: &str) {
     let stand = Stand::new("sshd").await;
     stand
         .sh("cp $d/home/.mremotex/agent-status.sh $d/good")
         .await;
-    for shell in SHELLS {
-        // The one agent that also gets an answer.
-        let hook = stand.hook(shell, Agent::Antigravity, "question");
-        // Each end of a line, places inside of lines, and all but the last character.
-        let job = format!(
-            "before 1700000000000000000:x idle:none\n\
-             ends=$(LC_ALL=C awk '{{ n += length($0) + 1; print n; print n - 7 }}' $d/good)\n\
-             for size in 0 $ends; do\n\
-             [ $size -ge 0 ] && [ $size -lt $(($(wc -c <$d/good) - 1)) ] || continue\n\
-             head -c $size $d/good >$d/home/.mremotex/agent-status.sh\n\
-             said=$(echo '{{}}' | {hook} 2>&1); [ \"$?$said\" = 0 ] || echo \"$size: $said\"\n\
-             done; value; cp $d/good $d/home/.mremotex/agent-status.sh; echo '{{}}' | {hook} >/dev/null; value | cut -d: -f5"
-        );
-        let said = stand.job("agy", &job).await;
-        let [first, second] = said.lines().collect::<Vec<_>>()[..] else {
-            panic!("{shell}: {said}");
-        };
-        assert!(
-            first.starts_with("1:1700000000000000000:x:idle:none:"),
-            "{shell}: {said}"
-        );
-        assert_eq!(second, "question", "the whole script does nothing, too");
-    }
+    // The one agent that also gets an answer.
+    let hook = stand.hook(shell, Agent::Antigravity, "question");
+    // Each end of a line, places inside of lines, and all but the last character.
+    let job = format!(
+        "before 1700000000000000000:x idle:none\n\
+         ends=$(LC_ALL=C awk '{{ n += length($0) + 1; print n; print n - 7 }}' $d/good)\n\
+         for size in 0 $ends; do\n\
+         [ $size -ge 0 ] && [ $size -lt $(($(wc -c <$d/good) - 1)) ] || continue\n\
+         head -c $size $d/good >$d/home/.mremotex/agent-status.sh\n\
+         said=$(echo '{{}}' | {hook} 2>&1); [ \"$?$said\" = 0 ] || echo \"$size: $said\"\n\
+         done; value; cp $d/good $d/home/.mremotex/agent-status.sh; echo '{{}}' | {hook} >/dev/null; value | cut -d: -f5"
+    );
+    let said = stand.job("agy", &job).await;
+    let [first, second] = said.lines().collect::<Vec<_>>()[..] else {
+        panic!("{shell}: {said}");
+    };
+    assert!(
+        first.starts_with("1:1700000000000000000:x:idle:none:"),
+        "{shell}: {said}"
+    );
+    assert_eq!(second, "question", "the whole script does nothing, too");
     stand.stop().await;
 }
 

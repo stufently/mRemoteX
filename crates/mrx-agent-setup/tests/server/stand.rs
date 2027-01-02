@@ -13,15 +13,17 @@ use mrx_tmux::{Mark, Script};
 
 use super::common::{PATIENCE, TestSession, TrustAll, new_store, password, request};
 
-/// The last one also has the tools of busybox.
+/// The first one has the tools of this Ubuntu, in Rust, the second one those of GNU and the last one
+/// those of busybox.
 pub const SHELLS: [&str; 3] = ["dash", "bash --posix", "busybox sh"];
 const PORT: u16 = 2222;
+/// See tests/fixture/Dockerfile.
+const GNU: &str = "/opt/gnu:";
 
 /// `agent <name> <version>` puts a program there. The folder has what a shell could take for its own.
 const SETUP: &str = r#"rm -rf "$d"; mkdir -p "$d/bb" "$d/fake" "$HOME/.local/bin""#;
-const BUSYBOX: &str = r#"for name in $(busybox --list); do
-  case $name in tmux | sh | bash | busybox) ;; *) ln -s "$(command -v busybox)" "$d/bb/$name" ;; esac
-done"#;
+const BUSYBOX: &str = r#"busybox --install -s "$d/bb"
+rm -f "$d/bb/tmux" "$d/bb/sh" "$d/bb/bash" "$d/bb/busybox""#;
 const HELPERS: &str = r#"agent() {
   printf '#!/bin/sh\necho "%s"\n' "$2" >"$HOME/.local/bin/$1"
   chmod 755 "$HOME/.local/bin/$1"
@@ -30,6 +32,8 @@ const HELPERS: &str = r#"agent() {
 
 pub struct Stand {
     pub shell: &'static str,
+    /// Folders in front of those of the system.
+    tools: &'static str,
     /// For a shell: in quotes.
     folder: String,
     session: TestSession,
@@ -58,6 +62,11 @@ impl Stand {
         assert!(matches!(event, SessionEvent::LoggedIn), "{event:?}");
         let stand = Self {
             shell,
+            tools: match shell {
+                "busybox sh" => "$d/bb:",
+                "bash --posix" => GNU,
+                _ => "",
+            },
             folder: format!("/home/{user}/set up-{number}"),
             session,
         };
@@ -76,10 +85,7 @@ impl Stand {
     fn start(&self) -> String {
         let quoted = |text: &str| text.replace('\'', r"'\''");
         let (d, home) = (quoted(&self.folder), quoted(&self.home()));
-        let tools = match self.shell {
-            "busybox sh" => "$d/bb:",
-            _ => "",
-        };
+        let tools = self.tools;
         format!(
             "d='{d}'; HOME='{home}'; TMUX_TMPDIR=$d; PATH=\"$d/fake:{tools}/usr/bin:/bin\"; \
              export HOME TMUX_TMPDIR PATH\n"

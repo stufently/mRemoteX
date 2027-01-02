@@ -6,7 +6,7 @@ use super::stand::SHELLS;
 /// Runs the script again and again, with an edit just before another call each time: `edit` of the fake
 /// tools adds a line to the script, or makes a new one if it is not there. Prints how often that was.
 const LATE: &str = r#"cd "$HOME/.claude"; file=settings.json hook=$HOME/.mremotex/agent-status.sh
-path=$PATH clean=/usr/bin:/bin
+path=$PATH clean=/opt/gnu:/usr/bin:/bin
 bad() { echo "call $stop: $1" >&2; exit 1; }
 echo edit >"$d/how"; stop=0 edits=0
 while :; do
