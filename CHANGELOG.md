@@ -747,3 +747,5 @@
   format with a passphrase, which was asked for again and again. A mark of UTF-8 in front of a key is no error.
 - 2027-01-02: "Browse…" takes the private key if somebody chooses the public one next to it, and a key that is
   set in the properties is what the login is with from then on. The saved password stays.
+- 2027-01-02: The properties show the end of a long path of a key, with the name of the file, and all of it
+  under the pointer.

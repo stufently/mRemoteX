@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use gpui_kit::test::TestEventExt as _;
 use mrx_core::{AuthKind, Props, SecretKind};
 
 use super::*;
@@ -97,4 +98,30 @@ async fn a_login_with_a_key_stays_inherited(cx: &mut TestAppContext) {
     let own = fixture.own(id, cx);
     assert_eq!(own.key_files, Some(vec!["keys/new".into()]));
     assert_eq!(own.auth, None);
+}
+
+/// Its end names the file.
+#[gpui_kit::test]
+async fn the_end_of_a_long_path_is_in_view(cx: &mut TestAppContext) {
+    let fixture = Fixture::new(cx).await;
+    fixture.make_tall(cx);
+    let id = fixture.server(None, "web-01", cx);
+    let path = format!("/home/somebody/{}id_ed25519", "a-long-folder/".repeat(6));
+    fixture.set(id, cx, |own| {
+        own.key_files = Some(vec![path.clone().into()])
+    });
+    fixture.select("web-01", cx);
+    fixture.frame(cx);
+    let hidden = |cx: &mut TestAppContext| {
+        fixture.main.read_with(cx, |main, cx| {
+            main.stage.properties().unwrap().read(cx).hidden_of_key(cx)
+        })
+    };
+    let [left, right] = hidden(cx);
+    assert!(left > px(50.) && right < px(1.), "{left:?}, {right:?}");
+
+    let at = fixture.window(cx, |window, _| window.find("prop-key").bounds().center());
+    fixture.window(cx, |window, cx| window.pointer_move(at, None, cx));
+    fixture.wait(Duration::from_secs(2), cx);
+    assert_eq!(fixture.value_of("whole-text", cx), path);
 }

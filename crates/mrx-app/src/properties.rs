@@ -13,7 +13,9 @@ use std::rc::Weak;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, Focusable as _, SharedString, Subscription, Window};
+use gpui_kit::{
+    App, Context, Entity, Focusable as _, SharedString, Subscription, Window, point, px,
+};
 use mrx_core::{NodeId, SecretKind};
 
 use crate::strings;
@@ -155,12 +157,28 @@ impl Properties {
         // It would move the cursor.
         if *entry.input.read(cx).text() != *text.as_str() {
             let text = text.clone();
-            entry
-                .input
-                .update(cx, |input, cx| input.set_value(text, window, cx));
+            entry.input.update(cx, |input, cx| {
+                input.set_value(text, window, cx);
+                if field == Field::Key {
+                    // The end of the path names the file. The input does not go further than that.
+                    input.set_scroll_offset(point(px(-1e6), px(0.)), cx);
+                }
+            });
         }
         entry.filled = text;
         cx.notify();
+    }
+
+    /// How much of the path of the key is out of sight, on the left and on the right.
+    #[cfg(test)]
+    pub fn hidden_of_key(&self, cx: &App) -> [gpui_kit::Pixels; 2] {
+        let input = self.text(Field::Key).input.read(cx);
+        let (seen, end) = (input.input_bounds(), input.text().len());
+        let of = |from| input.range_to_bounds(&(from..from + 1)).unwrap();
+        [
+            seen.left() - of(0).left(),
+            of(end - 1).right() - seen.right(),
+        ]
     }
 
     /// How long the passwords in the fields are.
