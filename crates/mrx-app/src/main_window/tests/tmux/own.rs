@@ -9,7 +9,7 @@ use super::*;
 
 pub const NO_ROOM: Answer = Err(ExecError::NoChannel);
 
-/// The one of a tab, if it has come at all before the test took its place.
+/// The one of a tab, before the test took its place.
 pub fn forget_connection(server: &TcpListener) {
     has_connection(server);
 }

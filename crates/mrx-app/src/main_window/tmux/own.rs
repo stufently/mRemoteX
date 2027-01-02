@@ -71,6 +71,8 @@ impl MainWindow {
         let silent = Silent { events, verdict };
         let prompt = Arc::new(silent.clone());
         let sink = Box::new(silent);
+        #[cfg(test)]
+        crate::started::note(request.port);
         let session = spawn_session(&self.runtime, request, keys, prompt.clone(), prompt, sink);
         let tell =
             move |main: &mut Self, number, event, window: &mut Window, cx: &mut Context<Self>| {

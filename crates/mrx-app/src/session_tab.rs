@@ -157,6 +157,8 @@ impl SessionTab {
         };
         let asks = login.prompt.clone();
         self.login = Some(login);
+        #[cfg(test)]
+        crate::started::note(request.port);
         let session = spawn_session(runtime, request, keys, prompt, asks, sink);
         self.attach(Some(Rc::new(session)), cx);
         events

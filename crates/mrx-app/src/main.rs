@@ -39,6 +39,8 @@ mod settings;
 mod start;
 #[cfg(all(test, windows))]
 mod start_tests;
+#[cfg(test)]
+mod started;
 mod strings;
 mod system;
 mod tabs;

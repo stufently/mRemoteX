@@ -148,15 +148,8 @@ fn attach(main: &mut MainWindow, index: usize, cx: &mut App) -> Line {
     line
 }
 
-/// Whether somebody has connected since the last time.
+/// Whether the program has begun another connection to this server. Each counts once. Nobody
+/// takes it there: it waits, as with a server that says nothing.
 pub fn has_connection(server: &TcpListener) -> bool {
-    // A connection of this computer is there at once, but the thread of the session is not.
-    std::thread::sleep(Duration::from_millis(100));
-    server.set_nonblocking(true).unwrap();
-    let accepted = server.accept();
-    server.set_nonblocking(false).unwrap();
-    // Closing it would end the session.
-    accepted
-        .map(|(connection, _)| std::mem::forget(connection))
-        .is_ok()
+    crate::started::take(server.local_addr().unwrap().port())
 }

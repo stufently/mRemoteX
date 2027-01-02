@@ -103,6 +103,8 @@ use fixture::Fixture;
 fn silent_server() -> (TcpListener, u16) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
+    // An earlier server can have had the same one.
+    while crate::started::take(port) {}
     (listener, port)
 }
 
