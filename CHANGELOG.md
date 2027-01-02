@@ -389,6 +389,10 @@
 - 2027-01-02: A notification of Windows when an agent has finished or has stopped with an error, if nobody
   sees it: "Claude has finished". One for each turn. It goes when the agent works again or somebody looks
   at it. What was over before the program knew the agent calls nobody, and neither does a guess.
+- 2027-01-02: A notification about an agent shows what it has written about its question or its end, if it
+  has: one line of at most 200 characters, cleaned. The title is ours: "Claude is waiting: billing on
+  web-01". Until now no notification had such a text. It still gets into no report and no log. Hooks
+  bring no text, so inside tmux before 3.9 there is none.
 - 2027-01-02: Programs can notify: `OSC 9;text` and `OSC 777;notify;title;text` from a tab that nobody sees,
   on a server, in tmux with passthrough or in a local shell. The title is "Message from" and the name of the
   tab, the text is cleaned and cut, and a click opens the tab. One tab shows one message, and a new one

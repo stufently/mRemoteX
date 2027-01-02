@@ -10,7 +10,7 @@
 
 **После test.20.** Когда сеанс закончился, `Ctrl+D` ещё раз закрывает вкладку: и на сервере, и в локальной оболочке, в любой раскладке. Enter, как и раньше, подключает снова.
 
-**После test.21.** Уведомления в углу экрана приходят и при открытом окне, если агент ждёт в другой вкладке или панели; раньше менялось только число на значке. Щелчок открывает эту вкладку. Новое: уведомление, когда агент закончил, и сообщения программ из вкладок (`OSC 9` и `OSC 777`). Оба вида отключаются в `Settings…`. Если уведомлений нет, посмотрите там же: программа покажет, когда их запрещает сама Windows. Что проверить: пункт 12 [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md).
+**После test.21.** Уведомления в углу экрана приходят и при открытом окне, если агент ждёт в другой вкладке или панели; раньше менялось только число на значке. Щелчок открывает эту вкладку. Если агент сам передал текст вопроса или итога (OSC 7501, в tmux с версии 3.9), он виден в уведомлении. Новое: уведомление, когда агент закончил, и сообщения программ из вкладок (`OSC 9` и `OSC 777`). Оба вида отключаются в `Settings…`. Если уведомлений нет, посмотрите там же: программа покажет, когда их запрещает сама Windows. Что проверить: пункт 12 [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md).
 
 **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
 
@@ -36,7 +36,7 @@
 
 **Since test.20:** once a session is over, another `Ctrl+D` closes its tab, for a server and for a local shell, in any keyboard layout. Enter still connects again.
 
-**Since test.21:** notifications also come while the window is open, if an agent waits in another tab or pane; before, only the number on the icon changed. A click opens that tab. New: a notification when an agent has finished, and messages of programs in the tabs (`OSC 9` and `OSC 777`). Both can be turned off in `Settings…`, which also says if Windows itself shows no notifications.
+**Since test.21:** notifications also come while the window is open, if an agent waits in another tab or pane; before, only the number on the icon changed. A click opens that tab. If the agent itself has sent the text of its question or its result (OSC 7501, in tmux since 3.9), the notification shows it. New: a notification when an agent has finished, and messages of programs in the tabs (`OSC 9` and `OSC 777`). Both can be turned off in `Settings…`, which also says if Windows itself shows no notifications.
 
 **Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notifications from agents and programs` and both check boxes under it on again if you have turned them off: otherwise the older build finds the settings damaged and takes the defaults. For the same reason turn both check boxes under it on before you go back to test.21 or older, bring the tree back to the screen before you go back to test.18 or older, if you have hidden it, and before you go back to test.19 or older choose the theme `Dark` or `Light` if it is `Like Windows`.
 
