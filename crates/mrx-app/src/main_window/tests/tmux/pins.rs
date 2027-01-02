@@ -72,3 +72,21 @@ async fn a_pinned_session_stands_first_also_when_it_is_made_again(cx: &mut TestA
     wire.find(&Tmux::new(&[(1, "another"), (3, "renamed")]), cx);
     assert_eq!(fixture.rows(cx), ["web-01", "another", "renamed"]);
 }
+
+/// What you work with must not hide among the other sessions of a server.
+#[gpui_kit::test]
+async fn open_sessions_stand_before_the_others(cx: &mut TestAppContext) {
+    let tmux = Tmux::new(&[(1, "api"), (2, "billing"), (3, "invoices"), (4, "web")]);
+    let (fixture, _id, _server, _wire) = listed(&tmux, cx).await;
+    let rows = |cx: &mut TestAppContext| fixture.rows(cx)[1..].to_vec();
+    let (web, _web) = fixture.client("web", 4711, &tmux, cx);
+    fixture.client("invoices", 4712, &tmux, cx);
+    let open = ["invoices, open", "web, open", "api", "billing"];
+    assert_eq!(rows(cx), open, "in the order of the server");
+    fixture.choose_in_menu("billing", strings::PIN, cx);
+    let pinned = ["billing, pinned", "invoices, open", "web, open", "api"];
+    assert_eq!(rows(cx), pinned);
+    fixture.close_tab(web, cx);
+    let closed = ["billing, pinned", "invoices, open", "api", "web"];
+    assert_eq!(rows(cx), closed);
+}

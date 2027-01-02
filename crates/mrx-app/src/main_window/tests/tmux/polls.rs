@@ -76,7 +76,7 @@ async fn a_tab_follows_its_client(cx: &mut TestAppContext) {
     assert_eq!(fixture.titles(cx), ["web-01", "invoices"]);
     assert_eq!(
         fixture.rows(cx),
-        ["web-01", "billing, in use", "invoices, open"]
+        ["web-01", "invoices, open", "billing, in use"]
     );
     // A double click goes to this tab.
     fixture.double_click_row("invoices, open", cx);

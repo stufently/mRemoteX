@@ -113,7 +113,8 @@ impl SessionRow {
     }
 }
 
-/// Only the servers with something to show. What is pinned comes first.
+/// Only the servers with something to show. What is pinned comes first, then what is open in a
+/// tab here. The rest stays as the server lists it.
 pub fn branches(
     sessions: &Sessions,
     agents: &Agents,
@@ -138,7 +139,7 @@ pub fn branches(
                 agents: agents.of_session(server, &session.key).to_vec(),
             })
             .collect();
-        known.sort_by_key(|session| !session.is_pinned);
+        known.sort_by_key(|session| (!session.is_pinned, session.state != Some(State::Open)));
         let caption = old.filter(|_| known.is_empty());
         let branch = Branch {
             tabs: agents.in_tabs(server).collect(),

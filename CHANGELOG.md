@@ -424,6 +424,8 @@
   100 for one server. The pins are in `session.json`, or in the vault, and only if there are any. A build up
   to test.22 takes a file with pins for a damaged one, and with a master password the whole vault: unpin all
   before going back, or go back with a copy of the data folder.
+- 2027-01-02: In the tree the sessions that are open in a tab here stand above the other ones of their server, below
+  the pinned ones.
 - 2027-01-02: The tree marks the row of what the tab on the screen shows: a blue line on the left and a bold
   name. It is the session, the agent in a tab, or the server for a plain tab. A closed server or folder has
   the mark for what is in it. It is no selection and moves none. A screen reader says "current tab".

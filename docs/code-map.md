@@ -215,7 +215,7 @@ A new module or rule adds its line here.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents,
   `state_icon` there who else shows it, `tab_row.rs` the agent of a tab without tmux, `bell.rs` the icon of what is folded, `request.rs` what the tree asks the window to do. `rows/inside.rs` alone says what stands under a server.
-  What is pinned (`SessionState::is_pinned`, by the real name) comes first in `branches.rs`. That order is only for the tree: who waits and where the keys go does not look at it.
+  What is pinned (`SessionState::is_pinned`, by the real name) comes first in `branches.rs`, then what is open in a tab here. That order is only for the tree: who waits and where the keys go does not look at it.
   `MainWindow::current_row` says what is on the screen and `tree_view/rows/here.rs` which row stands for it. `here.rs` draws the mark on that row and on its tab. It is no selection.
   `main_window/render/waiting.rs` has the button over the tabs and the mark of a tab that waits, `all_tabs.rs` the list of all tabs.
   Who waits comes only from `Agents::waiting`, so the button, the bells, the key and the taskbar say the same.
