@@ -1,10 +1,11 @@
 //! The window with a data folder of its own.
 
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
+use gpui_kit::Global;
 use gpui_kit::test::TestWindowExt as _;
-use mrx_store::{NoProtector, OpenError, Opened};
+use mrx_store::{NoProtector, OpenError};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 
@@ -21,7 +22,15 @@ pub struct Fixture {
     // Dropped after the window.
     _runtime: Runtime,
     pub dir: TempDir,
+    /// As long as somebody has this, the window stays open.
+    _in_use: Rc<()>,
 }
+
+/// The windows of a test, and whether their fixtures are still there.
+#[derive(Default)]
+struct Opened(Vec<(AnyWindowHandle, Weak<()>)>);
+
+impl Global for Opened {}
 
 /// Opens the folder as the program does.
 pub fn open_folder(folder: PathBuf) -> (Start, SaverEnd) {
@@ -33,7 +42,7 @@ pub fn open_folder(folder: PathBuf) -> (Start, SaverEnd) {
 
 pub fn open_with(
     folder: PathBuf,
-    open: impl FnMut() -> Result<Opened, OpenError> + Send + 'static,
+    open: impl FnMut() -> Result<mrx_store::Opened, OpenError> + Send + 'static,
 ) -> (Start, SaverEnd) {
     let (mut start, end) = Start::new(folder.clone(), Folder::new(folder, open)).unwrap();
     // For the tests of these buttons.
@@ -66,6 +75,7 @@ impl Fixture {
         (mut start, end): (Start, SaverEnd),
         cx: &mut TestAppContext,
     ) -> Self {
+        close_unused(cx);
         let system = Rc::new(TestSystem::default());
         start.system = system.clone();
         // The sessions run on threads of their own and wake the window from there.
@@ -85,6 +95,9 @@ impl Fixture {
             })
         });
         let (window, main) = opened.await.unwrap();
+        let in_use = Rc::new(());
+        let entry = (window, Rc::downgrade(&in_use));
+        cx.update(|cx| cx.default_global::<Opened>().0.push(entry));
         let fixture = Self {
             window,
             main,
@@ -92,6 +105,7 @@ impl Fixture {
             system,
             _runtime: runtime,
             dir,
+            _in_use: in_use,
         };
         // The sessions have 1200 of it.
         cx.simulate_window_resize(window, size(px(1480.), px(800.)));
@@ -187,6 +201,20 @@ impl Fixture {
             }
         });
     }
+}
+
+/// A window without its fixture would go on with its clock, and be drawn in all later cases.
+fn close_unused(cx: &mut TestAppContext) {
+    let opened = cx.update(|cx| std::mem::take(&mut cx.default_global::<Opened>().0));
+    let (used, unused): (Vec<_>, Vec<_>) = opened
+        .into_iter()
+        .partition(|(_, in_use)| in_use.strong_count() > 0);
+    cx.update(|cx| cx.default_global::<Opened>().0 = used);
+    for (window, _) in unused {
+        // The test can have closed it.
+        let _ = cx.update_window(window, |_, window, _| window.remove_window());
+    }
+    cx.run_until_parked();
 }
 
 fn new_runtime() -> Runtime {
