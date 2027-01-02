@@ -34,17 +34,23 @@ impl Stand {
 #[ignore = "needs tests/fixture"]
 async fn a_link_in_tmux_is_one_in_the_terminal() {
     let long = format!("https://example.com/{}", "0123456789".repeat(20));
+    let link = |page: &str, text: &str| {
+        format!("\\033]8;;https://example.com/{page}\\033\\\\{text}\\033]8;;\\033\\\\")
+    };
+    let docs = link("docs", "docs");
+    // Codex sets a link again for each few letters, without a name.
+    let parts = link("a", "on") + &link("a", "e li") + "\\n" + &link("a", "nk");
     for server in &SERVERS {
         let version = server.version;
         let mut stand = Stand::new(server).await;
         stand
             .sh(&format!(
-                "printf '\\033]8;;https://example.com/docs\\033\\\\docs\\033]8;;\\033\\\\\\n{long}\\nend\\n' >~/t/text"
+                "printf '{docs}\\n{long}\\n{parts}\\nend\\n' >~/t/text"
             ))
             .await;
         let key = stand.created("links", "clear; exec tail -f ~/t/text").await;
         stand.attached(&key).await;
-        let model = stand.drawn(4, "end").await;
+        let model = stand.drawn(6, "end").await;
         assert_eq!(model.screen().line_text(0), "docs", "{version:?}");
         let address = |row| {
             let link = model.link_at(row, 0)?;
@@ -63,6 +69,13 @@ async fn a_link_in_tmux_is_one_in_the_terminal() {
                 "{version:?} {row}"
             );
         }
+        let parts = model.link_at(4, 3).map(|link| (link.cells, link.doubt));
+        let cells = vec![(4, 0, 5), (5, 0, 1)];
+        assert_eq!(
+            parts,
+            (version.minor >= 4).then_some((cells, None)),
+            "{version:?}"
+        );
         stand.stop_tmux().await;
     }
 }

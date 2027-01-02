@@ -1,6 +1,7 @@
 //! Links under the pointer.
 
 mod address;
+mod apart;
 mod bare;
 mod joined;
 mod long;

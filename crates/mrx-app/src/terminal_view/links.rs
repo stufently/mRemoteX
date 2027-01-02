@@ -178,8 +178,10 @@ impl TerminalView {
         };
         let place = self.place_inside(event.position).filter(|_| hovered);
         let is_clicked = place.is_some_and(|place| self.links.is_clicked(&link, place));
-        // A hand can let go of Shift first.
-        if LinkClick::with(event.modifiers).is_none() || !is_clicked {
+        // A hand can let go of Shift first. Pressed later, it asks for something else.
+        let is_held =
+            [Some(click), Some(LinkClick::Open)].contains(&LinkClick::with(event.modifiers));
+        if !is_held || !is_clicked {
             return;
         }
         click.run(&link, window, cx);
