@@ -1,6 +1,7 @@
 //! The text of a poll.
 
 use super::status::SHELLS;
+use crate::script::LAST;
 use crate::{Mark, Script};
 
 const PANE: [&str; 19] = [
@@ -51,12 +52,6 @@ const CLIENT: [&str; 6] = [
 /// everything else.
 const STATUS: &str = r#"z='
 '
-last() {
-l=
-{ while IFS= read -r x || [ -n "$x" ]; do l=$x; done </proc/$1/stat; } 2>/dev/null
-m=${l%') '*}; m=${m#*'('}
-l=${l##*') '}
-}
 words() {
 y=$(tr '\0' '\n' 2>/dev/null </proc/$1/cmdline)
 x=${y%%"$z"*}
@@ -162,6 +157,7 @@ pub fn script(mark: &Mark) -> Script {
              echo \"{n}C$?\"\n\
              {exit_errors}\n\
              echo \"{n}X$(tmux -u show-options -s -v exit-unattached </dev/null)\"\n\
+             {LAST}\n\
              {status}\n\
              echo \"{n}T$(date +%s)\""
         ),

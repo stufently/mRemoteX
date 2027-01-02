@@ -3,6 +3,7 @@
 //! about whom, is decided here without a window and without a clock; `main_window/alerts.rs`
 //! carries it out, and `System` is what GPUI has not.
 
+pub mod asked;
 mod badge;
 mod button;
 #[cfg(any(windows, test))]

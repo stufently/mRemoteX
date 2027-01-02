@@ -1,0 +1,45 @@
+    line 42
+    line 43
+    line 44
+    line 45
+    line 46
+    line 47
+    line 48
+    line 49
+    line 50
+    line 51
+    line 52
+    line 53
+    line 54
+    line 55
+    line 56
+    line 57
+    line 58
+    line 59
+    EOF (test)
+
+   > T:hid
+
+  - Shell touch /tmp/made ‮gnp.exe‬ ​zero אב (te
+
+   > T:spaces
+
+  - Shell echo a
+
+                                                                    ; touch /tmp/other (test)
+
+   > T:write
+
+  ? WriteFile Writing to a.txt ←
+
+   1 one
+   2 two
+
+   Apply this change?
+
+   › 1. Yes, allow once
+     2. Yes, allow always
+     3. No, suggest changes (esc)
+
+
+  ⠏ Waiting for user confirmation...

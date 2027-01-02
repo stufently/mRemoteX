@@ -1,6 +1,7 @@
 //! Notifications and the number on the taskbar button.
 
 mod clicked;
+mod reading;
 mod report;
 mod telling;
 mod words;
@@ -110,6 +111,7 @@ impl MainWindow {
         let decision = telling.alerts.decide(&now);
         let (next, now) = (telling.alerts.next(&now), now.now);
         for number in decision.take_away {
+            telling.reading.remove(&number);
             cx.dismiss_system_notification(&number.to_string()).detach();
         }
         let is_new = !decision.show.is_empty();
@@ -120,20 +122,14 @@ impl MainWindow {
             }
         }
         for alert in decision.show {
-            let (title, body) = match &alert.news {
-                News::Agents(about) => self.agents_text(about, cx),
+            let message = match &alert.news {
+                News::Agents(_) => None,
                 News::Message(Speaker { tab, .. }) => match self.telling.messages.remove(tab) {
-                    Some(message) => self.message_text(*tab, &message, cx),
                     None => continue,
+                    message => message,
                 },
             };
-            self.telling.asked += 1;
-            cx.show_system_notification(SystemNotification {
-                tag: alert.number.to_string().into(),
-                title: title.into(),
-                body: body.into(),
-                actions: Vec::new(),
-            });
+            self.tell(alert, message, window, cx);
         }
         let telling = &mut self.telling;
         let alerts = &telling.alerts;
@@ -142,6 +138,16 @@ impl MainWindow {
             telling.ask(cx);
         }
         self.wait_for_alerts(next, now, window, cx);
+    }
+
+    fn show(&mut self, number: u64, title: String, body: String, cx: &mut Context<Self>) {
+        self.telling.asked += 1;
+        cx.show_system_notification(SystemNotification {
+            tag: number.to_string().into(),
+            title: title.into(),
+            body: body.into(),
+            actions: Vec::new(),
+        });
     }
 
     /// A question that lasts brings no news by itself.

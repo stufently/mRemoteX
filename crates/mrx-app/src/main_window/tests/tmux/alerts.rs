@@ -12,6 +12,8 @@ pub const ASKS_NOW: &str = "blocked:permission";
 pub const WORKS: &str = "working:none";
 /// Longer than a question has to last.
 pub const LONG: Duration = Duration::from_secs(10);
+/// How long an alert waits for the screen of its agent, if a poll is on its way and brings nothing.
+pub const READ: Duration = Duration::from_secs(2);
 
 /// So many seconds after the first poll. The hooks: the pane, the agent, its state and when that
 /// began.
@@ -57,7 +59,7 @@ async fn a_question_that_lasts_calls_once(cx: &mut TestAppContext) {
     assert!(alerts(cx).is_empty());
     assert_eq!(system.flashes.get(), 0);
     // Without a poll.
-    fixture.wait(Duration::from_millis(100), cx);
+    fixture.wait(Duration::from_millis(100) + READ, cx);
     let alert = (
         "Claude is waiting".to_owned(),
         "billing on web-01".to_owned(),
@@ -184,8 +186,9 @@ async fn an_alert_says_what_the_agent_has_written(cx: &mut TestAppContext) {
     fixture.writes(0, &says("done", "All tests pass"), cx);
     let cut = format!("\u{fffd}{}…", "x".repeat(199));
     let expected = [
-        ("Claude is waiting: billing on web-01", "rm -rf /srv"),
         ("Claude is waiting: web-01", cut.as_str()),
+        // Its screen was not read.
+        ("Claude is waiting: billing on web-01", "rm -rf /srv"),
         ("Claude has finished: web-01", "All tests pass"),
     ];
     let expected = expected.map(|(title, text)| (title.to_owned(), text.to_owned()));
