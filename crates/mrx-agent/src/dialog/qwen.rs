@@ -36,8 +36,10 @@ pub fn parse(lines: &[&str]) -> Option<(usize, Dialog)> {
 fn without_bar<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     let width = |line: &str| line.chars().count();
     let last = lines.iter().rfind(|line| line.ends_with(BAR));
-    let has_bar = lines.iter().filter(|line| line.ends_with(BAR)).count() * 2 > lines.len();
-    let edge = last.filter(|_| has_bar).map(|line| width(line));
+    let edge = last.map(|line| width(line)).filter(|edge| {
+        let at_edge = |line: &&&str| line.ends_with(BAR) && width(line) == *edge;
+        lines.iter().filter(at_edge).count() * 2 > lines.len()
+    });
     let lines = lines.iter().map(|line| match line.strip_suffix(BAR) {
         Some(text) if Some(width(line)) == edge => text.trim_end_matches(' '),
         _ => line,

@@ -61,6 +61,8 @@ fn a_command_of_qwen_keeps_its_last_sign() {
     let (agent, screen) = sample("qwen-0.36.0-bash-130");
     for sign in ['│', '█'] {
         let screen = screen.replace("touch /tmp/made", &format!("touch /tmp/made{sign}"));
+        // Also under a table of the same signs.
+        let screen = format!("{}{screen}", "│ a │\n".repeat(200));
         let dialog = parse(agent, &screen).unwrap();
         let content = dialog.content.join("\n");
         assert!(content.ends_with(sign), "{content}");
