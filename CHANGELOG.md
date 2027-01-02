@@ -884,3 +884,5 @@
 - 2027-01-02: The name of a tab in which an agent waits is easier to read in the dark theme.
 - 2027-01-02: An agent that waits in a tab without tmux is not lost any more when another one of the same kind is
   in a session of tmux that somebody has open elsewhere.
+- 2027-01-02: The program no longer crashes now and then while it closes: 2 of 1000 starts on the runner of the CI.
+  Windows unloaded the notification library while a thread in the background was still asking it something.

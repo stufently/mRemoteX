@@ -12,6 +12,7 @@ use std::rc::Rc;
 use gpui_kit::{App, Task, Window};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use windows::UI::Notifications::{NotificationSetting, ToastNotificationManager};
+use windows::Win32::System::Com::CoIncrementMTAUsage;
 use windows::core::{HSTRING, Result};
 
 use super::button::Button;
@@ -30,6 +31,10 @@ pub struct Windows {
 impl Windows {
     /// Call it once, before the first window opens.
     pub fn new(folder: &Path) -> Self {
+        // The end of the window ends COM on its thread. If nobody else has it then, Windows unloads
+        // the notification library, also while a thread of the background is inside it.
+        // SAFETY: needs nothing. It is meant to last until the process ends.
+        let _ = unsafe { CoIncrementMTAUsage() };
         let (events, new_buttons) = unbounded_channel();
         Self {
             folder: folder.to_owned(),
