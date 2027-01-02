@@ -20,6 +20,8 @@
 
 **Текст в уведомлениях, после test.22.** Уведомление показывает, что спрашивает Claude, Codex или Qwen, вместе с командой, и чем закончили Claude и Codex. Программа один раз читает это с экрана агента. Тот же текст появляется под сообщением программы (`OSC 9`), если рядом работает агент без хуков. Отключается галочкой `Show what the agent says…` в `Settings…`.
 
+**После test.23.** Файл программы меньше. Когда терминал быстро печатает, программа больше не перерисовывает дерево и свойства на каждом кадре. Если строка, значок или отметка в дереве или свойствах обновляется с опозданием, напишите, какая. Что проверить: пункт 16 [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md).
+
 **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
 
 **Как запустить.** Скачайте `{zip}`, распакуйте в новую папку и запустите `mRemoteX.exe`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
@@ -53,6 +55,8 @@
 **Since test.22:** a session of tmux can be pinned with `Pin` in its menu in the tree. It stands first under its server and stays pinned after a restart and when a session with the same name is made again. You can see where you are: the tab on the screen has a blue line at the top, and its row in the tree the same line on the left. Icons stand for the words `open` and `in use` in the tree, and the words are in the hint. The dark theme is softer, dark grey instead of black.
 
 **The text of a notification, since test.22:** it shows what Claude, Codex or Qwen asks, with the command, and what Claude or Codex has said last. The program reads this once from the screen of the agent. A message of a program (`OSC 9`) next to an agent without hooks gets it, too. `Show what the agent says…` in `Settings…` turns it off.
+
+**Since test.23:** the program file is smaller. Fast output in a terminal no longer draws the tree and the properties again with each frame. If a row, an icon or a mark there comes late, please report which one.
 
 **Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notifications from agents and programs` and both check boxes under it on again if you have turned them off: otherwise the older build finds the settings damaged and takes the defaults. For the same reason turn both check boxes under it on before you go back to test.21 or older, bring the tree back to the screen before you go back to test.18 or older, if you have hidden it, and before you go back to test.19 or older choose the theme `Dark` or `Light` if it is `Like Windows`. **Before you go back to test.22 or older, turn `Show what the agent says…` on again if you have turned it off and unpin all sessions (`Unpin`), or go back together with the copy of the data folder.** Otherwise the older build finds the file of the tabs damaged, and with a master password all of your data.
 

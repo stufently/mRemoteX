@@ -144,6 +144,8 @@ A new module or rule adds its line here.
   answer; for an open one `tmux/monitor/switching.rs` sends the command.
   `main_window/quick_line.rs` says when the line for a quick connection is there, and `main_window/hiding.rs`
   hides the tree with the properties: first `Properties::settle` writes what was typed there.
+  `main_window/render/side.rs` draws the tree and the properties anew only after their own `cx.notify`: a view
+  there must notify after each change of what it reads.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
   `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each
   tab (`main_window/find.rs` opens and closes it); `terminal_view/search.rs` searches in the background,

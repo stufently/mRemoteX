@@ -529,6 +529,12 @@
   or Codex has said last. If the agent has not sent this text itself, the program reads it once from the screen
   of the agent, for two seconds at most. A message of a program next to an agent without hooks gets it, too.
   "Show what the agent says" in the settings turns this off.
+- 2027-01-02: The release is built with `codegen-units = 1`. In a build for Windows on Linux, without shaders, the
+  program went from 37.9 to 30.6 MB and the ZIP from 15.3 to 13.0 MB, in the same time. The CI measures the real one.
+- 2027-01-02: The filter of the terminal output skips plain text. Measured on Linux, a terminal takes Cyrillic text
+  at 93 MB/s instead of 60 and plain text at 79 instead of 67.
+- 2027-01-02: Output in a terminal does not draw the tree and the properties again. Measured on Linux with 60 servers
+  in the tree, a frame takes 0.72 ms instead of 2.41. With a screen reader everything is drawn as before.
 
 ### Fixed
 
