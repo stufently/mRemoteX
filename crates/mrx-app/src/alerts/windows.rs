@@ -11,11 +11,11 @@ use std::rc::Rc;
 
 use gpui_kit::{App, Task, Window};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-use windows::UI::Notifications::ToastNotificationManager;
+use windows::UI::Notifications::{NotificationSetting, ToastNotificationManager};
 use windows::core::{HSTRING, Result};
 
 use super::button::Button;
-use super::{APP_ID, Outcome, System, Told};
+use super::{APP_ID, Outcome, Permission, System, Told};
 use crate::clipboard;
 use buttons::Hooks;
 
@@ -83,6 +83,10 @@ impl System for Windows {
         self.new_buttons.take()
     }
 
+    fn permission(&self, cx: &App) -> Task<Permission> {
+        cx.background_executor().spawn(async { permission(APP_ID) })
+    }
+
     fn clear(&self, cx: &App) -> Task<()> {
         cx.background_executor().spawn(async {
             let _ = clear(APP_ID);
@@ -92,6 +96,20 @@ impl System for Windows {
 
 fn clear(app: &str) -> Result<()> {
     ToastNotificationManager::History()?.ClearWithId(&HSTRING::from(app))
+}
+
+/// Writes nothing, like `clear`.
+fn permission(app: &str) -> Permission {
+    let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app));
+    match notifier.and_then(|notifier| notifier.Setting()) {
+        Ok(NotificationSetting::Enabled) => Permission::Given,
+        Ok(NotificationSetting::DisabledForUser) => Permission::OffForUser,
+        Ok(NotificationSetting::DisabledForApplication) => Permission::OffForProgram,
+        Ok(NotificationSetting::DisabledByGroupPolicy) => Permission::OffByPolicy,
+        Ok(NotificationSetting::DisabledByManifest) => Permission::OffByManifest,
+        Ok(other) => Permission::Unknown(other.0),
+        Err(error) => Permission::Unknown(error.code().0),
+    }
 }
 
 #[cfg(test)]

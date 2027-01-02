@@ -35,6 +35,7 @@ impl SessionTab {
     ) -> mpsc::UnboundedReceiver<LocalEnd> {
         // The task of the last shell first: its end is not about this one.
         self.events = None;
+        self.begin();
         self.program = Some(shell.program.to_string_lossy().into_owned());
         self.shared.new_screen();
         let (view, ends) = ViewSink::new(self.shared.clone());

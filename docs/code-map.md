@@ -7,7 +7,7 @@ A new module or rule adds its line here.
   decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `session.rs` the
-  tabs and what is remembered of sessions, with the limits (`SessionState::tidy`), `debug.rs` hides names.
+  tabs and what is remembered of sessions, with the limits (`SessionState::tidy`), `session/pins.rs` the pinned sessions, `debug.rs` hides names.
 - `mrx-agent/src`: `status.rs` has the states, a report (`Raw`) and `summary` for a row that stands
   for several agents. `rules.rs` (`Pane`, one agent) alone decides what is shown of the reports and
   since when an agent waits, `rules/event.rs` has the pauses and limits: they depend on the `Source`
@@ -61,14 +61,17 @@ A new module or rule adds its line here.
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
   strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
-  clipboard, `stream/osc8.rs` looks at a whole link before the parser gets it, `stream/programs.rs` the
+  clipboard, `stream/osc8.rs` looks at a whole link before the parser gets it, `stream/messages.rs` has what a
+  program tells the person (OSC 9 and 777), `stream/programs.rs` the
   reports of programs and what ends them, also each `CSI ? 1049 l`, whatever screen the terminal shows:
   `stream/state.rs` sees it), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `search.rs` finds a text in it, in parts, because the model is locked
   meanwhile (`search/find.rs` goes through the cells, `search/found.rs` selects a match and knows whether
   its text is still there, `search/marks.rs` marks what is on the screen), `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
   `link.rs` finds the web link in a cell: `link/written.rs` in the text, `link/marked.rs` one of OSC 8, whose
-  text can name another host (`link/claim.rs`). `link/address.rs` (`WebAddress::parse`) alone decides which
+  text can name another host (`link/claim.rs`). `link/follow.rs` goes through a text without a space,
+  `link/joined.rs` alone decides which rows may be one address (always a question), `link/bare.rs` which
+  text without `https://` is an address. `link/address.rs` (`WebAddress::parse`) alone decides which
   address may be opened: a change there is one of a filter for hostile servers. No `Debug` shows an address.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/key_file.rs` alone reads a
@@ -79,7 +82,11 @@ A new module or rule adds its line here.
   to show, and `visible.rs` cleans what the server writes. While the server waits for an answer
   russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
-- `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `pane.rs` brings a pane to
+- `mrx-agent/src/dialog.rs` reads the question of an agent from the text of its screen and `said.rs` its last
+  answer, only for a notification and never for its state. They are strict: what is not exactly as in
+  `tests/screen/samples` is nothing. A new version of an agent needs new samples.
+- `mrx-tmux/src`: `poll.rs` asks for the sessions, `ask.rs` looks at the screen of a pane and sends one key if it is still
+  the same (`ask/who.rs`: whose), `attach.rs` shows one, `pane.rs` brings a pane to
   the front, `create.rs` and `end.rs` do what their names say; each has the text of
   its command and reads the answer. `create.rs` alone knows that the default `codex` needs an option. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
@@ -106,26 +113,30 @@ A new module or rule adds its line here.
   `terminal_view/`: `frame.rs` (size, drawn copy), `render.rs`, `paint.rs`, `blocks.rs` (block
   elements), `picture.rs` (the last one of a program, after a loss), `keys.rs`, `ime.rs`, `mouse.rs`,
   `place.rs` (the cell under the pointer), `selection.rs`, `wheel.rs`, `paste.rs`, `links.rs` (what
-  Ctrl shows and a click opens: only a link of the last frame). Only `open_address.rs` gives an address
+  Ctrl shows and a click is for: only a link of the last frame; `links/click.rs` opens or copies it). Only `open_address.rs` gives an address
   to the system, and only a `WebAddress` after a click: a test counts the calls. Copy text only with
   `clipboard.rs`. Text from a server gets there only through `main_window/clipboard.rs`, which
   looks up the answer for the login each time; `terminal_view/copies.rs` keeps the last text, and only
   while the tab is watched, `clipboard/from_server.rs` the question of a tab,
   `main_window/render/clipboard_bar.rs` shows it. No event and no `Debug` has that text. Call
   `watch_tabs` after each change of the tab on the screen. Reports of an agent go another way, because
-  they count for hidden tabs, too: `terminal_view/programs.rs` keeps them on the thread of the session,
+  they count for hidden tabs, too, and so do messages of programs: `terminal_view/programs.rs` keeps both on the thread of the session,
   `main_window/agents.rs` waits for them, and `SessionTab::agent` has the last one. Only a tab with a
   shell on a server takes them: a terminal that gets a session of tmux needs `leave_agents_to_tmux`.
   `agents.rs` (`Agents`, one for the window) has the agents of all panes and tabs and alone tells the tree
   and the tabs what to show. `agents/drawn.rs` is that picture and says which tab counts, `agents/seen.rs`
-  what a person has seen, `agents/waiting.rs` who waits and who is next, `agents/screen.rs` which pane a tab shows and that a
-  person types there, `agents/mark.rs` the words, `agents/question.rs` which question
-  is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
-  window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
-  the text, `main_window/alerts/taskbar.rs` the line of the report about the taskbar button. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
+  what a person has seen, `agents/waiting.rs` who waits and who is next, `agents/ended.rs` who has finished, `agents/screen.rs` which pane a tab shows and that a
+  person types there, `agents/mark.rs` the words, `agents/places.rs` in which tab or session each one is, `agents/question.rs` which question
+  is another one after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
+  window: `alerts/news.rs` has what it can be about and the rule against doubles (`Now::speaking`),
+  `alerts/messages.rs` who has a message (a `Speaker`: one connection of a tab and its session), `alerts/pauses.rs` the pause of a tab
+  or an agent, `alerts/untold.rs` what nobody has heard of. It knows no text. `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/reading.rs` reads the
+  screen of the agent first, `main_window/alerts/words.rs` has
+  the text and alone gives Windows one of a program or an agent, `main_window/alerts/clicked.rs` leads to the place,
+  `main_window/alerts/report.rs` has the lines of the report. `alerts/permission.rs` keeps what Windows says about our notifications. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button, the permission,
   the end of old notifications, their icon); tests have another one. `alerts/button.rs` keeps the number that
   the button should have and what Windows has said to it, for the report, and brings a newer number after an older one. `alerts/icon.rs` alone writes the file
-  of that icon, `mremotex.png` in the data folder, as soon as an agent waits, and replaces what has its
+  of that icon, `mremotex.png` in the data folder, as soon as there is an agent or a message, and replaces what has its
   name instead of writing to it. An error there is never shown. `Agents` gets the
   tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call. Everything that
   leads to an agent calls `go_to_agent` (`main_window/agents/going.rs`), which asks if others see the
@@ -197,7 +208,12 @@ A new module or rule adds its line here.
   `tests/fixture`, by hand: no CI job has both.
   `tree_view/main_menu.rs` is the menu above the tree, `menu.rs` the one of a row.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
-  `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents.
+  `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents,
+  `state_icon` there who else shows it, `tab_row.rs` the agent of a tab without tmux, `bell.rs` the icon of what is folded, `request.rs` what the tree asks the window to do. `rows/inside.rs` alone says what stands under a server.
+  What is pinned (`SessionState::is_pinned`, by the real name) comes first in `branches.rs`. That order is only for the tree: who waits and where the keys go does not look at it.
+  `MainWindow::current_row` says what is on the screen and `tree_view/rows/here.rs` which row stands for it. `here.rs` draws the mark on that row and on its tab. It is no selection.
+  `main_window/render/waiting.rs` has the button over the tabs and the mark of a tab that waits, `all_tabs.rs` the list of all tabs.
+  Who waits comes only from `Agents::waiting`, so the button, the bells, the key and the taskbar say the same.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause
   (`tmux/again.rs`), the saved tabs after the start and the connection only for the list. Each of them
   waits in the queue of `Refusals`, and only `start_waiting` begins it; `sync_sessions` calls that after
@@ -214,7 +230,7 @@ A new module or rule adds its line here.
   A question goes through `question.rs`: its first button changes nothing. `password_clipboard.rs`
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
   only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings
-  with `settings::current`, change them with `settings::change`. `settings/place.rs` is the place of
+  with `settings::current`, change them with `settings::change`. `settings/theme/dark.rs` has the colors of the dark theme, `light.rs` the one that the light theme changes, and `tests/dark_colors.rs` counts their contrast. `icons.rs` has the icons that the kit does not bring by itself. `settings/place.rs` is the place of
   the window, the first and the saved one: both fit on the screen, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
   `saver/master.rs` carry it out. A new saved part of the document belongs into
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes

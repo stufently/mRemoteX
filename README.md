@@ -31,12 +31,14 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   unknown server key is a question, and a changed one stops the login. The tabs come back at
   the next start and connect after a click.
 - Sessions of tmux 3.0 or newer on your servers: they are in the tree under their server, open in
-  tabs, and come back by themselves after a lost connection, sleep or a restart. A new one can
-  start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
+  tabs, and come back by themselves after a lost connection, sleep or a restart. You can pin those you
+  need most. A new one can start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
 - What AI agents do on your servers (Claude, Codex, Antigravity, Qwen, OpenCode): the tree and the
-  tabs show who works, waits for your answer or has finished, a notification of Windows calls you, and
-  a click leads to the agent. Inside tmux before 3.9 this needs entries in the settings of the
-  agents: the program shows them first, adds them only with your consent and removes them again.
+  tabs show who works, waits for your answer or has finished, a notification of Windows calls you if
+  you do not see it, and a click leads to the agent. A button over the tabs names all that wait. Other
+  programs can call with `OSC 9` or `OSC 777`. Inside tmux before 3.9 this needs entries in the
+  settings of the agents: the program shows them first, adds them only with your consent and removes
+  them again.
 - A terminal with colors, mouse, selection and input methods. A server can copy text to the
   clipboard, but only after you have allowed it.
 - Room for the terminal: `Ctrl+Shift+B` hides the tree and the properties and brings them back, and the
@@ -45,9 +47,12 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   goes to older matches and `Shift+Enter` to newer ones. It finds plain text on the screen and in the
   scrollback of the tab. tmux, vim and others keep their own history, so there only the screen is
   searched, and the field says so.
-- Web links: hold `Ctrl` and click. While `Ctrl` is held the link is underlined, and the status bar shows
-  where it really leads. Only `http` and `https` open. If the address may be cut, or the text of the link
-  names another one, the program asks first.
+- Web links: `Ctrl` and a click open a link, `Ctrl+Shift` and a click copy its address. While `Ctrl` is held
+  the link is underlined, and the status bar shows where it really leads. An address that an agent has broken
+  over several lines is one link, and so are words with an address behind them (inside tmux from 3.4 on, in
+  sessions opened from the tree). Only `http` and `https` open. If the address may be cut, a program
+  has broken it over several lines, it has no `https://` in the text (`github.com/owner/repo`), or the text
+  of the link names another one, mRemoteX asks first.
 - Tabs with PowerShell, the Command Prompt and WSL. They come back at the next start: the one on the
   screen starts at once, the others when you first open them.
 - Import from mRemoteNG (`confCons.xml`, on request with its saved passwords) and from the config of
@@ -127,6 +132,8 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
 
 - [docs/moving-from-mremoteng.md](docs/moving-from-mremoteng.md): the import from mRemoteNG and what is
   different.
+- [docs/notifications.md](docs/notifications.md): notifications from your servers, and how Claude Code can
+  send its answer in one.
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
 - [docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) (the
   import), [docs/stage3-check.md](docs/stage3-check.md) (tmux),

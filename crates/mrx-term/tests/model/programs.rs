@@ -11,6 +11,7 @@ pub fn terminal(programs: Programs) -> TerminalModel {
     let offers = Offers {
         clipboard: false,
         programs,
+        messages: false,
     };
     TerminalModel::new(GridSize::new(80, 24), 100, offers)
 }

@@ -1,28 +1,38 @@
-//! Tells a person who is elsewhere that an agent waits: a notification of Windows, and the number
-//! on the taskbar button. When, and about whom, is decided here without a window and without a
-//! clock; `main_window/alerts.rs` carries it out, and `System` is what GPUI has not.
+//! Tells a person about what they do not see: a notification of Windows, and the number on the
+//! taskbar button. An agent waits or has finished, or a program in a tab says something. When, and
+//! about whom, is decided here without a window and without a clock; `main_window/alerts.rs`
+//! carries it out, and `System` is what GPUI has not.
 
+pub mod asked;
 mod badge;
 mod button;
 #[cfg(any(windows, test))]
 mod icon;
+mod messages;
+mod news;
+mod pauses;
+mod permission;
 #[cfg(any(windows, test))]
 mod picture;
 mod system;
+mod untold;
 #[cfg(windows)]
 mod windows;
 
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui_kit::App;
-use mrx_core::Agent;
 
-use crate::agents::waiting::{Place, Waiting};
+use crate::agents::waiting::Place;
 use crate::strings;
 pub use badge::Badge;
 pub use button::{Outcome, Told};
+use messages::Messages;
+pub use news::{About, Kind, News, Now, Speaker, Wanted};
+use pauses::Pauses;
+pub use permission::{Permission, ask_permission, permission};
 pub use system::{NoSystem, System};
 
 /// A question has to last so long. Whoever answers at once is not disturbed.
@@ -50,31 +60,12 @@ pub fn begin(folder: &Path, cx: &App) -> Rc<dyn System> {
     Rc::new(system)
 }
 
-/// The questions as they are now.
-pub struct Now<'a> {
-    pub waiting: &'a [Waiting],
-    /// These waited when their server was lost. Nobody knows what they do now.
-    pub unheard: &'a [Place],
-    pub is_window_active: bool,
-    /// The setting.
-    pub is_on: bool,
-    pub now: Instant,
-}
-
-/// One question of one agent.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct About {
-    pub agent: Agent,
-    pub place: Place,
-    heard: Instant,
-}
-
-/// It has no text of the agent: that can be a command, and Windows keeps what it shows.
+/// It has no text of an agent or a program: only `main_window/alerts/words.rs` adds that, so that no
+/// `Debug` shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Alert {
     pub number: u64,
-    /// Never empty. The one that waits longest comes first.
-    pub about: Vec<About>,
+    pub news: News,
 }
 
 #[derive(PartialEq, Eq, Default, Debug)]
@@ -88,80 +79,105 @@ pub struct Decision {
 pub struct Alerts {
     /// What Windows shows or keeps.
     shown: Vec<Alert>,
-    /// Nobody hears of a question twice.
+    /// Nobody hears of a question or an end twice.
     told: Vec<About>,
+    messages: Messages,
+    /// After an end.
+    pauses: Pauses<Place>,
     last: u64,
 }
 
-impl About {
-    fn of(waiting: &Waiting) -> Self {
-        Self {
-            agent: waiting.agent,
-            place: waiting.place,
-            heard: waiting.question.heard,
-        }
-    }
-
-    pub fn is_about(&self, waiting: &Waiting) -> bool {
-        *self == Self::of(waiting)
-    }
-}
-
 impl Alerts {
-    /// Call it after each change of the agents, of the active window and of the setting, and at
-    /// `next`.
+    /// Call it after each change of the agents, of what is on the screen, of the tabs and of the
+    /// settings, after `message`, and at `next`.
     pub fn decide(&mut self, now: &Now<'_>) -> Decision {
-        let unheard = |about: &About| now.unheard.contains(&about.place);
-        let is_answered = |about: &About| {
-            let mut waiting = now.waiting.iter();
-            waiting.any(|agent| agent.is_answered && about.is_about(agent))
-        };
-        let goes_on = |about: &About| now.waiting.iter().any(|agent| about.is_about(agent));
-        self.told.retain(|about| goes_on(about) || unheard(about));
-        let mut take_away = Vec::new();
-        self.shown.retain(|alert| {
-            let mut about = alert.about.iter();
-            let stays = about.any(|about| self.told.contains(about) && !is_answered(about));
-            let stays = now.is_on && stays;
-            if !stays {
-                take_away.push(alert.number);
-            }
-            stays
+        self.told
+            .retain(|about| now.goes_on(about) || now.unheard.contains(&about.place));
+        // Whoever turns it on or goes away later does not hear of an old end.
+        let old = now.ends().filter(|(about, is_new)| {
+            !is_new || !now.wanted.ended || now.looked_at.contains(&about.place)
         });
-        let due = self
-            .untold(now)
-            .filter(|about| about.heard + HELD <= now.now);
-        let due: Vec<_> = due.collect();
-        self.told.extend(&due);
-        let alerts = match due.len() {
-            0 => Vec::new(),
-            1..=MOST_AT_ONCE => due.into_iter().map(|about| vec![about]).collect(),
-            _ => vec![due],
-        };
-        let show = alerts.into_iter().map(|about| {
+        let old = old.map(|(about, _)| about);
+        let old: Vec<_> = old.filter(|about| !self.told.contains(about)).collect();
+        self.told.extend(old);
+        let mut take_away = self.take_away(now);
+
+        let calls = self.untold(now);
+        let due = calls
+            .filter(|about| about.heard + HELD <= now.now)
+            .collect();
+        self.pauses.forget_old(now.now);
+        // Whoever has finished again in the pause is told of the last end.
+        let ends = self.untold_ends(now);
+        let ends: Vec<_> = ends
+            .filter(|about| self.pauses.end(&about.place).is_none())
+            .collect();
+        for about in &ends {
+            self.pauses.begin(about.place, now.now);
+        }
+        let mut news = self.grouped(due);
+        news.extend(self.grouped(ends));
+        for speaker in self.messages.due(now) {
+            let new = News::Message(speaker);
+            self.shown.retain(|alert| {
+                let stays = alert.news != new;
+                if !stays {
+                    take_away.push(alert.number);
+                }
+                stays
+            });
+            news.push(new);
+        }
+        let show = news.into_iter().map(|news| {
             self.last += 1;
             let number = self.last;
-            Alert { number, about }
+            Alert { number, news }
         });
         let show: Vec<_> = show.collect();
         self.shown.extend_from_slice(&show);
         Decision { take_away, show }
     }
 
-    /// The questions that somebody has to hear of if they last.
-    fn untold(&self, now: &Now<'_>) -> impl Iterator<Item = About> {
-        let calls = now.is_on && !now.is_window_active;
-        let waiting = now.waiting.iter().filter(move |agent| {
-            // A person who types there knows of it.
-            calls && agent.question.is_new && !agent.is_answered
-        });
-        let waiting = waiting.map(About::of);
-        waiting.filter(|about| !self.told.contains(about))
+    /// A program there has a message. Only the last one of a tab counts.
+    pub fn message(&mut self, speaker: Speaker) {
+        self.messages.arrived(speaker);
     }
 
-    /// When to decide again without a change.
-    pub fn next(&self, now: &Now<'_>) -> Option<Instant> {
-        self.untold(now).map(|about| about.heard + HELD).min()
+    /// It can still come to an alert about the message of this tab.
+    pub fn needs_message(&self, tab: u64) -> bool {
+        self.messages.is_waiting(tab)
+    }
+
+    /// The alerts that nobody needs any more.
+    fn take_away(&mut self, now: &Now<'_>) -> Vec<u64> {
+        let mut gone = Vec::new();
+        self.shown.retain_mut(|alert| {
+            let stays = match &mut alert.news {
+                News::Agents(about) => {
+                    about.retain(|about| !now.looked_at.contains(&about.place));
+                    let mut about = about.iter();
+                    about.any(|about| self.told.contains(about) && now.needs(about))
+                }
+                News::Message(speaker) => now.may_speak(speaker),
+            };
+            if !stays {
+                gone.push(alert.number);
+            }
+            stays
+        });
+        gone
+    }
+
+    fn grouped(&mut self, due: Vec<About>) -> Vec<News> {
+        self.told.extend(&due);
+        match due.len() {
+            0 => Vec::new(),
+            1..=MOST_AT_ONCE => {
+                let each = due.into_iter().map(|about| News::Agents(vec![about]));
+                each.collect()
+            }
+            _ => vec![News::Agents(due)],
+        }
     }
 
     /// A person has clicked on it, and it is gone.

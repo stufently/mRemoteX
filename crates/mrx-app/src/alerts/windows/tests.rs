@@ -17,10 +17,11 @@ fn open(path: &str) -> u32 {
 /// It also happens at the start of a program that never shows a notification. The documentation
 /// does not say what Windows does with a name that it does not know.
 #[test]
-fn taking_away_writes_nothing() {
+fn taking_away_and_asking_write_nothing() {
     let app = format!("mRemoteX.Test.{}", std::process::id());
     // An error is fine.
     let _ = clear(&app);
+    permission(&app);
     assert_eq!(open("Software"), ERROR_SUCCESS);
     for place in [
         r"Software\Classes\AppUserModelId",

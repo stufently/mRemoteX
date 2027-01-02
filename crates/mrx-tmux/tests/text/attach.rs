@@ -22,8 +22,14 @@ fn the_command_names_the_session_by_all_its_numbers() {
     let braces = |c| text.matches(c).count();
     assert_eq!(braces('{'), braces('}'));
     // An error in the versions that do not know it.
-    for (minor, colors) in [(0, false), (2, false), (3, true), (9, true)] {
-        assert_eq!(command(minor).contains(" -T RGB "), colors, "3.{minor}");
+    for (minor, features) in [
+        (0, " -u if-shell"),
+        (2, " -u if-shell"),
+        (3, " -u -T RGB if-shell"),
+        (4, " -u -T RGB,hyperlinks if-shell"),
+        (9, " -u -T RGB,hyperlinks if-shell"),
+    ] {
+        assert!(command(minor).contains(features), "3.{minor}");
     }
 }
 

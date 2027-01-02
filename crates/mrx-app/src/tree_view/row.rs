@@ -12,9 +12,8 @@ use gpui_kit::{AnyElement, ClickEvent, Context, DragMoveEvent, MouseButton, Wind
 use super::TreeView;
 use super::branches::RowId;
 use super::drag::{Drop, drop_target};
-use super::parts::{STEP, caption};
-use crate::agents::icon::icon;
-use crate::strings;
+use super::parts::{self, STEP, caption};
+use crate::{here, strings};
 use dragged::DragLabel;
 pub use dragged::Dragged;
 
@@ -26,6 +25,9 @@ impl TreeView {
             }
             Some(RowId::Agent(server, key, pane)) => {
                 return self.agent_row(index, (server, key, pane), entry, cx);
+            }
+            Some(RowId::Tab(server, tab)) => {
+                return self.tab_row(index, entry.depth(), (server, tab), cx);
             }
             Some(RowId::Node(id)) => {
                 let look = self.look(id, entry.is_expanded(), cx);
@@ -51,6 +53,7 @@ impl TreeView {
                 line.bottom_0()
             }
         };
+        let is_here = self.here == Some(RowId::Node(id));
         let drop = self.drop.filter(|drop| drop.row() == id);
         let content = h_flex()
             .id(("node", index))
@@ -62,6 +65,7 @@ impl TreeView {
             // The scrollbar lies over the rows.
             .pr(Scrollbar::width())
             .text_sm()
+            .children(is_here.then(|| here::on_row(cx)))
             .child(self.chevron(index, id, entry, cx))
             .child(
                 Icon::new(look.icon)
@@ -70,7 +74,7 @@ impl TreeView {
             )
             .children(
                 look.mark
-                    .map(|mark| icon(("agent-status", index), &mark, cx)),
+                    .map(|mark| self.bell(index, id, &mark, look.is_waited_for, cx)),
             )
             .when_some(look.color, |row, color| row.text_color(color));
         let content = match self.renaming.as_ref().filter(|renaming| renaming.id == id) {
@@ -88,7 +92,7 @@ impl TreeView {
                     ),
             ),
             None => content
-                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                .child(parts::name(is_here, cx).child(name.clone()))
                 .on_drag(Dragged { id, name }, |dragged, _, _, cx| {
                     cx.new(|_| DragLabel(dragged.name.clone()))
                 }),

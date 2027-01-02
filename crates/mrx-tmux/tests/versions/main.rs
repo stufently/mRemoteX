@@ -2,6 +2,7 @@
 
 mod again;
 mod agents;
+mod ask;
 mod client;
 mod codex;
 #[path = "../../../mrx-ssh/tests/common/mod.rs"]
@@ -9,6 +10,7 @@ mod common;
 mod copying;
 mod create;
 mod life;
+mod links;
 mod many;
 mod names;
 mod one_channel;

@@ -5019,6 +5019,7 @@ dependencies = [
  "mrx-store",
  "mrx-term",
  "secrecy",
+ "sha2",
  "tempfile",
  "tokio",
 ]

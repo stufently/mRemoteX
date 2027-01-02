@@ -1,5 +1,5 @@
 use super::*;
-use crate::alerts::{Outcome, Told};
+use crate::alerts::{Outcome, Permission, Told};
 
 use mrx_term::GridSize;
 
@@ -217,6 +217,11 @@ fn report_has_every_number() {
             },
             new_buttons: 1,
         },
+        notified: Notified {
+            asked: 3,
+            clicks: 1,
+            permission: Permission::OffForProgram,
+        },
         flood: Some(FloodReport {
             validity: Validity::Valid,
             running: false,
@@ -239,6 +244,7 @@ fn report_has_every_number() {
          Widest terminal (columns): 120\n\
          Private Bytes now: 300.0 MB\n\
          Taskbar number: waiting agents 4; last set to 4, accepted; calls 3; new buttons 1\n\
+         Notifications: asked Windows to show 3; clicks 1; Windows says disabled for this program\n\
          Last flood: ended after 61 s\n\
          Flood valid: yes\n\
          Private Bytes before the flood: 100.0 MB\n\

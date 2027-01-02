@@ -3,9 +3,12 @@
 //! on the screen, and what time it is.
 
 mod drawn;
+pub mod ended;
 mod entry;
 pub mod icon;
+mod known;
 mod mark;
+mod places;
 pub mod question;
 mod refresh;
 mod screen;
@@ -15,7 +18,7 @@ pub mod waiting;
 use std::collections::{BTreeMap, HashSet};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use gpui_kit::{Context, Entity, Subscription, Task};
+use gpui_kit::{Context, Entity, SharedString, Subscription, Task};
 use mrx_agent::{PaneId, Raw, Seen, Status};
 use mrx_core::{Agent, NodeId};
 use mrx_tmux::SessionKey;
@@ -27,14 +30,18 @@ use drawn::Drawn;
 pub use drawn::InPane;
 use entry::Entry;
 pub use mark::Mark;
+pub use places::InTab;
 use question::{Before, Heard};
 use waiting::Visit;
 
 /// A tab with a connection that works.
 pub struct TabNow {
     pub id: u64,
+    pub title: SharedString,
     /// Of the tree. None: a quick connection or a local shell, or the server has another login now.
     pub server: Option<NodeId>,
+    /// What it shows of tmux.
+    pub session: Option<SessionKey>,
     /// The process of its client of tmux.
     pub client: Option<u32>,
     pub has_agent: bool,
@@ -113,7 +120,7 @@ impl Agents {
     /// The server has answered. Call `sync` before, so that our own clients are known.
     pub fn updated(&mut self, server: NodeId, found: &Found, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
-        let before = self.heard_from(server, found.server_now);
+        let before = self.heard_from(server);
         let mut there = HashSet::new();
         for session in &found.sessions {
             for pane in &session.panes {
@@ -165,7 +172,7 @@ impl Agents {
             let mut tabs = open.tabs.iter();
             tabs.any(|tab| tab.id == *id)
         });
-        self.open = open;
+        self.take_open(open, cx);
         self.look(cx);
         self.refresh(cx);
     }
@@ -174,11 +181,6 @@ impl Agents {
     /// guess. None: no agent, or nobody knows what it does now.
     pub fn of_server(&self, server: NodeId) -> Option<(Status, bool)> {
         self.drawn.servers.get(&server)?.all
-    }
-
-    /// Only of the agents that have no row under their server.
-    pub fn without_row(&self, server: NodeId) -> Option<(Status, bool)> {
-        self.drawn.servers.get(&server)?.without_row
     }
 
     /// The agents in the panes of a session.

@@ -65,7 +65,7 @@ impl Fixture {
     pub fn quit(self, cx: &mut TestAppContext) -> TempDir {
         assert!(self.close(cx));
         self.window(cx, |window, _| window.remove_window());
-        self.end.finish(Duration::from_secs(20));
+        self.end.finish_all(Duration::from_secs(20));
         self.dir
     }
 }

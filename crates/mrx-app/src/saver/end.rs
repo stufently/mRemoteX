@@ -63,6 +63,16 @@ impl SaverEnd {
         }
     }
 
+    /// For a test that reads the files after the end: `finish` leaves the settings and the tabs to a
+    /// slow disk.
+    #[cfg(test)]
+    pub fn finish_all(&self, limit: Duration) -> End {
+        let end = self.finish(limit);
+        let ended = self.ended.recv_timeout(limit);
+        assert_eq!(ended, Err(RecvTimeoutError::Disconnected));
+        end
+    }
+
     /// After the end of the thread.
     fn unsaved(&self) -> Option<NotSaved> {
         let document = self.saver.flags.document();

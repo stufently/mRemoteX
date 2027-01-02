@@ -1,9 +1,13 @@
 //! Links under the pointer.
 
 mod address;
+mod apart;
+mod bare;
+mod joined;
 mod long;
 mod marked;
 mod osc8;
+mod parts;
 mod written;
 
 use mrx_term::{Doubt, GridSize, Link, Offers, TerminalModel};

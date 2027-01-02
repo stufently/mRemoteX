@@ -80,6 +80,9 @@ async fn folders_and_commands_of_sessions_are_saved(cx: &mut TestAppContext) {
             workspace.remember_folder(kept, path.into(), cx);
         }
         workspace.remember_folder(deleted, "~/old".into(), cx);
+        for server in [kept, deleted] {
+            workspace.set_pinned(server, "billing".into(), true, cx);
+        }
         workspace.set_launch(Agent::Claude, Some("claude --continue".into()), cx);
         workspace.set_launch(Agent::Codex, Some("codex -a".into()), cx);
         workspace.set_launch(Agent::Codex, None, cx);
@@ -90,6 +93,7 @@ async fn folders_and_commands_of_sessions_are_saved(cx: &mut TestAppContext) {
     let session = saved(dir.path());
     let folders = ["/srv", "~/billing"].map(String::from).into();
     assert!(session.folders == [(kept, folders)].into());
+    assert!(session.pinned == [(kept, vec!["billing".to_owned()])].into());
     let launch = (Agent::Claude, "claude --continue".to_owned());
     assert!(session.launch == [launch].into());
 }

@@ -6,7 +6,7 @@ use gpui_kit::{SystemNotificationResponse, Task, VisualTestContext};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::*;
-use crate::alerts::{Outcome, System, Told};
+use crate::alerts::{Outcome, Permission, System, Told};
 
 pub struct TestSystem {
     pub prepared: Cell<u32>,
@@ -14,6 +14,10 @@ pub struct TestSystem {
     pub numbers: RefCell<Vec<usize>>,
     /// What Windows would say to each of them.
     pub outcome: Cell<Outcome>,
+    /// What Windows says about notifications.
+    pub permission: Cell<Permission>,
+    /// How often it was asked.
+    pub asked: Cell<u32>,
     pub cleared: Cell<u32>,
     pub new_button: UnboundedSender<()>,
     buttons: RefCell<Option<UnboundedReceiver<()>>>,
@@ -27,6 +31,8 @@ impl Default for TestSystem {
             flashes: Cell::default(),
             numbers: RefCell::default(),
             outcome: Cell::new(Outcome::Shown),
+            permission: Cell::new(Permission::Given),
+            asked: Cell::default(),
             cleared: Cell::default(),
             new_button,
             buttons: RefCell::new(Some(buttons)),
@@ -58,6 +64,11 @@ impl System for TestSystem {
 
     fn new_buttons(&self) -> Option<UnboundedReceiver<()>> {
         self.buttons.take()
+    }
+
+    fn permission(&self, _: &App) -> Task<Permission> {
+        self.asked.set(self.asked.get() + 1);
+        Task::ready(self.permission.get())
     }
 
     fn clear(&self, _: &App) -> Task<()> {

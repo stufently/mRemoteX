@@ -1,5 +1,6 @@
 //! How the window looks.
 
+mod all_tabs;
 mod clipboard_bar;
 mod load_test;
 mod saving;
@@ -7,6 +8,7 @@ mod session;
 mod side;
 mod start;
 mod tab_bar;
+mod waiting;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
@@ -28,7 +30,7 @@ impl Render for MainWindow {
             // Nothing of the data, and no title that names a server.
             return div()
                 .size_full()
-                .bg(theme.background)
+                .bg(theme.colors.list)
                 .text_color(theme.foreground)
                 .child(unlock.clone())
                 .into_any_element();
@@ -40,7 +42,7 @@ impl Render for MainWindow {
             false => (None, self.above_tabs(cx)),
         };
         let theme = cx.theme();
-        let (background, foreground) = (theme.background, theme.foreground);
+        let (background, foreground) = (theme.colors.list, theme.foreground);
         let sessions = v_flex()
             .size_full()
             .min_w_0()
@@ -142,7 +144,11 @@ impl MainWindow {
             strings::flood_status(flood.running, flood.seconds, flood.bytes, measured)
         });
         let active = self.tabs.active_tab();
-        let link = active.and_then(|tab| tab.view.read(cx).link_address().map(in_one_line));
+        let link = active.and_then(|tab| {
+            let view = tab.view.read(cx);
+            let (address, click) = (view.link_address()?, view.link_click()?);
+            Some((in_one_line(address), strings::link_click(click)))
+        });
         let has_link = link.is_some();
         h_flex()
             .flex_shrink_0()
@@ -153,7 +159,16 @@ impl MainWindow {
             .border_color(cx.theme().border)
             .text_xs()
             // In the place of everything else: a cut address says less than it seems.
-            .children(link.map(|link| readable::line("link-address", link).flex_1().test_support()))
+            .children(link.map(|(address, click)| {
+                let click = readable::text("link-click", click).flex_shrink_0();
+                let address = readable::line("link-address", address).flex_1();
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_1()
+                    .child(click.test_support())
+                    .child(address.test_support())
+            }))
             .when(!has_link, |this| {
                 this.children(numbers)
                     .children(flood)

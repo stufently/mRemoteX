@@ -10,6 +10,14 @@ const SHELL: &str = "/bin/sh";
 pub(crate) const PATH: &str =
     r#"PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin"; export PATH"#;
 
+/// What `/proc` has about a process: its name in `m`, and in `l` what follows it, from the state on.
+pub(crate) const LAST: &str = r#"last() {
+l=
+{ while IFS= read -r x || [ -n "$x" ]; do l=$x; done </proc/$1/stat; } 2>/dev/null
+m=${l%') '*}; m=${m#*'('}
+l=${l##*') '}
+}"#;
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct Script {
     pub command: &'static str,

@@ -7,6 +7,7 @@ use super::*;
 use crate::double_click::let_time_pass;
 
 mod changes;
+mod copying;
 mod other_clicks;
 
 const LINK: &str = "https://example.com/a";

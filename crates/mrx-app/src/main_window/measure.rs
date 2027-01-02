@@ -32,6 +32,7 @@ impl MainWindow {
         for tab in self.tabs.iter_mut() {
             tab.update_title();
         }
+        self.name_tabs(cx);
         cx.notify();
     }
 
@@ -79,6 +80,7 @@ impl MainWindow {
             connected: connected.map(SessionTab::measure).collect(),
             private_bytes: self.memory.as_ref().ok().map(|memory| memory.private_bytes),
             taskbar: self.taskbar(cx),
+            notified: self.notified(cx),
             flood: self.flood.as_ref().map(Flood::report),
         }
     }

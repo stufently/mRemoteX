@@ -24,7 +24,7 @@ impl Fixture {
     fn saved(self, cx: &mut TestAppContext) -> Settings {
         self.window(cx, |_, cx| settings::save(cx));
         assert!(self.close(cx));
-        assert_eq!(self.end.finish(LONG), End::Done);
+        assert_eq!(self.end.finish_all(LONG), End::Done);
         load_settings(self.dir.path()).0
     }
 }
@@ -74,7 +74,16 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     fixture.click("settings", cx);
     fixture.click("right-click-pastes", cx);
     fixture.click("Shows its sessions first", cx);
-    fixture.click("notifications", cx);
+    for id in [
+        "notify-ended",
+        "notify-messages",
+        "notify-text",
+        "notifications",
+    ] {
+        fixture.click(id, cx);
+    }
+    // It does not count without the first one.
+    fixture.click("notify-ended", cx);
     let replace = |id: &'static str, text: &str, cx: &mut TestAppContext| {
         fixture.click(id, cx);
         fixture.press("ctrl-a", cx);
@@ -97,6 +106,7 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     assert!(!fixture.has_dialog(cx));
     let saved = fixture.saved(cx);
     assert!(!saved.right_click_pastes && !saved.notifications);
+    assert!(!saved.notify_ended && !saved.notify_messages && !saved.notify_text);
     assert_eq!(saved.double_click, DoubleClick::Sessions);
     assert_eq!((saved.scrollback, saved.connect_timeout_secs), (2000, 9));
 }

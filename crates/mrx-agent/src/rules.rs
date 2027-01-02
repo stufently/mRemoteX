@@ -125,9 +125,11 @@ impl Pane {
         event.raw.stamp.clone()
     }
 
-    /// None: before the first update.
+    /// None: before the first update. A question is sure only while `waiting_since` says so: what is
+    /// shown and what is counted are the same.
     pub fn shown(&self, now: Instant) -> Option<Shown> {
         let (status, guess) = self.view(now)?;
+        let guess = guess || matches!(status, Status::NeedsInput(_)) && self.waiting.is_none();
         let event = self.event.as_ref().filter(|_| self.reported);
         // It belongs to the state it came with.
         let message = event
@@ -148,6 +150,20 @@ impl Pane {
             None => (Status::Unknown, false),
             Some(event) if is_in(event.pause_end, now) => self.before,
             Some(event) => event.view(now),
+        })
+    }
+
+    /// Whether the agent surely says what it does, by its last report. `shown` can still be a guess:
+    /// a pause goes on, or a person has answered and the next hook is not there yet.
+    pub fn is_known(&self, now: Instant) -> bool {
+        let event = self.event.as_ref().filter(|_| self.reported);
+        event.is_some_and(|event| {
+            let (status, guess) = match event.raw.source {
+                // Its silence can mean that it is gone.
+                Source::Tab => event.view(now),
+                Source::Hook | Source::Tmux => (event.raw.status, event.raw.maybe),
+            };
+            !guess && status != Status::Unknown
         })
     }
 

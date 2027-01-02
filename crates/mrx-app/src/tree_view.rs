@@ -2,6 +2,7 @@
 
 mod actions;
 mod agent_row;
+mod bell;
 mod branches;
 mod clipboard_menu;
 mod count;
@@ -13,10 +14,12 @@ mod menu;
 mod new_server;
 mod parts;
 mod rename;
+mod request;
 mod row;
 mod rows;
 mod selection;
 mod session_row;
+mod tab_row;
 mod view;
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -28,18 +31,18 @@ use gpui_kit::{
 };
 use mrx_agent::Status;
 use mrx_core::{NodeId, Tree};
-use mrx_tmux::SessionKey;
-use mrx_tmux::pane::PaneTarget;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::agents::Agents;
 use crate::strings;
 use crate::tmux::Sessions;
 use crate::workspace::Workspace;
-use branches::{Branch, RowId};
+use branches::Branch;
+pub use branches::RowId;
 use drag::Drop;
 pub use menu::ask_to_copy;
 use rename::Renaming;
+pub use request::{Selected, TreeRequest};
 use rows::{Below, Found, Rows, folders_of};
 
 const KEY_CONTEXT: &str = "Servers";
@@ -58,23 +61,6 @@ pub fn init(cx: &mut App) {
     ]);
 }
 
-/// What the window has to do for a server.
-pub enum TreeRequest {
-    Open(NodeId),
-    ReplaceKey(NodeId),
-    OpenSession(NodeId, SessionKey),
-    OpenAgent(NodeId, SessionKey, PaneTarget),
-    EndSession(NodeId, SessionKey),
-    NewSession(NodeId),
-    AgentStatus(NodeId),
-    /// The tree and the properties.
-    HideSide,
-    ShowSide,
-}
-
-/// Another node is selected, or none. For a session it is the server.
-pub struct Selected(pub Option<NodeId>);
-
 pub struct TreeView {
     workspace: Entity<Workspace>,
     list: Entity<TreeState>,
@@ -91,6 +77,10 @@ pub struct TreeView {
     search: Entity<InputState>,
     found: Option<Found>,
     selected: Option<RowId>,
+    /// What is on the screen.
+    current: Option<RowId>,
+    /// The row with it, or the closed one that hides it.
+    here: Option<RowId>,
     renaming: Option<Renaming>,
     /// Where the dragged row would go.
     drop: Option<Drop>,
@@ -138,6 +128,8 @@ impl TreeView {
             search,
             found: None,
             selected: None,
+            current: None,
+            here: None,
             renaming: None,
             drop: None,
             _events: events,
@@ -157,6 +149,15 @@ impl TreeView {
         if is_other_tree || self.shown.1 != document.session.expanded {
             self.rebuild(cx);
         }
+        self.follow_sessions(cx);
+    }
+
+    /// Another tab is on the screen. This moves neither the selection nor the rows.
+    pub fn show_current(&mut self, current: Option<RowId>, cx: &mut Context<Self>) {
+        if self.current != current {
+            self.current = current;
+            self.rebuild(cx);
+        }
     }
 
     fn rebuild(&mut self, cx: &mut Context<Self>) {
@@ -165,6 +166,7 @@ impl TreeView {
         let below = Below {
             branches: &self.branches,
             folded: &self.folded,
+            current: self.current,
         };
         let rows = Rows::new(tree, expanded, self.found.as_ref(), below);
         // What is selected can be in a folder that has just been closed, or a session that has
@@ -176,7 +178,7 @@ impl TreeView {
         });
         let around: Vec<_> = around.map(RowId::key).collect();
         self.shown = (tree.clone(), expanded.clone());
-        (self.nodes, self.marks) = (rows.nodes, rows.marks);
+        (self.nodes, self.marks, self.here) = (rows.nodes, rows.marks, rows.here);
         self.list.update(cx, |list, cx| {
             list.set_items(rows.items, cx);
             let index = around.iter().find_map(|key| list.index_of(key));

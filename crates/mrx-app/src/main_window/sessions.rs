@@ -27,7 +27,7 @@ impl MainWindow {
         self.last_tab += 1;
         let id = self.last_tab;
         let mut tab = SessionTab::new(id, origin, self.grid, cx);
-        tab.agent_news = Some(hear(&tab, cx));
+        tab.agent_news = Some(hear(&tab, window, cx));
         cx.subscribe(&tab.view, |main, _, GridChanged(size), cx| {
             main.grid_changed(*size, cx);
         })
@@ -89,6 +89,7 @@ impl MainWindow {
         tab.events = Some(listen(events, id, tell, window, cx));
         self.login_begins(id, cx);
         self.remember_tabs(cx);
+        self.update_alerts(window, cx);
         cx.notify();
     }
 

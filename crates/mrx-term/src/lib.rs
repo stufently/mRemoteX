@@ -19,4 +19,4 @@ pub use mouse::{MouseAction, MouseButton, MouseEvent, MouseMode, encode_mouse};
 pub use screen::{DEFAULT_BG, DEFAULT_FG, Rgb, Run, RunStyle, Screen};
 pub use search::{Progress, Query, SearchDirection, Step};
 pub use selection::SelectionKind;
-pub use stream::{Copied, Offers, Programs};
+pub use stream::{Copied, Message, Offers, Programs};

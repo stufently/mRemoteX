@@ -13,6 +13,7 @@ mod conflict;
 mod connecting;
 mod connections;
 mod copying;
+mod dark_colors;
 mod data;
 mod description;
 mod drop_marks;

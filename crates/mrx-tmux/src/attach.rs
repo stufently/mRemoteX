@@ -24,11 +24,7 @@ pub fn command(
     mark: &Mark,
 ) -> String {
     let n = mark.as_str();
-    let colors = if version.takes_features() {
-        " -T RGB"
-    } else {
-        ""
-    };
+    let features = version.features();
     let (target, condition) = (key.target(), key.condition());
     let (mut before, mut words) = (String::new(), String::new());
     if let Some(pane) = pane {
@@ -46,7 +42,7 @@ pub fn command(
     }
     format!(
         "exec /bin/sh -c '{PATH}; printf \"{n}%s\\n\" \"$$\"; sleep 0.1; \
-         exec tmux -u{colors} {before}if-shell -F -t \"$1\" \"$2\" \"$3\" \"$4\"' \
+         exec tmux -u{features} {before}if-shell -F -t \"$1\" \"$2\" \"$3\" \"$4\"' \
          mrx '{target}' '{condition}' 'attach-session -t {target}' 'display-message -p \"\"'{words}"
     )
 }

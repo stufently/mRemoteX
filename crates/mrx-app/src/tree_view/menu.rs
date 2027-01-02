@@ -42,6 +42,11 @@ pub fn of_row(
         Some(&row @ (RowId::Session(server, key) | RowId::Agent(server, key, _))) => {
             return session_row::menu(menu, row, (server, key), view, tree, cx);
         }
+        Some(&row @ RowId::Tab(..)) => {
+            return menu.item(item(strings::OPEN, view, move |view, _, cx| {
+                view.open(row, cx);
+            }));
+        }
         None => return menu,
     };
     let workspace = tree.workspace.read(cx);

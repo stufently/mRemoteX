@@ -1,0 +1,45 @@
+    line 57
+    line 58
+    line 59
+    EOF (test)
+
+     cat > /tmp/made <<EOF
+     line 0
+     line 1
+     line 2
+     line 3
+     line 4
+     line 5
+     line 6
+     line 7
+     line 8
+     line 9
+     line 10
+     line 11
+     line 12
+     line 13
+     line 14
+     line 15
+     line 16
+     line 17
+     line 18
+     line 19
+     line 20
+     line 21
+     line 22
+     line 23
+     line 24
+     line 25
+     line 26
+     line 27
+     ... last 33 lines hidden ...
+
+   Allow execution of: 'cat, line, EOF'?
+
+   › 1. Yes, allow once
+     2. Always allow run 'cat' commands, run 'line *' commands, run 'eof' commands in this project
+     3. Always allow run 'cat' commands, run 'line *' commands, run 'eof' commands for this user
+     4. No, suggest changes (esc)
+Press ctrl-s to show more lines
+
+  ⠏ Waiting for user confirmation...

@@ -3,18 +3,18 @@
 mod events;
 mod mode;
 mod output;
+mod taken;
 mod unused;
 
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::term::{Config, MIN_COLUMNS, MIN_SCREEN_LINES, Osc52};
 use alacritty_terminal::vte::ansi::{Processor, Rgb as VteRgb};
-use mrx_agent::program::ProgramEvent;
 
 use crate::screen;
 use crate::search::Searching;
 use crate::selection::FirstWord;
-use crate::stream::{Copied, Offers, Programs, StreamFilter};
+use crate::stream::{Offers, StreamFilter};
 use events::{Listener, NoSyncBuffering, Reply};
 pub use mode::InputMode;
 use output::Output;
@@ -131,22 +131,6 @@ impl TerminalModel {
             output.extend_from_slice(text.as_bytes());
         }
         output
-    }
-
-    /// The last text for the clipboard since the last call.
-    pub fn take_copied(&mut self) -> Option<Copied> {
-        self.filter.take_copied()
-    }
-
-    /// What programs have said about themselves since the last call, the oldest first. Of too much
-    /// only the newest is there.
-    pub fn take_programs(&mut self) -> Vec<ProgramEvent> {
-        self.filter.take_programs()
-    }
-
-    /// The terminal is for something else from now on, such as a session of tmux.
-    pub fn set_programs(&mut self, programs: Programs) {
-        self.filter.set_programs(programs);
     }
 
     pub fn resize(&mut self, size: GridSize) {

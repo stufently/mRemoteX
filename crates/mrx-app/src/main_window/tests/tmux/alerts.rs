@@ -1,5 +1,8 @@
 //! Who is called when an agent waits, and what the taskbar button says.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+
 use super::super::agents::ASKS;
 use super::super::alerting::{alerts, there};
 use super::listed::{PAUSE, listed};
@@ -9,6 +12,8 @@ pub const ASKS_NOW: &str = "blocked:permission";
 pub const WORKS: &str = "working:none";
 /// Longer than a question has to last.
 pub const LONG: Duration = Duration::from_secs(10);
+/// How long an alert waits for the screen of its agent, if a poll is on its way and brings nothing.
+pub const READ: Duration = Duration::from_secs(2);
 
 /// So many seconds after the first poll. The hooks: the pane, the agent, its state and when that
 /// began.
@@ -54,7 +59,7 @@ async fn a_question_that_lasts_calls_once(cx: &mut TestAppContext) {
     assert!(alerts(cx).is_empty());
     assert_eq!(system.flashes.get(), 0);
     // Without a poll.
-    fixture.wait(Duration::from_millis(100), cx);
+    fixture.wait(Duration::from_millis(100) + READ, cx);
     let alert = (
         "Claude is waiting".to_owned(),
         "billing on web-01".to_owned(),
@@ -74,16 +79,6 @@ async fn a_question_that_lasts_calls_once(cx: &mut TestAppContext) {
     fixture.wait(LONG, cx);
     assert_eq!(alerts(cx), [alert.clone(), alert]);
     assert_eq!(system.flashes.get(), 2);
-}
-
-#[gpui_kit::test]
-async fn whoever_is_there_is_not_called(cx: &mut TestAppContext) {
-    let (fixture, _, _server, wire) = listed(&at(0, &[claude(WORKS, 0)]), cx).await;
-    fixture.next_poll(&wire, &at(3, &[claude(ASKS_NOW, 2)]), cx);
-    fixture.wait(LONG, cx);
-    assert!(alerts(cx).is_empty());
-    fixture.leave_window(cx);
-    assert_eq!(alerts(cx).len(), 1, "the agent still waits");
 }
 
 #[gpui_kit::test]
@@ -113,19 +108,25 @@ async fn an_answer_in_time_calls_nobody(cx: &mut TestAppContext) {
     }
 }
 
-/// They are no reason to call, but whoever surely waits has a number.
+/// A guess is no reason to call. A question from before the start is one: nobody has heard of it.
 #[gpui_kit::test]
-async fn guesses_and_old_questions_call_nobody(cx: &mut TestAppContext) {
+async fn old_questions_call_and_guesses_do_not(cx: &mut TestAppContext) {
     let codex = (301, "codex", "blocked:maybe", 0);
     let first = at(20, &[claude(ASKS_NOW, 0), codex]);
     let (fixture, _, _server, wire) = away(&first, cx).await;
     fixture.wait(LONG, cx);
-    assert!(alerts(cx).is_empty());
+    let asks = || {
+        (
+            "Claude is waiting".to_owned(),
+            "billing on web-01".to_owned(),
+        )
+    };
+    assert_eq!(alerts(cx), [asks()]);
     assert_eq!(*fixture.system.numbers.borrow(), [1]);
     wire.find(&at(80, &[claude(WORKS, 79), codex]), cx);
     fixture.next_poll(&wire, &at(83, &[claude(ASKS_NOW, 82), codex]), cx);
     fixture.wait(LONG, cx);
-    assert_eq!(alerts(cx).len(), 1, "this one is new");
+    assert_eq!(alerts(cx), [asks(), asks()]);
 }
 
 /// An agent that begins with a question was not there before.
@@ -166,16 +167,30 @@ async fn four_tabs_at_once_are_all_in_the_number(cx: &mut TestAppContext) {
     assert_eq!(titles, ["4 agents are waiting"]);
 }
 
-/// It can be a command with a password in it.
+/// A person wants to know what it asks. Our words come first, so it cannot speak for
+/// the program.
 #[gpui_kit::test]
-async fn an_alert_has_no_text_of_an_agent(cx: &mut TestAppContext) {
+async fn an_alert_says_what_the_agent_has_written(cx: &mut TestAppContext) {
     let (fixture, _, _server, wire) = away(&at(0, &[]), cx).await;
     let asks = at(3, &[]).hears(300, ["blocked", "permission", "rm -rf /srv"]);
     fixture.next_poll(&wire, &asks, cx);
-    fixture.writes(0, &ASKS.replace("\x07", ":msg=cm0gLXJmIC9zcnY=\x07"), cx);
-    // What a server calls its window is no better.
-    fixture.writes(0, "\x1b]0;rm -rf /srv\x07", cx);
+    let says = |state: &str, text: &str| {
+        let text = STANDARD.encode(text);
+        format!("\x1b]7501;state={state}:app=claude-code:msg={text}\x07")
+    };
+    let long = format!("\u{202e}{}", "x".repeat(250));
+    fixture.writes(0, &says("blocked", &long), cx);
+    // What a server calls its window is no message.
+    fixture.writes(0, "\x1b]0;mRemoteX\x07", cx);
     fixture.wait(LONG, cx);
-    let texts: Vec<_> = alerts(cx).into_iter().map(|(_, text)| text).collect();
-    assert_eq!(texts, ["billing on web-01", "web-01"]);
+    fixture.writes(0, &says("done", "All tests pass"), cx);
+    let cut = format!("\u{fffd}{}…", "x".repeat(199));
+    let expected = [
+        ("Claude is waiting: web-01", cut.as_str()),
+        // Its screen was not read.
+        ("Claude is waiting: billing on web-01", "rm -rf /srv"),
+        ("Claude has finished: web-01", "All tests pass"),
+    ];
+    let expected = expected.map(|(title, text)| (title.to_owned(), text.to_owned()));
+    assert_eq!(alerts(cx), expected);
 }

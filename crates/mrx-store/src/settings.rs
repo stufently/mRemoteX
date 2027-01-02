@@ -67,8 +67,14 @@ pub struct Settings {
     pub window: Option<WindowPlace>,
     pub tree_width: u16,
     pub double_click: DoubleClick,
-    /// Of Windows, when an agent waits for a person.
+    /// Of Windows, about what a person does not see: first of all an agent that waits.
     pub notifications: bool,
+    /// Also when an agent has finished. Counts only with `notifications`, like the next one.
+    pub notify_ended: bool,
+    /// Also what programs in the terminals say.
+    pub notify_messages: bool,
+    /// With the text of the agent: its question or its last answer. For that its screen is read.
+    pub notify_text: bool,
     /// The tree and the properties.
     pub side_hidden: bool,
 }
@@ -84,6 +90,9 @@ impl Default for Settings {
             tree_width: 280,
             double_click: DoubleClick::Shell,
             notifications: true,
+            notify_ended: true,
+            notify_messages: true,
+            notify_text: true,
             side_hidden: false,
         }
     }

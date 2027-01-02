@@ -390,6 +390,49 @@
 - 2026-12-31: A web link whose text goes on with a sign such as a picture (`https://example.com/📁/report`) is
   opened only after a question. The part before the sign opened at once.
 - 2026-12-31: Checklist for stage 5 on a real Windows: `docs/stage5-check.md`.
+- 2027-01-02: Ctrl, Shift and a click copy the address of a web link. Until then they did nothing. The status
+  bar says what a click does, and the notice says if the address is doubtful.
+- 2027-01-02: Links that a program sets itself (OSC 8) work inside tmux 3.4 and newer if the session is
+  opened from the tree: tmux left them out, because it did not know that our terminal has them. The
+  settings of the server stay as they are. Claude and Codex give their links this way.
+- 2027-01-02: An address that a program has broken over several rows is one link, also in a list, a quotation,
+  a table or a pane of tmux. It opens only after a question with the whole address, because the next row
+  can be a line of its own, such as a password. An address that the terminal itself has wrapped, or that
+  the program gives as a link (OSC 8), opens at once. An address without `https://`, such
+  as `github.com/owner/repo`, opens after a question and is never added to the address above it.
+- 2027-01-02: A click counts for the link that was pressed, also if new output has moved its text before the
+  release. Another link in its place ends the click.
+- 2027-01-02: A notification of Windows when an agent has finished or has stopped with an error, if nobody
+  sees it: "Claude has finished". One for each turn. It goes when the agent works again or somebody looks
+  at it. What was over before the program knew the agent calls nobody, and neither does a guess. An agent
+  that ends again within five seconds calls once more after them, with its last end.
+- 2027-01-02: A notification about an agent shows what it has written about its question or its end, if it
+  has: one line of at most 200 characters, cleaned. The title is ours: "Claude is waiting: billing on
+  web-01". Until now no notification had such a text. It still gets into no report and no log. Hooks
+  bring no text, so inside tmux before 3.9 there is none.
+- 2027-01-02: Programs can notify: `OSC 9;text` and `OSC 777;notify;title;text` from a tab that nobody sees,
+  on a server, in tmux with passthrough or in a local shell. The title is "Message from" and the name of the
+  tab, the text is cleaned and cut, and a click opens the tab. One tab shows one message, and a new one
+  after five seconds at the earliest. `OSC 9;4` (progress) and other commands with a number are no messages,
+  and a bell alone is none. A new connection of the tab, or another session of tmux in it, takes its
+  message away: the click would lead to something else. In a tab with an agent whose state is known only the state calls, so that
+  nobody is called twice.
+- 2027-01-02: The settings have two more check boxes, for finished agents and for messages of programs.
+  The file of the settings names them only if they are off. A build up to test.21 refuses such a file and
+  takes the defaults: turn both on before going back.
+- 2027-01-02: "Copy report" says how many notifications Windows was asked to show, how many were clicked and
+  whether Windows shows them. If it does not, the settings say so, too.
+- 2027-01-02: A session of tmux can be pinned in its menu in the tree: it stands above the other ones of its
+  server, with a small pin. The pin is for the server and the name, so a new session with the same name is
+  pinned, too, and a renamed one is not. It works without a connection and stays after a restart. At most
+  100 for one server. The pins are in `session.json`, or in the vault, and only if there are any. A build up
+  to test.22 takes a file with pins for a damaged one, and with a master password the whole vault: unpin all
+  before going back, or go back with a copy of the data folder.
+- 2027-01-02: The tree marks the row of what the tab on the screen shows: a blue line on the left and a bold
+  name. It is the session, the agent in a tab, or the server for a plain tab. A closed server or folder has
+  the mark for what is in it. It is no selection and moves none. A screen reader says "current tab".
+- 2027-01-02: [docs/notifications.md](docs/notifications.md) says how a server can send notifications, also through tmux,
+  and has a hook with which Claude Code sends the beginning of its answer.
 
 ### Changed
 
@@ -460,6 +503,36 @@
   mark is chosen when it opens, and typing the beginning of a name or Home and End go to an item. Home and
   End also work in the tree, and Left goes from a row to the one above it in the tree.
 - 2027-01-01: The tests use tmux 3.8b instead of 3.8a, Qwen Code 0.36.0 and Antigravity 1.6.7.
+- 2027-01-02: While an agent waits for you, a yellow button with a bell and the number stands over the tabs, on
+  the right. Under the pointer it names each agent and its tab or session, and a click goes to the next one,
+  as `Ctrl+Shift+J` does.
+- 2027-01-02: An agent in a tab without tmux has its own row under its server, with the title of the tab. A double
+  click or Enter opens the tab. Before, only the server had its icon, and nothing said which tab it was.
+- 2027-01-02: The bell of a closed server or folder names those that wait in it, and a click on the bell goes to
+  them.
+- 2027-01-02: The tab of an agent that waits is underlined and tinted. The list of all tabs has an icon for each
+  tab and says in words what the tab or its agent does.
+- 2027-01-02: An agent in a tab without tmux is "maybe waiting" as soon as you have typed an answer there. Before,
+  it was not counted any more, but for 10 seconds its icon still said that it needs your answer. The same goes
+  for the few seconds between the next report of a hook and the change of the icon.
+- 2027-01-02: A notification about a question also comes while the window is in use, if another tab or pane is
+  on the screen. Before, only the number on the taskbar button told of it. It goes when somebody looks at
+  the agent. The button is marked only while another window is in use. A question from before the
+  start or from a time without a connection calls, too, but never twice. Only tmux 3.9 sends no time with
+  a question: after a lost connection one without a text calls again. The name of a tmux session is
+  cut to 30 characters in a title, so that the name of the server stays in view.
+- 2027-01-02: The dark theme is softer: dark grey instead of almost black and light grey instead of almost white.
+  The tab on the screen and the line over the terminal have the color of the terminal. The light theme stays,
+  but for the names of the other tabs, which are paler.
+- 2027-01-02: The tab on the screen has a blue line along its upper edge, the same blue as its row in the tree, and
+  a brighter name. The yellow line of an agent that waits is at the lower edge, so a tab can have both. In the
+  list of all tabs its name is bold, next to the check mark.
+- 2027-01-02: In the tree small icons stand for the words "open" and "in use", a window and a person, and leave more
+  room for the name. The words are under the pointer, and a screen reader says them as before.
+- 2027-01-02: A notification shows what Claude Code, Codex or Qwen Code asks, with the command, and what Claude Code
+  or Codex has said last. If the agent has not sent this text itself, the program reads it once from the screen
+  of the agent, for two seconds at most. A message of a program next to an agent without hooks gets it, too.
+  "Show what the agent says" in the settings turns this off.
 
 ### Fixed
 
@@ -774,3 +847,5 @@
 - 2027-01-02: `Ctrl+D` in a tab whose session is over closes the tab, in any layout, and the last line says so.
   Not within half a second after the end, nor while the key is still held: then it was meant for the shell. A
   key that is held when its tab closes does nothing in the next one.
+- 2027-01-02: An agent that waits in a tab without tmux is not lost any more when another one of the same kind is
+  in a session of tmux that somebody has open elsewhere.

@@ -41,6 +41,20 @@ impl Mark {
         }
     }
 
+    /// For what stands for others: also who waits there and where.
+    pub fn with_places(self, places: &[String]) -> Self {
+        Self {
+            hint: strings::in_lines(&self.words, places).into(),
+            ..self
+        }
+    }
+
+    /// The same as being in `Agents::waiting`, there perhaps as the pane that the tab has inside: a
+    /// question that is not counted any more is a guess.
+    pub fn surely_waits(&self) -> bool {
+        matches!(self.status, Status::NeedsInput(_)) && !self.guess
+    }
+
     pub fn of_session(agents: &[InPane]) -> Option<Self> {
         if let [only] = agents {
             return Some(Self::of(&only.sign));

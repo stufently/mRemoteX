@@ -3,7 +3,7 @@
 use gpui_kit::{App, Task, Window};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::Told;
+use super::{Permission, Told};
 
 /// Nothing here tells of an error: without alerts the window and the terminals still work. Tests
 /// have another one, because they must leave nothing on a computer.
@@ -25,6 +25,9 @@ pub trait System {
     /// first call gets it.
     fn new_buttons(&self) -> Option<UnboundedReceiver<()>>;
 
+    /// Whether Windows shows our alerts. It can take a while.
+    fn permission(&self, cx: &App) -> Task<Permission>;
+
     /// Takes all alerts away, also those of a run before: a click on them would lead nowhere.
     fn clear(&self, cx: &App) -> Task<()>;
 }
@@ -45,6 +48,10 @@ impl System for NoSystem {
 
     fn new_buttons(&self) -> Option<UnboundedReceiver<()>> {
         None
+    }
+
+    fn permission(&self, _: &App) -> Task<Permission> {
+        Task::ready(Permission::Unasked)
     }
 
     fn clear(&self, _: &App) -> Task<()> {

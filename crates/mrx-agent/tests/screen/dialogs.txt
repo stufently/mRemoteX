@@ -1,0 +1,257 @@
+=== claude-2.1.335-bash-70
+P Do you want to proceed?
+> touch /tmp/made
+1 Yes
+2 Yes, and always allow access to /tmp from this project
+3 Yes, and switch to auto mode · auto mode handles these prompts for you
+4 No
+=== claude-2.1.335-fetch-130
+NONE
+=== claude-2.1.335-four-130
+Q Which of these four libraries should the project use for its dates?
+1 The standard one (Recommended) -- Nothing to install, but it knows no time zones and every format has to be written by hand, which took us days the last time
+2 chrono -- b
+3 jiff -- c
+4 time -- d
+5 Type something. (text)
+=== claude-2.1.335-lines-130
+P Do you want to proceed?
+> cat > /tmp/made <<EOF
+> 1. Yes
+> 2. No
+> Do you want to proceed?
+> ❯ 1. Yes
+>   2. No
+> EOF
+> Heredoc with unquoted delimiter undergoes shell expansion
+1 Yes
+2 Yes, and switch to auto mode · auto mode handles these prompts for you
+3 No
+=== claude-2.1.335-multi-130
+NONE
+=== claude-2.1.335-twoq-130
+NONE
+=== claude-2.1.358-ask-130
+Q Which?
+1 A -- a
+2 B -- b
+3 Type something else (text)
+=== claude-2.1.358-bash-130
+P Do you want to proceed?
+> touch /tmp/made
+1 Yes
+2 Yes, and always allow access to /tmp from this project
+3 Yes, and switch to auto mode · auto mode handles these prompts for you
+4 No
+=== claude-2.1.358-bash-70
+P Do you want to proceed?
+> touch /tmp/made
+1 Yes
+2 Yes, and always allow access to /tmp from this project
+3 Yes, and switch to auto mode · auto mode handles these prompts for you
+4 No
+=== claude-2.1.358-big-130
+NONE
+=== claude-2.1.358-fetch-130
+P Do you want to allow Claude to fetch this content?
+> Fetch
+> Claude wants to fetch content from example.com
+> url: https://example.com/a
+> prompt: read
+1 Yes
+2 Yes, and don't ask again for example.com
+3 No, and tell Claude what to do differently
+=== claude-2.1.358-four-70
+Q Which of these four libraries should the project use for its dates?
+1 The standard one (Recommended) -- Nothing to install, but it knows no time zones and every format has to be written by hand, which took us days the last time
+2 chrono -- b
+3 jiff -- c
+4 time -- d
+5 Type something else (text)
+=== claude-2.1.358-hid-130
+P Do you want to proceed?
+> touch /tmp/made <U+202E>gnp.exe<U+202C> <U+200B>zero אב
+> This command has an unusual or invisible space, which can hide what it does
+1 Yes
+2 Yes, and switch to auto mode · auto mode handles these prompts for you
+3 No
+=== claude-2.1.358-lines-130
+P Do you want to proceed?
+> cat > /tmp/made <<EOF
+> 1. Yes
+> 2. No
+> Do you want to proceed?
+> ❯ 1. Yes
+>   2. No
+> EOF
+> A here-document with an unquoted end marker can run commands of its own
+1 Yes
+2 Yes, and switch to auto mode · auto mode handles these prompts for you
+3 No
+=== claude-2.1.358-long-130
+P Do you want to proceed?
+> touch /tmp/made && echo word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14 word15
+>  word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29 word30 word31 word32 word33
+>  word34 word35 word36 word37 word38 word39
+1 Yes
+2 Yes, and always allow access to /tmp from this project
+3 Yes, and switch to auto mode · auto mode handles these prompts for you
+4 No
+=== claude-2.1.358-multi-130
+NONE
+=== claude-2.1.358-twoq-130
+NONE
+=== claude-2.1.358-write-130
+P Do you want to create a.txt?
+> Create file
+> a.txt
+> 1 one
+> 2 two
+1 Yes
+2 Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)
+3 No
+=== codex-0.165.0-bash-130
+P Would you like to run the following command?
+> touch /tmp/made
+1 Yes, proceed (y)
+2 Yes, and don't ask again for commands that start with `touch /tmp/made` (p)
+3 No, and tell Codex what to do differently (esc)
+=== codex-0.165.0-four-130
+Q Which of these four libraries should the project use for its dates?
+1 The standard one (Recommended) -- Nothing to install, but it knows no time zones and every format has to be written by hand, which took us days the last time
+2 chrono -- b
+3 jiff -- c
+4 time -- d
+5 None of the above (text) -- Optionally, add details in notes (tab)
+=== codex-0.180.0-ask-130
+Q Which?
+1 A -- a
+2 B -- b
+3 None of the above (text) -- Optionally, add details in notes (tab)
+=== codex-0.180.0-bash-130
+P Would you like to run the following command?
+> touch /tmp/made
+1 Yes, proceed (y)
+2 Yes, and don't ask again for commands that start with `touch /tmp/made` (p)
+3 No, and tell Codex what to do differently (esc)
+=== codex-0.180.0-bash-70
+P Would you like to run the following command?
+> touch /tmp/made
+1 Yes, proceed (y)
+2 Yes, and don't ask again for commands that start with `touch / tmp/made` (p)
+3 No, and tell Codex what to do differently (esc)
+=== codex-0.180.0-big-130
+NONE
+=== codex-0.180.0-four-70
+Q Which of these four libraries should the project use for its dates?
+1 The standard one (Recommended) -- Nothing to install, but it knows no time zones and every format has to be written by hand, which took us days the last time
+2 chrono -- b
+3 jiff -- c
+4 time -- d
+5 None of the above (text) -- Optionally, add details in notes (tab)
+=== codex-0.180.0-lines-130
+P Would you like to run the following command?
+> cat > /tmp/made <<EOF
+> 1. Yes
+> 2. No
+> Do you want to proceed?
+> ❯ 1. Yes
+>   2. No
+> EOF
+1 Yes, proceed (y)
+2 No, and tell Codex what to do differently (esc)
+=== codex-0.180.0-long-130
+P Would you like to run the following command?
+> touch /tmp/made && echo word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14
+> word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29 word30 word31 word32
+> word33 word34 word35 word36 word37 word38 word39
+1 Yes, proceed (y)
+2 Yes, and don't ask again for commands that start with `touch /tmp/made` (p)
+3 No, and tell Codex what to do differently (esc)
+=== codex-0.180.0-twoq-130
+NONE
+=== codex-0.180.0-write-130
+P (not whole) Would you like to make the following edits?
+> Description: command failed; retry without sandbox?
+> Destination: /tmp/outside.txt
+1 Yes, proceed (y)
+2 Yes, and don't ask again for these files (a)
+3 No, and tell Codex what to do differently (esc)
+=== qwen-0.26.9-ask-130
+Q Which?
+1 A -- a
+2 B -- b
+3 Type something... (text)
+=== qwen-0.26.9-bash-130
+P Allow execution of: 'touch'?
+> touch /tmp/made
+1 Yes, allow once
+2 Always allow run 'touch *' commands in this project
+3 Always allow run 'touch *' commands for this user
+4 No, suggest changes (esc)
+=== qwen-0.26.9-big-130
+NONE
+=== qwen-0.26.9-fetch-130
+P Do you want to proceed?
+> WebFetch Fetching content from https://example.com/a (format: auto) and processing with prompt: "read"
+> Fetch content from https://example.com/a and process with: read
+>
+> URLs to fetch:
+>  - https://example.com/a
+1 Yes, allow once
+2 Always allow fetch from example.com in this project
+3 Always allow fetch from example.com for this user
+4 No, suggest changes (esc)
+=== qwen-0.36.0-ask-130
+Q Which?
+1 A -- a
+2 B -- b
+3 Type something... (text)
+=== qwen-0.36.0-bash-130
+P Allow execution of: 'touch'?
+> touch /tmp/made
+1 Yes, allow once
+2 Always allow run 'touch *' commands in this project
+3 Always allow run 'touch *' commands for this user
+4 No, suggest changes (esc)
+=== qwen-0.36.0-big-130
+NONE
+=== qwen-0.36.0-fetch-130
+P Do you want to proceed?
+> WebFetch Fetching content from https://example.com/a (format: auto) and processing with prompt: "read"
+> Fetch content from https://example.com/a and process with: read
+>
+> URLs to fetch:
+>  - https://example.com/a
+1 Yes, allow once
+2 Always allow fetch from example.com in this project
+3 Always allow fetch from example.com for this user
+4 No, suggest changes (esc)
+=== qwen-0.36.0-hid-130
+P Allow execution of: 'touch'?
+> touch /tmp/made ‮gnp.exe‬ ​zero
+1 Yes, allow once
+2 Always allow run 'touch *' commands in this project
+3 Always allow run 'touch *' commands for this user
+4 No, suggest changes (esc)
+=== qwen-0.36.0-long-130
+P Allow execution of: 'touch'?
+> touch /tmp/made && echo word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14
+> word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29 word30 word31
+> word32 word33 word34 word35 word36 word37 word38 word39
+1 Yes, allow once
+2 Always allow run 'touch *' commands in this project
+3 Always allow run 'touch *' commands for this user
+4 No, suggest changes (esc)
+=== qwen-0.36.0-multi-130
+NONE
+=== qwen-0.36.0-twoq-130
+NONE
+=== qwen-0.36.0-write-130
+P Apply this change?
+> WriteFile Writing to a.txt
+> 1 one
+> 2 two
+1 Yes, allow once
+2 Yes, allow always
+3 No, suggest changes (esc)

@@ -108,10 +108,12 @@ fn a_link_at_the_edge_may_go_on() {
     let cut = Some(Doubt::MayBeCut);
     for (output, doubt) in [
         ("https://example.com/", cut),
-        ("https://example.com/\r\nabc", cut),
+        ("https://example.com/\r\n  abc", cut),
         ("https://example.com/ abc", cut),
+        // What the next row adds is no part of it.
+        ("https://a.example/ab\r\n).", cut),
         // Its last character would not be a part of it.
-        ("https://example.com.\r\nevil.org", cut),
+        ("https://example.com.\r\n  evil.org", cut),
         ("https://example.com\r\nabc", None),
         ("https://a.example/漢", cut),
         // The border of a pane, and a text that a program has shortened.

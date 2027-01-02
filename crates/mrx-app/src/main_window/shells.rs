@@ -47,6 +47,7 @@ impl MainWindow {
         };
         let ends = tab.start_shell(&shell, cx);
         tab.events = Some(listen(ends, tab.id, Self::on_shell_end, window, cx));
+        self.update_alerts(window, cx);
     }
 
     /// A search is over: tabs get their names, and those that wait for it their shells.

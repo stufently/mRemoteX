@@ -7,6 +7,10 @@ use mrx_core::{Command, LoginChange, NodeId, Props, SecretKind};
 
 use super::*;
 
+fn without_mark(label: &str) -> &str {
+    label.strip_suffix(", current tab").unwrap_or(label)
+}
+
 impl Fixture {
     /// Changes the document without the window.
     pub fn run(&self, command: Command, cx: &mut TestAppContext) -> Option<NodeId> {
@@ -68,8 +72,27 @@ impl Fixture {
         self.window(cx, |window, _| {
             let rows = window.find_all_by_role(Role::TreeItem);
             rows.iter()
-                .map(|row| row.label().unwrap_or_default().to_owned())
+                .map(|row| without_mark(row.label().unwrap_or_default()).to_owned())
                 .collect()
+        })
+    }
+
+    /// Which rows say that they are on the screen, from the top. The other helpers leave that out.
+    pub fn current_rows(&self, cx: &mut TestAppContext) -> Vec<usize> {
+        self.frame(cx);
+        self.window(cx, |window, _| {
+            let rows = window.find_all_by_role(Role::TreeItem);
+            let here = rows.iter().enumerate().filter(|(_, row)| {
+                let label = row.label().unwrap_or_default();
+                without_mark(label) != label
+            });
+            let here: Vec<_> = here.map(|(index, _)| index).collect();
+            // What is heard can also be seen.
+            let lines = window.find_all("here-row");
+            let seen = lines.iter().map(|line| line.bounds().center().y);
+            let of_rows = here.iter().map(|index| rows[*index].bounds().center().y);
+            assert!(seen.eq(of_rows), "{here:?}");
+            here
         })
     }
 
@@ -82,7 +105,9 @@ impl Fixture {
         self.frame(cx);
         self.window(cx, |window, _| {
             let rows = window.find_all_by_role(Role::TreeItem);
-            let row = rows.iter().find(|row| row.label() == Some(name));
+            let row = rows
+                .iter()
+                .find(|row| row.label().map(without_mark) == Some(name));
             let bounds = row.unwrap_or_else(|| panic!("no row {name}")).bounds();
             gpui_kit::point(bounds.center().x, bounds.top() + bounds.size.height * part)
         })

@@ -63,6 +63,8 @@ impl Side {
                 TreeRequest::OpenAgent(server, key, pane) => {
                     main.go_to_agent(AgentTarget::Pane(server, key, pane), window, cx);
                 }
+                TreeRequest::OpenTab(id) => main.go_to_agent(AgentTarget::Tab(id), window, cx),
+                TreeRequest::OpenWaiting(below) => main.go_to_waiting(Some(below), window, cx),
                 TreeRequest::EndSession(server, key) => main.ask_to_end(server, key, window, cx),
                 TreeRequest::NewSession(server) => main.new_session(server, window, cx),
                 TreeRequest::AgentStatus(server) => main.set_up_agents(server, window, cx),

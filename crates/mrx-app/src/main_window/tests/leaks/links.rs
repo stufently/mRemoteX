@@ -28,8 +28,17 @@ pub fn run(fixture: &Fixture, cx: &mut TestAppContext) {
         assert!(cx.opened_url().as_deref() == Some(address.as_str()));
         fixture.hover_cell(20, 10, cx);
     }
-    for doubt in [Doubt::MayBeCut, Doubt::OtherText] {
-        tell("link", format!("{doubt:?} {}", strings::link_doubt(doubt)));
+    for doubt in [
+        Doubt::MayBeCut,
+        Doubt::OtherText,
+        Doubt::Joined,
+        Doubt::NoScheme,
+    ] {
+        let copied = strings::doubtful_link_copied(doubt);
+        tell(
+            "link",
+            format!("{doubt:?} {} {copied}", strings::link_doubt(doubt)),
+        );
     }
     // GPUI writes an address that it could not open into the log. There must be nobody who reads it.
     assert_eq!(log::max_level(), log::LevelFilter::Off);
