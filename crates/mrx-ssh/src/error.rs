@@ -25,6 +25,14 @@ pub enum SshError {
     KeyFileTimeout,
     #[error("the key file is not an OpenSSH, PEM or PuTTY private key")]
     KeyFileInvalid,
+    #[error("this is a public key: choose the private key, the file without .pub")]
+    KeyFilePublic,
+    /// Of an EC key in PEM: russh cannot decrypt it.
+    #[error(
+        "this old format of an encrypted key is not supported: convert it with \
+         ssh-keygen -p -f <file>"
+    )]
+    KeyFileOldEncryption,
     #[error("the passphrase of the private key is missing or wrong")]
     WrongPassphrase,
     #[error("the server refused the login")]

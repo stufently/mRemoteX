@@ -7,8 +7,8 @@ use super::super::*;
 use super::server::Server;
 use super::window::{keep, kept_folder, open_folder, texts, wait_for};
 use super::{
-    OPEN, SECRET, agent_setup, damage, dropped, finding, import, import_files, imported, links,
-    master, server_copies, sessions, tell, tmux,
+    OPEN, SECRET, agent_setup, damage, dropped, finding, import, import_files, imported, key_files,
+    links, master, server_copies, sessions, tell, tmux,
 };
 use crate::clipboard::tests::wait;
 use crate::fatal::install_panic_hook;
@@ -51,6 +51,7 @@ async fn a_program_with_a_password(cx: &mut TestAppContext) {
     texts("settings", &fixture, cx);
     let runtime = fixture.main.read_with(cx, |main, _| main.runtime.clone());
     sessions::run(&good, &bad, &runtime, &fixture.keys(cx));
+    key_files::run(&runtime, &fixture.keys(cx));
     let server = fixture.document(cx, |all| all.tree.find("web-01")[0]);
     sessions::remembered(server);
     texts("panic", &fixture, cx);

@@ -743,3 +743,5 @@
 - 2027-01-02: A tab that cannot connect again and again says so in one line, and not in one more for each try.
 - 2027-01-02: The tab of a server keeps the name of the connection in front of the title that a program there
   sets. The pointer on a tab shows the name and the address.
+- 2027-01-02: A public key in the place of the private one is named as such, and so is an EC key in the old
+  format with a passphrase, which was asked for again and again. A mark of UTF-8 in front of a key is no error.

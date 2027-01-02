@@ -71,7 +71,8 @@ A new module or rule adds its line here.
   text can name another host (`link/claim.rs`). `link/address.rs` (`WebAddress::parse`) alone decides which
   address may be opened: a change there is one of a filter for hostile servers. No `Debug` shows an address.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
-  exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/keyboard.rs` has the questions of
+  exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/key_file.rs` alone reads a
+  key and says why a file is none, `auth/keyboard.rs` has the questions of
   the server) and `shell.rs` (a program in the PTY); `session/run.rs` has the order of the steps.
   `exec.rs` runs commands next to the terminal, never in the task that calls the sink, and closes
   their channels; every channel is opened by `channel.rs`. `login.rs` asks the user, `error.rs` has the texts that are safe

@@ -8,6 +8,7 @@ mod key_files;
 mod questions;
 mod server;
 mod shell_exit;
+mod unusable_keys;
 mod waiting;
 
 use std::sync::Arc;

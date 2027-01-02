@@ -20,7 +20,7 @@ use super::{SECRET, tell};
 const PATIENCE: Duration = Duration::from_secs(20);
 
 /// Trusts the server and gives the same password again.
-struct User;
+pub(super) struct User;
 
 impl HostKeyPrompt for User {
     fn ask(&self, _: HostKeyQuestion) -> oneshot::Receiver<bool> {
@@ -43,9 +43,9 @@ impl LoginPrompt for User {
     }
 }
 
-struct Sink {
-    breaks: bool,
-    steps: Sender<()>,
+pub(super) struct Sink {
+    pub(super) breaks: bool,
+    pub(super) steps: Sender<()>,
 }
 
 impl SessionSink for Sink {
@@ -181,7 +181,7 @@ pub fn remembered(server: NodeId) {
 }
 
 /// The sink is dropped with the session.
-fn wait_for_the_end(events: &Receiver<()>) {
+pub(super) fn wait_for_the_end(events: &Receiver<()>) {
     let end = events.recv_timeout(PATIENCE);
     assert_eq!(end, Err(RecvTimeoutError::Disconnected));
 }

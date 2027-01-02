@@ -1,6 +1,7 @@
 //! Login with private keys, a password or keyboard-interactive.
 
 mod credentials;
+mod key_file;
 mod keyboard;
 mod keys;
 mod password;
