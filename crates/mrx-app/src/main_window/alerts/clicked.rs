@@ -15,7 +15,10 @@ impl MainWindow {
         window.activate_window();
         cx.dismiss_system_notification(tag).detach();
         let number = tag.parse().ok();
-        let alert = number.and_then(|number| self.telling.alerts.clicked(number));
+        let alert = number.and_then(|number| {
+            self.telling.questions.end(number);
+            self.telling.alerts.clicked(number)
+        });
         // An open question is about something else.
         if window.has_active_dialog(cx) {
             return window.push_notification(readable::info(strings::ALERT_BEHIND_DIALOG), cx);
@@ -31,6 +34,10 @@ impl MainWindow {
             News::Agents(about) => self.first_of(about, cx)?,
             News::Message(speaker) => Place::Tab(speaker.tab),
         };
+        self.target_of_place(place, cx)
+    }
+
+    pub(super) fn target_of_place(&self, place: Place, cx: &Context<Self>) -> Option<AgentTarget> {
         match place {
             Place::Pane(pane) => self.target_of(pane, cx),
             Place::Tab(id) => {

@@ -43,6 +43,12 @@ pub(super) fn show(settings: &Settings, cx: &App) -> Div {
         settings.notify_text,
         |settings| &mut settings.notify_text,
     );
+    let answer = check_box(
+        "notify-answer",
+        strings::NOTIFY_ANSWER,
+        settings.notify_answer,
+        |settings| &mut settings.notify_answer,
+    );
     v_flex()
         .gap_1()
         .child(main)
@@ -54,7 +60,8 @@ pub(super) fn show(settings: &Settings, cx: &App) -> Div {
                 .gap_1()
                 .child(ended.disabled(!is_on))
                 .child(messages.disabled(!is_on))
-                .child(text.disabled(!is_on)),
+                .child(text.disabled(!is_on))
+                .child(answer.disabled(!is_on || !settings.notify_text)),
         )
 }
 

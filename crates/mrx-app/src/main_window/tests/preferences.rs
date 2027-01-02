@@ -77,6 +77,8 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     for id in [
         "notify-ended",
         "notify-messages",
+        // It does not count without the next one.
+        "notify-answer",
         "notify-text",
         "notifications",
     ] {
@@ -107,6 +109,7 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     let saved = fixture.saved(cx);
     assert!(!saved.right_click_pastes && !saved.notifications);
     assert!(!saved.notify_ended && !saved.notify_messages && !saved.notify_text);
+    assert!(!saved.notify_answer);
     assert_eq!(saved.double_click, DoubleClick::Sessions);
     assert_eq!((saved.scrollback, saved.connect_timeout_secs), (2000, 9));
 }

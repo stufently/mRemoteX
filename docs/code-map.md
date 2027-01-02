@@ -132,7 +132,8 @@ A new module or rule adds its line here.
   `alerts/messages.rs` who has a message (a `Speaker`: one connection of a tab and its session), `alerts/pauses.rs` the pause of a tab
   or an agent, `alerts/untold.rs` what nobody has heard of. It knows no text. `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/reading.rs` reads the
   screen of the agent first, `main_window/alerts/words.rs` has
-  the text and alone gives Windows one of a program or an agent, `main_window/alerts/clicked.rs` leads to the place,
+  the text and alone gives Windows one of a program or an agent, `main_window/alerts/clicked.rs` leads to the place, `alerts/asked.rs` alone says which answers a
+  notification offers, `main_window/alerts/questions.rs` which question a button is for and that it counts once, `main_window/alerts/answering.rs` sends the key,
   `main_window/alerts/report.rs` has the lines of the report. `alerts/permission.rs` keeps what Windows says about our notifications. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button, the permission,
   the end of old notifications, their icon); tests have another one. `alerts/button.rs` keeps the number that
   the button should have and what Windows has said to it, for the report, and brings a newer number after an older one. `alerts/icon.rs` alone writes the file
