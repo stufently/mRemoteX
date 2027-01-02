@@ -84,6 +84,75 @@ windows-sys = { version = "=0.101.0", features = [
 ] }
 zeroize = "=1.9.2"
 
+[profile.dev.package.gpui]
+opt-level = 2
+
+[profile.dev.package.gpui-base]
+opt-level = 2
+
+[profile.dev.package.gpui-component]
+opt-level = 2
+
+[profile.dev.package.gpui-kit]
+opt-level = 2
+
+[profile.dev.package.gpui_scheduler]
+opt-level = 2
+
+[profile.dev.package.gpui_sum_tree]
+opt-level = 2
+
+[profile.dev.package.gpui_util]
+opt-level = 2
+
+[profile.dev.package.gpui_refineable]
+opt-level = 2
+
+[profile.dev.package.gpui_shared_string]
+opt-level = 2
+
+[profile.dev.package.taffy]
+opt-level = 2
+
+[profile.dev.package.cosmic-text]
+opt-level = 2
+
+[profile.dev.package.skrifa]
+opt-level = 2
+
+[profile.dev.package.read-fonts]
+opt-level = 2
+
+[profile.dev.package.swash]
+opt-level = 2
+
+[profile.dev.package.smallvec]
+opt-level = 2
+
+[profile.dev.package.slotmap]
+opt-level = 2
+
+[profile.dev.package.fontdb]
+opt-level = 2
+
+[profile.dev.package.aes]
+opt-level = 2
+
+[profile.dev.package.aes-gcm]
+opt-level = 2
+
+[profile.dev.package.ghash]
+opt-level = 2
+
+[profile.dev.package.polyval]
+opt-level = 2
+
+[profile.dev.package.serde_json]
+opt-level = 2
+
+[profile.dev.package.serde_core]
+opt-level = 2
+
 # The key of a master password takes minutes in the tests without this.
 [profile.dev.package.argon2]
 opt-level = 3
