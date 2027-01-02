@@ -77,14 +77,6 @@ impl Stand {
         stand
     }
 
-    /// For a test that counts programs, whichever they are: those of GNU start fastest.
-    pub fn with_quick_tools(mut self) -> Self {
-        if self.tools.is_empty() {
-            self.tools = GNU;
-        }
-        self
-    }
-
     /// The home of the user, with all that a shell can stumble over.
     pub fn home(&self) -> String {
         format!("{}/it's \"$(touch pwned)\" `x` щ", self.folder)

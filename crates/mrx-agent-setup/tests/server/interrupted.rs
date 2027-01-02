@@ -87,7 +87,7 @@ pub const MINE: &str = "$a # mine";
 /// `$d/script` is the text for this change, and all tools count. `edit` is for sed: somebody has
 /// changed our script so before, also if the goal is to set up.
 pub async fn prepare(shell: &'static str, (before, goal): Case, edit: Option<&str>) -> Stand {
-    let stand = Stand::new(shell).await.with_quick_tools();
+    let stand = Stand::new(shell).await;
     stand
         .sh(r#"agent claude '2.1.358 (Claude Code)'; mkdir "$HOME/.claude""#)
         .await;
