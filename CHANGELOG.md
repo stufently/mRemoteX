@@ -764,3 +764,6 @@
   runs only the tests that can differ there, and the exe is built only for `main`, a tag and by hand.
   `scripts/test-linux.sh` now also runs the tests of the window, and always several programs at a time:
   `--fast` is gone. The tests of a power loss look at every disk once and no longer run the same change for each.
+- 2027-01-02: The window is also dark for those who update. Up to test.18 the file of the settings had "Like
+  Windows" although nobody had chosen it. Who wants that theme chooses it once more; older programs refuse
+  the settings with it.

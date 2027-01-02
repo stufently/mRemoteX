@@ -21,8 +21,11 @@ const VERSION: u32 = 1;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
+    /// Not "system": that was in every file up to test.18, also if nobody had chosen it.
+    #[serde(rename = "windows")]
     System,
     Light,
+    #[serde(alias = "system")]
     Dark,
 }
 
