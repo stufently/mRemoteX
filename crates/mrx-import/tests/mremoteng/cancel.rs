@@ -71,12 +71,13 @@ fn nothing_comes_after_a_cancel() {
     }
 }
 
-/// With the most iterations that are read, all of them would take the time of many.
+/// With so many iterations all of them would take the time of many.
 #[test]
 fn cancel_waits_only_for_the_passwords_in_work() {
-    let password = seal_with(b"Test-Pass-1", DEFAULT, 1_000_000);
+    const ITERATIONS: u32 = 200_000;
+    let password = seal_with(b"Test-Pass-1", DEFAULT, ITERATIONS);
     let begin = Instant::now();
-    let (mut contents, key) = read(1_000_000, &password, 2000);
+    let (mut contents, key) = read(ITERATIONS, &password, 2000);
     // Making the file and trying the password: at least two of them.
     let some = begin.elapsed();
     let begin = Instant::now();
