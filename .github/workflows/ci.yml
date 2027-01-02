@@ -22,6 +22,9 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   # The runner has no NASM; aws-lc-sys ships prebuilt objects for this case.
   AWS_LC_SYS_PREBUILT_NASM: "1"
+  # A part of the key of every cache. Another number makes new ones: needed after a change of the
+  # profiles in Cargo.toml, which the key does not see.
+  RUST_CACHE_NUMBER: "2"
 
 jobs:
   # Before anything is built. Without a tag there is nothing to check, and the job is green: if it
@@ -51,8 +54,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # As in the container of the script, so the cache finds it.
-      CARGO_HOME: ${{ github.workspace }}/target/cargo-home
+      # For the cache and for the script. Not in the workspace: see the script.
+      CARGO_HOME: /home/runner/cargo-home
+      MRX_CARGO_HOME: /home/runner/cargo-home
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,6 +85,11 @@ jobs:
           persist-credentials: false
       - name: Install the pinned toolchain
         run: rustup toolchain install
+      # aws-lc-sys remembers the short names of its files ("AWS-LC~2.0"). In a restored cache they are
+      # others, and it would be built again each time. Without short names it takes the long ones.
+      - name: Turn off short file names
+        run: "fsutil 8dot3name set C: 1"
+        continue-on-error: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # No other run can read the cache of a tag.
@@ -101,6 +110,10 @@ jobs:
           persist-credentials: false
       - name: Install the pinned toolchain
         run: rustup toolchain install
+      # See windows-lint.
+      - name: Turn off short file names
+        run: "fsutil 8dot3name set C: 1"
+        continue-on-error: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # No other run can read the cache of a tag.
@@ -109,21 +122,21 @@ jobs:
       - name: Run the tests
         shell: bash
         run: |
-          cargo test --locked -v \
+          cargo test --locked -v --no-run --message-format=json \
             -p mrx-app -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store --bins --lib \
             --test ssh_config \
             --test windows --test windows_console --test windows_end --test windows_leaks \
             --test exec --test full_window \
             --test disk --test dpapi --test files --test settings --test store \
-            -- \
+            >"$RUNNER_TEMP/programs.json"
+          python -I -B -X utf8 scripts/parallel_tests.py --without-servers \
             --skip main_window::tests::tmux:: \
             --skip import::biggest_import_is_saved_and_read \
             --skip import::many_key_files_still_fit \
             --skip limits::too_large_file_is_never_written \
-            | tee "$RUNNER_TEMP/tests.log"
+            <"$RUNNER_TEMP/programs.json" | tee "$RUNNER_TEMP/tests.log"
           # A name that is wrong would leave tests out without an error.
-          passed="$(awk '/^test result: ok/ { sum += $4 } END { print sum + 0 }' "$RUNNER_TEMP/tests.log")"
-          echo "$passed tests passed"
+          passed="$(sed -nE 's/^.* test programs, ([0-9]+) tests passed.*/\1/p' "$RUNNER_TEMP/tests.log")"
           [ "$passed" -ge 750 ]
 
   # No test, so only for what can become a release. It fills the cache on main: a tag can read only
@@ -139,6 +152,10 @@ jobs:
           persist-credentials: false
       - name: Install the pinned toolchain
         run: rustup toolchain install
+      # See windows-lint.
+      - name: Turn off short file names
+        run: "fsutil 8dot3name set C: 1"
+        continue-on-error: true
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # No other run can read the cache of a tag.

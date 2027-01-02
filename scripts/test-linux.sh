@@ -15,8 +15,11 @@ agents=(-p mrx-agent -p mrx-agent-setup)
 crates=(-p mrx-core -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store -p mrx-term -p mrx-tmux)
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# The crates that cargo downloads. The CI has them outside of the workspace, because its cache takes
+# every crate inside for one of the workspace, and throws it away.
+export MRX_CARGO_HOME="${MRX_CARGO_HOME:-$PWD/target/cargo-home}"
 # Create it here: Docker or another user must not end up owning it.
-mkdir -p target
+mkdir -p target "$MRX_CARGO_HOME"
 
 if [ $# = 0 ]; then
     for part in "${parts[@]}"; do
@@ -62,9 +65,10 @@ in_rust() { # docker options -- command
     docker run --rm \
         --user "$(id -u):$(id -g)" \
         --volume "$PWD:/work" \
+        --volume "$MRX_CARGO_HOME:/cargo-home" \
         --workdir /work \
         --env HOME=/tmp \
-        --env CARGO_HOME=/work/target/cargo-home \
+        --env CARGO_HOME=/cargo-home \
         --env "CARGO_TARGET_DIR=/work/target/linux-$part" \
         --env CARGO_INCREMENTAL=0 \
         --env CARGO_PROFILE_DEV_DEBUG=0 \

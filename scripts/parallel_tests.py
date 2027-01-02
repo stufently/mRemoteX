@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Runs test programs that cargo has built, several at a time. For `scripts/test-linux.sh`.
+"""Runs test programs that cargo has built, several at a time.
 
 Standard input is what `cargo test --no-run --message-format=json` prints. Every test runs, also
 the ignored ones. Only the order differs from `cargo test`: that runs one program after the other.
+
+With "--without-servers" the ignored ones stay out. What follows is for every program.
 """
 
 import json
@@ -18,6 +20,7 @@ from queue import Empty, Queue
 # The longest of the others come first, so that nothing long is left for the end. A name that is not
 # here is no error, only a little slower.
 LONG = (
+    "mrx-app/mRemoteX",
     "mrx-store/crash",
     "mrx-store/store",
     "mrx-store/master",
@@ -27,6 +30,8 @@ LONG = (
     "mrx-core/import",
 )
 MOST_AT_A_TIME = 4
+# The window has as many threads as there are processors. The others mostly wait for the disk.
+NEXT_TO_THE_WINDOW = 2
 
 
 def programs(lines):
@@ -54,29 +59,34 @@ def needs_server(program, crate):
     return b": test\n" in listed.stdout
 
 
-def queue_of(found):
+def queue_of(found, servers):
     """What one worker takes at a time: all programs that need a server, or a single other one.
 
     Those are the same user on the same servers. They see the processes, the files and the tmux of
     each other, so they run one after the other, in the order of cargo.
     """
-    with_server = [name for name in found if needs_server(*found[name])]
+    with_server = [name for name in found if servers and needs_server(*found[name])]
     # First by crate. The messages come in the order in which the builds end.
     with_server.sort(key=lambda name: name.split("/"))
-    if not with_server:
+    if servers and not with_server:
         sys.exit("No test program needs tests/fixture. Are its tests still ignored?")
     others = [name for name in found if name not in with_server]
     others.sort(key=lambda name: LONG.index(name) if name in LONG else len(LONG))
-    print(f"One after the other: {', '.join(with_server)}", flush=True)
     work = Queue()
-    for names in [with_server, *([name] for name in others)]:
-        work.put(names)
+    if with_server:
+        print(f"One after the other: {', '.join(with_server)}", flush=True)
+        work.put(with_server)
+    for name in others:
+        work.put([name])
     return work
 
 
 def main():
+    options = sys.argv[1:]
+    servers = options[:1] != ["--without-servers"]
+    options = ["--include-ignored", *options] if servers else options[1:]
     found = programs(sys.stdin)
-    work = queue_of(found)
+    work = queue_of(found, servers)
     start = time.monotonic()
     lock = threading.Lock()
     failed, passed = [], 0
@@ -87,7 +97,7 @@ def main():
         began = time.monotonic()
         # As cargo does it: in the folder of the crate.
         done = subprocess.run(
-            [program, "--include-ignored"],
+            [program, *options],
             cwd=crate,
             env={**os.environ, "CARGO_MANIFEST_DIR": str(crate)},
             stdin=subprocess.DEVNULL,
@@ -120,8 +130,9 @@ def main():
                         failed.append(name)
                         print(f"FAILED {name}: {error}", flush=True)
 
-    # One of them has the servers.
-    count = max(2, min(MOST_AT_A_TIME, os.cpu_count() or 1))
+    # One of them has the servers, or the window.
+    most = MOST_AT_A_TIME if servers else 1 + NEXT_TO_THE_WINDOW
+    count = max(2, min(most, os.cpu_count() or 1))
     workers = [threading.Thread(target=worker) for _ in range(count)]
     for thread in workers:
         thread.start()

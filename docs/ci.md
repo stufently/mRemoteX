@@ -32,10 +32,16 @@ Read this before you change the CI, the packaging, a dependency or the license l
   write files, use DPAPI, sockets or the paths of Windows. A power loss (`crash`, `upgrade`) is a disk in
   memory, so Linux is enough. A new test program that has something of Windows needs its `--test` in
   `ci.yml`. The job fails if it has run too few tests.
+- On Windows, too, `scripts/parallel_tests.py` runs several test programs at a time: the window needs the
+  processor, and those of `mrx-store` wait for the disk.
 - In `Cargo.toml` the crates that draw and encrypt are optimized also for tests: these take a third of the
-  time so. Debug information is off in the CI and in the script.
-- Caches: one for each job, without the crates of the workspace. A tag reads only those of `main`, and no run
-  of a tag saves one.
+  time so. `mrx-core`, too: a big import has a limit of time in its test. The checks for an overflow stay.
+  Debug information is off in the CI and in the script.
+- Caches: one for each job, without the crates of the workspace. `CARGO_HOME` must be outside of the
+  workspace: rust-cache drops all crates that are inside. After a change of `[profile]` raise
+  `RUST_CACHE_NUMBER`, or the crates are built again in every run. A cache of only some bytes in the log of
+  a job, or "Dirty" in the one of `windows`, says that something is wrong. A tag reads only those of
+  `main`, and no run of a tag saves one.
 - The job `tag` comes first, and all others wait for it. For a tag that begins with `v` it runs
   `scripts/check-tag.sh`: `v<version>-test.N` is a test release, `v<version>` a full one, and any
   other tag stops the run before something is built. Its cases are in `scripts/test_check_tag.py`.
