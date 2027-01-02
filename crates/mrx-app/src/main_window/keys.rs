@@ -12,7 +12,8 @@ actions!(
         NextAgent,
         FindInTerminal,
         QuickConnection,
-        ToggleSide
+        ToggleSide,
+        FullScreen
     ]
 );
 
@@ -34,5 +35,7 @@ pub fn init(cx: &mut App) {
         // Not Ctrl+B, which is the prefix of tmux.
         KeyBinding::new("ctrl-shift-и", ToggleSide, None),
         KeyBinding::new("ctrl-shift-b", ToggleSide, None),
+        // Only for the menu, which shows it. Nothing takes the action: `full_screen.rs` has the key.
+        KeyBinding::new("f11", FullScreen, None),
     ]);
 }

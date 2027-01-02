@@ -37,7 +37,8 @@ pub fn softer(kit: &ThemeConfig) -> Rc<ThemeConfig> {
         (&mut colors.secondary_foreground, TEXT),
         // Also of the row with what is on the screen.
         (&mut colors.tab_active_foreground, "#ffffff"),
-        (&mut colors.tab_foreground, WEAK_TEXT),
+        // Also on the yellow of a tab that waits.
+        (&mut colors.tab_foreground, "#a6a6a6"),
         (&mut colors.muted_foreground, WEAK_TEXT),
         (&mut colors.border, LINE),
         (&mut colors.window_border, LINE),

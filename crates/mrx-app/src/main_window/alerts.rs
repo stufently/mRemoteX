@@ -1,6 +1,8 @@
 //! Notifications and the number on the taskbar button.
 
+mod answering;
 mod clicked;
+mod questions;
 mod reading;
 mod report;
 mod telling;
@@ -9,7 +11,7 @@ mod words;
 use std::rc::Rc;
 use std::time::Instant;
 
-use gpui_kit::{App, Context, SystemNotification, Window};
+use gpui_kit::{App, Context, SystemNotification, SystemNotificationAction, Window};
 use mrx_term::Message;
 
 use super::MainWindow;
@@ -38,7 +40,13 @@ impl MainWindow {
         let (main, handle) = (cx.weak_entity(), window.window_handle());
         cx.on_system_notification_response(move |response, cx| {
             let _ = handle.update(cx, |_, window, cx| {
-                main.update(cx, |main, cx| main.alert_clicked(&response.tag, window, cx))
+                main.update(cx, |main, cx| {
+                    let (tag, action) = (&response.tag, response.action_id.as_deref());
+                    match action.filter(|action| *action != questions::OPEN) {
+                        Some(action) => main.alert_answered(tag, action, window, cx),
+                        None => main.alert_clicked(tag, window, cx),
+                    }
+                })
             });
         });
         // Somebody can come back from the settings of Windows.
@@ -112,6 +120,7 @@ impl MainWindow {
         let (next, now) = (telling.alerts.next(&now), now.now);
         for number in decision.take_away {
             telling.reading.remove(&number);
+            telling.questions.end(number);
             cx.dismiss_system_notification(&number.to_string()).detach();
         }
         let is_new = !decision.show.is_empty();
@@ -140,13 +149,19 @@ impl MainWindow {
         self.wait_for_alerts(next, now, window, cx);
     }
 
-    fn show(&mut self, number: u64, title: String, body: String, cx: &mut Context<Self>) {
+    fn show(
+        &mut self,
+        number: u64,
+        (title, body): (String, String),
+        actions: Vec<SystemNotificationAction>,
+        cx: &mut Context<Self>,
+    ) {
         self.telling.asked += 1;
         cx.show_system_notification(SystemNotification {
             tag: number.to_string().into(),
             title: title.into(),
             body: body.into(),
-            actions: Vec::new(),
+            actions,
         });
     }
 

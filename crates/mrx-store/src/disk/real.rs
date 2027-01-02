@@ -123,7 +123,7 @@ impl Disk for RealDisk {
 
 /// To read, also through a link. None: there is nothing with this name.
 fn open(path: &Path) -> io::Result<Option<File>> {
-    match File::open(path) {
+    match system::open_to_read(path) {
         // A link that leads nowhere is also "not found", but the file exists.
         Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => Ok(None),
         file => file.map(Some),

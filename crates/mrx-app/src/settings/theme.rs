@@ -24,7 +24,10 @@ pub fn follow<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
     })
     .detach();
     cx.observe_window_bounds(window, |_, window, cx| {
-        note_place(place::of(window.window_bounds()), cx);
+        // The next start is an ordinary one, at the place from before.
+        if !window.is_fullscreen() {
+            note_place(place::of(window.window_bounds()), cx);
+        }
     })
     .detach();
 }

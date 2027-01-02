@@ -24,11 +24,12 @@ pub(super) fn key_action(
     mode: InputMode,
 ) -> KeyAction {
     let modifiers = keystroke.modifiers;
-    // Ctrl+Tab switches tabs and Alt+F4 closes the window. The Windows key is
-    // for the system.
+    // Ctrl+Tab switches tabs, Alt+F4 closes the window and F11 alone fills the screen. The Windows
+    // key is for the system.
     if modifiers.platform
         || modifiers.control && keystroke.key == "tab"
         || modifiers.alt && keystroke.key == "f4"
+        || !modifiers.modified() && !shift && keystroke.key == "f11"
     {
         return KeyAction::Pass;
     }

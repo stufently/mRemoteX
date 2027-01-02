@@ -63,6 +63,7 @@ fn nothing_from_the_screen_goes_to_the_server() {
     assert_eq!(pressed.matches("send-keys").count(), 1);
     for part in [
         "'send-keys -t %5 -l 4 ; display-message",
+        "#{==:#{pane_dead},0}",
         "#{==:#{pane_in_mode},0}",
         "#{==:#{pane_synchronized},0}",
         "#{==:#{pane_pid},4100}",

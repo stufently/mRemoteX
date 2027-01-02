@@ -117,6 +117,24 @@ async fn a_key_goes_only_to_the_same_question() {
             assert_eq!(pressed, Pressed::Changed, "{version:?}: {change}");
             assert_eq!(stand.sh(keys).await, expected, "{version:?}: {change}");
         }
+        // The agent has ended. Its pane, its last report and its dialog are still there.
+        let helper = "sleep 1000 </dev/null >/dev/null 2>&1 &
+             pid=$!; start=$(cut -d ' ' -f 22 /proc/$pid/stat)
+             tmux set-option -p -t ask: @mremotex_status \
+                 \"1:1798300000000000003:claude:blocked:permission:$pid:$start\"
+             echo $pid";
+        let helper = stand.sh(helper).await;
+        let look = stand.look(&pane).await;
+        assert!(look.who.asks(Agent::Claude), "{version:?}");
+        let end = format!("kill {}; sleep 0.2", helper.trim());
+        stand.sh(&end).await;
+        let pressed = stand.press(&pane, &look, &question).await;
+        assert_eq!(
+            pressed,
+            Pressed::Changed,
+            "{version:?}: the agent has ended"
+        );
+        assert_eq!(stand.sh(keys).await, "ZZ", "{version:?}");
         stand.stop_tmux().await;
     }
 }

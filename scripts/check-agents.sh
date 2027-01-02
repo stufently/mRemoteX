@@ -44,7 +44,15 @@ docker run --rm --name "$run-hooks" \
     --env HOME=/tmp --env CARGO_HOME=/work/target/cargo-home --env CARGO_TARGET_DIR=/work/target/linux-agents \
     --env "RUSTUP_TOOLCHAIN=$rust" \
     "rust:$rust-trixie" cargo run --quiet --locked -p mrx-agent-setup --example hooks >"$lab/hooks.json"
-cp tests/agents/{agents.py,opencode.py,drive.py,stub.py,tables.py,run.sh,tmux,wrap} crates/mrx-agent/src/hook/agent-status.sh "$lab/"
+# As the program answers from a notification.
+docker run --rm --name "$run-answer" \
+    --user "$(id -u):$(id -g)" \
+    --volume "$PWD:/work" --workdir /work \
+    --env HOME=/tmp --env CARGO_HOME=/work/target/cargo-home --env CARGO_TARGET_DIR=/work/target/linux-agents \
+    --env "RUSTUP_TOOLCHAIN=$rust" --volume "$lab:/lab" \
+    "rust:$rust-trixie" sh -c 'cargo build --quiet --locked -p mrx-tmux --example answer &&
+        cp target/linux-agents/debug/examples/answer /lab/'
+cp tests/agents/{agents.py,answer.py,opencode.py,drive.py,stub.py,tables.py,run.sh,tmux,wrap} crates/mrx-agent/src/hook/agent-status.sh "$lab/"
 chmod +x "$lab/run.sh" "$lab/tmux" "$lab/wrap"
 echo "agent:x:$(id -u):$(id -g)::/home/agent:/bin/bash" >"$lab/passwd"
 

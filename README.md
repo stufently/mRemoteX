@@ -35,14 +35,16 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   need most. A new one can start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
 - What AI agents do on your servers (Claude, Codex, Antigravity, Qwen, OpenCode): the tree and the
   tabs show who works, waits for your answer or has finished, a notification of Windows calls you if
-  you do not see it, and a click leads to the agent. A button over the tabs names all that wait. Other
+  you do not see it, and a click leads to the agent. The notification shows the question or the answer of Claude
+  and Codex, and its buttons can answer a question that fits into it. A button over the tabs names all that wait. Other
   programs can call with `OSC 9` or `OSC 777`. Inside tmux before 3.9 this needs entries in the
   settings of the agents: the program shows them first, adds them only with your consent and removes
   them again.
 - A terminal with colors, mouse, selection and input methods. A server can copy text to the
   clipboard, but only after you have allowed it.
 - Room for the terminal: `Ctrl+Shift+B` hides the tree and the properties and brings them back, and the
-  line for a quick connection is only there when you press `Ctrl+Shift+N` or have no tabs.
+  line for a quick connection is only there when you press `Ctrl+Shift+N` or have no tabs. `F11` fills the
+  whole screen and brings the window back; `Shift+F11` still goes to the program in the terminal.
 - Search in the terminal: `Ctrl+Shift+F`, or `Find in the terminal` in the menu above the tree. `Enter`
   goes to older matches and `Shift+Enter` to newer ones. It finds plain text on the screen and in the
   scrollback of the tab. tmux, vim and others keep their own history, so there only the screen is
@@ -132,8 +134,8 @@ Not planned for the first version: RDP, VNC, Telnet, SFTP, jump hosts and SSH ag
 
 - [docs/moving-from-mremoteng.md](docs/moving-from-mremoteng.md): the import from mRemoteNG and what is
   different.
-- [docs/notifications.md](docs/notifications.md): notifications from your servers, and how Claude Code can
-  send its answer in one.
+- [docs/notifications.md](docs/notifications.md): notifications from your servers, and how Claude
+  Code, Codex, Qwen Code, Antigravity and OpenCode can send their answer in one.
 - [CHANGELOG.md](CHANGELOG.md): what has changed.
 - [docs/stage1-check.md](docs/stage1-check.md), [docs/stage2-check.md](docs/stage2-check.md) (the
   import), [docs/stage3-check.md](docs/stage3-check.md) (tmux),

@@ -31,11 +31,15 @@ pub fn parse(lines: &[&str]) -> Option<(usize, Dialog)> {
     Some((start, dialog?))
 }
 
-/// The older versions draw a bar at the right edge as soon as there is something to scroll.
+/// The older versions draw a bar at the right edge, over the whole height, as soon as there is something
+/// to scroll. In a single line such a sign belongs to the command.
 fn without_bar<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     let width = |line: &str| line.chars().count();
     let last = lines.iter().rfind(|line| line.ends_with(BAR));
-    let edge = last.map(|line| width(line));
+    let edge = last.map(|line| width(line)).filter(|edge| {
+        let at_edge = |line: &&&str| line.ends_with(BAR) && width(line) == *edge;
+        lines.iter().filter(at_edge).count() * 2 > lines.len()
+    });
     let lines = lines.iter().map(|line| match line.strip_suffix(BAR) {
         Some(text) if Some(width(line)) == edge => text.trim_end_matches(' '),
         _ => line,

@@ -25,6 +25,7 @@ mod find_over;
 mod find_spoken;
 mod fixture;
 mod foreign;
+mod full_screen;
 mod import;
 mod interrupted;
 mod jobs;

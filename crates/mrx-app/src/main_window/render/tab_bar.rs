@@ -8,9 +8,10 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, Context, div};
+use gpui_kit::{Anchor, Context, Window, div};
 
 use super::super::MainWindow;
+use super::super::full_screen::exit_button;
 use super::session::dot;
 use super::waiting::{TAB_HEIGHT, TAB_WIDTH, waits_mark};
 use crate::agents::{Mark, icon::icon};
@@ -35,7 +36,12 @@ impl MainWindow {
         })
     }
 
-    pub(super) fn tab_bar(&self, active: usize, cx: &Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn tab_bar(
+        &self,
+        active: usize,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let menus: Vec<_> = self
             .tabs
             .iter()
@@ -101,7 +107,8 @@ impl MainWindow {
                             Anchor::TopRight,
                             cx,
                         ),
-                    ),
+                    )
+                    .children(exit_button(window)),
             )
             .children(tabs)
             .on_click(cx.listener(|main, index: &usize, window, cx| {

@@ -63,6 +63,9 @@ class Pane:
 
     def keys(self, *keys):
         for key in keys:
+            if callable(key):
+                key()
+                continue
             if key.startswith("T:") or key.startswith("/"):
                 tmux("send-keys", "-t", self.pane, "-l", key)
                 time.sleep(0.7)

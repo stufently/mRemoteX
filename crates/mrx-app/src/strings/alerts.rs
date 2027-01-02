@@ -15,6 +15,13 @@ pub const NOTIFICATIONS_NOTE: &str = "Only about a tab that you do not see. A qu
 pub const NOTIFY_ENDED: &str = "When an agent has finished";
 pub const NOTIFY_MESSAGES: &str = "Messages of programs in the tabs (OSC 9, OSC 777)";
 pub const NOTIFY_TEXT: &str = "Show what the agent says: its question or its last answer";
+pub const NOTIFY_ANSWER: &str = "Answer from the notification";
+/// A button of a notification.
+pub const OPEN_AGENT: &str = "Open";
+pub const QUESTION_CHANGED: &str = "The question has changed. Nothing was sent.";
+pub const ANSWER_NOT_SENT: &str = "The answer was not sent: the server has no connection.";
+pub const ANSWER_UNKNOWN: &str = "Nobody knows whether the answer has arrived. Look at the agent \
+     before you answer again.";
 pub const ALERT_FOR_SEVERAL: &str = "A click shows the one that waits longest.";
 pub const ENDS_OF_SEVERAL: &str = "A click shows one of them.";
 pub const IN_QUICK_CONNECTION: &str = "In a quick connection";

@@ -436,8 +436,14 @@
 - 2027-01-02: The tree marks the row of what the tab on the screen shows: a blue line on the left and a bold
   name. It is the session, the agent in a tab, or the server for a plain tab. A closed server or folder has
   the mark for what is in it. It is no selection and moves none. A screen reader says "current tab".
+- 2027-01-02: [docs/notifications.md](docs/notifications.md) says how Codex, Qwen Code, Antigravity and OpenCode can send
+  the beginning of their answer, too. The script and the plugin for it are in `docs/examples`.
 - 2027-01-02: [docs/notifications.md](docs/notifications.md) says how a server can send notifications, also through tmux,
   and has a hook with which Claude Code sends the beginning of its answer.
+- 2027-01-02: F11 makes the window fill the whole screen, without its title and the taskbar, and brings it back,
+  as in browsers and Windows Terminal. `Full screen` in the menu above the tree does the same, and in this mode
+  a button over the tabs leads back. The tabs and the tree stay. A program in the terminal does not get F11
+  any more, but it still gets F11 with Shift, Ctrl or Alt. The next start is an ordinary one, at the place from before.
 
 ### Changed
 
@@ -538,6 +544,11 @@
   or Codex has said last. If the agent has not sent this text itself, the program reads it once from the screen
   of the agent, for two seconds at most. A message of a program next to an agent without hooks gets it, too.
   "Show what the agent says" in the settings turns this off.
+- 2027-01-02: A notification about a question has buttons with the answers of the agent, and "Open". One press sends
+  one key, and only if the same agent still shows the same question: the server checks that right before the
+  key. If the question or the command does not fit whole or has hidden characters, there is only "Open". Codex
+  has no such buttons for a permission yet, because its hook does not say for sure that it asks; OpenCode and
+  Antigravity have none. "Answer from the notification" in the settings turns the buttons off.
 
 ### Fixed
 
@@ -852,5 +863,10 @@
 - 2027-01-02: `Ctrl+D` in a tab whose session is over closes the tab, in any layout, and the last line says so.
   Not within half a second after the end, nor while the key is still held: then it was meant for the shell. A
   key that is held when its tab closes does nothing in the next one.
+- 2027-01-02: The tree keeps its width when the window gets another size, and the terminal takes all of the
+  difference. Before, both grew, and a program in the terminal was told two sizes, one after the other.
+- 2027-01-02: Windows refuses to open a file in the moment in which it is being replaced, or while an antivirus
+  looks at it. The program tries again for a second instead of taking the file for one that cannot be read.
+- 2027-01-02: The name of a tab in which an agent waits is easier to read in the dark theme.
 - 2027-01-02: An agent that waits in a tab without tmux is not lost any more when another one of the same kind is
   in a session of tmux that somebody has open elsewhere.

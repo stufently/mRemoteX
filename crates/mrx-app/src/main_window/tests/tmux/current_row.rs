@@ -75,4 +75,9 @@ async fn the_mark_goes_with_the_tab_on_the_screen(cx: &mut TestAppContext) {
     assert_eq!(fixture.current_rows(cx), [3]);
     fixture.set(first.0, cx, |own| own.user = Some("root".into()));
     assert_eq!(fixture.current_rows(cx), [2]);
+    let wire = fixture.shell(first.0, cx);
+    wire.find(&tmux, cx);
+    fixture.show_tab(3, cx);
+    assert_eq!(fixture.rows(cx)[3], "billing");
+    assert_eq!(fixture.current_rows(cx), [2]);
 }

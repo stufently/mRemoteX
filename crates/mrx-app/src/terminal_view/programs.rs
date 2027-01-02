@@ -1,11 +1,11 @@
 //! What the agent in a terminal says about itself, and the last message of a program there, for every
 //! tab: an agent in the background is the one that somebody waits for.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-use mrx_agent::Raw;
 use mrx_agent::program::Records;
+use mrx_agent::{Raw, Status};
 use mrx_core::Agent;
 use mrx_term::{Message, ProgramEvent};
 use parking_lot::Mutex;
@@ -22,6 +22,8 @@ pub struct AgentReports {
     /// There is a report since the last `has_report`.
     has_report: AtomicBool,
     message: Mutex<Option<Message>>,
+    /// How many questions the agent has asked.
+    questions: AtomicU64,
     /// Several at once count as one.
     news: Notify,
 }
@@ -35,7 +37,13 @@ impl AgentReports {
         let mut records = self.records.lock();
         let mut counts = false;
         for event in events {
+            let last = records.raw();
             counts |= records.apply(event);
+            let now = records.raw();
+            // The same report once more is the same question.
+            if asks(now.as_ref()) && now != last {
+                self.questions.fetch_add(1, Ordering::Relaxed);
+            }
         }
         if counts {
             self.has_report.store(true, Ordering::Release);
@@ -73,8 +81,20 @@ impl AgentReports {
         self.has_report.swap(false, Ordering::Acquire)
     }
 
+    /// Which question this agent waits with. None: it does not say that it waits. Only under the lock of
+    /// the terminal it is surely the one on the screen.
+    pub fn question(&self, agent: Agent) -> Option<u64> {
+        let raw = self.records.lock().raw();
+        let is_its = raw.as_ref().is_some_and(|(other, _)| *other == agent);
+        (is_its && asks(raw.as_ref())).then(|| self.questions.load(Ordering::Relaxed))
+    }
+
     /// The last report. None: there is no agent.
     pub fn raw(&self) -> Option<(Agent, Raw)> {
         self.records.lock().raw()
     }
+}
+
+fn asks(report: Option<&(Agent, Raw)>) -> bool {
+    report.is_some_and(|(_, raw)| matches!(raw.status, Status::NeedsInput(_)) && !raw.maybe)
 }

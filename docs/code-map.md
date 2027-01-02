@@ -132,7 +132,8 @@ A new module or rule adds its line here.
   `alerts/messages.rs` who has a message (a `Speaker`: one connection of a tab and its session), `alerts/pauses.rs` the pause of a tab
   or an agent, `alerts/untold.rs` what nobody has heard of. It knows no text. `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/reading.rs` reads the
   screen of the agent first, `main_window/alerts/words.rs` has
-  the text and alone gives Windows one of a program or an agent, `main_window/alerts/clicked.rs` leads to the place,
+  the text and alone gives Windows one of a program or an agent, `main_window/alerts/clicked.rs` leads to the place, `alerts/asked.rs` alone says which answers a
+  notification offers, `main_window/alerts/questions.rs` which question a button is for and that it counts once, `main_window/alerts/answering.rs` sends the key,
   `main_window/alerts/report.rs` has the lines of the report. `alerts/permission.rs` keeps what Windows says about our notifications. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button, the permission,
   the end of old notifications, their icon); tests have another one. `alerts/button.rs` keeps the number that
   the button should have and what Windows has said to it, for the report, and brings a newer number after an older one. `alerts/icon.rs` alone writes the file
@@ -145,6 +146,8 @@ A new module or rule adds its line here.
   `main_window/quick_line.rs` says when the line for a quick connection is there, and `main_window/hiding.rs`
   hides the tree with the properties: first `Properties::settle` writes what was typed there.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
+  `main_window/full_screen.rs` has F11, as a key and not as an action, because only a key says that it is held.
+  While the window fills the screen, `settings/theme.rs` notes no place of it.
   `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each
   tab (`main_window/find.rs` opens and closes it); `terminal_view/search.rs` searches in the background,
   and `stop_search` must come before whatever makes its result unwanted: input takes the model from

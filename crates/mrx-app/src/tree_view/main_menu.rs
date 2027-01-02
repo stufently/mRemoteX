@@ -6,7 +6,7 @@ use mrx_core::OriginSource;
 
 use super::TreeView;
 use super::menu::{Act, item};
-use crate::main_window::{FindInTerminal, NextAgent, QuickConnection, ToggleSide};
+use crate::main_window::{FindInTerminal, FullScreen, NextAgent, QuickConnection, ToggleSide};
 use crate::{import, strings};
 
 /// Of the button above the tree.
@@ -51,4 +51,9 @@ pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupM
         }))
         .separator()
         .item(PopupMenuItem::new(strings::HIDE_SIDE).action(Box::new(ToggleSide)))
+        .item(
+            PopupMenuItem::new(strings::FULL_SCREEN)
+                .action(Box::new(FullScreen))
+                .on_click(|_, window, _| window.toggle_fullscreen()),
+        )
 }
