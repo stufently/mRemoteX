@@ -77,7 +77,7 @@ impl Render for MainWindow {
             .on_action(cx.listener(Self::find_in_terminal))
             .on_action(cx.listener(Self::open_quick_line))
             .on_action(cx.listener(Self::toggle_side))
-            .child(self.with_side(sessions, cx))
+            .child(self.with_side(sessions, window, cx))
             .into_any_element()
     }
 }

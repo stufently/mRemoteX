@@ -182,4 +182,6 @@ overflow-checks = false
 
 [profile.release]
 lto = "thin"
+# A fifth smaller than with 16 of them, in the same time.
+codegen-units = 1
 strip = true

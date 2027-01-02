@@ -145,6 +145,8 @@ A new module or rule adds its line here.
   answer; for an open one `tmux/monitor/switching.rs` sends the command.
   `main_window/quick_line.rs` says when the line for a quick connection is there, and `main_window/hiding.rs`
   hides the tree with the properties: first `Properties::settle` writes what was typed there.
+  `main_window/render/side.rs` draws the tree and the properties anew only after their own `cx.notify`: a view
+  there must notify after each change of what it reads.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
   `main_window/full_screen.rs` has F11, as a key and not as an action, because only a key says that it is held.
   While the window fills the screen, `settings/theme.rs` notes no place of it.

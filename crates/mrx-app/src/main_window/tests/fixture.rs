@@ -122,8 +122,9 @@ impl Fixture {
         result.unwrap()
     }
 
+    /// As the system asks for it. `render_frame` would draw also what nobody has told of a change.
     pub fn frame(&self, cx: &mut TestAppContext) {
-        self.window(cx, |window, cx| window.render_frame(cx));
+        self.window(cx, |window, cx| window.draw(cx).clear(cx));
     }
 
     pub fn click(&self, id: &'static str, cx: &mut TestAppContext) {

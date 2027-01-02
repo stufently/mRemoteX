@@ -540,6 +540,12 @@
   key. If the question or the command does not fit whole or has hidden characters, there is only "Open". Codex
   has no such buttons for a permission yet, because its hook does not say for sure that it asks; OpenCode and
   Antigravity have none. "Answer from the notification" in the settings turns the buttons off.
+- 2027-01-02: The release is built with `codegen-units = 1`. In a build for Windows on Linux, without shaders, the
+  program went from 37.9 to 30.6 MB and the ZIP from 15.3 to 13.0 MB, in the same time. The CI measures the real one.
+- 2027-01-02: The filter of the terminal output skips plain text. Measured on Linux, a terminal takes Cyrillic text
+  at 93 MB/s instead of 60 and plain text at 79 instead of 67.
+- 2027-01-02: Output in a terminal does not draw the tree and the properties again. Measured on Linux with 60 servers
+  in the tree, a frame takes 0.72 ms instead of 2.41. With a screen reader everything is drawn as before.
 
 ### Fixed
 

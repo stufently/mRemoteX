@@ -22,8 +22,10 @@ impl StreamFilter {
     ///
     /// Of the strings in `taken.rs` the parser gets only the beginning and the end.
     pub(super) fn limit(&mut self, bytes: &[u8], output: &mut impl Parsed) {
-        let mut start = 0;
-        for (i, &byte) in bytes.iter().enumerate() {
+        let (mut start, mut next) = (0, 0);
+        while let Some(i) = self.next_byte(bytes, next) {
+            let byte = bytes[i];
+            next = i + 1;
             // An ESC ends a string only together with this byte.
             match self.ending.take() {
                 Some(taken) if byte == b'\\' => self.finish(taken, b"\x1b\\", output),
@@ -89,7 +91,7 @@ impl StreamFilter {
                     start = i;
                     // The parser is inside the sequence. ESC starts a new one, CAN
                     // only aborts it.
-                    if self.seen.zero_width || limited > self.repeats {
+                    if self.seen.zero_width() || limited > self.repeats {
                         self.pass(b"\x18", output);
                         start = i + 1;
                     } else {
@@ -154,5 +156,18 @@ impl StreamFilter {
         if start < bytes.len() {
             self.pass(&bytes[start..], output);
         }
+    }
+
+    /// The place of the next byte that can matter. Most output is text, and outside of sequences
+    /// only an ESC and the first byte of a character that can be a mark do. 0xd0 and 0xd1 begin
+    /// U+0400 to U+047F: Cyrillic letters, none of them a mark.
+    fn next_byte(&self, bytes: &[u8], from: usize) -> Option<usize> {
+        let rest = bytes.get(from..)?;
+        let matters = |byte: &u8| matches!(byte, 0x1b | 0xc0..=0xcf | 0xd2..);
+        let skipped = match self.state {
+            State::Other => rest.iter().position(matters)?,
+            _ => 0,
+        };
+        (skipped < rest.len()).then_some(from + skipped)
     }
 }

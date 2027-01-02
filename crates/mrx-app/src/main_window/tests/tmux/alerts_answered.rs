@@ -155,6 +155,14 @@ async fn only_a_question_that_is_seen_has_buttons(cx: &mut TestAppContext) {
         let _called = called(name, cx).await;
         assert_eq!(labels(cx), expected, "{name}");
     }
+    // Without the text nobody sees what they agree to.
+    let (fixture, _server, wire, tag) = called(BASH, cx).await;
+    let id = id_of("Yes", cx);
+    fixture.window(cx, |_, cx| {
+        settings::change(cx, |settings| settings.notify_text = false);
+    });
+    fixture.respond(&tag, Some(&id), cx);
+    assert!(wire.polls() == 0 || wire.pressed().is_none());
     let (fixture, _server, wire, tag) = called(BASH, cx).await;
     let id = id_of("Yes", cx);
     fixture.window(cx, |_, cx| {

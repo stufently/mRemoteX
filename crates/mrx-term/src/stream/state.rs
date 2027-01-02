@@ -40,9 +40,8 @@ pub(super) enum State {
 /// What the terminal does not tell of the output that it gets.
 #[derive(Default)]
 pub(super) struct Seen {
-    /// Whether the last printed character, which REP repeats, is a combining mark or
-    /// another character without a width.
-    pub(super) zero_width: bool,
+    /// The last printed character, which REP repeats.
+    last: char,
     /// A program has left the alternate screen, also if the terminal was on the ordinary one: an
     /// editor that ran inside of the program has left it before.
     pub(super) leaves_screen: bool,
@@ -51,9 +50,17 @@ pub(super) struct Seen {
 /// The alternate screen, as programs in the whole window use it.
 const ALTERNATE_SCREEN: u16 = 1049;
 
+impl Seen {
+    /// Whether REP would repeat a combining mark or another character without a width. Looked up
+    /// only then: most characters are never repeated.
+    pub(super) fn zero_width(&self) -> bool {
+        self.last.width() == Some(0)
+    }
+}
+
 impl Perform for Seen {
     fn print(&mut self, c: char) {
-        self.zero_width = c.width() == Some(0);
+        self.last = c;
     }
 
     fn csi_dispatch(&mut self, params: &Params, marks: &[u8], ignore: bool, action: char) {
