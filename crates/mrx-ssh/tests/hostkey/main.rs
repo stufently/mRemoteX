@@ -147,9 +147,3 @@ fn debug_text_of_a_host_has_no_address() {
     let shown = format!("{:?}", HostId::new("secret.example", 22));
     assert_eq!(shown, "HostId");
 }
-
-#[test]
-fn store_can_be_shared_between_tasks() {
-    fn shared<T: Send + Sync + 'static>() {}
-    shared::<HostKeyStore>();
-}

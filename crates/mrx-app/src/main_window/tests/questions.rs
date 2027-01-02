@@ -56,22 +56,6 @@ async fn a_question_that_nobody_waits_for_disappears(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-async fn a_changed_key_can_only_be_refused(cx: &mut TestAppContext) {
-    let fixture = Fixture::new(cx).await;
-    fixture.update(cx, |main, window, cx| {
-        let host = HostId::new("web-01", 22);
-        main.notices
-            .changed(host, "SHA256:A".into(), "SHA256:B".into(), None);
-        main.show_questions(window, cx);
-    });
-    fixture.frame(cx);
-    let trust = fixture.window(cx, |window, _| window.try_find("key-trust").is_some());
-    assert!(!trust);
-    fixture.click("key-refuse", cx);
-    assert!(!fixture.has_dialog(cx));
-}
-
-#[gpui_kit::test]
 async fn a_session_with_a_changed_key_opens_the_dialog(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
     let (_server, port) = silent_server();

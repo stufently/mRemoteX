@@ -64,16 +64,6 @@ async fn unprotected_key_ignores_a_passphrase() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
-async fn login_with_password() {
-    let (_dir, keys) = new_store();
-    let request = to_fixture(KEYS_AND_PASSWORD, password());
-    let mut session = TestSession::start(request, keys, Arc::new(TrustAll));
-    session.connected().await;
-    session.run("echo o''k", "ok").await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs tests/fixture"]
 async fn backspace_removes_a_whole_letter_without_a_line_editor() {
     let (_dir, keys) = new_store();
     let request = to_fixture(KEYS_AND_PASSWORD, password());

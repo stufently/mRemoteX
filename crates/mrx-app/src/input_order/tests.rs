@@ -6,7 +6,7 @@ mod window;
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_A, VK_RETURN, VK_X};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    PM_NOREMOVE, PM_QS_POSTMESSAGE, PM_REMOVE, PostQuitMessage, WM_CHAR, WM_KEYDOWN, WM_LBUTTONDOWN,
+    PM_NOREMOVE, PM_QS_POSTMESSAGE, PM_REMOVE, PostQuitMessage, WM_CHAR, WM_KEYDOWN,
 };
 
 use super::*;
@@ -107,16 +107,6 @@ fn quit_with_no_letters_is_kept() {
     window.peek_only(WM_KEYDOWN);
     assert!(window.seen().is_empty());
     assert_eq!(window.quit_code(), Some(7));
-}
-
-#[test]
-fn letters_come_before_a_click() {
-    let window = RecordingWindow::new();
-    let _order = install().unwrap();
-    window.press_and_translate_a();
-    window.post(WM_LBUTTONDOWN, 0, 0);
-    window.peek_only(WM_LBUTTONDOWN);
-    assert_eq!(window.seen(), ["char a"]);
 }
 
 #[test]

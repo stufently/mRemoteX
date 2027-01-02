@@ -3,16 +3,6 @@
 use super::*;
 
 #[test]
-fn device_attributes_are_answered() {
-    assert!(term().feed(b"\x1b[c").starts_with(b"\x1b[?"));
-}
-
-#[test]
-fn background_query_is_answered() {
-    assert!(term().feed(b"\x1b]11;?\x07").starts_with(b"\x1b]11;rgb:"));
-}
-
-#[test]
 fn replies_keep_their_order_and_use_changed_colors() {
     let mut t = term();
     assert_eq!(
@@ -38,9 +28,12 @@ fn every_color_query_is_answered() {
 #[test]
 fn replies_to_one_chunk_are_bounded() {
     let mut t = term();
+    let reply = b"\x1b[?6c";
+    assert_eq!(t.feed(b"\x1b[c"), reply);
     let replies = t.feed(&b"\x1b[c".repeat(100_000));
     assert!(replies.len() <= 64 * 1024, "{} bytes", replies.len());
     // Only whole replies are dropped, and the next chunk is answered again.
-    assert_eq!(replies.len() % b"\x1b[?6c".len(), 0);
-    assert_eq!(t.feed(b"\x1b[c"), b"\x1b[?6c");
+    assert!(replies.len() > reply.len());
+    assert!(replies.chunks(reply.len()).all(|one| one == reply));
+    assert_eq!(t.feed(b"\x1b[c"), reply);
 }

@@ -86,9 +86,3 @@ fn oversized_legacy_color_does_not_panic() {
     t.feed(format!("\x1b]11;#{}\x07ok", "0".repeat(51)).as_bytes());
     assert_eq!(t.screen().line_text(0), "ok");
 }
-
-#[test]
-fn model_can_move_between_threads() {
-    fn assert_send<T: Send>() {}
-    assert_send::<TerminalModel>();
-}

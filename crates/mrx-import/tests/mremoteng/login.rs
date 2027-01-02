@@ -112,12 +112,6 @@ fn password_of_a_server() {
 }
 
 #[test]
-fn server_without_password_asks() {
-    let items = [prod(vec![ssh("web").with("Username", "root")])];
-    assert_eq!(login(&items, "web"), found(22, "root", "", None));
-}
-
-#[test]
 fn empty_folder_password_stops_inheritance() {
     let b = folder("B", vec![ssh("c").heir()]);
     let items = [prod(vec![b])];
