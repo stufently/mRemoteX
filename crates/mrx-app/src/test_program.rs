@@ -1,9 +1,11 @@
 //! Other programs for the tests: copies of this test program that run a single test.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 #[cfg(windows)]
 use std::process::Child;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use tempfile::TempDir;
@@ -48,7 +50,19 @@ impl TestProgram {
 
 /// Waits for the end of the program. Its test must have run and passed.
 pub fn run(mut command: Command) {
-    let output = command.output().unwrap();
+    let start = Instant::now();
+    let output = loop {
+        match command.output() {
+            // Linux: a program that another test has just started holds the copy open for a moment.
+            Err(error)
+                if error.kind() == ErrorKind::ExecutableFileBusy
+                    && start.elapsed() < Duration::from_secs(10) =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => break result.unwrap(),
+        }
+    };
     let text = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
     let passed = output.status.success() && text.contains("1 passed");
