@@ -548,6 +548,10 @@
   at 93 MB/s instead of 60 and plain text at 79 instead of 67.
 - 2027-01-02: Output in a terminal does not draw the tree and the properties again. Measured on Linux with 60 servers
   in the tree, a frame takes 0.72 ms instead of 2.41. With a screen reader everything is drawn as before.
+- 2027-01-02: The properties under the tree can be hidden alone, by a button in their upper right corner or in the
+  menu above the tree, also at the next start. The tree gets their room, and a row under it brings them back with the
+  height that they had. A new server, a copy of one, one without a user or a key and "Properties" in the menu of a row
+  show them again. What was typed there is kept. Older programs refuse the settings while they are hidden.
 
 ### Fixed
 

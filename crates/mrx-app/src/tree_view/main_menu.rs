@@ -4,10 +4,10 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::{App, Context, WeakEntity, Window};
 use mrx_core::OriginSource;
 
-use super::TreeView;
 use super::menu::{Act, item};
+use super::{TreeRequest, TreeView};
 use crate::main_window::{FindInTerminal, FullScreen, NextAgent, QuickConnection, ToggleSide};
-use crate::{import, strings};
+use crate::{import, settings, strings};
 
 /// Of the button above the tree.
 pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupMenu {
@@ -26,6 +26,14 @@ pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupM
         item(label, view, move |view, window, cx| {
             import::open(source, view.workspace.clone(), window, cx);
         })
+    };
+    let properties = match settings::current(cx).properties_hidden {
+        true => item(strings::SHOW_PROPERTIES, view, |_, _, cx| {
+            cx.emit(TreeRequest::ShowProperties);
+        }),
+        false => item(strings::HIDE_PROPERTIES, view, |_, _, cx| {
+            cx.emit(TreeRequest::HideProperties);
+        }),
     };
     menu.item(item(strings::NEW_SERVER, view, TreeView::ask_for_server))
         .item(item(strings::NEW_FOLDER, view, TreeView::add_folder))
@@ -51,6 +59,7 @@ pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupM
         }))
         .separator()
         .item(PopupMenuItem::new(strings::HIDE_SIDE).action(Box::new(ToggleSide)))
+        .item(properties)
         .item(
             PopupMenuItem::new(strings::FULL_SCREEN)
                 .action(Box::new(FullScreen))

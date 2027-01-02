@@ -14,7 +14,8 @@ use std::rc::Weak;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, Focusable as _, SharedString, Subscription, Window, point, px,
+    App, Context, Entity, EventEmitter, Focusable as _, SharedString, Subscription, Window, point,
+    px,
 };
 use mrx_core::{NodeId, SecretKind};
 
@@ -51,6 +52,15 @@ pub struct Properties {
     busy: Weak<()>,
     _events: Vec<Subscription>,
 }
+
+/// What the window has to do.
+pub enum PropertiesRequest {
+    Hide,
+    /// A field says what is wrong with it.
+    Show,
+}
+
+impl EventEmitter<PropertiesRequest> for Properties {}
 
 impl Properties {
     pub fn new(workspace: Entity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {

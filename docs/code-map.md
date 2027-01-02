@@ -144,7 +144,8 @@ A new module or rule adds its line here.
   session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first
   answer; for an open one `tmux/monitor/switching.rs` sends the command.
   `main_window/quick_line.rs` says when the line for a quick connection is there, and `main_window/hiding.rs`
-  hides the tree with the properties: first `Properties::settle` writes what was typed there.
+  hides the tree with the properties, or only the properties: first `Properties::settle` writes what was typed there.
+  What sends a person to the properties calls `show_properties`; selecting a row does not.
   `main_window/render/side.rs` draws the tree and the properties anew only after their own `cx.notify`: a view
   there must notify after each change of what it reads.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.

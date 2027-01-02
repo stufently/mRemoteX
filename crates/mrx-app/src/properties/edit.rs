@@ -7,7 +7,7 @@ use mrx_core::{AuthKind, Command, Document, NodeId, SecretKind};
 
 use super::closing::tell_not_done;
 use super::fields::{Change, Field, put_first};
-use super::{Properties, TextField, Then};
+use super::{Properties, PropertiesRequest, TextField, Then};
 use crate::changes::{self, Make, Outcome};
 use crate::strings;
 
@@ -55,6 +55,8 @@ impl Properties {
         cx: &mut Context<Self>,
     ) {
         self.texts[field as usize].problem = Some(problem);
+        // A change can also fail after they have been hidden.
+        cx.emit(PropertiesRequest::Show);
         cx.notify();
     }
 

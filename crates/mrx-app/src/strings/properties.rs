@@ -1,5 +1,9 @@
 //! The properties of a folder or a server.
 
+pub const PROPERTIES: &str = "Properties";
+pub const HIDE_PROPERTIES: &str = "Hide the properties";
+pub const SHOW_PROPERTIES: &str = "Show the properties";
+
 /// The two parts of a switch. Without a folder around it a node inherits nothing.
 pub fn own(in_folder: bool) -> &'static str {
     match in_folder {
