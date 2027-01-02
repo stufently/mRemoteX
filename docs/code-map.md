@@ -69,8 +69,9 @@ A new module or rule adds its line here.
   its text is still there, `search/marks.rs` marks what is on the screen), `screen.rs` takes snapshots, `input.rs` encodes keys and pastes, `mouse.rs` the mouse.
   `link.rs` finds the web link in a cell: `link/written.rs` in the text, `link/marked.rs` one of OSC 8, whose
   text can name another host (`link/claim.rs`). `link/follow.rs` goes through a text without a space,
-  `link/joined.rs` alone decides which rows a program has broken belong together, `link/bare.rs` which
-  text without `https://` is an address. `link/address.rs` (`WebAddress::parse`) alone decides which
+  `link/joined.rs` alone decides which rows may be one address, `link/evidence.rs` whether that is sure
+  enough to open it without a question, `link/bare.rs` which text
+  without `https://` is an address. `link/address.rs` (`WebAddress::parse`) alone decides which
   address may be opened: a change there is one of a filter for hostile servers. No `Debug` shows an address.
 - `mrx-ssh/src`: `session.rs` runs a session from start to end with `transport.rs` (TCP, key
   exchange), `hostkey.rs`, `auth.rs` (order of the methods; `auth/key_file.rs` alone reads a

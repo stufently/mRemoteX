@@ -16,6 +16,13 @@ fn rows_that_do_not_belong_together_stay_apart() {
             "(https://b.example/1",
         ),
         ("www", "https://a.example/ab", "www.b.example/1"),
+        ("in capitals", "https://a.example/ab", "WWW.b.example/1"),
+        ("no scheme", "https://a.example/ab", "b.example.com/1"),
+        (
+            "no scheme, in brackets",
+            "https://a.example/ab",
+            "(b.example.com/1)",
+        ),
         ("a point of a list", "https://a.example/ab", "- b/1"),
         ("a number", "https://a.example/ab", "2. b/1"),
         ("two points", "- https://a.example/", "- b/1"),

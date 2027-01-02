@@ -18,7 +18,7 @@ pub(super) fn start(text: &[char]) -> Option<usize> {
 fn is_address(text: &[char]) -> bool {
     let in_name = |c: &char| c.is_ascii_alphanumeric() || *c == '-' || *c == '.';
     let end = text.iter().position(|c| !in_name(c)).unwrap_or(text.len());
-    let name: String = text[..end].iter().collect();
+    let name: String = text[..end].iter().map(char::to_ascii_lowercase).collect();
     let mut rest = text[end..].iter().copied().peekable();
     if rest.next_if_eq(&':').is_some() {
         while rest.next_if(char::is_ascii_digit).is_some() {}

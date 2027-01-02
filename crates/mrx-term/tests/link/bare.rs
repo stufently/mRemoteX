@@ -12,6 +12,13 @@ fn a_name_with_a_known_end_and_a_path_is_a_link() {
             "docs.example.io:8080/a?b=1",
             Some("docs.example.io:8080/a?b=1"),
         ),
+        ("WWW.EXAMPLE.COM", Some("www.example.com/")),
+        ("GITHUB.COM/user", Some("github.com/user")),
+        // The one that begins first, whatever is in it.
+        (
+            "github.com/a?u=https://b.example/",
+            Some("github.com/a?u=https://b.example/"),
+        ),
         // Names of files, and what is no address by itself.
         ("main.rs", None),
         ("src/main.rs", None),
@@ -34,5 +41,17 @@ fn a_name_with_a_known_end_and_a_path_is_a_link() {
             found.is_none_or(|link| is_doubtful(&link, Some(Doubt::NoScheme))),
             "{line}"
         );
+    }
+}
+
+/// What is missing matters more than what was added.
+#[test]
+fn a_doubt_about_the_rest_of_the_address_comes_first() {
+    for (line, doubt) in [
+        ("github.com/owner/re", Doubt::MayBeCut),
+        ("github.com/owner/re\r\nb/c1", Doubt::Joined),
+    ] {
+        let found = term(19, 3, line).link_at(0, 0).unwrap();
+        assert!(is_doubtful(&found, Some(doubt)), "{line}");
     }
 }

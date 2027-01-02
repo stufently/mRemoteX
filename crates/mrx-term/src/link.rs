@@ -4,6 +4,7 @@
 mod address;
 mod bare;
 mod claim;
+mod evidence;
 mod follow;
 mod joined;
 mod marked;

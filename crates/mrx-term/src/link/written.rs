@@ -4,8 +4,8 @@ use alacritty_terminal::Term;
 use alacritty_terminal::index::Point;
 
 use super::address::WebAddress;
+use super::evidence::belong_together;
 use super::follow::text_around;
-use super::joined::Seam;
 use super::{Doubt, EMPTY, Link, bare, visible_row};
 use crate::model::GridSize;
 use crate::screen::{is_wide, shows_space};
@@ -20,11 +20,11 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
     let letters = points.iter().flat_map(|at| letters_at(term, *at));
     let mut letters: Vec<_> = letters.collect();
 
-    let written = start(&letters);
-    let start = written.or_else(|| {
-        let text: Vec<_> = letters.iter().map(|(c, _)| *c).collect();
-        bare::start(&text)
-    })?;
+    let text: Vec<_> = letters.iter().map(|(c, _)| *c).collect();
+    let (written, bare) = (start(&letters), bare::start(&text));
+    // The first one: another one in it is a part of it.
+    let start = written.into_iter().chain(bare).min()?;
+    let has_scheme = written == Some(start);
     if let Some('\'') = start.checked_sub(1).map(|at| letters[at].0) {
         let end = letters[start..].iter().position(|(c, _)| *c == '\'');
         if let Some(end) = end {
@@ -39,7 +39,7 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
         return None;
     }
     let mut text: String = letters[..kept].iter().map(|(c, _)| c).collect();
-    if written.is_none() {
+    if !has_scheme {
         text.insert_str(0, "https://");
     }
     let points: Vec<_> = points
@@ -49,31 +49,22 @@ pub(super) fn link<T>(term: &Term<T>, size: GridSize, point: Point) -> Option<Li
     let is_cut = goes_on
         || is_cut(term, letters.last()?.1)
         || letters[kept..].iter().filter(|(c, _)| *c == '.').count() > 2;
+    // After the two slashes of the scheme.
+    let host = if has_scheme { 8 } else { 0 };
+    let mut path = letters[..kept].iter().skip(host);
+    let path = path.find(|(c, _)| "/?#".contains(*c));
+    let path = path.map(|(_, at)| *at);
     Some(Link {
         address: WebAddress::parse(&text)?,
-        doubt: if written.is_none() {
-            Some(Doubt::NoScheme)
-        } else if !belong_together(&letters[..kept], &points, &seams) {
+        // The one that matters most: the question shows the address with its scheme anyway.
+        doubt: if !belong_together(&letters[..kept], path, &points, &seams) {
             Some(Doubt::Joined)
+        } else if is_cut {
+            Some(Doubt::MayBeCut)
         } else {
-            is_cut.then_some(Doubt::MayBeCut)
+            (!has_scheme).then_some(Doubt::NoScheme)
         },
         cells: cells(term, size, &points),
-    })
-}
-
-/// Whether each row surely goes on with the one before. No program breaks an address that has place
-/// in one row, and the host must be in the first one: a wrong one would be the address of somebody else.
-fn belong_together(letters: &[(char, Point)], points: &[Point], seams: &[Seam]) -> bool {
-    let (first, last) = (points[0], points[points.len() - 1]);
-    let mut seams = seams
-        .iter()
-        .filter(|seam| first < seam.begin && seam.begin <= last);
-    // After the two slashes of the scheme.
-    let path = letters.iter().skip(8).find(|(c, _)| "/?#".contains(*c));
-    seams.all(|seam| {
-        let has_host = path.is_some_and(|(_, at)| *at < seam.begin);
-        seam.is_clear && has_host && points.len() > seam.width
     })
 }
 

@@ -8,17 +8,17 @@ use alacritty_terminal::Term;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::cell::{Cell, Flags};
+use alacritty_terminal::vte::ansi::{Color, NamedColor};
 
-use super::EMPTY;
+use super::evidence::is_plain;
 use super::written::ends_text;
+use super::{EMPTY, bare};
 use crate::screen::shows_space;
 
 /// They stand before each row of a quotation.
 const QUOTES: [char; 5] = ['>', '▎', '▌', '▏', '┃'];
 /// A program breaks a long word after these.
 const BREAKS: [char; 3] = ['/', '?', '-'];
-/// The longest word, such as the first one of the next sentence, that may follow by chance.
-const WORD: usize = 14;
 
 /// Between two rows.
 pub(super) struct Seam {
@@ -26,8 +26,11 @@ pub(super) struct Seam {
     pub(super) begin: Point,
     /// How long a text in one row can be.
     pub(super) width: usize,
-    /// The lower row does not look like the next word of a sentence.
-    pub(super) is_clear: bool,
+    /// The last character of the upper row, and the first word of the lower one.
+    pub(super) last: char,
+    pub(super) word: Vec<char>,
+    /// Both are underlined, or in a color that other text beside them does not have.
+    pub(super) is_styled: bool,
 }
 
 /// The text of this cell goes on in the next row.
@@ -84,7 +87,11 @@ fn seam<T>(term: &Term<T>, line: Line, column: usize) -> Option<Seam> {
         end: end_at,
         begin: begin_at,
         width: right + 1 - begin,
-        is_clear: !is_plain(&word) && !".,;:!'*)]}".contains(last) && !has_scheme(&word),
+        last,
+        is_styled: is_styled(&upper[end], &lower[begin], || {
+            upper[left..=end].iter().chain(&lower[begin..=right])
+        }),
+        word,
     })
 }
 
@@ -144,6 +151,17 @@ fn looks_same(one: &Cell, other: &Cell) -> bool {
     look(one) == look(other)
 }
 
+fn is_styled<'a, T: Iterator<Item = &'a Cell>>(
+    one: &Cell,
+    other: &Cell,
+    around: impl Fn() -> T,
+) -> bool {
+    let is_underlined = |cell: &Cell| cell.flags.intersects(Flags::ALL_UNDERLINES);
+    is_underlined(one) && is_underlined(other)
+        || one.fg != Color::Named(NamedColor::Foreground)
+            && around().any(|cell| !cell.c.is_whitespace() && cell.fg != one.fg)
+}
+
 /// Before a point of a list or the words of an agent: `-`, `●`, `12.`.
 fn is_mark(word: &[char]) -> bool {
     match word {
@@ -163,23 +181,18 @@ fn first_part(word: &[char]) -> usize {
     end.map_or(word.len(), |at| at + 1)
 }
 
+/// An address of its own, also without a scheme.
 fn begins_another(word: &[char]) -> bool {
-    let text: String = word.iter().skip_while(|c| !c.is_alphanumeric()).collect();
+    let start = word.iter().position(|c| c.is_alphanumeric());
+    let word = &word[start.unwrap_or(word.len())..];
+    let text: String = word.iter().collect();
     let scheme = text.split_once("://").map(|(scheme, _)| scheme);
-    text.starts_with("www.")
+    let www = text.get(..4);
+    www.is_some_and(|www| www.eq_ignore_ascii_case("www."))
+        || bare::start(word) == Some(0)
         || scheme.is_some_and(|scheme| {
             scheme
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
         })
-}
-
-fn has_scheme(word: &[char]) -> bool {
-    word.windows(3).any(|part| part == [':', '/', '/'])
-}
-
-/// A short word or number, as in any sentence.
-fn is_plain(word: &[char]) -> bool {
-    let all = |is: fn(char) -> bool| word.iter().all(|c| is(*c) || "-'.,;:!?()\"".contains(*c));
-    word.len() <= WORD && (all(char::is_alphabetic) || all(|c| c.is_ascii_digit()))
 }

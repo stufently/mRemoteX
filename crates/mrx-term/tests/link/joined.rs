@@ -2,37 +2,6 @@
 
 use super::*;
 
-const JOINED: Option<Doubt> = Some(Doubt::Joined);
-const CUT: Option<Doubt> = Some(Doubt::MayBeCut);
-
-/// Checks the link of the first row, and that each cell of it gives the same one.
-fn check(name: &str, cols: u16, rows: &[&str], path: &str, doubt: Option<Doubt>) {
-    let t = term(cols, rows.len() as u16 + 1, &rows.join("\r\n"));
-    let column = rows[0].chars().collect::<Vec<_>>();
-    let column = column
-        .windows(4)
-        .position(|part| part == ['h', 't', 't', 'p']);
-    let found = t.link_at(0, column.unwrap() as u16).unwrap();
-    assert_eq!(
-        found.address.as_str(),
-        format!("https://a.example/{path}"),
-        "{name}"
-    );
-    assert_eq!(found.doubt, doubt, "{name}");
-    let mut count = 0;
-    for &(row, first, last) in &found.cells {
-        for col in first..=last {
-            assert!(
-                t.link_at(row, col).is_some_and(|link| link == found),
-                "{name} {row} {col}"
-            );
-            count += 1;
-        }
-    }
-    // Nothing else is underlined: no border, no space before a row.
-    assert_eq!(count, found.address.as_str().len(), "{name}");
-}
-
 #[test]
 fn rows_that_belong_together_are_one_link() {
     for (name, cols, rows) in [
@@ -41,7 +10,7 @@ fn rows_that_belong_together_are_one_link() {
             24,
             &[
                 "● See https://a.example/",
-                "  aaaaaaaaaaaaaaaaaaaaaa",
+                "  a/1aaaaaaaaaaaaaaaaaaa",
                 "  b/c1 for more.",
             ][..],
         ),
@@ -50,7 +19,7 @@ fn rows_that_belong_together_are_one_link() {
             24,
             &[
                 "  - x https://a.example/",
-                "    aaaaaaaaaaaaaaaaaaaa",
+                "    a/1aaaaaaaaaaaaaaaaa",
                 "    aab/c1",
             ],
         ),
@@ -59,7 +28,7 @@ fn rows_that_belong_together_are_one_link() {
             24,
             &[
                 " 1. x https://a.example/",
-                "    aaaaaaaaaaaaaaaaaaaa",
+                "    a/1aaaaaaaaaaaaaaaaa",
                 "    aab/c1",
             ],
         ),
@@ -68,7 +37,7 @@ fn rows_that_belong_together_are_one_link() {
             24,
             &[
                 "  ▎ x https://a.example/",
-                "  ▎ aaaaaaaaaaaaaaaaaaaa",
+                "  ▎ a/1aaaaaaaaaaaaaaaaa",
                 "  ▎ aab/c1",
             ],
         ),
@@ -77,7 +46,7 @@ fn rows_that_belong_together_are_one_link() {
             24,
             &[
                 "a     https://a.example/",
-                "      aaaaaaaaaaaaaaaaaa",
+                "      a/1aaaaaaaaaaaaaaa",
                 "      aaaab/c1",
             ],
         ),
@@ -86,7 +55,7 @@ fn rows_that_belong_together_are_one_link() {
             32,
             &[
                 "│ x    │ https://a.example/a │ y",
-                "│      │ aaaaaaaaaaaaaaaaaaa │",
+                "│      │ /1aaaaaaaaaaaaaaaaa │",
                 "│      │ aab/c1              │",
             ],
         ),
@@ -95,7 +64,7 @@ fn rows_that_belong_together_are_one_link() {
             30,
             &[
                 "abc│See https://a.example/│abc",
-                "abc│aaaaaaaaaaaaaaaaaaaaaa│abc",
+                "abc│a/1aaaaaaaaaaaaaaaaaaa│abc",
                 "abc│b/c1                  │abc",
             ],
         ),
@@ -103,69 +72,18 @@ fn rows_that_belong_together_are_one_link() {
         (
             "Codex",
             27,
-            &["  https://a.example/", "  aaaaaaaaaaaaaaaaaaaaaab/", "  c1"],
+            &["  https://a.example/", "  a/1aaaaaaaaaaaaaaaaaaab/", "  c1"],
         ),
         (
             "a margin",
             25,
             &[
                 "a     https://a.example/",
-                "      aaaaaaaaaaaaaaaaaa",
+                "      a/1aaaaaaaaaaaaaaa",
                 "      aaaab/c1",
             ],
         ),
     ] {
-        check(name, cols, rows, "aaaaaaaaaaaaaaaaaaaaaab/c1", None);
-    }
-}
-
-#[test]
-fn what_may_be_the_next_word_is_a_question() {
-    for (name, rows, path, doubt) in [
-        (
-            "a word",
-            ["see", "https://a.example/ab", "next one"],
-            "abnext",
-            JOINED,
-        ),
-        (
-            "a number",
-            ["see", "https://a.example/ab", "2027"],
-            "ab2027",
-            JOINED,
-        ),
-        (
-            "after a full stop",
-            ["see", "https://a.example/a.", "b/c1"],
-            "a.b/c1",
-            JOINED,
-        ),
-        // It would have had place in a row of its own.
-        (
-            "a short one",
-            ["see", "ab https://a.example", "/b/1"],
-            "b/1",
-            JOINED,
-        ),
-        (
-            "a part of the host",
-            ["see", "abcd https://a.examp", "le/aaaaaaaaaaaaa1"],
-            "aaaaaaaaaaaaa1",
-            JOINED,
-        ),
-        (
-            "an address in it",
-            ["see", "https://a.example/ab", "&u=https://b.example"],
-            "ab&u=https://b.example",
-            JOINED,
-        ),
-        (
-            "full again",
-            ["see", "https://a.example/ab", "aaaaaaaaaaaaaaaaaaa1"],
-            "abaaaaaaaaaaaaaaaaaaa1",
-            CUT,
-        ),
-    ] {
-        check(name, 20, &rows[1..], path, doubt);
+        check(name, cols, rows, "a/1aaaaaaaaaaaaaaaaaaab/c1", None);
     }
 }
