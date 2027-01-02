@@ -427,6 +427,8 @@
 - 2027-01-02: The tree marks the row of what the tab on the screen shows: a blue line on the left and a bold
   name. It is the session, the agent in a tab, or the server for a plain tab. A closed server or folder has
   the mark for what is in it. It is no selection and moves none. A screen reader says "current tab".
+- 2027-01-02: [docs/notifications.md](docs/notifications.md) says how Codex, Qwen Code, Antigravity and OpenCode can send
+  the beginning of their answer, too. The script and the plugin for it are in `docs/examples`.
 - 2027-01-02: [docs/notifications.md](docs/notifications.md) says how a server can send notifications, also through tmux,
   and has a hook with which Claude Code sends the beginning of its answer.
 
