@@ -59,6 +59,8 @@ impl MainWindow {
                 resizable_panel()
                     .size(px(settings::tree_width(cx).into()))
                     .size_range(min..max)
+                    // In a larger window the terminal gets the room, and its new size at once.
+                    .fixed()
                     .child(left),
             )
             .child(resizable_panel().child(sessions))
