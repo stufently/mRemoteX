@@ -13,6 +13,7 @@ fn clipboard_term() -> TerminalModel {
     let offers = Offers {
         clipboard: true,
         programs: Programs::Answer,
+        messages: true,
     };
     TerminalModel::new(GridSize::new(80, 24), 100, offers)
 }

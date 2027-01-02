@@ -19,6 +19,7 @@ pub(super) fn offers(saved: &SavedTab) -> Offers {
     Offers {
         clipboard: programs != Programs::Ignore,
         programs,
+        messages: true,
     }
 }
 

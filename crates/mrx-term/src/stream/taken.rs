@@ -1,6 +1,7 @@
 //! OSC strings that the parser does not get. It has their beginning and their end, which mean
 //! nothing to it.
 
+use super::messages::Form;
 use super::{Parsed, StreamFilter, osc8};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -13,15 +14,19 @@ pub(super) enum Taken {
     Mark,
     /// A link. The parser gets it at the end, if it is whole.
     Link,
+    /// What a program tells the person at the terminal.
+    Message(Form),
 }
 
 const ESC: u8 = 0x1b;
 
-const STARTS: [(&[u8], Taken); 4] = [
+const STARTS: [(&[u8], Taken); 6] = [
     (b"52;", Taken::Copy),
     (b"7501;", Taken::Report),
     (b"133;", Taken::Mark),
     (osc8::START, Taken::Link),
+    (b"9;", Taken::Message(Form::Text)),
+    (b"777;", Taken::Message(Form::Command)),
 ];
 
 /// Which of `STARTS` an OSC string can still be: a bit for each.
@@ -64,6 +69,7 @@ impl StreamFilter {
             Taken::Copy => self.osc52.is_on(),
             Taken::Report | Taken::Mark => self.reports.is_on(),
             Taken::Link => true,
+            Taken::Message(_) => self.messages.is_on(),
         })
     }
 
@@ -73,6 +79,7 @@ impl StreamFilter {
             Taken::Report => self.reports.begin_report(),
             Taken::Mark => self.reports.begin_mark(),
             Taken::Link => self.osc8.begin(),
+            Taken::Message(form) => self.messages.begin(form),
         }
     }
 
@@ -81,6 +88,7 @@ impl StreamFilter {
             Taken::Copy => self.osc52.push(byte),
             Taken::Report | Taken::Mark => self.reports.push(byte),
             Taken::Link => self.osc8.push(byte),
+            Taken::Message(_) => self.messages.push(byte),
         }
     }
 
@@ -98,6 +106,7 @@ impl StreamFilter {
                 let link = self.osc8.finish();
                 self.pass_link(&link, end[0] == ESC, output);
             }
+            Taken::Message(_) => self.messages.finish(),
         }
     }
 
@@ -107,6 +116,7 @@ impl StreamFilter {
             Taken::Copy => self.osc52.forget(),
             Taken::Report | Taken::Mark => self.reports.forget(),
             Taken::Link => self.pass_link(osc8::NO_LINK, after_esc, output),
+            Taken::Message(_) => self.messages.forget(),
         }
     }
 

@@ -1,6 +1,7 @@
 mod copied;
 mod hostile;
 mod limits;
+mod messages;
 mod program_ends;
 mod programs;
 mod recorded;
