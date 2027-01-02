@@ -17,6 +17,12 @@ concurrency:
   # Never stop halfway through a release.
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
+env:
+  # Nobody debugs these programs. Without it there is half as much to link and to cache.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  # The runner has no NASM; aws-lc-sys ships prebuilt objects for this case.
+  AWS_LC_SYS_PREBUILT_NASM: "1"
+
 jobs:
   # Before anything is built. Without a tag there is nothing to check, and the job is green: if it
   # were skipped, all others would be, too.
@@ -34,24 +40,19 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: scripts/check-tag.sh "$TAG"
 
+  # A push has its answer in five minutes: what takes longest decides, so everything has a job of its
+  # own, and no test runs twice without a reason. See docs/ci.md.
   linux:
     needs: tag
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [lint, agents, crates, window]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: scripts/test-linux.sh
-
-  windows:
-    # Waits only for the tag: a new advisory must not stop the tests.
-    needs: tag
-    runs-on: windows-2025
-    timeout-minutes: 90
     env:
-      # The runner has no NASM; aws-lc-sys ships prebuilt objects for this case.
-      AWS_LC_SYS_PREBUILT_NASM: "1"
+      # As in the container of the script, so the cache finds it.
+      CARGO_HOME: ${{ github.workspace }}/target/cargo-home
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +60,89 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.part }}
+          # There are none in this folder.
+          cache-bin: "false"
+          workspaces: ". -> target/linux-${{ matrix.part }}"
+          # No other run can read the cache of a tag.
+          save-if: ${{ github.ref_type != 'tag' }}
+      - run: scripts/test-linux.sh "$PART"
+        env:
+          PART: ${{ matrix.part }}
+
+  windows-lint:
+    needs: tag
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # No other run can read the cache of a tag.
+          save-if: ${{ github.ref_type != 'tag' }}
+      # Also the tests that only Linux runs.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+
+  # What can differ on Windows: the program itself, files, the network and the shells. The tests of
+  # tmux in the window, of a power loss and of what only calculates run on Linux alone.
+  windows:
+    # Waits only for the tag: a new advisory must not stop the tests.
+    needs: tag
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # No other run can read the cache of a tag.
+          save-if: ${{ github.ref_type != 'tag' }}
+      # With -v it says why it builds something again.
+      - name: Run the tests
+        shell: bash
+        run: |
+          cargo test --locked -v \
+            -p mrx-app -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store --bins --lib \
+            --test ssh_config \
+            --test windows --test windows_console --test windows_end --test windows_leaks \
+            --test exec --test full_window \
+            --test disk --test dpapi --test files --test settings --test store \
+            -- \
+            --skip main_window::tests::tmux:: \
+            --skip import::biggest_import_is_saved_and_read \
+            --skip import::many_key_files_still_fit \
+            --skip limits::too_large_file_is_never_written \
+            | tee "$RUNNER_TEMP/tests.log"
+          # A name that is wrong would leave tests out without an error.
+          passed="$(awk '/^test result: ok/ { sum += $4 } END { print sum + 0 }' "$RUNNER_TEMP/tests.log")"
+          echo "$passed tests passed"
+          [ "$passed" -ge 750 ]
+
+  # No test, so only for what can become a release. It fills the cache on main: a tag can read only
+  # that one and its own.
+  exe:
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    needs: tag
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # No other run can read the cache of a tag.
+          save-if: ${{ github.ref_type != 'tag' }}
       - run: cargo build --release --locked
       - name: Check that a clean Windows has every DLL
         shell: pwsh
@@ -91,6 +173,9 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # No other run can read the cache of a tag.
+          save-if: ${{ github.ref_type != 'tag' }}
       - run: cargo test -p mrx-local --locked
 
   licenses:
@@ -133,7 +218,7 @@ jobs:
 
   # The program and its licenses come from two jobs that run at the same time.
   package:
-    needs: [windows, licenses]
+    needs: [exe, licenses]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -172,7 +257,7 @@ jobs:
   # the only token that can write, so it runs one script of the commit of the tag and nothing else.
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [tag, linux, windows, local-shells-windows-2022, licenses, package]
+    needs: [tag, linux, windows-lint, windows, local-shells-windows-2022, exe, licenses, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

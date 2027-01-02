@@ -41,7 +41,7 @@ docker build --quiet --tag "$image" \
 docker run --rm --name "$run-hooks" \
     --user "$(id -u):$(id -g)" \
     --volume "$PWD:/work" --workdir /work \
-    --env HOME=/tmp --env CARGO_HOME=/work/target/cargo-home --env CARGO_TARGET_DIR=/work/target/linux \
+    --env HOME=/tmp --env CARGO_HOME=/work/target/cargo-home --env CARGO_TARGET_DIR=/work/target/linux-agents \
     --env "RUSTUP_TOOLCHAIN=$rust" \
     "rust:$rust-trixie" cargo run --quiet --locked -p mrx-agent-setup --example hooks >"$lab/hooks.json"
 cp tests/agents/{agents.py,opencode.py,drive.py,stub.py,tables.py,run.sh,tmux,wrap} crates/mrx-agent/src/hook/agent-status.sh "$lab/"

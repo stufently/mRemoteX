@@ -22,9 +22,20 @@ Read this before you change the CI, the packaging, a dependency or the license l
   identifier that `deny.toml` does not allow stops the build. Read the file, then record the
   decision and its reason in `scripts/reviewed_sources.py`, which also repeats the list of
   `deny.toml`.
-- CI runs on every push and for pull requests, there only with the right to read. The `package` job
-  makes the artifact `mRemoteX-windows-x64.zip` out of `mRemoteX.exe`, `LICENSE` and
-  `THIRD-PARTY-LICENSES.html`, if `windows` and `licenses` pass.
+- CI runs on every push and for pull requests, there only with the right to read. Every push has all tests
+  and both clippy jobs. The job `exe` builds the release and checks it, and `package` makes the artifact
+  `mRemoteX-windows-x64.zip` out of `mRemoteX.exe`, `LICENSE` and `THIRD-PARTY-LICENSES.html`: both only on
+  `main`, for a tag and by hand ("Run workflow").
+- Five minutes for a push are the limit, so the jobs run beside each other and no test runs twice without a
+  reason. `linux` runs the parts of `scripts/test-linux.sh`. `windows` runs what can differ there: the program
+  but for its tests of tmux, `mrx-local`, and the tests of `mrx-store`, `mrx-ssh` and `mrx-import` that
+  write files, use DPAPI, sockets or the paths of Windows. A power loss (`crash`, `upgrade`) is a disk in
+  memory, so Linux is enough. A new test program that has something of Windows needs its `--test` in
+  `ci.yml`. The job fails if it has run too few tests.
+- In `Cargo.toml` the crates that draw and encrypt are optimized also for tests: these take a third of the
+  time so. Debug information is off in the CI and in the script.
+- Caches: one for each job, without the crates of the workspace. A tag reads only those of `main`, and no run
+  of a tag saves one.
 - The job `tag` comes first, and all others wait for it. For a tag that begins with `v` it runs
   `scripts/check-tag.sh`: `v<version>-test.N` is a test release, `v<version>` a full one, and any
   other tag stops the run before something is built. Its cases are in `scripts/test_check_tag.py`.

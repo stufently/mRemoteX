@@ -41,19 +41,18 @@ it.
 
 ## Checks
 
-- `scripts/test-linux.sh`: tests of the license check and of the check of a tag, formatting for the whole workspace, clippy
-  and tests for all crates except `mrx-app`. Needs only Docker. Caches stay in `target/`.
-- The same script starts the sshd servers of `tests/fixture`, with five versions of tmux, for the
+- A push is checked in at most five minutes. A new test that takes more than 5 seconds says why in a comment.
+- `scripts/test-linux.sh`: everything that works on Linux, in under five minutes. Needs only Docker.
+  Caches stay in `target/`. The CI has a job for each of its parts, and `scripts/test-linux.sh <part>` runs one:
+  `lint` (the tests of the scripts, formatting, clippy without `mrx-app`), `agents`, `crates`, `window` (`mrx-app`).
+- `agents` and `crates` start the sshd servers of `tests/fixture`, with five versions of tmux, for the
   tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
   `ssh -G`. Keys and passwords are made for each run, no port is published, everything is removed.
-- `scripts/test-linux.sh --fast`: the same checks and tests in about half the time, for work on this computer.
-  Programs with a test that is `#[ignore]`d for the fixture still run one after the other, the rest
-  beside them (`scripts/parallel_tests.py`). Before a merge and in the CI it is the script without `--fast`.
 - `scripts/check-agents.sh [current|oldest] [agent ...]`: the real agents with our hooks and a server
   that plays the model. By hand, not in the CI, after a change of `crates/mrx-agent/src/hook` or
   `crates/mrx-agent-setup/src/edit` and before you raise a version in it. It needs no key and gets no network; never give it any.
-- `mrx-app` needs GUI system libraries, so the script does not build it. The `windows` CI job runs
-  clippy and all tests and builds the exe; `local-shells-windows-2022` tests only `mrx-local`.
+- On Windows the CI runs clippy (`windows-lint`) and what can differ there (`windows`); which tests run
+  where, and when the exe is built, is in [docs/ci.md](docs/ci.md). `local-shells-windows-2022` tests only `mrx-local`.
 - Before you change the CI, the packaging, a dependency or the license lists, read
   [docs/ci.md](docs/ci.md). It also says what to do if `licenses` or a check of the exe is red.
 - Test release: push the tag `v<version in Cargo.toml>-test.N`. When CI is green, it publishes its

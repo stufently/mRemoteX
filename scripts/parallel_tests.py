@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs test programs that cargo has built, several at a time. For `scripts/test-linux.sh --fast`.
+"""Runs test programs that cargo has built, several at a time. For `scripts/test-linux.sh`.
 
 Standard input is what `cargo test --no-run --message-format=json` prints. Every test runs, also
 the ignored ones. Only the order differs from `cargo test`: that runs one program after the other.
@@ -17,7 +17,15 @@ from queue import Empty, Queue
 
 # The longest of the others come first, so that nothing long is left for the end. A name that is not
 # here is no error, only a little slower.
-LONG = ("mrx-store/crash", "mrx-store/upgrade", "mrx-import/mremoteng", "mrx-ssh/login_rules")
+LONG = (
+    "mrx-store/crash",
+    "mrx-store/store",
+    "mrx-store/master",
+    "mrx-import/mremoteng",
+    "mrx-ssh/login_rules",
+    "mrx-store/upgrade",
+    "mrx-core/import",
+)
 MOST_AT_A_TIME = 4
 
 

@@ -760,3 +760,7 @@
   cut off.
 - 2027-01-02: A key that was chosen on a slow disk does not replace what was typed or set meanwhile. The whole path
   of an inherited key is under the pointer, too.
+- 2027-01-02: A push is checked in a few minutes instead of 23 to 40. The CI has more jobs at the same time, Windows
+  runs only the tests that can differ there, and the exe is built only for `main`, a tag and by hand.
+  `scripts/test-linux.sh` now also runs the tests of the window, and always several programs at a time:
+  `--fast` is gone. The tests of a power loss look at every disk once and no longer run the same change for each.
