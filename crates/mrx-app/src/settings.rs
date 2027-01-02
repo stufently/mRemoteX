@@ -44,6 +44,8 @@ struct Preferences {
     saver: Option<Saver>,
     /// Why settings were not read or not saved.
     problem: Option<SharedString>,
+    /// How often they came from the file.
+    reads: usize,
 }
 
 impl Global for Preferences {}
@@ -55,6 +57,7 @@ pub fn init(cx: &mut App) {
         sent: Settings::default(),
         saver: None,
         problem: None,
+        reads: 0,
     });
 }
 
@@ -84,7 +87,14 @@ fn loaded((settings, warning): Loaded, saver: Option<Saver>, cx: &mut App) {
     let unreadable = matches!(warning, Some(Warning::SettingsUnreadable(_)));
     preferences.saver = saver.filter(|_| !unreadable);
     preferences.problem = warning.map(|warning| strings::warning(&warning).into());
+    preferences.reads += 1;
     cx.refresh_windows();
+}
+
+/// Another number after the file was read: what keeps a setting for itself has to begin anew.
+pub fn reads(cx: &App) -> usize {
+    let preferences = cx.try_global::<Preferences>();
+    preferences.map_or(0, |preferences| preferences.reads)
 }
 
 /// The settings that count now.

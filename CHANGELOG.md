@@ -889,3 +889,5 @@
   in a session of tmux that somebody has open elsewhere.
 - 2027-01-02: The program no longer crashes now and then while it closes: 2 of 1000 starts on the runner of the CI.
   Windows unloaded the notification library while a thread in the background was still asking it something.
+- 2027-01-02: The tree has the width from before also if the disk is slow at the start. Before, it came up with the
+  usual width when the settings arrived after the first picture of the window.

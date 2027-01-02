@@ -1,7 +1,8 @@
 //! The size of the terminals and the place of the tabs.
 
 use gpui_kit::point;
-use mrx_store::load_settings;
+use mrx_store::{Settings, load_settings};
+use tokio::sync::oneshot;
 
 use super::*;
 use crate::settings;
@@ -172,4 +173,16 @@ async fn the_tree_keeps_its_width(cx: &mut TestAppContext) {
     assert_eq!(drag(&fixture, 340., 320., cx), 320);
     // Not narrower than a tree that can be read.
     assert_eq!(drag(&fixture, 320., 20., cx), 200);
+
+    // A slow disk answers when the window is already there.
+    let (answer, read) = oneshot::channel();
+    fixture.update(cx, |_, _, cx| settings::begin(read, None, cx));
+    fixture.frame(cx);
+    let late = Settings {
+        tree_width: 400,
+        ..Settings::default()
+    };
+    assert!(answer.send((late, None)).is_ok());
+    cx.run_until_parked();
+    assert_eq!(drag(&fixture, 400., 380., cx), 380);
 }

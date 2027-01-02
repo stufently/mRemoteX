@@ -93,7 +93,8 @@ impl MainWindow {
             );
         let widths = Settings::TREE_WIDTH;
         let [min, max] = [widths.start(), widths.end()].map(|width| px((*width).into()));
-        h_resizable("window")
+        // It takes the width only once, and a slow disk answers after the first frame.
+        h_resizable(("window", settings::reads(cx)))
             // At the end of a drag. A width that comes from a new size of the window is not saved.
             .on_resize(|panels, _, cx| {
                 if let Some(width) = panels.read(cx).sizes().first() {
