@@ -141,7 +141,7 @@ async fn an_answer_in_a_tab_without_tmux_counts(cx: &mut TestAppContext) {
     assert_eq!(fixture.rows(cx), row("needs your answer (question)"));
     fixture.window(cx, |window, cx| window.input("y", cx));
     // Such an agent says at once that it goes on. This one does not, so nobody knows.
-    assert_eq!(fixture.rows(cx), row("needs your answer (question)"));
+    assert_eq!(fixture.rows(cx), row("maybe waiting"));
     let agents = fixture.agents(cx);
     assert!(agents.read_with(cx, |agents, _| agents.waiting().is_empty()));
     fixture.wait(Duration::from_secs(10), cx);

@@ -49,6 +49,8 @@ impl Mark {
         }
     }
 
+    /// The same as being in `Agents::waiting`, there perhaps as the pane that the tab has inside: a
+    /// question that is not counted any more is a guess.
     pub fn surely_waits(&self) -> bool {
         matches!(self.status, Status::NeedsInput(_)) && !self.guess
     }

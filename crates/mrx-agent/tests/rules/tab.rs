@@ -22,7 +22,7 @@ fn a_question_is_unknown_ten_seconds_after_input() {
     stand.typed(1000);
     // More input does not make it longer.
     stand.typed(1009);
-    stand.changes(1010, confirmed(ASKS), confirmed(Status::Unknown));
+    stand.changes(1010, Some((ASKS, true)), confirmed(Status::Unknown));
     // Somebody has answered: no reason for a notification.
     assert_eq!(stand.waiting(), None);
 }

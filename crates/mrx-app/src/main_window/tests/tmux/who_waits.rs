@@ -92,6 +92,14 @@ async fn a_tab_that_waits_is_marked_and_named(cx: &mut TestAppContext) {
     assert!(fixture.window(cx, |window, _| window.try_find(icon).is_some()));
     fixture.choose_item(menu[1], cx);
     assert_eq!(fixture.active(cx), Some(1));
+
+    // Typed, and the agent has not said yet that it goes on.
+    fixture.show_tab(0, cx);
+    fixture.window(cx, |window, cx| window.input("y", cx));
+    assert!(!fixture.is_marked(0, cx) && !fixture.has(BUTTON, cx));
+    fixture.writes(0, ASKS, cx);
+    fixture.wait(crate::terminal_view::REPORT_PAUSE, cx);
+    assert!(fixture.is_marked(0, cx) && fixture.has(BUTTON, cx));
     fixture.writes(0, WORKS, cx);
     fixture.wait(crate::terminal_view::REPORT_PAUSE, cx);
     assert!(!fixture.is_marked(0, cx));
