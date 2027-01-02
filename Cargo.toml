@@ -153,6 +153,10 @@ opt-level = 2
 [profile.dev.package.serde_core]
 opt-level = 2
 
+# Looks for every setting in all folders above a server. The checks for an overflow stay.
+[profile.dev.package.mrx-core]
+opt-level = 2
+
 # The key of a master password takes minutes in the tests without this.
 [profile.dev.package.argon2]
 opt-level = 3
