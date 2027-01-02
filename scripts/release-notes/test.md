@@ -16,6 +16,8 @@
 
 **Ссылки, после test.21.** `Ctrl`+щелчок открывает, `Ctrl+Shift`+щелчок копирует адрес. Длинный адрес, который Claude или Codex разбил на несколько строк, — одна ссылка: щёлкать можно по любой строке. Если программа собрала его из строк сама, она сначала покажет его целиком и спросит. В сессиях tmux 3.4 и новее, открытых из дерева, работают и слова, за которыми спрятан адрес. `github.com/owner/repo` без `https://` открывается после вопроса.
 
+**После test.23.** `F11` разворачивает окно на весь экран, без заголовка и панели задач, и возвращает обратно. Вернуться можно и кнопкой справа над вкладками. Программе в терминале `F11` больше не уходит, а `Shift+F11` уходит. Дерево теперь не меняет ширину вместе с окном. Что проверить: пункт 17 [docs/stage5-check.md](https://github.com/{repository}/blob/{tag}/docs/stage5-check.md).
+
 **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
 
 **Как запустить.** Скачайте `{zip}`, распакуйте в новую папку и запустите `mRemoteX.exe`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
@@ -45,6 +47,8 @@
 **Who waits, since test.21:** you can see which agent waits for you. A yellow button with a number appears over the tabs, on the right: its hint names the agent and its tab or session, and a click goes there. The tab that waits is tinted and underlined, and the list of all tabs says the state in words. An agent in a tab without tmux has its own row under its server. A click on the bell of a closed server or folder goes to the one that waits inside.
 
 **Links, since test.21:** `Ctrl`+click opens a link, `Ctrl+Shift`+click copies its address. A long address that Claude or Codex has broken over several lines is one link: click any of its lines. If mRemoteX has put it together from the lines itself, it shows the whole address and asks first. In sessions of tmux 3.4 and newer opened from the tree, words with an address behind them work too. `github.com/owner/repo` without `https://` opens after a question.
+
+**Since test.23:** `F11` makes the window fill the whole screen, without its title and the taskbar, and brings it back. A button over the tabs, on the right, leads back too. A program in the terminal does not get `F11` any more, but it gets `Shift+F11`. The tree keeps its width when the window gets another size.
 
 **Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notifications from agents and programs` and both check boxes under it on again if you have turned them off: otherwise the older build finds the settings damaged and takes the defaults. For the same reason turn both check boxes under it on before you go back to test.21 or older, bring the tree back to the screen before you go back to test.18 or older, if you have hidden it, and before you go back to test.19 or older choose the theme `Dark` or `Light` if it is `Like Windows`.
 

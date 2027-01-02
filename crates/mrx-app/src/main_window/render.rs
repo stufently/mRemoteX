@@ -16,6 +16,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, TestSupportExt as _, Window, div};
 
 use super::MainWindow;
+use super::full_screen;
 use super::stage::Stage;
 use crate::open_address::in_one_line;
 use crate::{readable, settings, strings};
@@ -23,7 +24,7 @@ use saving::Line;
 use session::session;
 
 impl Render for MainWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.hold_active_tab();
         if let Stage::Starting(unlock) = &self.stage {
             let theme = cx.theme();
@@ -32,14 +33,20 @@ impl Render for MainWindow {
                 .size_full()
                 .bg(theme.background)
                 .text_color(theme.foreground)
+                .capture_key_down(full_screen::on_key)
+                .relative()
                 .child(unlock.clone())
+                .children(
+                    full_screen::exit_button(window)
+                        .map(|button| div().absolute().top_2().right_2().child(button)),
+                )
                 .into_any_element();
         }
         let has_tabs = self.tabs.active().is_some();
         // Without tabs the line lies over the place of the terminal if it goes with the first one.
         let (above, over) = match has_tabs || self.load_test {
-            true => (self.above_tabs(cx), None),
-            false => (None, self.above_tabs(cx)),
+            true => (self.above_tabs(window, cx), None),
+            false => (None, self.above_tabs(window, cx)),
         };
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
@@ -49,7 +56,11 @@ impl Render for MainWindow {
             // The border that the user can move reaches so far into it.
             .when(!settings::current(cx).side_hidden, |this| this.pl_1())
             .children(above)
-            .children(self.tabs.active().map(|active| self.tab_bar(active, cx)))
+            .children(
+                self.tabs
+                    .active()
+                    .map(|active| self.tab_bar(active, window, cx)),
+            )
             .child(match self.tabs.active_tab() {
                 Some(tab) => session(self, tab, cx),
                 None => self.start(over, cx).into_any_element(),
@@ -59,6 +70,7 @@ impl Render for MainWindow {
             .size_full()
             .bg(background)
             .text_color(foreground)
+            .capture_key_down(full_screen::on_key)
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::previous_tab))
             .on_action(cx.listener(Self::next_agent))
@@ -72,7 +84,7 @@ impl Render for MainWindow {
 
 impl MainWindow {
     /// The line for a quick connection, and with tabs what is wrong. None: no room is needed.
-    fn above_tabs(&self, cx: &Context<Self>) -> Option<Div> {
+    fn above_tabs(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
         let has_tabs = self.tabs.active().is_some();
         let line = self.has_quick_line().then(|| {
             h_flex()
@@ -80,6 +92,11 @@ impl MainWindow {
                 // With tabs it is next to them.
                 .children((!has_tabs).then(|| self.show_side_button(cx)).flatten())
                 .child(div().flex_1().min_w_0().child(self.form.clone()))
+                .children(
+                    (!has_tabs)
+                        .then(|| full_screen::exit_button(window))
+                        .flatten(),
+                )
         });
         let problems = match has_tabs {
             true => self.problems(cx),

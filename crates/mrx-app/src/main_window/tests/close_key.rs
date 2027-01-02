@@ -9,7 +9,7 @@ use super::*;
 const CTRL_D: &str = "\u{4}";
 
 impl Fixture {
-    fn hold(&self, key: &'static str, cx: &mut TestAppContext) {
+    pub fn hold(&self, key: &'static str, cx: &mut TestAppContext) {
         VisualTestContext::from_window(self.window, cx).simulate_event(KeyDownEvent {
             keystroke: Keystroke::parse(key).unwrap(),
             is_held: true,

@@ -140,6 +140,8 @@ A new module or rule adds its line here.
   `main_window/quick_line.rs` says when the line for a quick connection is there, and `main_window/hiding.rs`
   hides the tree with the properties: first `Properties::settle` writes what was typed there.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
+  `main_window/full_screen.rs` has F11, as a key and not as an action, because only a key says that it is held.
+  While the window fills the screen, `settings/theme.rs` notes no place of it.
   `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each
   tab (`main_window/find.rs` opens and closes it); `terminal_view/search.rs` searches in the background,
   and `stop_search` must come before whatever makes its result unwanted: input takes the model from

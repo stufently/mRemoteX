@@ -420,6 +420,10 @@
   whether Windows shows them. If it does not, the settings say so, too.
 - 2027-01-02: [docs/notifications.md](docs/notifications.md) says how a server can send notifications, also through tmux,
   and has a hook with which Claude Code sends the beginning of its answer.
+- 2027-01-02: F11 makes the window fill the whole screen, without its title and the taskbar, and brings it back,
+  as in browsers and Windows Terminal. `Full screen` in the menu above the tree does the same, and in this mode
+  a button over the tabs leads back. The tabs and the tree stay. A program in the terminal does not get F11
+  any more, but it still gets F11 with Shift, Ctrl or Alt. The next start is an ordinary one, at the place from before.
 
 ### Changed
 
@@ -822,5 +826,7 @@
 - 2027-01-02: `Ctrl+D` in a tab whose session is over closes the tab, in any layout, and the last line says so.
   Not within half a second after the end, nor while the key is still held: then it was meant for the shell. A
   key that is held when its tab closes does nothing in the next one.
+- 2027-01-02: The tree keeps its width when the window gets another size, and the terminal takes all of the
+  difference. Before, both grew, and a program in the terminal was told two sizes, one after the other.
 - 2027-01-02: An agent that waits in a tab without tmux is not lost any more when another one of the same kind is
   in a session of tmux that somebody has open elsewhere.

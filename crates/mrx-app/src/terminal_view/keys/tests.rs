@@ -90,6 +90,7 @@ fn application_keys_do_not_reach_the_program() {
         (CTRL_SHIFT, "Т"),
         (CTRL_SHIFT, "b"),
         (CTRL_SHIFT, "И"),
+        (Modifiers::none(), "f11"),
         (Modifiers::windows(), "up"),
     ] {
         assert!(matches!(action(modifiers, key, None), KeyAction::Pass));
@@ -97,6 +98,9 @@ fn application_keys_do_not_reach_the_program() {
     assert!(sent(Modifiers::none(), "tab").is_some());
     assert_eq!(sent(CTRL, "j").as_deref(), Some(&b"\n"[..]));
     assert!(sent(Modifiers::none(), "f4").is_some());
+    for modifiers in [Modifiers::shift(), CTRL, ALT] {
+        assert!(sent(modifiers, "f11").is_some());
+    }
 }
 
 #[test]

@@ -10,6 +10,7 @@ mod connect;
 mod connections;
 mod consent;
 mod find;
+mod full_screen;
 mod hiding;
 mod keys;
 mod listen;
@@ -51,7 +52,7 @@ use alerts::Telling;
 use calm::Calm;
 use closing::Closing;
 pub use connect::ConnectProblem;
-pub use keys::{FindInTerminal, NextAgent, QuickConnection, ToggleSide, init};
+pub use keys::{FindInTerminal, FullScreen, NextAgent, QuickConnection, ToggleSide, init};
 use stage::Stage;
 
 /// The size of a terminal before the window is laid out for the first time.
