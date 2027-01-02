@@ -33,10 +33,11 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   tabs, and come back by themselves after a lost connection, sleep or a restart. A new one can
   start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
 - What AI agents do on your servers (Claude, Codex, Antigravity, Qwen, OpenCode): the tree and the
-  tabs show who works, waits for your answer or has finished, a notification of Windows calls you, and
-  a click leads to the agent. A button over the tabs names all that wait. Inside tmux before 3.9 this
-  needs entries in the settings of the agents: the program shows them first, adds them only with your
-  consent and removes them again.
+  tabs show who works, waits for your answer or has finished, a notification of Windows calls you if
+  you do not see it, and a click leads to the agent. A button over the tabs names all that wait. Other
+  programs can call with `OSC 9` or `OSC 777`. Inside tmux before 3.9 this needs entries in the
+  settings of the agents: the program shows them first, adds them only with your consent and removes
+  them again.
 - A terminal with colors, mouse, selection and input methods. A server can copy text to the
   clipboard, but only after you have allowed it.
 - Room for the terminal: `Ctrl+Shift+B` hides the tree and the properties and brings them back, and the

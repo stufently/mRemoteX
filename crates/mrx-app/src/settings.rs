@@ -5,6 +5,7 @@
 mod choice;
 mod launch;
 mod master;
+mod notifying;
 mod number;
 pub mod place;
 mod theme;

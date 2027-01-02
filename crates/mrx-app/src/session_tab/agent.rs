@@ -7,6 +7,7 @@ use mrx_core::{Agent, SavedTab};
 use mrx_term::{Offers, Programs};
 
 use super::SessionTab;
+use crate::alerts::Speaker;
 use crate::terminal_view::SharedTerminal;
 
 /// What the terminal of such a tab takes from its session.
@@ -19,6 +20,7 @@ pub(super) fn offers(saved: &SavedTab) -> Offers {
     Offers {
         clipboard: programs != Programs::Ignore,
         programs,
+        messages: true,
     }
 }
 
@@ -37,6 +39,22 @@ impl SessionTab {
 
     pub fn take_report(&mut self) {
         self.agent = self.shared.agent.raw();
+    }
+
+    /// A new session comes to its terminal.
+    pub(super) fn begin(&mut self) {
+        self.attempt += 1;
+        // Of a program of the last one.
+        self.shared.agent.take_message();
+    }
+
+    /// Whose messages come from it now.
+    pub fn speaker(&self) -> Speaker {
+        Speaker {
+            tab: self.id,
+            attempt: self.attempt,
+            session: self.session_key(),
+        }
     }
 
     /// Its connection is over, or it is for something else now.

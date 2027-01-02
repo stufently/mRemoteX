@@ -398,6 +398,26 @@
   as `github.com/owner/repo`, opens after a question and is never added to the address above it.
 - 2027-01-02: A click counts for the link that was pressed, also if new output has moved its text before the
   release. Another link in its place ends the click.
+- 2027-01-02: A notification of Windows when an agent has finished or has stopped with an error, if nobody
+  sees it: "Claude has finished". One for each turn. It goes when the agent works again or somebody looks
+  at it. What was over before the program knew the agent calls nobody, and neither does a guess. An agent
+  that ends again within five seconds calls once more after them, with its last end.
+- 2027-01-02: A notification about an agent shows what it has written about its question or its end, if it
+  has: one line of at most 200 characters, cleaned. The title is ours: "Claude is waiting: billing on
+  web-01". Until now no notification had such a text. It still gets into no report and no log. Hooks
+  bring no text, so inside tmux before 3.9 there is none.
+- 2027-01-02: Programs can notify: `OSC 9;text` and `OSC 777;notify;title;text` from a tab that nobody sees,
+  on a server, in tmux with passthrough or in a local shell. The title is "Message from" and the name of the
+  tab, the text is cleaned and cut, and a click opens the tab. One tab shows one message, and a new one
+  after five seconds at the earliest. `OSC 9;4` (progress) and other commands with a number are no messages,
+  and a bell alone is none. A new connection of the tab, or another session of tmux in it, takes its
+  message away: the click would lead to something else. In a tab with an agent whose state is known only the state calls, so that
+  nobody is called twice.
+- 2027-01-02: The settings have two more check boxes, for finished agents and for messages of programs.
+  The file of the settings names them only if they are off. A build up to test.21 refuses such a file and
+  takes the defaults: turn both on before going back.
+- 2027-01-02: "Copy report" says how many notifications Windows was asked to show, how many were clicked and
+  whether Windows shows them. If it does not, the settings say so, too.
 
 ### Changed
 
@@ -480,6 +500,12 @@
 - 2027-01-02: An agent in a tab without tmux is "maybe waiting" as soon as you have typed an answer there. Before,
   it was not counted any more, but for 10 seconds its icon still said that it needs your answer. The same goes
   for the few seconds between the next report of a hook and the change of the icon.
+- 2027-01-02: A notification about a question also comes while the window is in use, if another tab or pane is
+  on the screen. Before, only the number on the taskbar button told of it. It goes when somebody looks at
+  the agent. The button is marked only while another window is in use. A question from before the
+  start or from a time without a connection calls, too, but never twice. Only tmux 3.9 sends no time with
+  a question: after a lost connection one without a text calls again. The name of a tmux session is
+  cut to 30 characters in a title, so that the name of the server stays in view.
 
 ### Fixed
 

@@ -61,7 +61,8 @@ A new module or rule adds its line here.
   field in `settings/json.rs` is written only if it is not the default: older programs refuse it.
 - `mrx-term/src`: `stream.rs` prepares raw output for the parser (`stream/limit.rs` cuts long
   strings, `stream/taken.rs` says which do not go to the parser: `stream/osc52.rs` has the text for the
-  clipboard, `stream/osc8.rs` looks at a whole link before the parser gets it, `stream/programs.rs` the
+  clipboard, `stream/osc8.rs` looks at a whole link before the parser gets it, `stream/messages.rs` has what a
+  program tells the person (OSC 9 and 777), `stream/programs.rs` the
   reports of programs and what ends them, also each `CSI ? 1049 l`, whatever screen the terminal shows:
   `stream/state.rs` sees it), `model.rs` keeps the terminal,
   `selection.rs` selects its text, `search.rs` finds a text in it, in parts, because the model is locked
@@ -115,19 +116,22 @@ A new module or rule adds its line here.
   while the tab is watched, `clipboard/from_server.rs` the question of a tab,
   `main_window/render/clipboard_bar.rs` shows it. No event and no `Debug` has that text. Call
   `watch_tabs` after each change of the tab on the screen. Reports of an agent go another way, because
-  they count for hidden tabs, too: `terminal_view/programs.rs` keeps them on the thread of the session,
+  they count for hidden tabs, too, and so do messages of programs: `terminal_view/programs.rs` keeps both on the thread of the session,
   `main_window/agents.rs` waits for them, and `SessionTab::agent` has the last one. Only a tab with a
   shell on a server takes them: a terminal that gets a session of tmux needs `leave_agents_to_tmux`.
   `agents.rs` (`Agents`, one for the window) has the agents of all panes and tabs and alone tells the tree
   and the tabs what to show. `agents/drawn.rs` is that picture and says which tab counts, `agents/seen.rs`
-  what a person has seen, `agents/waiting.rs` who waits and who is next, `agents/screen.rs` which pane a tab shows and that a
+  what a person has seen, `agents/waiting.rs` who waits and who is next, `agents/ended.rs` who has finished, `agents/screen.rs` which pane a tab shows and that a
   person types there, `agents/mark.rs` the words, `agents/places.rs` in which tab or session each one is, `agents/question.rs` which question
-  is new after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
-  window; `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
-  the text, `main_window/alerts/taskbar.rs` the line of the report about the taskbar button. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button,
+  is another one after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
+  window: `alerts/news.rs` has what it can be about and the rule against doubles (`Now::speaking`),
+  `alerts/messages.rs` who has a message (a `Speaker`: one connection of a tab and its session), `alerts/pauses.rs` the pause of a tab
+  or an agent, `alerts/untold.rs` what nobody has heard of. It knows no text. `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
+  the text and alone gives Windows one of a program, `main_window/alerts/clicked.rs` leads to the place,
+  `main_window/alerts/report.rs` has the lines of the report. `alerts/permission.rs` keeps what Windows says about our notifications. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button, the permission,
   the end of old notifications, their icon); tests have another one. `alerts/button.rs` keeps the number that
   the button should have and what Windows has said to it, for the report, and brings a newer number after an older one. `alerts/icon.rs` alone writes the file
-  of that icon, `mremotex.png` in the data folder, as soon as an agent waits, and replaces what has its
+  of that icon, `mremotex.png` in the data folder, as soon as there is an agent or a message, and replaces what has its
   name instead of writing to it. An error there is never shown. `Agents` gets the
   tabs and the screen from `sync_agents`, which `watch_tabs` and `sync_sessions` call. Everything that
   leads to an agent calls `go_to_agent` (`main_window/agents/going.rs`), which asks if others see the

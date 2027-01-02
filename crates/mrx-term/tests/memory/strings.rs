@@ -8,6 +8,7 @@ use super::*;
 const CLIPBOARD: Offers = Offers {
     clipboard: true,
     programs: Programs::Ignore,
+    messages: false,
 };
 
 /// Nobody takes what the programs say.
@@ -16,6 +17,7 @@ fn reports_do_not_pile_up() {
     let offers = Offers {
         clipboard: false,
         programs: Programs::Answer,
+        messages: false,
     };
     let mut model = TerminalModel::new(GridSize::new(80, 24), 0, offers);
     let report = format!("\x1b]7501;state=working:msg={}\x07", "QUFB".repeat(600));

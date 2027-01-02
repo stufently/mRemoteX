@@ -72,6 +72,9 @@ impl SharedTerminal {
             self.copies.add(copied);
         }
         self.agent.add(model.take_programs());
+        if let Some(message) = model.take_message() {
+            self.agent.add_message(message);
+        }
         self.written.store(true, Ordering::Relaxed);
         self.dirty.store(true, Ordering::Release);
         reply

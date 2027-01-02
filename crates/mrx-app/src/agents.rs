@@ -3,8 +3,10 @@
 //! on the screen, and what time it is.
 
 mod drawn;
+pub mod ended;
 mod entry;
 pub mod icon;
+mod known;
 mod mark;
 mod places;
 pub mod question;
@@ -118,7 +120,7 @@ impl Agents {
     /// The server has answered. Call `sync` before, so that our own clients are known.
     pub fn updated(&mut self, server: NodeId, found: &Found, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
-        let before = self.heard_from(server, found.server_now);
+        let before = self.heard_from(server);
         let mut there = HashSet::new();
         for session in &found.sessions {
             for pane in &session.panes {

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use mrx_term::GridSize;
 
-use crate::alerts::Told;
+use crate::alerts::{Permission, Told};
 use crate::strings;
 
 pub struct Report {
@@ -18,6 +18,7 @@ pub struct Report {
     pub connected: Vec<(usize, GridSize)>,
     pub private_bytes: Option<u64>,
     pub taskbar: Taskbar,
+    pub notified: Notified,
     pub flood: Option<FloodReport>,
 }
 
@@ -26,6 +27,14 @@ pub struct Taskbar {
     pub waiting: usize,
     pub told: Told,
     pub new_buttons: u32,
+}
+
+/// The notifications since the start.
+pub struct Notified {
+    /// How many Windows was asked to show. It does not say if it has.
+    pub asked: u32,
+    pub clicks: u32,
+    pub permission: Permission,
 }
 
 /// Do the numbers come from a flood that ran for its whole time?
@@ -72,6 +81,7 @@ impl Display for Report {
         line(text::WIDEST, or_none(widest))?;
         line(text::PRIVATE, or_none(self.private_bytes.map(strings::mb)))?;
         line(text::TASKBAR, strings::taskbar(&self.taskbar))?;
+        line(text::NOTIFIED, strings::notified(&self.notified))?;
 
         let Some(flood) = &self.flood else {
             return line(text::FLOOD, text::NONE.to_owned());

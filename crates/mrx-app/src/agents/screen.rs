@@ -8,14 +8,14 @@ use mrx_tmux::pane::PaneTarget;
 use mrx_tmux::poll::Found;
 
 use super::drawn::live;
-use super::{Agents, Client, TabNow, pane_id};
+use super::{Agents, Client, Sessions, TabNow, pane_id};
 
 impl Agents {
     /// The pane that the client of tmux in this tab shows. None: not known now.
-    pub(super) fn pane_in(&self, tab: &TabNow, cx: &Context<Self>) -> Option<PaneId> {
+    pub(super) fn pane_in(&self, tab: &TabNow, sessions: &Sessions) -> Option<PaneId> {
         // An old answer does not tell what is on the screen now.
         let server = tab.server?;
-        live(self.sessions.read(cx), server)?;
+        live(sessions, server)?;
         let brought = self.brought.get(&tab.id).copied();
         brought.filter(|pane| pane.server == server).or_else(|| {
             let mut clients = self.clients.get(&server)?.iter();
@@ -45,7 +45,7 @@ impl Agents {
         let now = cx.background_executor().now();
         let mut tabs = self.open.tabs.iter();
         let pane = tabs.find(|open| open.id == tab);
-        let pane = pane.and_then(|tab| self.pane_in(tab, cx));
+        let pane = pane.and_then(|tab| self.pane_in(tab, self.sessions.read(cx)));
         let entry = match pane {
             Some(pane) => self.panes.get_mut(&pane),
             None => self.tabs.get_mut(&tab),

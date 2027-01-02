@@ -14,6 +14,7 @@
 
 mod characters;
 mod limit;
+mod messages;
 mod osc52;
 mod osc8;
 mod programs;
@@ -24,6 +25,8 @@ use alacritty_terminal::vte::Parser;
 use mrx_agent::program::ProgramEvent;
 
 use characters::partial_suffix_len;
+pub use messages::Message;
+use messages::Messages;
 use osc8::Osc8;
 pub use osc52::Copied;
 use osc52::Osc52;
@@ -34,8 +37,8 @@ use state::{Seen, State};
 use taken::Taken;
 
 /// Longest OSC string (title, colors) passed on, in bytes. A longer link is not passed on at all:
-/// see `osc8`. Neither is a text for the clipboard, which `osc52` keeps, nor the reports of
-/// programs: see `taken`.
+/// see `osc8`. Neither is a text for the clipboard, which `osc52` keeps, nor the reports and the
+/// messages of programs: see `taken`.
 pub(crate) const MAX_OSC_LEN: usize = 4096;
 
 /// What a session may do besides drawing. By default nothing.
@@ -45,6 +48,8 @@ pub struct Offers {
     pub clipboard: bool,
     /// `take_programs` gives what programs say about themselves.
     pub programs: Programs,
+    /// `take_message` gives what programs tell the person at the terminal.
+    pub messages: bool,
 }
 
 /// Most repeats of characters in one chunk of output: this many, or this many
@@ -65,6 +70,7 @@ pub(crate) struct StreamFilter {
     osc52: Osc52,
     osc8: Osc8,
     reports: Reports,
+    messages: Messages,
     /// The last byte was an ESC, which can end this string.
     ending: Option<Taken>,
     /// Start of a character whose end has not arrived yet.
@@ -84,6 +90,7 @@ impl StreamFilter {
             osc52: Osc52::new(offers.clipboard),
             osc8: Osc8::default(),
             reports: Reports::new(offers.programs),
+            messages: Messages::new(offers.messages),
             ending: None,
             partial: [0; 4],
             partial_len: 0,
@@ -141,6 +148,11 @@ impl StreamFilter {
     /// What programs have said since the last call.
     pub(crate) fn take_programs(&mut self) -> Vec<ProgramEvent> {
         self.reports.take()
+    }
+
+    /// The last message since the last call.
+    pub(crate) fn take_message(&mut self) -> Option<Message> {
+        self.messages.take()
     }
 
     /// What nobody has taken yet is gone.

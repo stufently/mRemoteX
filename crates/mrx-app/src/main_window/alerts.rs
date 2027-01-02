@@ -1,72 +1,34 @@
 //! Notifications and the number on the taskbar button.
 
-mod taskbar;
+mod clicked;
+mod report;
+mod telling;
 mod words;
 
 use std::rc::Rc;
 use std::time::Instant;
 
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, Context, SystemNotification, Task, Window};
+use gpui_kit::{App, Context, SystemNotification, Window};
+use mrx_term::Message;
 
 use super::MainWindow;
-use super::agents::AgentTarget;
-use crate::agents::waiting::Place;
-use crate::alerts::{Alert, Alerts, Badge, Now, System};
-use crate::{readable, settings, strings};
+use crate::alerts::{News, Now, Speaker, System, Wanted};
+use crate::session_tab::SessionTab;
+use crate::settings;
+pub(super) use telling::Telling;
 
-pub(super) struct Telling {
-    alerts: Alerts,
-    badge: Badge,
-    /// How many taskbar buttons Windows has made.
-    new_buttons: u32,
-    system: Rc<dyn System>,
-    /// For the next question that has lasted long enough.
-    timer: Option<(Instant, Task<()>)>,
-    is_prepared: bool,
-    has_shown: bool,
-}
-
-impl Telling {
-    pub(super) fn new(system: Rc<dyn System>) -> Self {
-        Self {
-            alerts: Alerts::default(),
-            badge: Badge::default(),
-            new_buttons: 0,
-            system,
-            timer: None,
-            is_prepared: false,
-            has_shown: false,
-        }
-    }
-
-    /// A program that has crashed leaves its alerts. Call it when the data is open: a second copy,
-    /// which never gets there, must not touch those of the first.
-    pub(super) fn clear_old(&self, cx: &App) {
-        self.system.clear(cx).detach();
-    }
-
-    /// As soon as an agent waits, also while somebody is there: whoever leaves the window later is
-    /// called at once, and Windows reads the icon then.
-    fn prepare(&mut self, cx: &App) {
-        if !self.is_prepared {
-            self.is_prepared = true;
-            self.system.prepare(cx);
-        }
-    }
-
-    /// With the first alert.
-    fn clear_at_the_end(&mut self, cx: &App) {
-        if !self.has_shown {
-            self.has_shown = true;
-            let system = self.system.clone();
-            cx.on_app_quit(move |cx| system.clear(cx)).detach();
-        }
+fn wanted(cx: &App) -> Wanted {
+    let settings = settings::current(cx);
+    let is_on = settings.notifications;
+    Wanted {
+        waiting: is_on,
+        ended: is_on && settings.notify_ended,
+        messages: is_on && settings.notify_messages,
     }
 }
 
 impl MainWindow {
-    /// Hears of clicks on alerts, of new taskbar buttons and of what changes an alert.
+    /// Hears of clicks on alerts, of new taskbar buttons and of the settings.
     pub(super) fn begin_alerts(
         system: &Rc<dyn System>,
         window: &mut Window,
@@ -78,10 +40,18 @@ impl MainWindow {
                 main.update(cx, |main, cx| main.alert_clicked(&response.tag, window, cx))
             });
         });
-        cx.observe_window_activation(window, Self::update_alerts)
-            .detach();
-        let is_on = |cx: &App| settings::current(cx).notifications;
-        settings::follow_value(is_on, Self::update_alerts, window, cx);
+        // Somebody can come back from the settings of Windows.
+        cx.observe_window_activation(window, |main, window, cx| {
+            if window.is_window_active() && main.stage.agents().is_some() {
+                main.telling.ask(cx);
+            }
+        })
+        .detach();
+        let changed = |main: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            main.telling.ask(cx);
+            main.update_alerts(window, cx);
+        };
+        settings::follow_value(wanted, changed, window, cx);
         if let Some(mut buttons) = system.new_buttons() {
             cx.spawn_in(window, async move |main, cx| {
                 while buttons.recv().await.is_some() {
@@ -96,37 +66,68 @@ impl MainWindow {
         }
     }
 
-    /// Call it after each change of the agents, of the active window and of the settings.
+    /// A program in this tab tells the person something.
+    pub(super) fn message_arrived(
+        &mut self,
+        id: u64,
+        message: Message,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) else {
+            return;
+        };
+        self.telling.alerts.message(tab.speaker());
+        self.telling.messages.insert(id, message);
+        self.update_alerts(window, cx);
+    }
+
+    /// Call it after each change of the agents, of what is on the screen, of the tabs and of the
+    /// settings.
     pub(super) fn update_alerts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(agents) = self.stage.agents().map(|agents| agents.read(cx)) else {
             return;
         };
         let (waiting, unheard) = (agents.waiting(), agents.unheard());
+        let tabs = self.tabs.iter().filter(|tab| !self.has_status(tab, cx));
+        let speaking: Vec<_> = tabs.map(SessionTab::speaker).collect();
         let now = Now {
             waiting: &waiting,
+            ended: agents.ended(),
             unheard: &unheard,
-            is_window_active: window.is_window_active(),
-            is_on: settings::current(cx).notifications,
+            looked_at: agents.looked_at(),
+            speaking: &speaking,
+            wanted: wanted(cx),
             now: cx.background_executor().now(),
         };
         let telling = &mut self.telling;
         telling
             .badge
             .set(waiting.len(), &*telling.system, window, cx);
-        if now.is_on && !waiting.is_empty() {
+        if now.wanted.waiting && (agents.is_any() || !telling.messages.is_empty()) {
             telling.prepare(cx);
         }
         let decision = telling.alerts.decide(&now);
-        let next = telling.alerts.next(&now);
+        let (next, now) = (telling.alerts.next(&now), now.now);
         for number in decision.take_away {
             cx.dismiss_system_notification(&number.to_string()).detach();
         }
-        if !decision.show.is_empty() {
+        let is_new = !decision.show.is_empty();
+        if is_new {
             telling.clear_at_the_end(cx);
-            telling.system.flash(window);
+            if !window.is_window_active() {
+                telling.system.flash(window);
+            }
         }
         for alert in decision.show {
-            let (title, body) = self.alert_text(&alert, cx);
+            let (title, body) = match &alert.news {
+                News::Agents(about) => self.agents_text(about, cx),
+                News::Message(Speaker { tab, .. }) => match self.telling.messages.remove(tab) {
+                    Some(message) => self.message_text(*tab, &message, cx),
+                    None => continue,
+                },
+            };
+            self.telling.asked += 1;
             cx.show_system_notification(SystemNotification {
                 tag: alert.number.to_string().into(),
                 title: title.into(),
@@ -134,7 +135,13 @@ impl MainWindow {
                 actions: Vec::new(),
             });
         }
-        self.wait_for_alerts(next, now.now, window, cx);
+        let telling = &mut self.telling;
+        let alerts = &telling.alerts;
+        telling.messages.retain(|tab, _| alerts.needs_message(*tab));
+        if is_new {
+            telling.ask(cx);
+        }
+        self.wait_for_alerts(next, now, window, cx);
     }
 
     /// A question that lasts brings no news by itself.
@@ -159,35 +166,5 @@ impl MainWindow {
             });
             (then, task)
         });
-    }
-
-    fn alert_clicked(&mut self, tag: &str, window: &mut Window, cx: &mut Context<Self>) {
-        window.activate_window();
-        cx.dismiss_system_notification(tag).detach();
-        let number = tag.parse().ok();
-        let alert = number.and_then(|number| self.telling.alerts.clicked(number));
-        // An open question is about something else.
-        if window.has_active_dialog(cx) {
-            return window.push_notification(readable::info(strings::ALERT_BEHIND_DIALOG), cx);
-        }
-        match alert.and_then(|alert| self.target_of_alert(&alert, cx)) {
-            Some(target) => self.go_to_agent(target, window, cx),
-            None => window.push_notification(readable::info(strings::ALERT_AGENT_GONE), cx),
-        }
-    }
-
-    /// The one that waits longest now.
-    fn target_of_alert(&self, alert: &Alert, cx: &Context<Self>) -> Option<AgentTarget> {
-        let waiting = self.stage.agents()?.read(cx).waiting();
-        let mut waiting = waiting.iter();
-        let next = waiting.find(|agent| alert.about.iter().any(|about| about.is_about(agent)));
-        let place = next.map(|agent| agent.place);
-        match place.or(alert.about.first().map(|about| about.place))? {
-            Place::Pane(pane) => self.target_of(pane, cx),
-            Place::Tab(id) => {
-                let mut tabs = self.tabs.iter();
-                tabs.any(|tab| tab.id == id).then_some(AgentTarget::Tab(id))
-            }
-        }
     }
 }

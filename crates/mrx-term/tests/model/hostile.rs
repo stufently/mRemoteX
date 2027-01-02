@@ -68,6 +68,8 @@ fn hostile_output_does_not_panic() {
         "\x1b]7501;?",
         "\x1b]7501;state=idle",
         "\x1b]133;A",
+        "\x1b]9;",
+        "\x1b]777;notify;",
         "\x1b\\",
         "\r",
         "\n",
@@ -95,6 +97,7 @@ fn hostile_output_does_not_panic() {
             Offers {
                 clipboard: next(2) == 0,
                 programs: [Programs::Answer, Programs::Drop, Programs::Ignore][next(3)],
+                messages: next(2) == 0,
             },
         );
         for _ in 0..200 {

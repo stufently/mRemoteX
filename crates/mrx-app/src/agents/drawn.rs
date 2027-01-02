@@ -10,7 +10,9 @@ use mrx_tmux::SessionKey;
 use mrx_tmux::poll::Place;
 use mrx_tmux::watch::Rows;
 
+use super::ended::Ended;
 use super::entry::{Entry, Sign};
+use super::waiting::Place as Where;
 use super::{Agents, TabNow, pane_id};
 use crate::tmux::Sessions;
 
@@ -23,6 +25,9 @@ pub struct Drawn {
     pub order: Vec<u64>,
     /// Those of them that count. The others are also in a pane.
     pub counted: BTreeSet<u64>,
+    /// Nobody draws these two, but the alerts go by them.
+    pub ended: Vec<Ended>,
+    pub looked_at: Vec<Where>,
 }
 
 #[derive(Default, PartialEq, Eq)]
@@ -60,6 +65,8 @@ impl Agents {
             let of_server = self.draw_server(server, sessions, &drawn, now);
             drawn.servers.insert(server, of_server);
         }
+        drawn.ended = self.find_ended(sessions, &drawn, now);
+        drawn.looked_at = self.find_looked_at(sessions);
         drawn
     }
 

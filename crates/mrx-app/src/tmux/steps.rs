@@ -31,7 +31,7 @@ impl SessionTab {
         Some((self.session_key()?, tmux.client.clone()))
     }
 
-    pub(super) fn session_key(&self) -> Option<SessionKey> {
+    pub fn session_key(&self) -> Option<SessionKey> {
         match &self.origin.saved {
             SavedTab::Tmux { session, .. } => Some(key(session)),
             _ => None,

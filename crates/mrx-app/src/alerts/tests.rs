@@ -1,7 +1,9 @@
 mod agents;
+mod others;
 
 use super::*;
-use agents::{Agents, SECOND, tabs};
+use crate::agents::waiting::Place;
+use agents::{ALL, Agents, NONE, SECOND, program, tabs};
 
 #[test]
 fn a_question_has_to_last() {
@@ -27,16 +29,11 @@ fn a_question_has_to_last() {
 #[test]
 fn nobody_is_called_without_need() {
     type Change = fn(&mut Agents);
-    let cases: [(&str, Change); 4] = [
-        ("the window is in use", |agents| {
-            agents.is_window_active = true;
-        }),
-        ("the setting is off", |agents| agents.is_on = false),
+    let cases: [(&str, Change); 3] = [
+        ("it is on the screen", |agents| agents.look_at(1)),
+        ("the setting is off", |agents| agents.wanted = NONE),
         ("somebody types there", |agents| {
             agents.waiting[0].is_answered = true;
-        }),
-        ("it waited before", |agents| {
-            agents.waiting[0].question.is_new = false;
         }),
     ];
     for (why, change) in cases {
@@ -59,17 +56,17 @@ fn an_answer_takes_the_alert_away() {
 }
 
 #[test]
-fn whoever_leaves_the_window_is_called() {
+fn whoever_goes_away_is_called() {
     let mut agents = Agents::new();
     agents.asks(1, 0);
-    agents.is_window_active = true;
+    agents.look_at(1);
     assert!(agents.shown(8.).is_empty());
-    agents.is_window_active = false;
+    agents.look_at(2);
     assert_eq!(agents.shown(9.), [[1]]);
-    // To look at it is no answer, and no reason for another alert.
-    agents.is_window_active = true;
-    assert!(agents.shown(10.).is_empty());
-    agents.is_window_active = false;
+    // To look at it is no answer, but no reason for another alert either.
+    agents.look_at(1);
+    assert_eq!(agents.gone(10.), [1]);
+    agents.looked_at.clear();
     assert!(agents.shown(20.).is_empty());
 }
 
@@ -129,9 +126,9 @@ fn the_setting_takes_the_alerts_away() {
     agents.asks(1, 0);
     assert_eq!(agents.shown(6.), [[1]]);
     agents.asks(2, 6);
-    agents.is_on = false;
+    agents.wanted = NONE;
     assert_eq!(agents.gone(20.), [1]);
-    agents.is_on = true;
+    agents.wanted = ALL;
     assert_eq!(agents.shown(30.), [[2]], "nobody has heard of this one");
 }
 
@@ -146,13 +143,13 @@ fn it_says_when_to_look_again() {
     assert_eq!(next(&mut agents, 0.), None);
     agents.asks(1, 0);
     agents.asks(2, 3);
-    agents.asks(3, 1).question.is_new = false;
+    agents.asks(3, 1);
+    agents.look_at(3);
     agents.asks(4, 1).is_answered = true;
     assert_eq!(next(&mut agents, 1.), Some(6));
     agents.shown(6.);
     assert_eq!(next(&mut agents, 6.), Some(9));
-    // Nothing is left to wait for: the window decides.
-    agents.is_window_active = true;
+    // Nothing is left to wait for.
     agents.shown(9.);
     assert_eq!(next(&mut agents, 9.), None);
 }
