@@ -38,6 +38,8 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   agents: the program shows them first, adds them only with your consent and removes them again.
 - A terminal with colors, mouse, selection and input methods. A server can copy text to the
   clipboard, but only after you have allowed it.
+- Room for the terminal: `Ctrl+Shift+B` hides the tree and the properties and brings them back, and the
+  line for a quick connection is only there when you press `Ctrl+Shift+N` or have no tabs.
 - Search in the terminal: `Ctrl+Shift+F`, or `Find in the terminal` in the menu above the tree. `Enter`
   goes to older matches and `Shift+Enter` to newer ones. It finds plain text on the screen and in the
   scrollback of the tab. tmux, vim and others keep their own history, so there only the screen is

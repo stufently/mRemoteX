@@ -4,13 +4,13 @@
 
 **После test.17.** Исправлены замечания: в окне `Agent status…` нет лишней прокрутки, экранный диктор сам произносит итог поиска, `Copy report` показывает, что Windows ответила на число ждущих агентов. Обновлены библиотеки, в том числе та, что рисует окна. Если какое-то окно, меню или кнопка выглядит не так, как раньше, напишите.
 
-**После test.18.** Кнопка `Browse…` для файла ключа открывает папку `.ssh` вашего пользователя, если она есть, а не «Документы». Дальше Windows запоминает папку, где вы выбрали ключ.
+**После test.18.** Кнопка `Browse…` для файла ключа открывает папку `.ssh` вашего пользователя, если она есть, а не «Документы». Дальше Windows запоминает папку, где вы выбрали ключ. Если выбрать файл `.pub`, программа возьмёт закрытый ключ рядом с ним и сразу станет входить по ключу. Дерево и свойства прячет и возвращает `Ctrl+Shift+B` или кнопка справа над деревом. Строка быстрого подключения при открытых вкладках спрятана, её открывает `Ctrl+Shift+N`. Тема при первом запуске тёмная; выбранная раньше остаётся. На вкладке всегда видно имя подключения.
 
 **Закрепляли программу на панели задач?** Рядом может появиться второй значок. Открепите прежний и закрепите её заново.
 
 **Как запустить.** Скачайте `{zip}`, распакуйте в новую папку и запустите `mRemoteX.exe`. Программа не подписана, поэтому Windows SmartScreen покажет предупреждение: «Подробнее» → «Выполнить в любом случае».
 
-**Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Если у вас test.12 или более ранняя, новая сборка переведёт файл вкладок в новый формат, и прежняя его не откроет. Старый файл остаётся рядом: после test.12 это `session.json.v2`, а с мастер-паролем `vault.mrx.v3`. Перед возвратом на test.12 верните в настройках галочку `Windows notification when an agent needs your answer`, если снимали её: иначе прежняя сборка сочтёт настройки повреждёнными и возьмёт значения по умолчанию. Как вернуться, написано в пункте 8 [docs/stage4-check.md](https://github.com/{repository}/blob/{tag}/docs/stage4-check.md).
+**Обновляете прежнюю сборку?** Сначала закройте программу и скопируйте папку данных. Если у вас test.12 или более ранняя, новая сборка переведёт файл вкладок в новый формат, и прежняя его не откроет. Старый файл остаётся рядом: после test.12 это `session.json.v2`, а с мастер-паролем `vault.mrx.v3`. Перед возвратом на test.12 верните в настройках галочку `Windows notification when an agent needs your answer`, если снимали её: иначе прежняя сборка сочтёт настройки повреждёнными и возьмёт значения по умолчанию. По той же причине перед возвратом на test.18 или более раннюю верните дерево на экран, если спрятали его. Как вернуться, написано в пункте 8 [docs/stage4-check.md](https://github.com/{repository}/blob/{tag}/docs/stage4-check.md).
 
 **Нашли ошибку?** Напишите в [Issues](https://github.com/{repository}/issues): что делали, что увидели, какая сборка. Issues видны всем: не указывайте адреса серверов, логины, пароли и ключи и закройте их на снимках экрана.
 
@@ -24,9 +24,9 @@
 
 **Since test.17:** `Agent status…` has no second scrollbar, a screen reader says the end of a search by itself, and `Copy report` shows what Windows said to the number of waiting agents. The libraries are updated, also the one that draws the windows: please report a window, a menu or a button that looks wrong.
 
-**Since test.18:** `Browse…` for a key file begins in the folder `.ssh` of your user, if it is there, and not in the documents. After that Windows remembers where you have chosen a key.
+**Since test.18:** `Browse…` for a key file begins in the folder `.ssh` of your user, if it is there, and not in the documents. After that Windows remembers where you have chosen a key. If you choose a `.pub` file, the program takes the private key next to it, and logs in with the key from then on. `Ctrl+Shift+B` or the button above the tree hides the tree and the properties and brings them back. With tabs open the line for a quick connection is hidden; `Ctrl+Shift+N` opens it. The first start is dark; a theme that you have chosen stays. A tab always shows the name of its connection.
 
-**Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notification when an agent needs your answer` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults.
+**Before an update,** close the program and copy the data folder. If you have test.12 or an older build, this one moves the file of the tabs to a new format that the older one does not open. The former file stays next to it: after test.12 it is `session.json.v2`, or `vault.mrx.v3` with a master password. Before you go back to test.12, turn `Windows notification when an agent needs your answer` on again if you have turned it off: otherwise the older build finds the settings damaged and takes the defaults. For the same reason bring the tree back to the screen before you go back to test.18 or older, if you have hidden it.
 
 The licenses and the terms of the built-in Microsoft C runtime are in `THIRD-PARTY-LICENSES.html` in the ZIP.
 
