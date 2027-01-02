@@ -47,13 +47,20 @@ impl SessionTab {
     }
 }
 
-/// As a word of its own: "web-01" is not in "web-010" or "web-01-old". Programs like to change the
-/// size of its letters.
+/// How many letters of a title a tab shows at least.
+const SEEN: usize = 20;
+
+/// Where a person sees it on the tab, or right at the start, which is as good as in front. It must be
+/// a word of its own: "web-01" is not in "web-010" or "web-01-old". Programs like to change the size
+/// of its letters.
 fn has_name(title: &str, name: &str) -> bool {
     let (title, name) = (title.to_lowercase(), name.to_lowercase());
     let is_part = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || "-_".contains(c));
     title.match_indices(&name).any(|(start, _)| {
         let (before, rest) = title.split_at(start);
-        !is_part(before.chars().next_back()) && !is_part(rest[name.len()..].chars().next())
+        let is_seen = start == 0 || before.chars().count() + name.chars().count() <= SEEN;
+        is_seen
+            && !is_part(before.chars().next_back())
+            && !is_part(rest[name.len()..].chars().next())
     })
 }

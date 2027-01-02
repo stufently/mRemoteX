@@ -33,6 +33,9 @@ async fn the_title_of_a_program_leaves_the_name(cx: &mut TestAppContext) {
             &format!("{long} web-01"),
             &format!("web-01 — {}…", "x".repeat(40)),
         ),
+        // A tab shows about 20 letters.
+        ("a-long-command web-01", "web-01 — a-long-command web-01"),
+        ("a-long-comman web-01", "a-long-comman web-01"),
         ("\u{202e}", "web-01"),
     ] {
         fixture.program_says(title, cx);
@@ -41,6 +44,14 @@ async fn the_title_of_a_program_leaves_the_name(cx: &mut TestAppContext) {
         assert_eq!(fixture.menu(cx), [shown]);
         fixture.press("escape", cx);
     }
+    // At the start it is as good as in front.
+    let name = "a-server-with-a-long-name";
+    fixture.update(cx, |main, _, _| {
+        main.tabs.iter_mut().next().unwrap().origin.name = name.into();
+    });
+    let title = format!("{name}: ~");
+    fixture.program_says(&title, cx);
+    assert_eq!(fixture.titles(cx), [title]);
 }
 
 #[gpui_kit::test]
