@@ -6,7 +6,7 @@ mod next;
 pub(super) use going::AgentTarget;
 
 use gpui_kit::{Context, Task, Window};
-use mrx_core::{Document, NodeId};
+use mrx_core::{Document, NodeId, SavedTab};
 use mrx_tmux::SessionKey;
 
 use super::MainWindow;
@@ -15,6 +15,8 @@ use crate::agents::{Mark, Open, TabNow};
 use crate::login_target::Target;
 use crate::session_tab::SessionTab;
 use crate::terminal_view::REPORT_PAUSE;
+use crate::tmux::{account, key};
+use crate::tree_view::RowId;
 
 /// Passes each new report and message to the window. A hidden terminal looks at nothing, so this does not
 /// depend on its view.
@@ -70,12 +72,32 @@ impl MainWindow {
         }
     }
 
+    /// What the tree marks as the place of the tab on the screen.
+    fn current_row(&self, document: &Document) -> Option<RowId> {
+        let tab = self.tabs.active_tab()?;
+        let server = server_of(tab)?;
+        Some(match &tab.origin.saved {
+            // Also without a connection. The same numbers of another account are another session.
+            SavedTab::Tmux { session, .. }
+                if Target::of(document, server)
+                    .is_some_and(|target| target.account() == account(session)) =>
+            {
+                RowId::Session(server, key(session))
+            }
+            SavedTab::Server(_) if same_server(tab, document).is_some() => {
+                RowId::Tab(server, tab.id)
+            }
+            _ => RowId::Node(server),
+        })
+    }
+
     /// Call it after each change of the tabs, of the one on the screen and of the active window.
     pub(super) fn sync_agents(&self, window: &Window, cx: &mut Context<Self>) {
         let (Some(workspace), Some(agents)) = (self.stage.workspace(), self.stage.agents()) else {
             return;
         };
         let document = &workspace.read(cx).document;
+        let current = self.current_row(document);
         let tabs = self.tabs.iter().filter(|tab| tab.is_connected());
         let tabs = tabs.map(|tab| TabNow {
             id: tab.id,
@@ -90,6 +112,9 @@ impl MainWindow {
             on_screen: self.on_screen().filter(|_| window.is_window_active()),
         };
         agents.update(cx, |agents, cx| agents.sync(open, cx));
+        if let Some(tree) = self.stage.tree() {
+            tree.update(cx, |tree, cx| tree.show_current(current, cx));
+        }
     }
 
     /// Call it after the titles have changed without anything else.

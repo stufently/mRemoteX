@@ -30,7 +30,7 @@ struct Question {
 }
 
 enum State {
-    Open(Asked),
+    Open(Box<Asked>),
     /// A person has pressed a button.
     Answered,
     /// It was taken away.
@@ -62,7 +62,7 @@ pub enum Who {
 
 /// What a press means.
 pub enum Press {
-    Answer(Asked, u8),
+    Answer(Box<Asked>, u8),
     /// It was pressed before.
     Again,
     /// It is about something else by now. None: nobody knows where that was.
@@ -103,7 +103,7 @@ impl Questions {
             Question {
                 secret,
                 place,
-                state: State::Open(asked),
+                state: State::Open(Box::new(asked)),
             },
         );
         while self.0.len() > MOST {

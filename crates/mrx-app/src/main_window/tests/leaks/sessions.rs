@@ -169,6 +169,7 @@ pub fn remembered(server: NodeId) {
         launch: [(Agent::Claude, text())].into(),
         clipboard: vec![(account, true)],
         seen: vec![seen],
+        pinned: [(server, vec![text()])].into(),
         ..SessionState::default()
     };
     tell("event", format!("{state:?}"));

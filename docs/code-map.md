@@ -7,7 +7,7 @@ A new module or rule adds its line here.
   decides when a saved password or key needs a question, `import.rs` is a list to import and its plan
   (both by `command/edit/import.rs`), `props.rs` resolves inherited settings, `tree.rs` has the nodes,
   `origin.rs` their source, `address.rs` reads names, `document.rs` is what is saved, `session.rs` the
-  tabs and what is remembered of sessions, with the limits (`SessionState::tidy`), `debug.rs` hides names.
+  tabs and what is remembered of sessions, with the limits (`SessionState::tidy`), `session/pins.rs` the pinned sessions, `debug.rs` hides names.
 - `mrx-agent/src`: `status.rs` has the states, a report (`Raw`) and `summary` for a row that stands
   for several agents. `rules.rs` (`Pane`, one agent) alone decides what is shown of the reports and
   since when an agent waits, `rules/event.rs` has the pauses and limits: they depend on the `Source`
@@ -210,7 +210,9 @@ A new module or rule adds its line here.
   `tree_view/main_menu.rs` is the menu above the tree, `menu.rs` the one of a row.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents,
-  `tab_row.rs` the agent of a tab without tmux, `bell.rs` the icon of what is folded, `request.rs` what the tree asks the window to do. `rows/inside.rs` alone says what stands under a server.
+  `state_icon` there who else shows it, `tab_row.rs` the agent of a tab without tmux, `bell.rs` the icon of what is folded, `request.rs` what the tree asks the window to do. `rows/inside.rs` alone says what stands under a server.
+  What is pinned (`SessionState::is_pinned`, by the real name) comes first in `branches.rs`. That order is only for the tree: who waits and where the keys go does not look at it.
+  `MainWindow::current_row` says what is on the screen and `tree_view/rows/here.rs` which row stands for it. `here.rs` draws the mark on that row and on its tab. It is no selection.
   `main_window/render/waiting.rs` has the button over the tabs and the mark of a tab that waits, `all_tabs.rs` the list of all tabs.
   Who waits comes only from `Agents::waiting`, so the button, the bells, the key and the taskbar say the same.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause
@@ -229,7 +231,7 @@ A new module or rule adds its line here.
   A question goes through `question.rs`: its first button changes nothing. `password_clipboard.rs`
   and `workspace/copying.rs` are the only way of a saved password to the clipboard. Close the window
   only with `MainWindow::try_to_close`, or `leave` to lose changes: both clear it. Read the settings
-  with `settings::current`, change them with `settings::change`. `settings/place.rs` is the place of
+  with `settings::current`, change them with `settings::change`. `settings/theme/dark.rs` has the colors of the dark theme, `light.rs` the one that the light theme changes, and `tests/dark_colors.rs` counts their contrast. `icons.rs` has the icons that the kit does not bring by itself. `settings/place.rs` is the place of
   the window, the first and the saved one: both fit on the screen, `settings/master.rs` the dialogs of the master password; `workspace/master.rs` and
   `saver/master.rs` carry it out. A new saved part of the document belongs into
   `Workspace::saved_first`. `instance.rs` shows the window of a running copy. `visible.rs` makes

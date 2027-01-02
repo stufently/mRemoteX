@@ -1,5 +1,7 @@
 //! The text of a notification.
 
+use std::iter;
+
 use gpui_kit::Context;
 use mrx_core::{NodeId, SavedTab};
 use mrx_term::Message;
@@ -58,12 +60,20 @@ fn with_answer(words: String, text: Option<String>) -> String {
     let Some(text) = text else {
         return words;
     };
-    let one = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let (said, answer) = (one(&words), one(&text));
-    let start = said.rsplit(": ").next().unwrap_or_default();
-    let start = start.trim_end_matches(['…', '.']);
-    let is_start = start.chars().count() >= SAME && answer.starts_with(start);
-    match said.contains(&answer) || is_start {
+    // The program can send the marks of a list or of bold letters, which the screen does not have.
+    let letters = |text: &str| {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect::<String>()
+    };
+    let answer = letters(&text);
+    // The name of the agent can stand before it, and the answer has colons of its own.
+    let names = words.match_indices(": ").map(|(at, sign)| at + sign.len());
+    let is_start = iter::once(0).chain(names).any(|at| {
+        let start: String = letters(&words[at..]).chars().take(SAME).collect();
+        start.chars().count() == SAME && answer.starts_with(&start)
+    });
+    match is_start || letters(&words).contains(&answer) {
         true => words,
         false => format!("{words}\n{}", lines(&text)),
     }

@@ -30,7 +30,7 @@ impl Render for MainWindow {
             // Nothing of the data, and no title that names a server.
             return div()
                 .size_full()
-                .bg(theme.background)
+                .bg(theme.colors.list)
                 .text_color(theme.foreground)
                 .child(unlock.clone())
                 .into_any_element();
@@ -42,7 +42,7 @@ impl Render for MainWindow {
             false => (None, self.above_tabs(cx)),
         };
         let theme = cx.theme();
-        let (background, foreground) = (theme.background, theme.foreground);
+        let (background, foreground) = (theme.colors.list, theme.foreground);
         let sessions = v_flex()
             .size_full()
             .min_w_0()

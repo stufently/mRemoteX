@@ -64,6 +64,19 @@ impl Workspace {
         self.save_session_soon(cx);
     }
 
+    /// Whether the session with this name stands first under its server.
+    pub fn set_pinned(
+        &mut self,
+        server: NodeId,
+        name: String,
+        pinned: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.document.session.set_pinned(server, name, pinned);
+        self.save_session_soon(cx);
+        cx.notify();
+    }
+
     /// Whether this login may write to the clipboard. None: nobody has answered yet.
     pub fn clipboard_answer(&self, account: &Account) -> Option<bool> {
         let quick = self.session.quick.clipboard_answer(account);
@@ -143,5 +156,6 @@ pub(super) fn retain_known(document: &mut Document) {
     let (tree, session) = (&document.tree, &mut document.session);
     session.expanded.retain(|id| tree.get(*id).is_some());
     session.folders.retain(|id, _| tree.get(*id).is_some());
+    session.pinned.retain(|id, _| tree.get(*id).is_some());
     session.seen.retain(|end| tree.get(end.server).is_some());
 }

@@ -20,8 +20,6 @@ def answers(name):
     no, asks = NO[name]
     pane = Pane(name + "-answer", COMMANDS[name])
     if name == "codex":
-        pane.shows("need review")
-        pane.keys("Down", "Enter")
         pane.step("start", [], [], calm=4)
     else:
         pane.step("start", [], ["idle"], 40)

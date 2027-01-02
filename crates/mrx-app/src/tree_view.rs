@@ -37,7 +37,8 @@ use crate::agents::Agents;
 use crate::strings;
 use crate::tmux::Sessions;
 use crate::workspace::Workspace;
-use branches::{Branch, RowId};
+use branches::Branch;
+pub use branches::RowId;
 use drag::Drop;
 pub use menu::ask_to_copy;
 use rename::Renaming;
@@ -76,6 +77,10 @@ pub struct TreeView {
     search: Entity<InputState>,
     found: Option<Found>,
     selected: Option<RowId>,
+    /// What is on the screen.
+    current: Option<RowId>,
+    /// The row with it, or the closed one that hides it.
+    here: Option<RowId>,
     renaming: Option<Renaming>,
     /// Where the dragged row would go.
     drop: Option<Drop>,
@@ -123,6 +128,8 @@ impl TreeView {
             search,
             found: None,
             selected: None,
+            current: None,
+            here: None,
             renaming: None,
             drop: None,
             _events: events,
@@ -142,6 +149,15 @@ impl TreeView {
         if is_other_tree || self.shown.1 != document.session.expanded {
             self.rebuild(cx);
         }
+        self.follow_sessions(cx);
+    }
+
+    /// Another tab is on the screen. This moves neither the selection nor the rows.
+    pub fn show_current(&mut self, current: Option<RowId>, cx: &mut Context<Self>) {
+        if self.current != current {
+            self.current = current;
+            self.rebuild(cx);
+        }
     }
 
     fn rebuild(&mut self, cx: &mut Context<Self>) {
@@ -150,6 +166,7 @@ impl TreeView {
         let below = Below {
             branches: &self.branches,
             folded: &self.folded,
+            current: self.current,
         };
         let rows = Rows::new(tree, expanded, self.found.as_ref(), below);
         // What is selected can be in a folder that has just been closed, or a session that has
@@ -161,7 +178,7 @@ impl TreeView {
         });
         let around: Vec<_> = around.map(RowId::key).collect();
         self.shown = (tree.clone(), expanded.clone());
-        (self.nodes, self.marks) = (rows.nodes, rows.marks);
+        (self.nodes, self.marks, self.here) = (rows.nodes, rows.marks, rows.here);
         self.list.update(cx, |list, cx| {
             list.set_items(rows.items, cx);
             let index = around.iter().find_map(|key| list.index_of(key));

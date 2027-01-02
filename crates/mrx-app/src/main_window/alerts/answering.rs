@@ -31,7 +31,7 @@ impl MainWindow {
                 let alert = number.and_then(|number| self.telling.alerts.clicked(number));
                 // It was taken away at this moment.
                 if alert.is_some() {
-                    self.send_answer(asked, digit, window, cx);
+                    self.send_answer(*asked, digit, window, cx);
                 }
             }
             Press::Again => {}

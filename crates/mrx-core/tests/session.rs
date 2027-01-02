@@ -134,6 +134,8 @@ fn what_is_too_long_never_stays() {
     let answers = (0..1002).map(|number| (account(&format!("web-{number}")), true));
     let mut paths: Vec<_> = (0..11).map(|number| format!("~/{number}")).collect();
     paths.insert(1, "x".repeat(4097));
+    let mut pins: Vec<_> = (0..101).map(|number| format!("ж{number}")).collect();
+    pins.extend([String::new(), "ж".repeat(257), "ж1".to_owned()]);
     let mut state = SessionState {
         tabs: vec![tmux(&mut document, &"ж".repeat(300)), SavedTab::Server(id)],
         folders: [(id, paths)].into(),
@@ -145,6 +147,7 @@ fn what_is_too_long_never_stays() {
         .into(),
         clipboard: answers.collect(),
         seen: (0..1001).map(|pane| seen(id, pane, STAMP)).collect(),
+        pinned: [(id, pins)].into(),
         ..SessionState::default()
     };
     state.tidy();
@@ -160,6 +163,9 @@ fn what_is_too_long_never_stays() {
     assert_eq!(state.clipboard.len(), 1000);
     assert!(state.clipboard[0].0 == account("web-2"));
     assert_eq!((state.seen.len(), state.seen[0].pane), (1000, 1));
+    // A cut name would be another session.
+    let expected: Vec<_> = (1..101).map(|number| format!("ж{number}")).collect();
+    assert_eq!(state.pinned[&id], expected);
     let once = state.clone();
     state.tidy();
     assert!(state == once);

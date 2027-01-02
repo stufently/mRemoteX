@@ -87,6 +87,12 @@ fn above_claudes_input<'a, 'b>(lines: &'b [&'a str]) -> Option<&'b [&'a str]> {
 
 fn above_codexes_input<'a, 'b>(lines: &'b [&'a str]) -> Option<&'b [&'a str]> {
     let input = lines.iter().rposition(|line| line.starts_with('›'))?;
+    // A dialog has the same sign before the option that is chosen.
+    let typed = lines[input].trim_start_matches(['›', ' ']);
+    let word = typed.split(' ').next()?.strip_suffix('.');
+    if word.is_some_and(|number| number.parse::<u32>().is_ok()) {
+        return None;
+    }
     let under = lines[input + 1..].iter();
     if under.filter(|line| !line.trim().is_empty()).count() > STATUS {
         return None;
