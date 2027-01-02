@@ -2,7 +2,7 @@
 # Runs every check that works on Linux, in Docker, as the current user. Without an argument all
 # parts at the same time, each with a folder of its own in target/. The CI has a job for each:
 #   lint     the tests of the scripts, the formatting of the whole workspace, clippy
-#   agents   the tests of mrx-agent and mrx-tmux
+#   agents   the tests of mrx-agent and mrx-tmux, and of mrx-core and mrx-term, which need no server
 #   setup    the tests of mrx-agent-setup
 #   crates   the tests of all others but mrx-app
 #   window   the tests of mrx-app. What only Windows has is for the CI.
@@ -12,9 +12,9 @@
 set -euo pipefail
 
 parts=(lint agents setup crates window)
-agents=(-p mrx-agent -p mrx-tmux)
+agents=(-p mrx-agent -p mrx-core -p mrx-term -p mrx-tmux)
 setup=(-p mrx-agent-setup)
-crates=(-p mrx-core -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store -p mrx-term)
+crates=(-p mrx-import -p mrx-local -p mrx-ssh -p mrx-store)
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # The crates that cargo downloads. The CI has them outside of the workspace, because its cache takes
@@ -134,9 +134,15 @@ MRX_FIXTURE_PASSPHRASE=$(random)
 MRX_FIXTURE_CODE=$((10000000 + $(od -An -N4 -tu4 /dev/urandom) % 90000000))
 export MRX_FIXTURE_PASSWORD MRX_FIXTURE_PASSPHRASE MRX_FIXTURE_CODE
 
+# Only the tests of tmux need all servers, see tests/fixture/compose.yml.
+services=(sshd)
+if [ "$part" = agents ]; then
+    services=()
+fi
+
 start_servers() {
     passwd >"$MRX_FIXTURE_DIR/passwd"
-    "${compose[@]}" build --quiet
+    "${compose[@]}" build --quiet "${services[@]}"
     docker run --rm \
         --name "$run-keys" \
         --user "$(id -u):$(id -g)" \
@@ -146,7 +152,7 @@ start_servers() {
         --env MRX_FIXTURE_PASSPHRASE \
         --entrypoint make-keys.sh \
         "$run-sshd" /fixture
-    "${compose[@]}" up --detach --wait
+    "${compose[@]}" up --detach --wait "${services[@]}"
 }
 
 trap cleanup EXIT

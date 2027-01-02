@@ -45,7 +45,7 @@ it.
 - `scripts/test-linux.sh`: everything that works on Linux, in under five minutes. Needs only Docker.
   Caches stay in `target/`. The CI has a job for each of its parts, and `scripts/test-linux.sh <part>` runs one:
   `lint` (the tests of the scripts, formatting, clippy without `mrx-app`), `agents`, `setup`, `crates`, `window` (`mrx-app`).
-- `agents`, `setup` and `crates` start the sshd servers of `tests/fixture`, with five versions of tmux, for the
+- `agents` (with five versions of tmux), `setup` and `crates` start the sshd servers of `tests/fixture` for the
   tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
   `ssh -G`. Keys and passwords are made for each run, no port is published, everything is removed.
 - `scripts/check-agents.sh [current|oldest] [agent ...]`: the real agents with our hooks and a server
