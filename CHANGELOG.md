@@ -856,5 +856,8 @@
   key that is held when its tab closes does nothing in the next one.
 - 2027-01-02: The tree keeps its width when the window gets another size, and the terminal takes all of the
   difference. Before, both grew, and a program in the terminal was told two sizes, one after the other.
+- 2027-01-02: Windows refuses to open a file in the moment in which it is being replaced, or while an antivirus
+  looks at it. The program tries again for a second instead of taking the file for one that cannot be read.
+- 2027-01-02: The name of a tab in which an agent waits is easier to read in the dark theme.
 - 2027-01-02: An agent that waits in a tab without tmux is not lost any more when another one of the same kind is
   in a session of tmux that somebody has open elsewhere.

@@ -16,7 +16,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::Found;
 
-/// The longest pause before another attempt to rename. All of them take a second.
+/// The longest pause before another attempt. All of them take a second.
 const LONGEST_PAUSE: Duration = Duration::from_millis(512);
 
 /// Fails if the name is taken, also by a link.
@@ -25,12 +25,10 @@ pub(super) fn create(path: &Path) -> io::Result<File> {
 }
 
 /// Unlike `fs::rename`, asks Windows to wait for the disk. Also unlike it, this replaces no
-/// file that is open, however it was opened. An antivirus or a program that synchronizes
-/// the folder can have it open for a moment, so this tries again.
+/// file that is open, however it was opened.
 pub(super) fn rename(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (wide(from), wide(to));
-    let mut pause = Duration::from_millis(1);
-    loop {
+    patiently(|| {
         // SAFETY: both texts end with a zero and live until the call returns.
         let renamed = unsafe {
             MoveFileExW(
@@ -39,10 +37,27 @@ pub(super) fn rename(from: &Path, to: &Path) -> io::Result<()> {
                 MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
             )
         };
-        if renamed != 0 {
-            return Ok(());
+        match renamed {
+            0 => Err(io::Error::last_os_error()),
+            _ => Ok(()),
         }
-        let error = io::Error::last_os_error();
+    })
+}
+
+/// In the moment in which a file is replaced, Windows lets nobody open it.
+pub(super) fn open_to_read(path: &Path) -> io::Result<File> {
+    patiently(|| File::open(path))
+}
+
+/// An antivirus or a program that synchronizes the folder can have a file open for a moment, so this
+/// tries again.
+fn patiently<T>(attempt: impl Fn() -> io::Result<T>) -> io::Result<T> {
+    let mut pause = Duration::from_millis(1);
+    loop {
+        let error = match attempt() {
+            Err(error) => error,
+            done => return done,
+        };
         let code = error.raw_os_error().map(i32::cast_unsigned);
         let busy = matches!(code, Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION));
         if !busy || pause > LONGEST_PAUSE {
