@@ -456,6 +456,15 @@
   mark is chosen when it opens, and typing the beginning of a name or Home and End go to an item. Home and
   End also work in the tree, and Left goes from a row to the one above it in the tree.
 - 2027-01-01: The tests use tmux 3.8b instead of 3.8a, Qwen Code 0.36.0 and Antigravity 1.6.7.
+- 2027-01-02: While an agent waits for you, a yellow button with a bell and the number stands over the tabs, on
+  the right. Under the pointer it names each agent and its tab or session, and a click goes to the next one,
+  as `Ctrl+Shift+J` does.
+- 2027-01-02: An agent in a tab without tmux has its own row under its server, with the title of the tab. A double
+  click or Enter opens the tab. Before, only the server had its icon, and nothing said which tab it was.
+- 2027-01-02: The bell of a closed server or folder names those that wait in it, and a click on the bell goes to
+  them.
+- 2027-01-02: The tab of an agent that waits is underlined and tinted. The list of all tabs has an icon for each
+  tab and says in words what the tab or its agent does.
 
 ### Fixed
 
