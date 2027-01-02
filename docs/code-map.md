@@ -198,7 +198,7 @@ A new module or rule adds its line here.
   `tree_view/main_menu.rs` is the menu above the tree, `menu.rs` the one of a row.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents,
-  `tab_row.rs` the agent of a tab without tmux, `bell.rs` the icon of what is folded. `rows/inside.rs` alone says what stands under a server.
+  `tab_row.rs` the agent of a tab without tmux, `bell.rs` the icon of what is folded, `request.rs` what the tree asks the window to do. `rows/inside.rs` alone says what stands under a server.
   `main_window/render/waiting.rs` has the button over the tabs and the mark of a tab that waits, `all_tabs.rs` the list of all tabs.
   Who waits comes only from `Agents::waiting`, so the button, the bells, the key and the taskbar say the same.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause
