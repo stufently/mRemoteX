@@ -80,7 +80,8 @@ impl Place {
         cx: &mut AsyncWindowContext,
     ) -> Result<Saved, Problem> {
         let before = match look {
-            Some((look, client)) => look.end(client).await,
+            // After a key nobody knows what was in front at the paste.
+            Some((look, client)) => look.end(client).await.filter(|_| self.has_stayed(cx)),
             None => None,
         };
         let work = cx.background_executor().clone();

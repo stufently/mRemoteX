@@ -63,8 +63,9 @@ impl Camera {
         stdin
     }
 
-    fn shows(&self, pane: u32, cx: &mut TestAppContext) {
-        let front = |n: &str| format!("{n}C{OURS}:812:1798300000:$3:@{pane}:%{pane}:0\n");
+    fn shows(&self, pane: u32, program: &str, cx: &mut TestAppContext) {
+        let front =
+            |n: &str| format!("{n}C{OURS}:812:1798300000:$3:@{pane}:%{pane}:0:0:{program}\n");
         let asked = self.answer(front, cx);
         assert!(!asked.ends_with(PNG), "a question and no picture");
     }
@@ -91,7 +92,16 @@ fn copy_picture(text: Option<&str>, cx: &TestAppContext) {
 /// pasted into, or is lost; or a second picture takes the place of the first one.
 #[gpui_kit::test]
 async fn a_path_goes_only_where_the_picture_was_pasted(cx: &mut TestAppContext) {
-    for case in ["same", "typed", "pane", "session", "connection", "late key"] {
+    for case in [
+        "same",
+        "typed",
+        "pane",
+        "program",
+        "session",
+        "connection",
+        "early key",
+        "late key",
+    ] {
         let (fixture, _, _server, _) = on_screen(&two(), cx).await;
         let camera = Camera::default().take(1, &fixture, cx);
         fixture.show_tab(1, cx);
@@ -99,6 +109,8 @@ async fn a_path_goes_only_where_the_picture_was_pasted(cx: &mut TestAppContext) 
             main.tabs.iter().nth(1).unwrap().show("\x1b[?2004h");
         });
         copy_picture(None, cx);
+        fixture.frame(cx);
+        let grid = fixture.grid(cx);
         fixture.press("ctrl-v", cx);
         fixture.press("ctrl-shift-v", cx);
         assert_eq!(camera.wire.sent(), "", "{case}: no key and no path yet");
@@ -107,8 +119,13 @@ async fn a_path_goes_only_where_the_picture_was_pasted(cx: &mut TestAppContext) 
                 .read_aloud(cx)
                 .contains(strings::STILL_SENDING_PICTURE)
         );
-        camera.shows(300, cx);
+        if case == "early key" {
+            fixture.press("ctrl-b", cx);
+            camera.wire.sent();
+        }
+        camera.shows(300, "node: a", cx);
         assert!(fixture.read_aloud(cx).contains(strings::SENDING_PICTURE));
+        assert_eq!(fixture.grid(cx), grid, "the terminal has another size");
         if case == "typed" {
             fixture.press("ctrl-a", cx);
             camera.wire.sent();
@@ -128,7 +145,7 @@ async fn a_path_goes_only_where_the_picture_was_pasted(cx: &mut TestAppContext) 
             "late key" => {
                 fixture.press("ctrl-b", cx);
                 camera.wire.sent();
-                camera.shows(300, cx);
+                camera.shows(300, "node: a", cx);
             }
             _ => {}
         }
@@ -137,7 +154,13 @@ async fn a_path_goes_only_where_the_picture_was_pasted(cx: &mut TestAppContext) 
         } else {
             300
         };
-        camera.shows(pane, cx);
+        let program = match case {
+            "program" => "node: b",
+            _ => "node: a",
+        };
+        if case != "early key" {
+            camera.shows(pane, program, cx);
+        }
         let (shown, sent) = (fixture.read_aloud(cx), camera.wire.sent());
         let typed =
             sent.starts_with("\x1b[200~'/home/it is/paste-1-") && sent.ends_with(".png'\x1b[201~");
@@ -192,4 +215,21 @@ async fn text_and_other_programs_come_before_the_picture(cx: &mut TestAppContext
         fixture.click("forget-picture", cx);
     }
     assert_eq!(camera.wire.sent(), "");
+
+    // A program that looks like an agent, in a tab without tmux. After Enter another one can be there.
+    fixture.update(cx, |main, _, _| {
+        main.tabs.iter().next().unwrap().show("\x1b[?1l\x1b[?2004h");
+    });
+    for is_left in [false, true] {
+        fixture.press("ctrl-v", cx);
+        if is_left {
+            fixture.press("enter", cx);
+            assert_eq!(camera.wire.sent(), "\r");
+        }
+        camera.saves(cx);
+        let sent = camera.wire.sent();
+        let is_typed = sent.starts_with("\x1b[200~'/home/it is/") && sent.ends_with("'\x1b[201~");
+        assert_eq!((is_typed, sent.is_empty()), (!is_left, is_left), "{sent:?}");
+        assert_eq!(fixture.has("insert-picture", cx), is_left);
+    }
 }

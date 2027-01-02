@@ -149,7 +149,7 @@ A new module or rule adds its line here.
   `main_window/render/side.rs` draws the tree and the properties anew only after their own `cx.notify`: a view
   there must notify after each change of what it reads.
   A paste without text but with a picture is an event (`terminal_view/pictured.rs`): `main_window/pictures.rs` decides
-  whether a Ctrl+V is for an agent and whether the path may be typed, `pictures/place.rs` sends the picture and looks
+  whether a Ctrl+V is for an agent (without tmux also for what looks like one) and whether the path may be typed, `pictures/place.rs` sends the picture and looks
   whether the same pane is still in front, `picture.rs` makes a PNG of what no agent takes and `picture/path.rs`
   quotes the path. Neither the picture nor the path may get into a log or a `Debug`.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.

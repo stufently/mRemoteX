@@ -439,7 +439,9 @@
   any more, but it still gets F11 with Shift, Ctrl or Alt. The next start is an ordinary one, at the place from before.
 - 2027-01-02: A picture can be pasted into an agent on a server. The program sends it over the connection of the tab
   to `~/.cache/mremotex/images`, where only the user can read it, and pastes its path without Enter. Text in the
-  clipboard comes first. `Ctrl+V` does this only for an agent and goes to every other program as before. If the tab
+  clipboard comes first. In tmux `Ctrl+V` does this only in a pane with an agent. Without tmux it also
+  works at the prompt of a shell such as bash or zsh. `vim` and other programs of the whole screen get the key as
+  before. If the tab
   shows something else meanwhile, the path is not typed but shown, with a button that inserts it. The limit is 20 MB.
   A new picture removes our own ones of more than seven days. In a local tab the picture is saved in the folder for
   temporary files.

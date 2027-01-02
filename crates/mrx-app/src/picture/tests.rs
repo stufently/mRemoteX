@@ -18,7 +18,8 @@ fn screenshot() -> Vec<u8> {
 }
 
 /// What breaks: an agent gets a picture that it cannot read, one that nobody sees because it is
-/// transparent, one larger than it takes, or a path that it reads as two words.
+/// transparent, one larger than it takes, or a path that it reads as two words; or the folder for
+/// temporary files loses a file of somebody else, or keeps our pictures for ever.
 #[test]
 fn an_agent_can_read_the_picture_and_its_path() {
     let of = |format, bytes| prepare(Image::from_bytes(format, bytes));
@@ -49,12 +50,8 @@ fn an_agent_can_read_the_picture_and_its_path() {
     assert_eq!(path::windows(r"C:\T\a.png"), r"C:\T\a.png");
     assert_eq!(path::wsl(here).unwrap(), "/mnt/c/Users/Ivan P/a.png");
     assert_eq!(path::wsl(r"\\host\share\a.png"), None);
-}
 
-/// What breaks: a picture for a program of this computer is not the one that was copied, or the
-/// folder for temporary files loses a file of somebody else, or keeps all pictures for ever.
-#[test]
-fn a_picture_for_this_computer_is_saved_and_only_old_ones_go() {
+    // For a program of this computer.
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("images");
     fs::create_dir(&folder).unwrap();

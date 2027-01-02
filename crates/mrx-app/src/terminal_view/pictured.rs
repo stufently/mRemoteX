@@ -69,7 +69,10 @@ impl TerminalView {
 
     /// `true`: the window decides what becomes of this Ctrl+V.
     pub(super) fn ctrl_v(&self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
-        let item = cx.read_from_clipboard().filter(|_| !event.is_held);
+        if event.is_held {
+            return false;
+        }
+        let item = cx.read_from_clipboard();
         item.is_some_and(|item| self.paste_picture(item, true, cx))
     }
 

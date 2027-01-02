@@ -29,7 +29,21 @@ async fn a_client_that_shows_something_else_is_noticed() {
         assert_eq!(stand.front(pid).await, before, "{version:?}");
         assert_eq!(stand.front(pid + 1).await, None, "{version:?}");
 
+        let together = |is_on| format!("tmux set-option -w -t {here}: synchronize-panes {is_on}");
+        stand.sh(&together("on")).await;
+        assert_eq!(stand.front(pid).await, None, "{version:?}: several panes");
+        stand.sh(&together("off")).await;
+        assert_eq!(stand.front(pid).await, before, "{version:?}");
+
         let steps = [
+            (
+                "another program",
+                format!(
+                    "tmux respawn-pane -k -t {here}: 'exec sleep 1000'\n\
+                     until [ \"$(tmux display-message -p -t {here}: '#{{pane_current_command}}')\" = sleep ]\n\
+                     do sleep 0.01; done"
+                ),
+            ),
             ("another pane", format!("tmux select-pane -t {here}:.+")),
             ("its history", format!("tmux copy-mode -t {here}:")),
             ("another window", format!("tmux new-window -t {here}:")),
