@@ -95,7 +95,7 @@ impl MainWindow {
                 self.start_session(tab, request, login, window, cx);
                 self.show_new_tab(window, cx);
             }
-            Err(problem) => self.problem = Some(strings::connect_problem(problem).into()),
+            Err(problem) => self.problem = Some(self.explain(problem, cx).into()),
         }
     }
 
@@ -138,7 +138,7 @@ impl MainWindow {
                     self.start_session(id, request, login, window, cx);
                 }
                 Err(problem) => {
-                    let reason = strings::connect_problem(problem).into();
+                    let reason = self.explain(problem, cx).into();
                     if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
                         tab.state = TabState::Ended(reason);
                     }
@@ -153,6 +153,15 @@ impl MainWindow {
             SavedTab::Local(_) => {}
         }
         cx.notify();
+    }
+
+    /// What is missing is in the properties, and the text says so.
+    fn explain(&mut self, problem: ConnectProblem, cx: &mut Context<Self>) -> &'static str {
+        match problem {
+            ConnectProblem::Gone => {}
+            ConnectProblem::NoUser | ConnectProblem::NoKeyFile => self.show_properties(cx),
+        }
+        strings::connect_problem(problem)
     }
 
     pub(super) fn prepare(

@@ -9,6 +9,7 @@ use super::{TreeRequest, TreeView, clipboard_menu, session_row};
 use crate::clipboard::{self, Attempt};
 use crate::password_clipboard::CopyError;
 use crate::question::{self, Question};
+use crate::settings;
 use crate::strings;
 use crate::visible::visible_text;
 use crate::workspace::Workspace;
@@ -79,6 +80,13 @@ pub fn of_row(
             cx.emit(TreeRequest::ReplaceKey(id));
         }));
         menu = clipboard_menu::add_answer(menu, id, view, workspace);
+    }
+    // Otherwise they are right under the tree.
+    if settings::current(cx).properties_hidden {
+        menu = menu.item(of_node(strings::PROPERTIES, |view, id, _, cx| {
+            view.select(RowId::Node(id), cx);
+            cx.emit(TreeRequest::ShowProperties);
+        }));
     }
     menu.separator()
         .item(of_node(strings::DELETE, TreeView::ask_to_delete))

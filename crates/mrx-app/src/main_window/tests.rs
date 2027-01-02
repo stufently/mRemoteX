@@ -70,6 +70,7 @@ mod shell_ends;
 mod shell_fixture;
 mod shells;
 mod side;
+mod side_properties;
 mod side_questions;
 mod sizes;
 mod state;

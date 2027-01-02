@@ -79,6 +79,8 @@ pub struct Settings {
     pub notify_answer: bool,
     /// The tree and the properties.
     pub side_hidden: bool,
+    /// Only the properties, for a tree as high as the window.
+    pub properties_hidden: bool,
 }
 
 impl Default for Settings {
@@ -97,6 +99,7 @@ impl Default for Settings {
             notify_text: true,
             notify_answer: true,
             side_hidden: false,
+            properties_hidden: false,
         }
     }
 }

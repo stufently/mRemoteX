@@ -1,15 +1,17 @@
 //! How the properties look.
 
-use gpui_kit::component::button::{Button, ButtonGroup};
+use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::label::Label;
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, IconName, Selectable as _, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, Window, div};
+use gpui_kit::{AnyElement, Context, Div, Window, div};
 use mrx_core::{Node, NodeKind, Resolved, SecretKind};
 
 use super::fields::{Field, sourced};
-use super::{Properties, TextField};
+use super::{Properties, PropertiesRequest, TextField};
 use crate::strings;
 
 impl Render for Properties {
@@ -20,12 +22,19 @@ impl Render for Properties {
             .and_then(|id| Some((tree.get(id)?, tree.resolve(id)?)));
         let content = match found {
             Some((node, settings)) => self.fields(node, &settings, cx),
-            None => v_flex().p_3().child(
-                Label::new(strings::NOT_SELECTED)
-                    .id("not-selected")
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground),
-            ),
+            None => h_flex()
+                .p_3()
+                .gap_1()
+                .items_start()
+                .child(
+                    div().flex_1().min_w_0().child(
+                        Label::new(strings::NOT_SELECTED)
+                            .id("not-selected")
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground),
+                    ),
+                )
+                .child(self.hide_button(cx)),
         };
         div()
             .id("properties")
@@ -36,6 +45,17 @@ impl Render for Properties {
 }
 
 impl Properties {
+    /// In the first row, whose right side is free. It scrolls with it, so it covers nothing.
+    fn hide_button(&self, cx: &Context<Self>) -> Button {
+        Button::new("hide-properties")
+            .ghost()
+            .xsmall()
+            .icon(IconName::PanelBottom)
+            .tooltip(strings::HIDE_PROPERTIES)
+            .accessibility_label(strings::HIDE_PROPERTIES)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(PropertiesRequest::Hide)))
+    }
+
     fn fields(&self, node: &Node, settings: &Resolved, cx: &Context<Self>) -> Div {
         if let NodeKind::Foreign { protocol, host } = &node.kind {
             return self.foreign_fields(node, protocol, host, settings, cx);
@@ -110,7 +130,12 @@ impl Properties {
                             this.inherit(field, window, cx);
                         })),
                 )
+                .into_any_element()
         });
+        let on_the_right = match field {
+            Field::Name => Some(self.hide_button(cx).into_any_element()),
+            _ => switch,
+        };
         let content = match is_own {
             true => h_flex()
                 .gap_1()
@@ -141,7 +166,7 @@ impl Properties {
                 .label(strings::BROWSE)
                 .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx)))
         });
-        self.row(field.label(), switch, cx)
+        self.row(field.label(), on_the_right, cx)
             .child(content.children(browse))
             .children(problem.as_ref().map(|problem| {
                 Label::new(problem.clone())
@@ -154,7 +179,7 @@ impl Properties {
     pub(super) fn row(
         &self,
         label: &'static str,
-        switch: Option<ButtonGroup>,
+        on_the_right: Option<AnyElement>,
         cx: &Context<Self>,
     ) -> Div {
         v_flex().gap_1().child(
@@ -168,7 +193,7 @@ impl Properties {
                         .text_xs()
                         .text_color(cx.theme().muted_foreground),
                 )
-                .children(switch),
+                .children(on_the_right),
         )
     }
 

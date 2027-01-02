@@ -20,6 +20,8 @@ pub enum TreeRequest {
     /// The tree and the properties.
     HideSide,
     ShowSide,
+    HideProperties,
+    ShowProperties,
 }
 
 /// Another node is selected, or none. For a session it is the server.

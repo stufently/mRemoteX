@@ -12,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, SharedString, Subscription, WeakEntity, Window, px};
 use mrx_core::{Command, NodeId};
 
-use super::TreeView;
+use super::{TreeRequest, TreeView};
 use crate::changes::{self, Outcome};
 use crate::strings;
 
@@ -113,6 +113,8 @@ impl NewServer {
                         tree.update(cx, |tree, cx| {
                             if let Some(id) = created {
                                 tree.reveal(id, window, cx);
+                                // Its user and its password are still missing.
+                                cx.emit(TreeRequest::ShowProperties);
                             }
                             tree.focus(window, cx);
                         });

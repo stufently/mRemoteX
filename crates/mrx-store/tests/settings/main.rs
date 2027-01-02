@@ -38,6 +38,7 @@ fn other() -> Settings {
         notify_text: false,
         notify_answer: false,
         side_hidden: true,
+        properties_hidden: true,
     }
 }
 
@@ -74,6 +75,7 @@ fn settings_have_no_connection_data() {
         "/notify_ended",
         "/notify_messages",
         "/notify_text",
+        "/properties_hidden",
         "/right_click_pastes",
         "/scrollback",
         "/side_hidden",
@@ -134,10 +136,17 @@ fn later_settings_are_in_the_file_only_if_they_are_unusual() {
         notify_text: true,
         notify_answer: true,
         side_hidden: false,
+        properties_hidden: false,
         ..other()
     };
     save_settings(dir.path(), &usual).unwrap();
-    for name in ["double_click", "notifications", "notify", "side_hidden"] {
+    for name in [
+        "double_click",
+        "notifications",
+        "notify",
+        "side_hidden",
+        "properties_hidden",
+    ] {
         assert!(!text(dir.path()).contains(name), "{name}");
     }
     assert_eq!(load_settings(dir.path()), (usual, None));
