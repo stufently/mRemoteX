@@ -155,10 +155,12 @@ mkdir -p "$MRX_FIXTURE_DIR" "target/linux-$part"
 (set -e; start_servers) &
 servers=$!
 
+# In the folder of this run: the same part can run twice at a time.
+programs="PROGRAMS=/work/target/fixture/$run/programs.json"
 declare -n packages=$part
 tests=(cargo test "${packages[@]}" --locked)
-in_rust --name "$run-build" -- bash -euc '
-    "$@" --no-run --message-format=json >"$CARGO_TARGET_DIR/programs.json"
+in_rust --name "$run-build" --env "$programs" -- bash -euc '
+    "$@" --no-run --message-format=json >"$PROGRAMS"
 ' -- "${tests[@]}"
 wait "$servers"
 
@@ -166,6 +168,7 @@ wait "$servers"
 # rustup must not look for the components of rust-toolchain.toml.
 in_rust \
     --name "$run-tests" \
+    --env "$programs" \
     --network "${run}_default" \
     --volume "${run}_logs:/logs:ro" \
     --volume "$MRX_FIXTURE_DIR/passwd:/etc/passwd:ro" \
@@ -178,7 +181,7 @@ in_rust \
     --env MRX_FIXTURE_PASSPHRASE \
     --env MRX_FIXTURE_CODE \
     -- bash -euc '
-        python3 -I -B scripts/parallel_tests.py <"$CARGO_TARGET_DIR/programs.json"
+        python3 -I -B scripts/parallel_tests.py <"$PROGRAMS"
         # Tests in the documentation are no programs of their own.
         "$@" --doc -- --include-ignored
     ' -- "${tests[@]}" --offline

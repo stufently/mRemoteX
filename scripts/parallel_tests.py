@@ -49,6 +49,8 @@ ON_WINDOWS = {
     "mrx-local/windows_leaks",
     "mrx-ssh/exec",
     "mrx-ssh/full_window",
+    "mrx-ssh/hostkey",
+    "mrx-ssh/login_rules",
     "mrx-ssh/mrx_ssh",
     "mrx-store/disk",
     "mrx-store/dpapi",

@@ -128,7 +128,7 @@ jobs:
             -p mrx-app -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store --bins --lib \
             --test ssh_config \
             --test windows --test windows_console --test windows_end --test windows_leaks \
-            --test exec --test full_window \
+            --test exec --test full_window --test hostkey --test login_rules \
             --test disk --test dpapi --test files --test settings --test store \
             --test master --test master_changes --test upgrade \
             >"$RUNNER_TEMP/programs.json"
