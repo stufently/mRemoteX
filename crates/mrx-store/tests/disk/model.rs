@@ -62,7 +62,11 @@ fn a_moment_is_what_a_stop_leaves() {
                 let moment = moment.clone().lose(lost);
                 let (after, expected) = (moment.after_power_loss(), stopped.after_power_loss());
                 assert_eq!(moment.files(), stopped.files(), "stop {stop}");
-                assert_eq!(after.files(), expected.files(), "stop {stop}, lost {lost:?}");
+                assert_eq!(
+                    after.files(),
+                    expected.files(),
+                    "stop {stop}, lost {lost:?}"
+                );
                 // To lose another operation changes nothing.
                 if lost.is_some_and(|lost| !can_be_lost.contains(&lost)) {
                     assert_eq!(after.files(), moment.files(), "stop {stop}, lost {lost:?}");
