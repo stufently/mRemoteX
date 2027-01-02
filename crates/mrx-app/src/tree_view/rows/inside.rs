@@ -23,7 +23,7 @@ impl Builder<'_> {
         let tabs = tabs.map(|tab| {
             let row = RowId::Tab(server, tab.id);
             nodes.insert(row.key(), row);
-            TreeItem::new(row.key(), tab_row::label(tab))
+            TreeItem::new(row.key(), self.spoken(row, tab_row::label(tab)))
         });
         let mut items: Vec<_> = tabs.collect();
         items.extend(self.sessions(server, nodes));
@@ -50,7 +50,7 @@ impl Builder<'_> {
                 TreeItem::new(row.key(), agent_row::label(agent))
             });
             let agents: Vec<_> = agents.collect();
-            TreeItem::new(row.key(), label)
+            TreeItem::new(row.key(), self.spoken(row, label))
                 .expanded(true)
                 .children(agents)
         });

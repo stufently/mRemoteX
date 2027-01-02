@@ -16,12 +16,12 @@ use mrx_tmux::watch::Rows;
 
 use super::branches::RowId;
 use super::menu::item;
-use super::parts::{STEP, caption};
+use super::parts::{self, STEP, caption};
 use super::row::Dragged;
 use super::{TreeRequest, TreeView};
 use crate::agents::{Mark, icon::icon};
 use crate::tmux::{State, known_sessions};
-use crate::{readable, strings};
+use crate::{here, readable, strings};
 
 impl TreeView {
     pub(super) fn session_row(
@@ -35,6 +35,7 @@ impl TreeView {
             return div().into_any_element();
         };
         let (grey, row) = (cx.theme().muted_foreground, RowId::Session(server, key));
+        let is_here = self.here == Some(row);
         h_flex()
             .id(("session", index))
             .w_full()
@@ -45,6 +46,7 @@ impl TreeView {
             .pr(Scrollbar::width())
             .text_sm()
             .when(session.old.is_some(), |this| this.text_color(grey))
+            .children(is_here.then(|| here::on_row(cx)))
             .child(
                 // Always there, so a pin moves nothing and takes no room from the name.
                 div()
@@ -62,13 +64,7 @@ impl TreeView {
                     .text_color(grey)
                     .into_any_element(),
             })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(session.name.clone()),
-            )
+            .child(parts::name(is_here, cx).child(session.name.clone()))
             .children(session.only_agent().map(|name| caption(name.into())))
             .child(match session.old {
                 Some(why) => caption(why.into()).into_any_element(),

@@ -3,10 +3,11 @@
 use gpui_kit::component::tree::TreeEntry;
 use gpui_kit::component::{Icon, IconName, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, SharedString, TestSupportExt as _, div, px};
+use gpui_kit::{App, Context, Div, FontWeight, SharedString, TestSupportExt as _, div, px};
 use mrx_core::NodeId;
 
 use super::TreeView;
+use crate::here;
 
 /// How far each level is moved to the right.
 pub const STEP: f32 = 14.;
@@ -21,6 +22,17 @@ pub fn caption(text: SharedString) -> impl IntoElement {
         .truncate()
         .text_xs()
         .child(text)
+}
+
+/// Takes the room that the rest of the row leaves.
+pub fn name(is_here: bool, cx: &App) -> Div {
+    let name = div().flex_1().min_w_0().truncate();
+    match is_here {
+        true => name
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(here::name_color(cx)),
+        false => name,
+    }
 }
 
 impl TreeView {

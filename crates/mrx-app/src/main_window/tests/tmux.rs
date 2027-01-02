@@ -36,6 +36,7 @@ mod creating;
 mod creating_again;
 mod creation_fails;
 mod creation_unknown;
+mod current_row;
 mod ending;
 mod ending_again;
 mod ending_all;

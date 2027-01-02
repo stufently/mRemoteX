@@ -12,6 +12,7 @@ mod clipboard;
 mod connect_form;
 mod double_click;
 mod fatal;
+mod here;
 mod host_keys;
 mod icons;
 mod import;

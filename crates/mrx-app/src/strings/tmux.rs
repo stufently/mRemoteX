@@ -52,6 +52,8 @@ pub const SESSION_OPEN: &str = "open";
 pub const SESSION_IN_USE: &str = "in use";
 pub const SESSION_OPEN_HINT: &str = "Open in a tab here";
 pub const SESSION_IN_USE_HINT: &str = "In use: someone else is connected";
+/// Of the row with what is on the screen, for a screen reader.
+pub const CURRENT_TAB: &str = "current tab";
 /// After an agent that has no session.
 pub const IN_TAB: &str = "tab";
 pub const DISCONNECTED: &str = "disconnected";
