@@ -41,8 +41,8 @@ impl Change {
 pub(super) struct Journal {
     /// What is on the disk for sure.
     synced: Names,
-    /// What was done since, and whether it is lost.
-    changes: Vec<(Change, bool)>,
+    /// What was done since, and the number of the operation if it can be lost.
+    changes: Vec<(Change, Option<usize>)>,
 }
 
 impl Journal {
@@ -51,18 +51,26 @@ impl Journal {
         Self { synced, changes }
     }
 
-    pub(super) fn add(&mut self, change: Change, lost: bool) {
-        self.changes.push((change, lost));
+    pub(super) fn add(&mut self, change: Change, operation: Option<usize>) {
+        self.changes.push((change, operation));
+    }
+
+    pub(super) fn can_be_lost(&self) -> Vec<usize> {
+        self.changes
+            .iter()
+            .filter_map(|(_, number)| *number)
+            .collect()
     }
 
     /// Goes back from the last change. A lost one has happened if a later one that has
     /// happened uses one of its names.
-    pub(super) fn after_power_loss(&self) -> Names {
+    pub(super) fn after_power_loss(&self, lost: &BTreeSet<usize>) -> Names {
         let mut used = BTreeSet::new();
         let mut happened = Vec::new();
-        for (change, lost) in self.changes.iter().rev() {
+        for (change, operation) in self.changes.iter().rev() {
             let names = change.names();
-            if !lost || names.iter().any(|name| used.contains(name)) {
+            let is_lost = operation.is_some_and(|number| lost.contains(&number));
+            if !is_lost || names.iter().any(|name| used.contains(name)) {
                 used.extend(names);
                 happened.push(change);
             }

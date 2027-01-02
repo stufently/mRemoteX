@@ -77,6 +77,13 @@ fn operations<T>(
     (first, look(&disk).operations())
 }
 
+/// For a transition that the first error ends: what fails together with number `a`. That is only
+/// `a`, one of the next operations, where the program takes back what it has done, or the last one.
+/// An error between them meets the next try, as if it were the first error.
+fn second(a: usize, end: usize) -> impl Iterator<Item = usize> {
+    (a..end.min(a + 5)).chain([end])
+}
+
 fn store(disk: &Shared) -> Box<Store> {
     ready(start(disk)).0
 }
@@ -96,16 +103,6 @@ fn replace_outside(disk: &Shared, name: &str, content: &[u8]) {
 
 fn has(disk: &FailingDisk, content: &[u8]) -> bool {
     disk.files().values().any(|file| file == content)
-}
-
-/// Nothing, each operation, each pair and all.
-fn losses(first: usize, end: usize) -> Vec<Vec<usize>> {
-    let mut losses = vec![Vec::new(), (first..end).collect()];
-    for a in first..end {
-        losses.push(vec![a]);
-        losses.extend((a + 1..end).map(|b| vec![a, b]));
-    }
-    losses
 }
 
 /// One server whose address and password change together.

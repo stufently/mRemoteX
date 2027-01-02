@@ -1,11 +1,12 @@
 //! A new start without the password must never show what was there.
 
-use super::losses::{everywhere, next, on_home, two_documents, unlocked, vault_of, with_content};
+use super::losses::{everywhere, next, two_documents, unlocked, vault_of, with_content};
 use super::meddler::{brings, meddled};
 use super::unreadable::without;
 use super::*;
 use mrx_store::{MasterError, ShownFile};
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 fn over(opened: Opened) -> Result<Opened, MasterError> {
     let waiting = locked(opened);
@@ -15,6 +16,11 @@ fn over(opened: Opened) -> Result<Opened, MasterError> {
 
 /// Every folder with a vault that turning on or off can leave, one of each kind.
 fn interrupted() -> Vec<FailingDisk> {
+    static FOUND: OnceLock<Vec<FailingDisk>> = OnceLock::new();
+    FOUND.get_or_init(find_interrupted).clone()
+}
+
+fn find_interrupted() -> Vec<FailingDisk> {
     let (old, document) = two_documents();
     let found = Mutex::new(BTreeMap::new());
     let keep = |disk: FailingDisk, _: &losses::Case| {
@@ -29,7 +35,7 @@ fn interrupted() -> Vec<FailingDisk> {
     let on = |opened| {
         let _ = turn_on(&mut ready(opened).0, &[]);
     };
-    everywhere(&saved(&[&old, &document]), on_home, on, keep);
+    everywhere(&saved(&[&old, &document]), start, on, keep);
     let off = |mut store: Box<Store>| {
         let _ = store.remove_master_password(&MASTER.into());
     };
@@ -70,7 +76,7 @@ fn start_over_never_opens_leftovers() {
         let act = |opened| {
             let _ = over(opened);
         };
-        everywhere(&before, on_home, act, |disk, case| {
+        everywhere(&before, start, act, |disk, case| {
             let context = format!("{kind}: {}", case.text);
             let is_new = check(&disk, &vault, &context);
             assert!(is_new || !(case.finished && case.nothing_lost), "{context}");

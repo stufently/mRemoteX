@@ -1,10 +1,11 @@
 //! Saving with a master password, and the previous copy of the vault.
 
+use super::losses::{everywhere, unlocked};
 use super::question::Repaired;
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use mrx_store::{Sums, VaultDamage, vault_to_json};
+use mrx_store::{LockedStore, Sums, VaultDamage, vault_to_json};
 
 fn on(documents: &[&Document]) -> FailingDisk {
     let disk = share(FailingDisk::new::<String>([]));
@@ -14,10 +15,6 @@ fn on(documents: &[&Document]) -> FailingDisk {
         store.save(connections(document)).unwrap();
     }
     FailingDisk::new(look(&disk).files())
-}
-
-fn unlocked(disk: &Shared) -> Box<Store> {
-    unlock(start(disk)).unwrap().0
 }
 
 /// The next start of the program.
@@ -30,20 +27,13 @@ fn read(disk: &FailingDisk) -> Document {
 fn a_save_to_the_vault_is_there_or_not() {
     let steps = steps();
     let before = on(&[&steps.documents[0]]);
-    let save = |mut store: Box<Store>| store.save(connections(&steps.documents[1])).is_ok();
-    let (first, end) = operations(&before, unlocked, |store| assert!(save(store)));
-    for stop in first..=end {
-        for lost in losses(first, stop) {
-            let context = format!("stop {stop}, lost {lost:?}");
-            let disk = before.clone().stop_after(stop).lose(lost);
-            let disk = share(disk.without_dir_sync());
-            let _ = save(unlocked(&disk));
-            for disk in [look(&disk), look(&disk).after_power_loss()] {
-                let (_, has_password) = steps.which(&read(&disk), &context);
-                assert!(has_password, "{context}");
-            }
-        }
-    }
+    let save = |mut store: Box<Store>| {
+        store.save(connections(&steps.documents[1])).unwrap();
+    };
+    everywhere(&before, unlocked, save, |disk, case| {
+        let (_, has_password) = steps.which(&read(&disk), &case.text);
+        assert!(has_password, "{}", case.text);
+    });
 }
 
 /// Also if the new file was in place when the error came.
@@ -113,31 +103,24 @@ fn the_copy_of_a_damaged_vault_is_never_lost() {
     files.insert("connections.json".to_owned(), b"{ old".to_vec());
     let before = FailingDisk::new(files);
     let open = |disk: &Shared| locked(start(disk));
-    let (first, end) = operations(&before, open, |waiting| {
+    let act = |waiting: Box<LockedStore>| {
         waiting.use_previous_copy().unwrap();
-    });
-    for stop in first..=end {
-        for lost in losses(first, stop) {
-            let context = format!("stop {stop}, lost {lost:?}");
-            let disk = before.clone().stop_after(stop).lose(lost);
-            let disk = share(disk.without_dir_sync());
-            let _ = open(&disk).use_previous_copy();
-            for disk in [look(&disk), look(&disk).after_power_loss()] {
-                let disk = share(FailingDisk::new(disk.files()));
-                let mut waiting = open(&disk);
-                assert!(has(&look(&disk), b"damaged"), "{context}");
-                if let Some(damage) = waiting.damage() {
-                    let previous_copy = true;
-                    assert_eq!(damage, VaultDamage { previous_copy }, "{context}");
-                    waiting = locked(waiting.use_previous_copy().unwrap());
-                }
-                assert!(look(&disk).files()["vault.mrx"] == copy, "{context}");
-                let mut store = disk.lock().unwrap();
-                store.erase("connections.json").unwrap();
-                drop(store);
-                let read = waiting.unlock(&MASTER.into()).ok().unwrap().1;
-                assert!(read == steps.documents[0], "{context}");
-            }
+    };
+    everywhere(&before, open, act, |disk, case| {
+        let context = &case.text;
+        let disk = share(disk);
+        let mut waiting = open(&disk);
+        assert!(has(&look(&disk), b"damaged"), "{context}");
+        if let Some(damage) = waiting.damage() {
+            let previous_copy = true;
+            assert_eq!(damage, VaultDamage { previous_copy }, "{context}");
+            waiting = locked(waiting.use_previous_copy().unwrap());
         }
-    }
+        assert!(look(&disk).files()["vault.mrx"] == copy, "{context}");
+        let mut store = disk.lock().unwrap();
+        store.erase("connections.json").unwrap();
+        drop(store);
+        let read = waiting.unlock(&MASTER.into()).ok().unwrap().1;
+        assert!(read == steps.documents[0], "{context}");
+    });
 }

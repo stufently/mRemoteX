@@ -1,5 +1,7 @@
 //! A change of the master password as the first write, and what it does with old copies.
 
+use std::collections::BTreeSet;
+
 use super::*;
 use mrx_store::{MasterError, Warning};
 
@@ -147,16 +149,20 @@ fn turning_off_leaves_no_old_vault() {
         assert!(!first_write || kept > 5, "{kept}");
 
         // A stop at every step, with every lost name, on a system that promises nothing.
-        for stop in first..=end {
-            for lost in first..=stop {
-                let context = format!("{case}, stop {stop}, lost {lost}");
-                let disk = FailingDisk::new(files.clone())
-                    .stop_after(stop)
-                    .lose([lost])
-                    .without_dir_sync();
+        let disk = FailingDisk::new(files.clone()).recording();
+        let disk = share(disk.without_dir_sync());
+        off(&mut store(&disk)).unwrap();
+        let moments = disk.lock().unwrap().moments();
+        let mut seen = BTreeSet::new();
+        for (stop, moment) in moments.iter().enumerate().skip(first) {
+            let losses = moment.can_be_lost().into_iter().map(Some);
+            for lost in losses.chain([None]) {
+                let context = format!("{case}, stop {stop}, lost {lost:?}");
+                let disk = moment.clone().lose(lost).after_power_loss();
+                if !seen.insert(disk.files()) {
+                    continue;
+                }
                 let disk = share(disk);
-                let _ = off(&mut store(&disk));
-                let disk = share(disk.lock().unwrap().after_power_loss());
                 let (mut store, read_document) = read(&disk);
                 assert!(read_document == document, "{context}");
                 if store.has_master_password() {

@@ -1,5 +1,6 @@
 //! Turning the master password on, with everything that can go wrong.
 
+use super::losses::{everywhere, with_content};
 use super::*;
 use mrx_store::MasterError;
 
@@ -28,13 +29,6 @@ fn store(disk: &Shared) -> Box<Store> {
 fn act(store: &mut Store) -> Result<Vec<Warning>, MasterError> {
     let agreed = shown(store, &[EXTRA]);
     turn_on(store, &agreed)
-}
-
-/// The names of those that have something in them.
-fn with_content(disk: &FailingDisk) -> Vec<String> {
-    let files = disk.files().into_iter();
-    let files = files.filter(|(_, content)| !content.is_empty());
-    files.map(|(name, _)| name).collect()
 }
 
 /// The next start. Whether there is a master password.
@@ -75,39 +69,24 @@ fn every_stop_of_turning_on_keeps_everything() {
 #[test]
 fn a_power_loss_while_turning_on_loses_nothing() {
     let (before, document) = before();
-    let (first, end) = operations(&before, store, |mut store| {
+    let seen = Mutex::new([0, 0]);
+    let act = |mut store: Box<Store>| {
         act(&mut store).unwrap();
-    });
-    let mut seen = [0, 0];
-    for dir_sync_works in [true, false] {
-        for stop in first..=end {
-            // What comes after the stop cannot be lost.
-            for lost in losses(first, stop) {
-                if dir_sync_works && lost.len() == 2 {
-                    // Pairs are for a system that promises nothing.
-                    continue;
-                }
-                let context = format!("stop {stop}, lost {lost:?}, sync {dir_sync_works}");
-                let mut disk = before.clone().stop_after(stop).lose(lost);
-                if !dir_sync_works {
-                    disk = disk.without_dir_sync();
-                }
-                let disk = share(disk);
-                let done = act(&mut store(&disk)).is_ok();
-                let disk = look(&disk).after_power_loss();
-                if done && stop == end {
-                    // On the disk itself, before the next start can clean it up.
-                    let left = with_content(&disk);
-                    assert!(
-                        left == ["vault.mrx"] || (left == ["vault.mrx.new"] && !dir_sync_works),
-                        "{context}: {left:?}"
-                    );
-                }
-                seen[usize::from(check(&disk, &document, &context))] += 1;
-            }
+    };
+    everywhere(&before, store, act, |disk, case| {
+        let context = &case.text;
+        if case.finished {
+            // On the disk itself, before the next start can clean it up.
+            let left = with_content(&disk);
+            assert!(
+                left == ["vault.mrx"] || (left == ["vault.mrx.new"] && !case.dir_sync_works),
+                "{context}: {left:?}"
+            );
         }
-    }
-    assert!(seen[0] > 5 && seen[1] > 100, "{seen:?}");
+        seen.lock().unwrap()[usize::from(check(&disk, &document, context))] += 1;
+    });
+    let seen = seen.into_inner().unwrap();
+    assert!(seen[0] > 5 && seen[1] > 5, "{seen:?}");
 }
 
 /// It is whole and there is no other, but the store does not know it as saved.

@@ -28,6 +28,8 @@ pub struct FailingDisk {
     failing: BTreeSet<usize>,
     lost: BTreeSet<usize>,
     dir_sync_works: bool,
+    /// How it was before each operation.
+    moments: Option<Vec<Self>>,
 }
 
 impl FailingDisk {
@@ -48,6 +50,7 @@ impl FailingDisk {
             failing: BTreeSet::new(),
             lost: BTreeSet::new(),
             dir_sync_works: true,
+            moments: None,
         }
     }
 
@@ -89,6 +92,30 @@ impl FailingDisk {
         self
     }
 
+    /// Keeps what `moments` returns.
+    #[must_use]
+    pub fn recording(mut self) -> Self {
+        self.moments = Some(Vec::new());
+        self
+    }
+
+    /// What `stop_after` leaves for each number of operations, up to all that were done. The
+    /// program changes nothing after a stop, so one run is enough for all of them. `lose` still
+    /// counts for each.
+    pub fn moments(&self) -> Vec<Self> {
+        let mut moments = self.moments.clone().expect("it was not recording");
+        let mut now = self.clone();
+        now.moments = None;
+        moments.push(now);
+        moments
+    }
+
+    /// The numbers of the operations that a power loss can undo now. To lose another one changes
+    /// nothing.
+    pub fn can_be_lost(&self) -> Vec<usize> {
+        self.journal.can_be_lost()
+    }
+
     pub fn operations(&self) -> usize {
         self.done
     }
@@ -96,7 +123,7 @@ impl FailingDisk {
     /// What the next start of the program finds. This disk does not stop.
     #[must_use]
     pub fn after_power_loss(&self) -> Self {
-        Self::new(self.files_of(&self.journal.after_power_loss()))
+        Self::new(self.files_of(&self.journal.after_power_loss(&self.lost)))
     }
 
     /// The files that the program sees.
@@ -132,9 +159,20 @@ impl FailingDisk {
         (!self.stopped).then_some(()).ok_or_else(error)
     }
 
-    fn change(&mut self, change: Change, lost: bool) {
+    fn change(&mut self, change: Change, operation: Option<usize>) {
         change.apply(&mut self.names);
-        self.journal.add(change, lost);
+        self.journal.add(change, operation);
+    }
+
+    /// `stopped` is the operation that begins now, on a disk that stops before it.
+    fn remember(&mut self, stopped: impl FnOnce(&mut Self)) {
+        if self.moments.is_some() && !self.stopped {
+            let moments = self.moments.take();
+            let mut moment = self.clone().stop_after(self.done);
+            stopped(&mut moment);
+            self.moments = moments;
+            self.moments.get_or_insert_default().push(moment);
+        }
     }
 }
 
@@ -153,6 +191,7 @@ impl Disk for FailingDisk {
 
     fn write_new(&mut self, name: &str, bytes: &[u8]) -> io::Result<()> {
         self.running()?;
+        self.remember(|disk| drop(disk.write_new(name, bytes)));
         let started = self.start();
         let written = match started {
             Ok(_) => bytes,
@@ -160,31 +199,34 @@ impl Disk for FailingDisk {
         };
         self.contents.push(written.to_vec());
         let created = Change::Create(new_name(name), self.contents.len() - 1);
-        self.change(created, false);
+        self.change(created, None);
         started.map(|_| ())
     }
 
     fn rename(&mut self, from: &str, to: &str) -> io::Result<()> {
+        self.remember(|_| ());
         let operation = self.start()?;
         if !self.names.contains_key(from) {
             return Err(io::ErrorKind::NotFound.into());
         }
         let renamed = Change::Rename(from.to_owned(), to.to_owned());
-        self.change(renamed, self.lost.contains(&operation));
+        self.change(renamed, Some(operation));
         Ok(())
     }
 
     fn erase(&mut self, name: &str) -> io::Result<Erased> {
+        self.remember(|_| ());
         let operation = self.start()?;
         if let Some(&index) = self.names.get(name) {
             self.contents[index].clear();
             let removed = Change::Remove(name.to_owned());
-            self.change(removed, self.lost.contains(&operation));
+            self.change(removed, Some(operation));
         }
         Ok(Erased::Data)
     }
 
     fn sync_dir(&mut self) -> io::Result<()> {
+        self.remember(|_| ());
         self.start()?;
         if self.dir_sync_works {
             self.journal = Journal::new(self.names.clone());

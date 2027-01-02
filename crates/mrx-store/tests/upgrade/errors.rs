@@ -68,30 +68,31 @@ fn an_error_never_loses_an_old_file() {
 fn a_power_loss_never_loses_an_old_file() {
     for old in Old::all() {
         let changed = old.changed();
-        let (first, end) = operations(&old, &changed);
+        let first = operations(&old, &changed).0;
         for dir_sync_works in [true, false] {
-            for stop in first..=end {
-                for a in first..=stop {
-                    for b in a..=stop {
-                        // The last one stands for no loss.
-                        let lost = [a, b].into_iter().filter(|&lost| lost < stop);
-                        let context = format!(
-                            "{}, stop {stop}, lost {a} and {b}, sync {dir_sync_works}",
-                            old.copy
-                        );
-                        let disk = FailingDisk::new(old.files.clone())
-                            .stop_after(stop)
-                            .lose(lost);
-                        let disk = share(match dir_sync_works {
-                            true => disk,
-                            false => disk.without_dir_sync(),
-                        });
-                        let _ = store(&disk).save(old.part(&changed));
-                        let disk = disk.lock().unwrap().clone();
-                        for disk in [disk.after_power_loss(), FailingDisk::new(disk.files())] {
-                            check(&disk, &old, &changed, &context);
-                        }
-                    }
+            let disk = FailingDisk::new(old.files.clone()).recording();
+            let disk = share(match dir_sync_works {
+                true => disk,
+                false => disk.without_dir_sync(),
+            });
+            store(&disk).save(old.part(&changed)).unwrap();
+            let moments = disk.lock().unwrap().moments();
+            for (stop, moment) in moments.iter().enumerate().skip(first) {
+                // No loss is the stop itself. A pair of the same is one loss.
+                check(
+                    moment,
+                    &old,
+                    &changed,
+                    &format!("{}, stop {stop}", old.copy),
+                );
+                let names = moment.can_be_lost();
+                for lost in names.iter().flat_map(|a| names.iter().map(|b| [*a, *b])) {
+                    let context = format!(
+                        "{}, stop {stop}, lost {lost:?}, sync {dir_sync_works}",
+                        old.copy
+                    );
+                    let disk = moment.clone().lose(lost).after_power_loss();
+                    check(&disk, &old, &changed, &context);
                 }
             }
         }

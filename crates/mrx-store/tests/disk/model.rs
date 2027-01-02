@@ -40,6 +40,38 @@ fn nothing_works_after_a_stop() {
     assert_eq!(disk.after_power_loss().files(), left);
 }
 
+/// One run shows every stop: the tests of a power loss look only at that.
+#[test]
+fn a_moment_is_what_a_stop_leaves() {
+    let before = FailingDisk::new([("connections.json", OLD.to_vec()), ("x", OLD.to_vec())]);
+    let run = |disk: &mut FailingDisk| {
+        let _ = replace(disk, TREE, NEW);
+        let _ = disk.erase("x");
+        let _ = disk.rename("y", "z");
+    };
+    for before in [before.clone(), before.without_dir_sync()] {
+        let mut recorded = before.clone().recording();
+        run(&mut recorded);
+        let moments = recorded.moments();
+        assert_eq!(moments.len(), recorded.operations() + 1);
+        for (stop, moment) in moments.into_iter().enumerate() {
+            let can_be_lost = moment.can_be_lost();
+            for lost in (0..moment.operations()).map(Some).chain([None]) {
+                let mut stopped = before.clone().stop_after(stop).lose(lost);
+                run(&mut stopped);
+                let moment = moment.clone().lose(lost);
+                let (after, expected) = (moment.after_power_loss(), stopped.after_power_loss());
+                assert_eq!(moment.files(), stopped.files(), "stop {stop}");
+                assert_eq!(after.files(), expected.files(), "stop {stop}, lost {lost:?}");
+                // To lose another operation changes nothing.
+                if lost.is_some_and(|lost| !can_be_lost.contains(&lost)) {
+                    assert_eq!(after.files(), moment.files(), "stop {stop}, lost {lost:?}");
+                }
+            }
+        }
+    }
+}
+
 /// Two files cannot both be there if one of them was moved over the other.
 #[test]
 fn a_rename_that_reached_the_disk_takes_the_earlier_ones_with_it() {

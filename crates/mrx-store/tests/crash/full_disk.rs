@@ -1,5 +1,6 @@
 //! Operations that fail while the program goes on.
 
+use super::losses::everywhere;
 use super::*;
 
 #[test]
@@ -42,21 +43,13 @@ fn a_power_loss_after_an_error_never_mixes() {
     };
     let (first, end) = operations(&before, store, act);
     for failed in first..first + (end - first) / 2 {
-        // One more: an error can need another `sync_dir`.
-        for stop in failed + 1..=end + 1 {
-            for lost in [Vec::new(), (first..=end).collect()]
-                .into_iter()
-                .chain((first..=end).map(|n| vec![n]))
-            {
-                let context = format!("failed {failed}, stop {stop}, lost {lost:?}");
-                let disk = before.clone().fail([failed]).stop_after(stop).lose(lost);
-                let disk = share(disk);
-                act(store(&disk));
-                let read = restart(look(&disk).after_power_loss()).1;
-                let (_, has_password) = steps.which(&read, &context);
-                assert!(has_password, "{context}");
-            }
-        }
+        let before = before.clone().fail([failed]);
+        everywhere(&before, store, act, |disk, case| {
+            let (_, has_password) = steps.which(&restart(disk).1, &case.text);
+            // The worst without `sync_dir`: it is asked for again.
+            let is_kept = has_password || !case.dir_sync_works;
+            assert!(is_kept, "failed {failed}, {}", case.text);
+        });
     }
 }
 

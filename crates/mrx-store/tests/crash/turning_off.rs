@@ -87,8 +87,7 @@ fn a_returned_vault_hides_no_newer_save() {
     let (before, document) = before();
     let mut newer = document.clone();
     server(&mut newer, "later.example");
-    let open = |disk: &Shared| unlocked(Box::new(disk.clone()));
-    let (first, end) = operations(&before, open, |mut store| {
+    let (first, end) = operations(&before, unlocked, |mut store| {
         off(&mut store).unwrap();
     });
     let finished = end - first;
@@ -122,7 +121,7 @@ fn errors_while_turning_off_hide_no_save() {
     for a in first..end {
         // The reason if nothing else fails.
         let mut alone = None;
-        for b in a..=end + 1 {
+        for b in second(a, end + 1) {
             let context = format!("failed {a} and {b}");
             let disk = share(before.clone().fail([a, b]));
             let mut store = store(&disk);
