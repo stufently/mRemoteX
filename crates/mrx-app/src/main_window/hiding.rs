@@ -35,7 +35,7 @@ impl MainWindow {
         let Some(properties) = self.stage.properties().cloned() else {
             return;
         };
-        if !properties.update(cx, |properties, cx| properties.settle(window, cx)) {
+        if properties.update(cx, |properties, cx| properties.refuses(window, cx)) {
             return;
         }
         settings::change(cx, |settings| settings.side_hidden = true);
@@ -47,5 +47,7 @@ impl MainWindow {
         if !is_typing {
             self.focus_active(window, cx);
         }
+        // Last: a question about it takes the keyboard and gives it back to who has it now.
+        properties.update(cx, |properties, cx| properties.settle(window, cx));
     }
 }

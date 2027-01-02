@@ -753,3 +753,5 @@
   in the menu above the tree opens it, and Escape or a new connection closes it.
 - 2027-01-02: `Ctrl+Shift+B`, a button above the tree and the menu hide the tree and the properties, also at the
   next start. What was typed there is kept. Older programs refuse the settings while they are hidden.
+- 2027-01-02: A question that comes up while the tree and the properties are being hidden has the keyboard: Enter
+  and Escape went to the server.
