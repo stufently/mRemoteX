@@ -36,7 +36,7 @@ impl EventEmitter<Closed> for SearchBar {}
 
 pub struct SearchBar {
     view: Entity<TerminalView>,
-    text: Entity<InputState>,
+    pub text: Entity<InputState>,
     last: Option<Searched>,
     /// How many searches have ended.
     ends: usize,

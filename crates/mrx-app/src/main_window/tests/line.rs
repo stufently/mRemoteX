@@ -132,8 +132,10 @@ impl Fixture {
     }
 
     pub fn problem(&self, cx: &TestAppContext) -> Option<String> {
-        self.main
-            .read_with(cx, |main, _| main.problem.as_ref().map(ToString::to_string))
+        self.main.read_with(cx, |main, _| {
+            let problem = main.problem.as_ref().or(main.address_problem.as_ref());
+            problem.map(ToString::to_string)
+        })
     }
 }
 

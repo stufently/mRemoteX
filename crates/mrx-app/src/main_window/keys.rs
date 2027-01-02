@@ -4,7 +4,17 @@ use gpui_kit::{App, KeyBinding, actions};
 
 use crate::{search_bar, settings};
 
-actions!(mremotex, [NextTab, PreviousTab, NextAgent, FindInTerminal]);
+actions!(
+    mremotex,
+    [
+        NextTab,
+        PreviousTab,
+        NextAgent,
+        FindInTerminal,
+        QuickConnection,
+        ToggleSide
+    ]
+);
 
 /// Call it once, after `gpui_kit::init`.
 pub fn init(cx: &mut App) {
@@ -19,5 +29,10 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-shift-j", NextAgent, None),
         KeyBinding::new("ctrl-shift-а", FindInTerminal, None),
         KeyBinding::new("ctrl-shift-f", FindInTerminal, None),
+        KeyBinding::new("ctrl-shift-т", QuickConnection, None),
+        KeyBinding::new("ctrl-shift-n", QuickConnection, None),
+        // Not Ctrl+B, which is the prefix of tmux.
+        KeyBinding::new("ctrl-shift-и", ToggleSide, None),
+        KeyBinding::new("ctrl-shift-b", ToggleSide, None),
     ]);
 }

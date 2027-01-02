@@ -101,6 +101,9 @@ impl MainWindow {
             .selected_index(active)
             .max_width(px(220.))
             .track_scroll(&self.tab_scroll)
+            .when_some(self.show_side_button(cx), |this, button| {
+                this.prefix(h_flex().px_1().child(button))
+            })
             .suffix(
                 h_flex().px_1().child(self.all_tabs_menu(active, cx)).child(
                     self.shells_menu(

@@ -55,7 +55,9 @@ impl TreeView {
         self.find(window, cx);
     }
 
-    pub(super) fn find(&self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Also while the tree is hidden.
+    pub fn find(&self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(TreeRequest::ShowSide);
         self.search.update(cx, |search, cx| {
             search.focus(window, cx);
             search.select_all(window, cx);

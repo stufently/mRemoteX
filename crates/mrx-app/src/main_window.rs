@@ -10,6 +10,7 @@ mod connect;
 mod connections;
 mod consent;
 mod find;
+mod hiding;
 mod keys;
 mod listen;
 mod logged_in;
@@ -17,6 +18,7 @@ mod logins;
 mod measure;
 mod questions;
 mod quick;
+mod quick_line;
 mod render;
 mod replace_key;
 mod restore;
@@ -33,7 +35,7 @@ use gpui_kit::{Context, Entity, ScrollHandle, SharedString, Task, Window};
 use mrx_term::GridSize;
 use tokio::runtime::Handle;
 
-use crate::connect_form::{Connect, ConnectForm};
+use crate::connect_form::{Connect, ConnectForm, GivenUp};
 use crate::double_click::Guarded;
 use crate::host_keys::{Notices, WindowPrompt};
 use crate::load_test::Flood;
@@ -49,7 +51,7 @@ use alerts::Telling;
 use calm::Calm;
 use closing::Closing;
 pub use connect::ConnectProblem;
-pub use keys::{FindInTerminal, NextAgent, init};
+pub use keys::{FindInTerminal, NextAgent, QuickConnection, ToggleSide, init};
 use stage::Stage;
 
 /// The size of a terminal before the window is laid out for the first time.
@@ -79,6 +81,10 @@ pub struct MainWindow {
     /// The active tab gets the keyboard when that dialog has gone.
     focus_waits: bool,
     form: Entity<ConnectForm>,
+    /// The form is there although there are tabs.
+    quick_line: bool,
+    /// What is wrong with the address in it.
+    address_problem: Option<SharedString>,
     /// Why the last command was not carried out.
     problem: Option<SharedString>,
     tabs: TabList<SessionTab>,
@@ -116,6 +122,10 @@ impl MainWindow {
         let form = cx.new(|cx| ConnectForm::new(load_test, window, cx));
         cx.subscribe_in(&form, window, |main, _, connect: &Connect, window, cx| {
             main.quick_connect(connect, window, cx);
+        })
+        .detach();
+        cx.subscribe_in(&form, window, |main, _, _: &GivenUp, window, cx| {
+            main.give_up_quick_line(window, cx);
         })
         .detach();
         let main = cx.weak_entity();
@@ -163,6 +173,8 @@ impl MainWindow {
             choice: None,
             focus_waits: false,
             form,
+            quick_line: false,
+            address_problem: None,
             problem: None,
             tabs: TabList::default(),
             last_tab: 0,

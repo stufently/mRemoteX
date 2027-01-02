@@ -1,21 +1,19 @@
-//! The menu of a row and the one above the tree.
+//! The menu of a row.
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::{App, Context, Entity, SharedString, WeakEntity, Window};
-use mrx_core::{NodeId, NodeKind, OriginSource, Secret, Source};
+use mrx_core::{NodeId, NodeKind, Secret, Source};
 
 use super::branches::RowId;
 use super::{TreeRequest, TreeView, clipboard_menu, session_row};
 use crate::clipboard::{self, Attempt};
-use crate::import;
-use crate::main_window::{FindInTerminal, NextAgent};
 use crate::password_clipboard::CopyError;
 use crate::question::{self, Question};
 use crate::strings;
 use crate::visible::visible_text;
 use crate::workspace::Workspace;
 
-type Act = fn(&mut TreeView, NodeId, &mut Window, &mut Context<TreeView>);
+pub(super) type Act = fn(&mut TreeView, NodeId, &mut Window, &mut Context<TreeView>);
 
 pub fn item(
     label: &'static str,
@@ -79,47 +77,6 @@ pub fn of_row(
     }
     menu.separator()
         .item(of_node(strings::DELETE, TreeView::ask_to_delete))
-}
-
-/// Of the button above the tree.
-pub fn of_tree(menu: PopupMenu, view: &WeakEntity<TreeView>, cx: &App) -> PopupMenu {
-    let selected = view
-        .upgrade()
-        .and_then(|view| view.read(cx).selected?.only_node());
-    let of_selected = |label, act: Act| {
-        let act = move |view: &mut TreeView, window: &mut Window, cx: &mut Context<TreeView>| {
-            if let Some(id) = selected {
-                act(view, id, window, cx);
-            }
-        };
-        item(label, view, act).disabled(selected.is_none())
-    };
-    let import_item = |label, source| {
-        item(label, view, move |view, window, cx| {
-            import::open(source, view.workspace.clone(), window, cx);
-        })
-    };
-    menu.item(item(strings::NEW_SERVER, view, TreeView::ask_for_server))
-        .item(item(strings::NEW_FOLDER, view, TreeView::add_folder))
-        .separator()
-        .item(of_selected(strings::RENAME, TreeView::rename))
-        .item(of_selected(strings::DUPLICATE, TreeView::duplicate))
-        .item(of_selected(strings::DELETE, TreeView::ask_to_delete))
-        .separator()
-        .item(import_item(
-            strings::IMPORT_FROM_MREMOTENG,
-            OriginSource::MremoteNg,
-        ))
-        .item(import_item(
-            strings::IMPORT_FROM_SSH_CONFIG,
-            OriginSource::SshConfig,
-        ))
-        .separator()
-        .item(PopupMenuItem::new(strings::NEXT_AGENT).action(Box::new(NextAgent)))
-        .item(PopupMenuItem::new(strings::FIND_IN_TERMINAL).action(Box::new(FindInTerminal)))
-        .item(item(strings::SEARCH, view, |view, window, cx| {
-            view.find(window, cx);
-        }))
 }
 
 /// Its own one or that of a folder.

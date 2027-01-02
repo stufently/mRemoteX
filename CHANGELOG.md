@@ -749,3 +749,7 @@
   set in the properties is what the login is with from then on. The saved password stays.
 - 2027-01-02: The properties show the end of a long path of a key, with the name of the file, and all of it
   under the pointer.
+- 2027-01-02: With tabs open the line for a quick connection takes no room: `Ctrl+Shift+N` or "Quick connection"
+  in the menu above the tree opens it, and Escape or a new connection closes it.
+- 2027-01-02: `Ctrl+Shift+B`, a button above the tree and the menu hide the tree and the properties, also at the
+  next start. What was typed there is kept. Older programs refuse the settings while they are hidden.

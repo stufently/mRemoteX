@@ -2,9 +2,9 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::h_flex;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Escape, Input, InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, EventEmitter, Subscription, Window, div};
+use gpui_kit::{App, Context, Entity, EventEmitter, Focusable as _, Subscription, Window, div};
 
 use crate::strings;
 
@@ -17,6 +17,9 @@ pub struct Connect {
     pub count: usize,
 }
 
+/// The user has pressed Escape.
+pub struct GivenUp;
+
 pub struct ConnectForm {
     address: Entity<InputState>,
     /// For testers.
@@ -25,6 +28,7 @@ pub struct ConnectForm {
 }
 
 impl EventEmitter<Connect> for ConnectForm {}
+impl EventEmitter<GivenUp> for ConnectForm {}
 
 impl ConnectForm {
     pub fn new(load_test: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -47,6 +51,17 @@ impl ConnectForm {
             .update(cx, |address, cx| address.focus(window, cx));
     }
 
+    /// The same, and the next letter begins another address.
+    pub fn begin(&self, window: &mut Window, cx: &mut App) {
+        self.focus(window, cx);
+        self.address
+            .update(cx, |address, cx| address.select_all(window, cx));
+    }
+
+    pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
+        self.address.focus_handle(cx).is_focused(window)
+    }
+
     pub fn clear(&self, window: &mut Window, cx: &mut App) {
         self.address
             .update(cx, |address, cx| address.set_value("", window, cx));
@@ -62,6 +77,7 @@ impl Render for ConnectForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         h_flex()
             .gap_2()
+            .on_action(cx.listener(|_, _: &Escape, _, cx| cx.emit(GivenUp)))
             .child(
                 div().flex_1().min_w_0().child(
                     Input::new(&self.address)

@@ -85,7 +85,7 @@ impl MainWindow {
     }
 
     pub(super) fn show_new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.problem = None;
+        (self.problem, self.address_problem) = (None, None);
         self.show_active(window, cx);
         self.scroll_to_active_tab();
     }
@@ -166,6 +166,8 @@ impl MainWindow {
                 self.logins.end(login.prompt.login);
             }
         }
+        // Without tabs the line is there anyway, and the next tab begins without it.
+        self.quick_line &= self.tabs.active().is_some();
         self.sync_sessions(window, cx);
         self.show_active(window, cx);
         self.scroll_to_active_tab();

@@ -11,7 +11,7 @@ mod tab_bar;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, TestSupportExt as _, Window, div};
+use gpui_kit::{AnyElement, Context, Div, TestSupportExt as _, Window, div};
 
 use super::MainWindow;
 use super::stage::Stage;
@@ -34,25 +34,23 @@ impl Render for MainWindow {
                 .into_any_element();
         }
         let has_tabs = self.tabs.active().is_some();
+        // Without tabs the line lies over the place of the terminal if it goes with the first one.
+        let (above, over) = match has_tabs || self.load_test {
+            true => (self.above_tabs(cx), None),
+            false => (None, self.above_tabs(cx)),
+        };
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let sessions = v_flex()
             .size_full()
             .min_w_0()
             // The border that the user can move reaches so far into it.
-            .pl_1()
-            .child(
-                v_flex()
-                    .p_2()
-                    .gap_2()
-                    .child(self.form.clone())
-                    .children(self.load_test.then(|| self.load_test_row(cx)))
-                    .when(has_tabs, |this| this.children(self.problems(cx))),
-            )
+            .when(!settings::current(cx).side_hidden, |this| this.pl_1())
+            .children(above)
             .children(self.tabs.active().map(|active| self.tab_bar(active, cx)))
             .child(match self.tabs.active_tab() {
                 Some(tab) => session(self, tab, cx),
-                None => self.start(cx).into_any_element(),
+                None => self.start(over, cx).into_any_element(),
             })
             .child(self.status_bar(cx));
         div()
@@ -63,12 +61,39 @@ impl Render for MainWindow {
             .on_action(cx.listener(Self::previous_tab))
             .on_action(cx.listener(Self::next_agent))
             .on_action(cx.listener(Self::find_in_terminal))
+            .on_action(cx.listener(Self::open_quick_line))
+            .on_action(cx.listener(Self::toggle_side))
             .child(self.with_side(sessions, cx))
             .into_any_element()
     }
 }
 
 impl MainWindow {
+    /// The line for a quick connection, and with tabs what is wrong. None: no room is needed.
+    fn above_tabs(&self, cx: &Context<Self>) -> Option<Div> {
+        let has_tabs = self.tabs.active().is_some();
+        let line = self.has_quick_line().then(|| {
+            h_flex()
+                .gap_2()
+                // With tabs it is next to them.
+                .children((!has_tabs).then(|| self.show_side_button(cx)).flatten())
+                .child(div().flex_1().min_w_0().child(self.form.clone()))
+        });
+        let problems = match has_tabs {
+            true => self.problems(cx),
+            false => Vec::new(),
+        };
+        let is_needed = line.is_some() || !problems.is_empty();
+        is_needed.then(|| {
+            v_flex()
+                .p_2()
+                .gap_2()
+                .children(line)
+                .children(self.load_test.then(|| self.load_test_row(cx)))
+                .children(problems)
+        })
+    }
+
     /// Everything that keeps the program from doing what the user wants.
     fn problems(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let danger = cx.theme().danger;
@@ -78,7 +103,11 @@ impl MainWindow {
             } => Some(reason),
             Stage::Open { .. } | Stage::Starting(_) => None,
         };
-        let texts = [unusable, self.problem.as_ref()];
+        let texts = [
+            unusable,
+            self.problem.as_ref(),
+            self.address_problem.as_ref(),
+        ];
         texts
             .into_iter()
             .flatten()

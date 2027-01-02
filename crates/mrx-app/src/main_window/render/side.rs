@@ -1,22 +1,40 @@
 //! The tree and the properties next to the sessions.
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
+use gpui_kit::component::{IconName, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Pixels, px};
+use gpui_kit::{AnyElement, App, Context, Pixels, px};
 use mrx_store::Settings;
 
 use super::super::MainWindow;
 use super::super::stage::Stage;
-use crate::settings;
+use crate::{settings, strings};
 
 const MIN_HEIGHT: Pixels = px(120.);
 
 impl MainWindow {
+    /// In the place of a hidden side. None: it is there.
+    pub(super) fn show_side_button(&self, cx: &Context<Self>) -> Option<Button> {
+        settings::current(cx).side_hidden.then(|| {
+            Button::new("show-side")
+                .ghost()
+                .small()
+                .icon(IconName::PanelLeftOpen)
+                .tooltip(strings::SHOW_SIDE_HINT)
+                .accessibility_label(strings::SHOW_SIDE_HINT)
+                .on_click(cx.listener(|main, _, _, cx| main.show_side(cx)))
+        })
+    }
+
     /// The user can move both borders.
     pub(super) fn with_side(&self, sessions: impl IntoElement, cx: &App) -> AnyElement {
         let Stage::Open { side, .. } = &self.stage else {
             return sessions.into_any_element();
         };
+        if settings::current(cx).side_hidden {
+            return sessions.into_any_element();
+        }
         let left = v_resizable("side")
             .child(
                 resizable_panel()

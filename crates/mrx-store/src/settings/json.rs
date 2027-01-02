@@ -21,6 +21,13 @@ pub(super) struct SettingsJson {
     /// As above.
     #[serde(default = "on", skip_serializing_if = "is_on")]
     notifications: bool,
+    /// As above.
+    #[serde(default, skip_serializing_if = "is_off")]
+    side_hidden: bool,
+}
+
+fn is_off(on: &bool) -> bool {
+    !on
 }
 
 fn on() -> bool {
@@ -43,6 +50,7 @@ impl From<Settings> for SettingsJson {
             tree_width,
             double_click,
             notifications,
+            side_hidden,
         } = settings;
         Self {
             version: VERSION,
@@ -54,6 +62,7 @@ impl From<Settings> for SettingsJson {
             tree_width,
             double_click,
             notifications,
+            side_hidden,
         }
     }
 }
@@ -69,6 +78,7 @@ impl From<SettingsJson> for Settings {
             tree_width: file.tree_width,
             double_click: file.double_click,
             notifications: file.notifications,
+            side_hidden: file.side_hidden,
         }
     }
 }

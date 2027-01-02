@@ -33,8 +33,8 @@ pub(super) fn key_action(
         return KeyAction::Pass;
     }
     let key = us_key(&keystroke.key).unwrap_or(&keystroke.key);
-    // The next waiting agent, and the search.
-    let is_ours = matches!(key, "j" | "J" | "f" | "F");
+    // The next waiting agent, the search, the line for a quick connection and the side.
+    let is_ours = matches!(key, "j" | "J" | "f" | "F" | "n" | "N" | "b" | "B");
     if modifiers.control && modifiers.shift && !modifiers.alt && is_ours {
         return KeyAction::Pass;
     }

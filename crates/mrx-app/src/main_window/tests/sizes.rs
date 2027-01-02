@@ -97,6 +97,13 @@ async fn hidden_tabs_follow_the_size_and_closed_tabs_end(cx: &mut TestAppContext
 #[gpui_kit::test]
 async fn the_first_terminals_have_the_size_of_the_window(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx).await;
+    first_size(&fixture, "connect-many", cx);
+    // Here the line above the terminal goes with the first tab.
+    let fixture = Fixture::for_user(cx).await;
+    first_size(&fixture, "connect", cx);
+}
+
+fn first_size(fixture: &Fixture, button: &'static str, cx: &mut TestAppContext) {
     let (_server, port) = silent_server();
     let mut grids = Vec::new();
     for (width, height) in [(1200., 800.), (990., 800.), (700., 500.)] {
@@ -108,10 +115,10 @@ async fn the_first_terminals_have_the_size_of_the_window(cx: &mut TestAppContext
         // A message must not take room from the terminal: it goes on connecting.
         fixture.click("connect", cx);
         fixture.frame(cx);
-        assert!(fixture.main.read_with(cx, |main, _| main.problem.is_some()));
+        assert!(fixture.problem(cx).is_some());
         assert_eq!(fixture.grid(cx), grid);
 
-        fixture.quick("connect-many", port, cx);
+        fixture.quick(button, port, cx);
         assert_eq!(fixture.sizes(cx), [grid]);
         fixture.settle(cx);
         assert_eq!(fixture.sizes(cx), [grid], "{width} x {height}");

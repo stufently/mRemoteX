@@ -55,6 +55,25 @@ impl Properties {
         is_typed
     }
 
+    /// The fields are about to go from the screen: writes what was typed, as if the user had left
+    /// them. `false`: a text is refused and stays, and the user sees why.
+    pub fn settle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        for field in Field::ALL {
+            if let Some(Err(problem)) = self.typed(field, cx) {
+                self.show_problem(field, problem.into(), cx);
+                tell_not_done(field, problem, window, cx);
+                return false;
+            }
+        }
+        if let Some(kind) = self.typing {
+            self.save_typed(kind, window, cx);
+        }
+        for field in Field::ALL {
+            self.commit(field, window, cx);
+        }
+        true
+    }
+
     /// The fields are about to belong to another node. A text that makes no sense is dropped.
     pub(super) fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Then the text that is right is being written.

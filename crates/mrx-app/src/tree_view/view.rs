@@ -14,7 +14,7 @@ use mrx_core::NodeKind;
 
 use super::branches::RowId;
 use super::row::Dragged;
-use super::{KEY_CONTEXT, TreeRequest, TreeView, menu};
+use super::{KEY_CONTEXT, TreeRequest, TreeView, main_menu, menu};
 use crate::strings;
 
 impl Render for TreeView {
@@ -85,6 +85,8 @@ impl TreeView {
     fn toolbar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let view = cx.weak_entity();
         h_flex()
+            // The narrowest side has no room for all of them in one line.
+            .flex_wrap()
             .p_2()
             .gap_1()
             .child(
@@ -94,7 +96,7 @@ impl TreeView {
                     .icon(IconName::Menu)
                     .tooltip(strings::MENU)
                     .accessibility_label(strings::MENU)
-                    .dropdown_menu(move |menu, _, cx| menu::of_tree(menu, &view, cx)),
+                    .dropdown_menu(move |menu, _, cx| main_menu::of_tree(menu, &view, cx)),
             )
             .child(
                 Button::new("add-server")
@@ -107,6 +109,16 @@ impl TreeView {
                     .small()
                     .label(strings::ADD_FOLDER)
                     .on_click(cx.listener(|this, _, window, cx| this.add_folder(window, cx))),
+            )
+            .child(
+                Button::new("hide-side")
+                    .ml_auto()
+                    .ghost()
+                    .small()
+                    .icon(IconName::PanelLeftClose)
+                    .tooltip(strings::HIDE_SIDE_HINT)
+                    .accessibility_label(strings::HIDE_SIDE_HINT)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(TreeRequest::HideSide))),
             )
     }
 

@@ -57,11 +57,11 @@ impl MainWindow {
         }
         match parse_address(&connect.address) {
             Ok(address) => {
-                self.problem = None;
+                (self.problem, self.address_problem) = (None, None);
                 let address = (address.host, address.port, address.user.unwrap_or_default());
                 self.ask_quick(Place::New(connect.count), address, None, window, cx);
             }
-            Err(error) => self.problem = Some(strings::address_error(error).into()),
+            Err(error) => self.address_problem = Some(strings::address_error(error).into()),
         }
     }
 
@@ -140,7 +140,7 @@ impl MainWindow {
             self.start_session(id, request, login, window, cx);
         }
         if let Place::New(_) = place {
-            self.form.update(cx, |form, cx| form.clear(window, cx));
+            self.close_quick_line(window, cx);
             self.show_new_tab(window, cx);
         }
     }

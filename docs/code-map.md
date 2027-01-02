@@ -131,6 +131,8 @@ A new module or rule adds its line here.
   leads to an agent calls `go_to_agent` (`main_window/agents/going.rs`), which asks if others see the
   session. A tab that still connects keeps the pane (`tmux/wanted.rs`) and asks once more by the first
   answer; for an open one `tmux/monitor/switching.rs` sends the command.
+  `main_window/quick_line.rs` says when the line for a quick connection is there, and `main_window/hiding.rs`
+  hides the tree with the properties: first `Properties::settle` writes what was typed there.
   `main_window/keys.rs` has the keys of the whole window; `terminal_view/keys.rs` must let them pass.
   `search_bar.rs` is the field over a corner of a terminal, whose size it must not change, one for each
   tab (`main_window/find.rs` opens and closes it); `terminal_view/search.rs` searches in the background,
@@ -193,6 +195,7 @@ A new module or rule adds its line here.
   `NoChannel` means that nothing has run. The answer has the settings of a person: it stays in
   `Zeroizing`, and `clear` drops it with the window. `tests/tmux/agent_live.rs` runs the window against
   `tests/fixture`, by hand: no CI job has both.
+  `tree_view/main_menu.rs` is the menu above the tree, `menu.rs` the one of a row.
   `tree_view/branches.rs` puts the sessions under the servers: a row is a `RowId`, and only
   `RowId::Node` is in the document. `session_row.rs` draws a session and has its menu, `agent_row.rs` one of several agents.
   `main_window/tmux/again.rs` has all connections without a person: a lost tab after its pause

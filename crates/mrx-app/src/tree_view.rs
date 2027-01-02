@@ -8,6 +8,7 @@ mod count;
 mod delete;
 mod drag;
 mod look;
+mod main_menu;
 mod menu;
 mod new_server;
 mod parts;
@@ -66,6 +67,9 @@ pub enum TreeRequest {
     EndSession(NodeId, SessionKey),
     NewSession(NodeId),
     AgentStatus(NodeId),
+    /// The tree and the properties.
+    HideSide,
+    ShowSide,
 }
 
 /// Another node is selected, or none. For a session it is the server.
