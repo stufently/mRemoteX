@@ -2,8 +2,10 @@ package io.mremotex;
 
 import android.app.*;
 import android.content.*;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
 import android.widget.*;
 import org.json.*;
 
@@ -27,10 +29,43 @@ final class Files {
     void chosen(int code, Uri uri) {
         if (tab == null || !Main.tabs.containsKey(tab.id))
             return;
-        if (code == 3)
-            app.prompt("Upload as", "", name -> work("put", child(name), "", uri));
-        else
+        if (code == 4) {
             work("get", path, "", uri);
+            return;
+        }
+        Main.Tab to = tab;
+        String folder = dir;
+        // A cloud provider can take long to answer, also for a name.
+        new Thread(() -> {
+            String title = title(uri);
+            app.runOnUiThread(() -> {
+                if (here(to, folder))
+                    app.prompt("Upload as", title, name -> {
+                        if (here(to, folder))
+                            work("put", child(name), "", uri);
+                    });
+            });
+        }).start();
+    }
+    /** Whether an answer that took its time still belongs to this tab and folder. */
+    private boolean here(Main.Tab t, String folder) {
+        if (app.isDestroyed())
+            return false;
+        boolean same = !busy && tab == t && app.current == t && Main.tabs.get(t.id) == t
+            && folder.equals(dir);
+        if (!same)
+            app.note("Upload cancelled · the tab or folder changed");
+        return same;
+    }
+    private String title(Uri uri) {
+        try (Cursor c = app.getContentResolver().query(
+                 uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null)
+                return c.getString(0).replace('/', '_');
+        } catch (RuntimeException ignored) {
+            // Another app provides the name and can fail in any way.
+        }
+        return "";
     }
     String child(String name) {
         return (dir.equals("/") ? "" : dir) + "/" + name;
@@ -102,14 +137,18 @@ final class Files {
         boolean file = row.optBoolean(0);
         String name = row.optString(1);
         path = child(name);
-        Main.secure(new AlertDialog.Builder(app).setTitle(name).setItems(
-            new String[] {file ? "Download" : "Open", "Rename", "Delete"}, (d, i) -> {
+        String[] choices = {file ? "Download" : "Open", "Rename", "Delete"};
+        // The server does not say what a link points to.
+        if (row.optBoolean(3))
+            choices = new String[] {"Download", "Rename", "Delete", "Open as folder"};
+        Main.secure(
+            new AlertDialog.Builder(app).setTitle(name).setItems(choices, (d, i) -> {
                 if (i == 1)
                     app.prompt("Rename", name, n -> work("rename", path, child(n), null));
                 else if (i == 2)
                     app.confirm("Delete " + path + " on " + tab.address + "?",
                         () -> work(file ? "remove" : "rmdir", path, "", null));
-                else if (!file)
+                else if (!file || i == 3)
                     list(tab, path);
                 else
                     try {

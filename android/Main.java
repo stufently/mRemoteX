@@ -56,6 +56,8 @@ public final class Main extends Activity {
     // The old activity may be destroyed after a new one starts: its tabs must not share IDs.
     static int serial;
     Tab current;
+    /** The tab on the screen of an activity that is in front. */
+    static Tab shown;
     Runnable picked;
     Uri selected;
     String filter = "";
@@ -79,11 +81,14 @@ public final class Main extends Activity {
                 profile.optInt("keep", 30), tmux)
                         .has("error");
         }
-        void release() {
+        void forget() {
             if (access != null)
                 access.wipe();
             access = null;
             pending = null;
+        }
+        void release() {
+            forget();
             online = false;
         }
     }
@@ -262,11 +267,14 @@ public final class Main extends Activity {
             call("resize", t.id, 80, 24);
         }
         home();
-        onNewIntent(getIntent());
+        if ((getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0)
+            onNewIntent(getIntent());
     }
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Tab t = tabs.get(intent.getIntExtra("tab", 0));
+        // A new theme creates the activity again with the same intent.
+        intent.removeExtra("tab");
         if (t != null && asking == null && challenge == null) {
             String target = t.alertTarget;
             t.alertTarget = null;
@@ -320,6 +328,7 @@ public final class Main extends Activity {
     @Override
     protected void onPause() {
         handler.removeCallbacks(tick);
+        shown = null;
         super.onPause();
     }
     @Override
@@ -858,6 +867,8 @@ public final class Main extends Activity {
     void show(Tab t) {
         hideKeyboard();
         current = t;
+        if (t.alertTarget == null || t.alertTarget.equals(t.target))
+            getSystemService(NotificationManager.class).cancel(100 + t.id);
         header();
         lastRows = null;
         status = label(t.state, 13, t.state.equals("Connected") ? GREEN : SUB);
@@ -901,12 +912,13 @@ public final class Main extends Activity {
             return;
         boolean small = root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() < dp(230)
             && current.state.equals("Connected") && workspace.getParent() == body;
-        if (!"Connected".equals(current.state))
+        boolean left = full && !"Connected".equals(current.state);
+        if (left)
             full = false;
         int visibility = small || full ? View.GONE : View.VISIBLE;
         root.getChildAt(0).setVisibility(visibility);
         status.setVisibility(visibility);
-        if (small == compact)
+        if (small == compact && !left)
             return;
         compact = small;
         workspace.setOrientation(small ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -935,8 +947,12 @@ public final class Main extends Activity {
         lastRows = signature;
         adapt();
         workspace = null;
+        // Agents change the rows all the time: the list stays where the finger left it.
+        View before = body.getChildAt(1);
+        int offset = before instanceof ScrollView ? before.getScrollY() : 0;
         while (body.getChildCount() > 1) body.removeViewAt(1);
         ScrollView scroll = new ScrollView(this);
+        scroll.post(() -> scroll.scrollTo(0, offset));
         LinearLayout choices = box(true);
         pad(choices, 14, 4);
         scroll.addView(choices);
@@ -997,6 +1013,8 @@ public final class Main extends Activity {
             return;
         }
         t.target = target;
+        // Otherwise a later detach would go back to the session from before the reconnect.
+        t.resume = null;
         lastRows = null;
         terminal(t);
     }
@@ -1012,6 +1030,8 @@ public final class Main extends Activity {
         if (challenge == null && !f.isNull("challenge"))
             answer(t, f.optJSONObject("challenge"));
         String next = f.optString("status", "Closed");
+        if (f.optBoolean("retry") && t.access != null && t.ever && t.attempts < 5)
+            next += " · reconnecting";
         if (!next.equals(t.state)) {
             t.state = next;
             status.setText(next);
@@ -1047,6 +1067,7 @@ public final class Main extends Activity {
     }
     final Runnable tick = new Runnable() {
         public void run() {
+            shown = current;
             if (current != null)
                 refresh(current);
             else

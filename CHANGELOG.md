@@ -7,6 +7,14 @@
 - 2027-01-02: Android can hide the terminal header, switch to an open tmux tab
   from the session list or an alert, and show agent status in the tab chooser.
 
+- 2027-01-02: Android fixes. A new network gives reconnect its five attempts again, a
+  plain shell comes back without tmux, and a later detach shows the session list and not
+  the session from before the reconnect. Every new login question has its notification,
+  and nothing is announced that is already on the screen. The session list keeps its
+  place, an upload suggests the name of the document, links in SFTP can open as folders,
+  and hardware keyboards have F1–F12 (F11 is full screen), Insert and Ctrl with symbols.
+  Forgetting a login leaves its open connection marked as connected.
+
 - 2027-01-02: Android biometric logins, SSH verification prompts, background sessions,
   network reconnect, agent alerts and server badges, tmux management, selection and
   copying, tab gestures, configurable shortcuts, SFTP, favorites, recent connections,

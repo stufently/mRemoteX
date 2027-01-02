@@ -21,7 +21,12 @@ public final class Connections extends Service {
             public void onAvailable(Network n) {
                 if (last != null && !last.equals(n)) {
                     for (Tab t : tabs.values()) {
-                        if (t.access == null || !t.online)
+                        if (t.access == null)
+                            continue;
+                        // Failures on the old network say nothing about this one.
+                        t.attempts = 0;
+                        t.next = 0;
+                        if (!t.online)
                             continue;
                         JSONObject f = call("watch", t.id);
                         String state = f.optString("status");
@@ -79,6 +84,10 @@ public final class Connections extends Service {
         t.next = SystemClock.elapsedRealtime() + (2000L << t.attempts);
         t.resume = t.target;
         t.online = false;
+        // The new login may ask again and needs its own notice.
+        if (t.question)
+            notices.cancel(100 + t.id);
+        t.question = false;
         t.reopened = t.open();
         if (!t.reopened)
             t.release();
@@ -99,17 +108,20 @@ public final class Connections extends Service {
                 if (state.startsWith("Disconnected") || state.equals("Closed")) {
                     if (t.question)
                         notices.cancel(100 + t.id);
+                    t.question = false;
                     t.release();
                     t.badge = "";
                     continue;
                 }
                 live = true;
                 boolean challenge = !f.isNull("challenge") || !f.isNull("question");
-                if (challenge && !t.question)
+                if (challenge && !t.question && !viewed(t, null)) {
                     alert(t, "SSH login needs your attention", null);
-                if (t.question && !challenge)
+                    t.question = true;
+                } else if (t.question && !challenge) {
                     notices.cancel(100 + t.id);
-                t.question = challenge;
+                    t.question = false;
+                }
                 if (!state.equals("Connected") && !state.equals("Sessions"))
                     continue;
                 if (!t.online) {
@@ -127,15 +139,17 @@ public final class Connections extends Service {
                 if (state.equals("Sessions") && t.resume == null)
                     t.target = null;
                 JSONArray rows = f.optJSONArray("agents");
+                // A plain shell comes back even if the server has no tmux.
+                if (state.equals("Sessions") && t.resume != null
+                    && (rows != null || t.resume.isEmpty())) {
+                    if (call("start", t.id, t.resume).has("error"))
+                        t.target = null;
+                    t.resume = null;
+                }
                 if (rows == null) {
                     if (!f.isNull("agents"))
                         t.badge = "";
                     continue;
-                }
-                if (state.equals("Sessions") && t.resume != null) {
-                    if (call("start", t.id, t.resume).has("error"))
-                        t.target = null;
-                    t.resume = null;
                 }
                 agents(t, rows);
             }
@@ -145,6 +159,15 @@ public final class Connections extends Service {
                 stopSelf();
         }
     };
+    /** Whether the user is looking at the place the alert is about. */
+    private static boolean viewed(Tab t, String target) {
+        Tab s = Main.shown;
+        return s != null
+            && (target == null ? s == t
+                               : target.equals(s.target)
+                        && s.profile.optString("id").equals(t.profile.optString("id"))
+                        && Objects.equals(s.user, t.user) && Objects.equals(s.address, t.address));
+    }
     private void alert(Tab t, String text, String target) {
         t.alertTarget = target;
         if (notices.areNotificationsEnabled())
@@ -174,8 +197,10 @@ public final class Connections extends Service {
                     String event = t.profile.optString("id") + "/" + key + "/" + status
                         + (t.tmux ? "" : "/" + t.id);
                     if (recent.add(event)) {
-                        alert(t, p.optString(1) + " · " + status,
-                            t.tmux && !"shell".equals(row.optString(0)) ? row.optString(0) : null);
+                        String target =
+                            t.tmux && !"shell".equals(row.optString(0)) ? row.optString(0) : null;
+                        if (!viewed(t, target))
+                            alert(t, p.optString(1) + " · " + status, target);
                         timer.postDelayed(() -> recent.remove(event), 15000);
                     }
                 }

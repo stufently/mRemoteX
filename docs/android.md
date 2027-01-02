@@ -29,7 +29,8 @@ additional SSH questions in the verification dialog. These answers are never sav
 **Reconnect** keeps the unlocked login in memory for the open tab, even without
 saving it on disk. Disable it for a fresh login after every network change. The
 foreground service reconnects when the default network changes and retries network
-failures up to five times. A new shell starts fresh. A tmux tab can reattach only
+failures up to five times. A new network starts the count again, and the status says
+**reconnecting** while attempts remain. A new shell starts fresh. A tmux tab can reattach only
 if the session identity matches. Android may still stop the process. Close tabs
 with **×** when finished. Profile metadata, trusted host keys, history and quick
 commands use private app storage without a separate master password. Backup and
@@ -41,6 +42,7 @@ device transfer are disabled.
   select, then confirm **Copy**. Swipe vertically for history or to scroll a
   full-screen program. Enable mouse support in tmux to scroll its history.
 - **Full** or F11 hides the app header and status. Use **Exit**, Back or F11 to restore them.
+  The other function keys of a hardware keyboard go to the terminal.
 - Pinch to resize text. Scroll the shortcut bar to reach Paste and font controls.
   Ctrl applies to one key. The strip moves to the right in short landscape windows.
 - **Settings** changes the theme, shortcut order and quick commands. A quick
@@ -50,7 +52,7 @@ device transfer are disabled.
 - **Files** uses SFTP on the same connection. Browse up to 5,000 entries per
   directory, create folders, rename, delete an individual file or empty folder,
   upload a new file, or download through the Android picker. Transfers have a
-  ten-minute limit. A failed transfer can leave a partial file. Check before retrying.
+  ten-minute limit. For a link, choose **Open as folder** if it points to one. A failed transfer can leave a partial file. Check before retrying.
 
 ## Sessions and alerts
 
@@ -60,7 +62,8 @@ appear first with a dot. Tap one to switch to its tab. Use its **•••** to 
 or end that session after confirmation. Detaching returns to the list.
 The service polls while the tmux connection is open. Agent status needs reports
 from configured hooks or tmux, or OSC 7501 in a plain shell. Allow Android
-notifications to receive requests for input and completion notices. Tapping one
+notifications to receive requests for input and completion notices. There is none for
+the session you are looking at. Tapping one
 switches to the matching open session for that account. From the session list,
 confirm before attaching to a session that is not open. Answer in the terminal. Notifications omit terminal output, prompts and server names.
 
@@ -92,6 +95,7 @@ state are excluded. There is no background sync.
 5. Save a login with a test fingerprint, reopen it, cancel an unlock and forget the login.
    Check a key followed by a second factor. Change networks while in the background,
    verify the same tmux session and check that disabled reconnect stays disconnected.
+   After a reconnect choose another session and detach: the list appears.
 6. Verify agent alerts and server badges. Create, pin, rename and end only a disposable
    tmux session. Round-trip a document over SFTP and compare its checksum.
 7. Test a wide screen and a narrow phone, light and dark themes, selection, quick

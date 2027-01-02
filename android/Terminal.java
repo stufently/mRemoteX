@@ -47,7 +47,11 @@ final class Terminal extends View {
         invalidate();
     }
     void font(int next) {
-        size = Math.max(7, Math.min(next, 28));
+        next = Math.max(7, Math.min(next, 28));
+        // A pinch reports every move: the server needs to hear only of a new size.
+        if (next == size)
+            return;
+        size = next;
         app.prefs.edit().putInt("font", size).apply();
         resize();
     }
@@ -315,7 +319,12 @@ final class Terminal extends View {
             case KeyEvent.KEYCODE_FORWARD_DEL:
                 name = "delete";
                 break;
+            case KeyEvent.KEYCODE_INSERT:
+                name = "insert";
+                break;
         }
+        if (code >= KeyEvent.KEYCODE_F1 && code <= KeyEvent.KEYCODE_F12)
+            name = "f" + (code - KeyEvent.KEYCODE_F1 + 1);
         if (name != null) {
             key(name, e.isCtrlPressed(), e.isShiftPressed());
             return true;
@@ -324,7 +333,12 @@ final class Terminal extends View {
             key(String.valueOf((char) ('a' + code - KeyEvent.KEYCODE_A)), true);
             return true;
         }
-        int cp = e.getUnicodeChar();
+        // With Ctrl the layout gives nothing: Ctrl+[ and Ctrl+] would be lost.
+        int cp = e.getUnicodeChar(e.getMetaState() & ~KeyEvent.META_CTRL_MASK);
+        if (cp > 0 && e.isCtrlPressed()) {
+            key(cp == ' ' ? "space" : new String(Character.toChars(cp)), true);
+            return true;
+        }
         if (cp > 0) {
             text(new String(Character.toChars(cp)));
             return true;
@@ -399,6 +413,7 @@ final class Terminal extends View {
                 continue;
             row.addView(app.action(cmd, Main.GREEN,
                 () -> app.confirm("Run on " + app.current.address + "?\n" + cmd, () -> {
+                    setCtrl(false);
                     Main.call("paste", id, cmd);
                     key("enter", false);
                 })));

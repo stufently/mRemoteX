@@ -57,7 +57,7 @@ async fn operation(
                     return None;
                 }
                 let meta = entry.metadata();
-                rows.push((!meta.is_dir(), name, meta.len()));
+                rows.push((!meta.is_dir(), name, meta.len(), meta.is_symlink()));
             }
             rows.sort();
             return Some(json!({"dir":dir,"rows":rows}));

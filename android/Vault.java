@@ -138,7 +138,7 @@ final class Vault {
         app.prefs.edit().remove(alias).remove("account." + id).apply();
         for (Main.Tab t : Main.tabs.values())
             if (t.profile.optString("id").equals(id))
-                t.release();
+                t.forget();
         try {
             KeyStore store = KeyStore.getInstance("AndroidKeyStore");
             store.load(null);
