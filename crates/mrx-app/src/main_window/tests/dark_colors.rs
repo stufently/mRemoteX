@@ -73,6 +73,11 @@ async fn the_dark_theme_is_soft_and_can_be_read(cx: &mut TestAppContext) {
             ("menu", theme.popover_foreground, theme.popover),
             ("chosen", theme.accent_foreground, theme.accent),
             ("tab", theme.tab_foreground, theme.tab_bar),
+            (
+                "tab that waits",
+                theme.tab_foreground,
+                theme.tab_bar.blend(theme.warning.opacity(0.2)),
+            ),
             ("active tab", theme.tab_active_foreground, theme.tab_active),
             (
                 "button",
