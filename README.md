@@ -34,7 +34,8 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
 - What AI agents do on your servers (Claude, Codex, Antigravity, Qwen, OpenCode): the tree and the
   tabs show who works, waits for your answer or has finished, a notification of Windows calls you if
-  you do not see it, and a click leads to the agent. A button over the tabs names all that wait. Other
+  you do not see it, and a click leads to the agent. The notification shows the question or the answer of Claude
+  and Codex, and its buttons can answer a question that fits into it. A button over the tabs names all that wait. Other
   programs can call with `OSC 9` or `OSC 777`. Inside tmux before 3.9 this needs entries in the
   settings of the agents: the program shows them first, adds them only with your consent and removes
   them again.

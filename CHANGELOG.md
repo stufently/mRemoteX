@@ -510,6 +510,11 @@
   or Codex has said last. If the agent has not sent this text itself, the program reads it once from the screen
   of the agent, for two seconds at most. A message of a program next to an agent without hooks gets it, too.
   "Show what the agent says" in the settings turns this off.
+- 2027-01-02: A notification about a question has buttons with the answers of the agent, and "Open". One press sends
+  one key, and only if the same agent still shows the same question: the server checks that right before the
+  key. If the question or the command does not fit whole or has hidden characters, there is only "Open". Codex
+  has no such buttons for a permission yet, because its hook does not say for sure that it asks; OpenCode and
+  Antigravity have none. "Answer from the notification" in the settings turns the buttons off.
 
 ### Fixed
 
