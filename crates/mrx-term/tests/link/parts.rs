@@ -21,6 +21,11 @@ fn the_rows_of_an_address_name_no_other_host() {
             None,
         ),
         (
+            "in another pane",
+            link("id=1", "https://example.com/a/") + "│\r\n│" + &link("id=1", "bank.com/c"),
+            other,
+        ),
+        (
             "twice",
             link("id=1", address) + "\r\n" + &link("id=1", address),
             None,
@@ -57,12 +62,16 @@ fn a_part_of_the_host_names_another_one() {
         ("https://bank.com.evil", other),
         ("https://bank.com.evil.example", None),
         ("https://bank.com.evil.example/a", None),
-        ("https://bank.com.\r\nevil.example/", None),
-        ("https://bank.com\r\n\n.evil.example/", other),
+        // The terminal has wrapped it, and a program has broken it.
+        ("          https://bank.com.evil.example/", None),
+        ("https://bank.com.\r\nevil.example/", other),
+        ("               https://bank.com\r\n.evil.example/", other),
     ] {
         let address = "https://bank.com.evil.example/ab";
-        let output = format!("\x1b]8;id=1;{address}{ST}{text}\x1b]8;;{ST}");
-        let found = term(40, 5, &output).link_at(0, 0).unwrap();
+        let (space, text) = text.split_at(text.find("https").unwrap());
+        let output = format!("{space}\x1b]8;id=1;{address}{ST}{text}\x1b]8;;{ST}");
+        let found = term(31, 5, &output);
+        let found = (0..31).find_map(|col| found.link_at(0, col)).unwrap();
         assert!(is_doubtful(&found, doubt), "{text}");
     }
 }
