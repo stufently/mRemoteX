@@ -25,6 +25,13 @@ async fn the_active_tab_is_in_view(cx: &mut TestAppContext) {
         fixture.press(key, cx);
         fixture.frame(cx);
         assert!(fixture.place(index, cx).1, "{key}");
+        let marked = fixture.window(cx, |window, _| window.find("here-tab").bounds().origin);
+        let tab = fixture.main.read_with(cx, |main, _| {
+            let tab = main.tab_scroll.bounds_for_item(index).unwrap();
+            tab.origin + main.tab_scroll.offset()
+        });
+        let (right, down) = (marked.x - tab.x, marked.y - tab.y);
+        assert!(right.abs() <= px(1.) && down.abs() <= px(1.), "{key}");
     }
 
     // A tab that sticks out on the left.

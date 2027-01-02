@@ -7,7 +7,7 @@ use gpui_kit::SharedString;
 use gpui_kit::component::ThemeConfig;
 use mrx_term::DEFAULT_BG;
 
-/// The tree, the properties, the row of tabs and the line at the bottom.
+/// The tree, the properties and the line at the bottom.
 const PANEL: &str = "#181818";
 /// Dialogs, menus and hints, which lie over the rest.
 const ABOVE: &str = "#252526";
@@ -27,14 +27,16 @@ pub fn softer(kit: &ThemeConfig) -> Rc<ThemeConfig> {
     colors.tab_active = Some(terminal.into());
     for (color, value) in [
         (&mut colors.list, PANEL),
-        (&mut colors.tab_bar, PANEL),
+        // A little darker, so that the tab on the screen stands out.
+        (&mut colors.tab_bar, "#141414"),
         (&mut colors.background, ABOVE),
         (&mut colors.popover, ABOVE),
         (&mut colors.foreground, TEXT),
         (&mut colors.popover_foreground, TEXT),
         (&mut colors.accent_foreground, TEXT),
         (&mut colors.secondary_foreground, TEXT),
-        (&mut colors.tab_active_foreground, TEXT),
+        // Also of the row with what is on the screen.
+        (&mut colors.tab_active_foreground, "#ffffff"),
         (&mut colors.tab_foreground, WEAK_TEXT),
         (&mut colors.muted_foreground, WEAK_TEXT),
         (&mut colors.border, LINE),

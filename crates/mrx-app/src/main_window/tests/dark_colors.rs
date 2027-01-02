@@ -57,7 +57,7 @@ async fn the_dark_theme_is_soft_and_can_be_read(cx: &mut TestAppContext) {
         assert_eq!(terminal, [DEFAULT_BG.0, DEFAULT_BG.1, DEFAULT_BG.2]);
         for (name, ground) in grounds(theme) {
             // The black of the kit is at 0.003.
-            assert!(light(ground) > 0.008, "{name} is black");
+            assert!(light(ground) > 0.006, "{name} is black: {ground:?}");
             for (text, color) in [
                 ("text", theme.foreground),
                 ("weak text", theme.muted_foreground),

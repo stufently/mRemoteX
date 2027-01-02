@@ -1,6 +1,7 @@
 //! Light or dark. The terminal is dark in both.
 
 mod dark;
+mod light;
 
 use gpui_kit::component::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::{App, Context, Window};
@@ -49,8 +50,11 @@ pub fn follow_value<V: 'static, T: PartialEq + 'static>(
 
 fn apply(theme: ThemeChoice, window: &mut Window, cx: &mut App) {
     // The kit takes the colors from here at each change, also at one of the system.
-    let dark = dark::softer(ThemeRegistry::global(cx).default_dark_theme());
-    Theme::global_mut(cx).dark_theme = dark;
+    let kit = ThemeRegistry::global(cx);
+    let dark = dark::softer(kit.default_dark_theme());
+    let light = light::with_quiet_tabs(kit.default_light_theme());
+    let colors = Theme::global_mut(cx);
+    (colors.dark_theme, colors.light_theme) = (dark, light);
     match theme {
         ThemeChoice::System => Theme::sync_system_appearance(Some(window), cx),
         ThemeChoice::Light => Theme::change(ThemeMode::Light, Some(window), cx),
