@@ -7,6 +7,7 @@ mod joined;
 mod long;
 mod marked;
 mod osc8;
+mod parts;
 mod unsure;
 mod written;
 

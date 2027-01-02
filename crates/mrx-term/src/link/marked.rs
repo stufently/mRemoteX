@@ -67,28 +67,34 @@ fn is_same(one: &Hyperlink, other: &Hyperlink) -> bool {
     one == other || is_made_up(one) && is_made_up(other) && one.uri() == other.uri()
 }
 
-/// Leaves out what is the address itself, from its start and from row to row.
+/// Leaves out what is the address itself, from its start and from row to row, if all of its host is
+/// there: the start of a host is the name of another one.
 fn without_address(texts: &[(u16, String)], address: &str) -> String {
-    let mut rest = String::new();
+    let host = address.find("://").map_or(0, |at| at + 3);
+    let end = address[host..].find(['/', '?', '#']);
+    let host_end = end.map_or(address.len(), |at| host + at);
+    // The second one waits for the rest of the host.
+    let (mut rest, mut waiting) = (String::new(), String::new());
     // How much of the address the last text has come to, and its row.
     let mut done = (0, 0);
     for (row, text) in texts {
-        let goes_on = |from: usize| {
-            address[from..]
-                .starts_with(text.as_str())
-                .then(|| from + text.len())
-        };
-        let next = (done.0 > 0 && *row == done.1 + 1)
-            .then(|| goes_on(done.0))
-            .flatten();
-        match next.or_else(|| goes_on(0)) {
-            Some(end) => done = (end % address.len(), *row),
-            None => {
-                done = (0, 0);
-                rest.push(' ');
-                rest.push_str(text);
-            }
+        let goes_on = |from: usize| address[from..].starts_with(text.as_str());
+        if done.0 > 0 && *row == done.1 + 1 && goes_on(done.0) {
+            done.0 += text.len();
+        } else {
+            rest.push_str(&std::mem::take(&mut waiting));
+            rest.push(' ');
+            done.0 = if goes_on(0) { text.len() } else { 0 };
         }
+        done.1 = *row;
+        if done.0 == 0 {
+            rest.push_str(text);
+        } else if done.0 < host_end {
+            waiting.push_str(text);
+        } else {
+            waiting.clear();
+        }
+        done.0 %= address.len();
     }
-    rest
+    rest + &waiting
 }
