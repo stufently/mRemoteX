@@ -2,11 +2,12 @@
 
 use std::time::Instant;
 
-use mrx_core::NodeId;
+use gpui_kit::App;
+use mrx_core::{Agent, NodeId};
 use mrx_tmux::SessionKey;
 
-use super::Agents;
 use super::waiting::Place;
+use super::{Agents, InPane};
 
 impl Agents {
     /// Whether there is any agent, with a connection that works.
@@ -23,6 +24,31 @@ impl Agents {
             Place::Tab(tab) => self.tabs.get(&tab),
         };
         entry?.message(now)
+    }
+
+    /// The agent in front of this tab, if it does not say what it does and is alone there: then a message
+    /// from the tab can only be its own.
+    pub fn silent_in(&self, tab: u64, cx: &App) -> Option<(Agent, Place)> {
+        let mut tabs = self.open.tabs.iter();
+        let open = tabs.find(|open| open.id == tab)?;
+        let (agent, sign, place) = match (open.server, open.session) {
+            (Some(server), Some(session)) => {
+                let pane = self.pane_in(open, self.sessions.read(cx))?;
+                let agents = self.of_session(server, &session);
+                let here = agents.iter().find(|agent| agent.pane == pane.pane)?;
+                let is_here = |agent: &&InPane| agent.window == here.window;
+                if agents.iter().filter(is_here).count() > 1 {
+                    return None;
+                }
+                let agent = self.panes.get(&pane)?.agent;
+                (agent, &here.sign, Place::Pane(pane))
+            }
+            _ => {
+                let agent = self.tabs.get(&tab)?.agent;
+                (agent, self.drawn.tabs.get(&tab)?, Place::Tab(tab))
+            }
+        };
+        (!sign.is_known).then_some((agent, place))
     }
 
     /// Whether an agent of this tab surely says what it does. `session` as for `of_tab`.

@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 mrx-agent.workspace = true
 mrx-core.workspace = true
+sha2.workspace = true
 
 # For the helpers of the tests of mrx-ssh.
 [dev-dependencies]

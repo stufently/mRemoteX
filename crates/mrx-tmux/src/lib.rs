@@ -6,6 +6,7 @@
 //! quoted, on the standard input of a script, and are not cleaned for the screen here.
 //! No `Debug` shows them.
 
+pub mod ask;
 pub mod attach;
 pub mod create;
 pub mod end;

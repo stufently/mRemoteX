@@ -20,6 +20,7 @@ struct Line {
     state: SharedString,
     color: Hsla,
     mark: Option<Mark>,
+    is_here: bool,
 }
 
 impl Line {
@@ -46,6 +47,7 @@ impl Line {
                     .flex_1()
                     .min_w_0()
                     .truncate()
+                    .when(self.is_here, |this| this.font_weight(FontWeight::SEMIBOLD))
                     .child(self.title.clone()),
             )
             .child(match waits {
@@ -63,7 +65,7 @@ impl MainWindow {
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let main = cx.weak_entity();
-        let tabs = self.tabs.iter().map(|tab| {
+        let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
             let mark = self.agent_mark(tab, cx);
             let words = mark.as_ref().map(|mark| mark.words.clone());
             Line {
@@ -72,6 +74,7 @@ impl MainWindow {
                 state: words.unwrap_or_else(|| self.short_state(tab, cx)),
                 color: self.state_color(tab, cx),
                 mark,
+                is_here: index == active,
             }
         });
         let tabs: Vec<_> = tabs.collect();
@@ -82,12 +85,12 @@ impl MainWindow {
             .tooltip(strings::ALL_TABS)
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                 let mut menu = menu.scrollable(true);
-                for (index, line) in tabs.iter().cloned().enumerate() {
-                    let (main, id) = (main.clone(), line.id);
+                for line in tabs.iter().cloned() {
+                    let (main, id, is_here) = (main.clone(), line.id, line.is_here);
                     let label = strings::row_with_caption(&line.title, &line.state);
                     let item = PopupMenuItem::element(move |_, cx| line.show(cx))
                         .accessibility_label(label)
-                        .checked(index == active);
+                        .checked(is_here);
                     menu = menu.item(item.on_click(move |_, window, cx| {
                         let _ = main.update(cx, |main, cx| {
                             let index = main.tabs.iter().position(|tab| tab.id == id);

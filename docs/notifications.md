@@ -7,11 +7,11 @@ the tab. There are two ways to get them. You can turn both off in `Settings…`.
 |---|---|---|
 | From | Claude, Codex, Antigravity, Qwen, OpenCode | any program or script |
 | Set up | `Agent status…` in the menu of the server | the program prints `OSC 9` or `OSC 777` |
-| Says | who waits or has finished | the text that the program has sent |
+| Says | who waits or has finished, and the question or the answer | the text that the program has sent |
 | The tree and the tabs show it, too | yes | no |
 
 If mRemoteX knows the state of the agent in a tab, only the state calls, so that nobody is called twice.
-A message from that tab is then not shown. So for now choose: the state, or your own text as below.
+A message from that tab is then not shown.
 
 ## The state of an agent
 
@@ -19,8 +19,9 @@ Right-click the server, `Agent status…`. The window shows what will be added t
 agents before anything changes, and `Remove` takes it out again. With tmux 3.9 and later most agents
 need nothing.
 
-A notification shows the words of the agent only if the agent sends them itself (`OSC 7501`, in tmux since
-3.9). Otherwise it says only that the agent waits or has finished.
+A notification shows what Claude Code, Codex or Qwen Code asks, and what Claude Code or Codex has said last.
+mRemoteX reads it once from the screen of the agent, unless the agent sends it itself (`OSC 7501`, in tmux
+since 3.9). "Show what the agent says" in `Settings…` turns it off. Builds up to test.22 cannot do this.
 
 ## A message of your own
 

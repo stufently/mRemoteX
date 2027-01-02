@@ -70,6 +70,7 @@ impl Debug for SessionState {
             .field("launch", &self.launch.len())
             .field("clipboard", &self.clipboard.len())
             .field("seen", &self.seen.len())
+            .field("pinned", &self.pinned.len())
             .finish()
     }
 }

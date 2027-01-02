@@ -1,0 +1,45 @@
+  Line 42 of the report.
+  Line 43 of the report.
+  Line 44 of the report.
+  Line 45 of the report.
+  Line 46 of the report.
+  Line 47 of the report.
+  Line 48 of the report.
+  Line 49 of the report.
+  Line 50 of the report.
+  Line 51 of the report.
+  Line 52 of the report.
+  Line 53 of the report.
+  Line 54 of the report.
+  Line 55 of the report.
+  Line 56 of the report.
+  Line 57 of the report.
+  Line 58 of the report.
+  Line 59 of the report.
+  Line 60 of the report.
+  Line 61 of the report.
+  Line 62 of the report.
+  Line 63 of the report.
+  Line 64 of the report.
+  Line 65 of the report.
+  Line 66 of the report.
+  Line 67 of the report.
+  Line 68 of the report.
+  Line 69 of the report.
+  Line 70 of the report.
+  Line 71 of the report.
+  Line 72 of the report.
+  Line 73 of the report.
+  Line 74 of the report.
+  Line 75 of the report.
+  Line 76 of the report.
+  Line 77 of the report.
+  Line 78 of the report.
+  Line 79 of the report.
+
+✻ Sautéed for 0s · done 3:23 PM
+                            tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and reattach for focus tracking
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

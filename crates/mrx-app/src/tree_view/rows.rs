@@ -1,5 +1,6 @@
 //! Which nodes the tree shows, and in what order.
 
+mod here;
 mod inside;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -59,6 +60,8 @@ pub struct Rows {
     pub nodes: HashMap<SharedString, RowId>,
     /// The most important status of the agents that no row under this one shows.
     pub marks: HashMap<NodeId, (Status, bool)>,
+    /// The row with what is on the screen, or the closed one that hides it.
+    pub here: Option<RowId>,
 }
 
 /// What is under the servers.
@@ -66,6 +69,8 @@ pub struct Rows {
 pub struct Below<'a> {
     pub branches: &'a BTreeMap<NodeId, Branch>,
     pub folded: &'a BTreeSet<NodeId>,
+    /// What is on the screen. It can have no row of its own.
+    pub current: Option<RowId>,
 }
 
 impl Rows {
@@ -75,16 +80,19 @@ impl Rows {
             None => expanded.iter().copied().collect(),
         };
         let mut nodes = HashMap::new();
-        let builder = Builder {
+        let mut builder = Builder {
             tree,
             open,
             found,
             below,
+            here: None,
         };
+        builder.here = below.current.map(|current| builder.place_of(current));
         let items = builder.items(None, false, &mut nodes);
         let ids = nodes.values().filter_map(|row| row.only_node());
         let marks = ids.filter_map(|id| Some((id, builder.mark(id)?)));
         Self {
+            here: builder.here,
             marks: marks.collect(),
             items,
             nodes,
@@ -97,6 +105,7 @@ struct Builder<'a> {
     open: BTreeSet<NodeId>,
     found: Option<&'a Found>,
     below: Below<'a>,
+    here: Option<RowId>,
 }
 
 impl Builder<'_> {
@@ -145,7 +154,7 @@ impl Builder<'_> {
                 }
             };
             items.push(
-                TreeItem::new(key, label)
+                TreeItem::new(key, self.spoken(RowId::Node(id), label))
                     .folder(node.kind == NodeKind::Folder)
                     .expanded(is_open)
                     .children(children),

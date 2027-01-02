@@ -16,6 +16,7 @@ use crate::saver::Open;
 use crate::start::Start;
 use crate::strings;
 use crate::tmux::Sessions;
+use crate::tree_view::TreeView;
 use crate::unlock::{Opened, Unlock};
 use crate::workspace::Workspace;
 
@@ -51,6 +52,13 @@ impl Stage {
         match self {
             Self::Starting(_) => None,
             Self::Open { workspace, .. } => Some(workspace),
+        }
+    }
+
+    pub(super) fn tree(&self) -> Option<&Entity<TreeView>> {
+        match self {
+            Self::Starting(_) => None,
+            Self::Open { side, .. } => Some(&side.tree),
         }
     }
 

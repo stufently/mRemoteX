@@ -1,0 +1,45 @@
+  ⎿  Rejected write to a.txt
+      1 one
+      2 two
+
+❯ T:edit
+
+● Write(README.md)
+  ⎿  Rejected write to README.md
+      1 new
+
+❯ T:fetch
+
+● Fetch(https://example.com/a)
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:ask
+
+● Declined to answer Claude's questions:
+  ⎿  · Which? (A / B)
+
+❯ T:twoq
+
+● Declined to answer Claude's questions:
+  ⎿  · Which? (A / B)
+     · How? (Fast / Slow)
+
+❯ T:four
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Library
+
+Which of these four libraries should the project use for its dates?
+
+❯ 1. The standard one (Recommended)
+     Nothing to install, but it knows no time zones and every format has to be written by hand, which took us days the last time
+  2. chrono
+     b
+  3. jiff
+     c
+  4. time
+     d
+  5. Type something.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  6. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

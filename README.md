@@ -30,8 +30,8 @@ If you use mRemoteNG: [Moving from mRemoteNG](docs/moving-from-mremoteng.md).
   unknown server key is a question, and a changed one stops the login. The tabs come back at
   the next start and connect after a click.
 - Sessions of tmux 3.0 or newer on your servers: they are in the tree under their server, open in
-  tabs, and come back by themselves after a lost connection, sleep or a restart. A new one can
-  start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
+  tabs, and come back by themselves after a lost connection, sleep or a restart. You can pin those you
+  need most. A new one can start Claude, Codex, Antigravity, Qwen or OpenCode in a folder.
 - What AI agents do on your servers (Claude, Codex, Antigravity, Qwen, OpenCode): the tree and the
   tabs show who works, waits for your answer or has finished, a notification of Windows calls you if
   you do not see it, and a click leads to the agent. A button over the tabs names all that wait. Other

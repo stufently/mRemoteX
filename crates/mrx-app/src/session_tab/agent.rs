@@ -41,6 +41,11 @@ impl SessionTab {
         self.agent = self.shared.agent.raw();
     }
 
+    /// What its program shows now. Never in a log.
+    pub fn live_text(&self) -> String {
+        self.shared.model.lock().live_text()
+    }
+
     /// A new session comes to its terminal.
     pub(super) fn begin(&mut self) {
         self.attempt += 1;

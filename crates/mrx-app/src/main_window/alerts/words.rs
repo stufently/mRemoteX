@@ -1,11 +1,13 @@
 //! The text of a notification.
 
+use std::iter;
+
 use gpui_kit::Context;
 use mrx_core::{NodeId, SavedTab};
 use mrx_term::Message;
 
 use crate::agents::waiting::Place;
-use crate::alerts::{About, Kind};
+use crate::alerts::{About, Kind, News};
 use crate::main_window::MainWindow;
 use crate::main_window::agents::AgentTarget;
 use crate::strings;
@@ -14,15 +16,100 @@ use crate::visible::{cut_text, short_text};
 /// Most characters of a title and of a text that come from a program.
 const TITLE: usize = 60;
 const TEXT: usize = 200;
+/// The same of a text from a screen.
+const READ: usize = 300;
+/// The start of an answer in so many characters is no chance.
+const SAME: usize = 20;
 
 fn one_line(text: &str) -> String {
     cut_text(&text.replace(char::is_whitespace, " "), TEXT)
 }
 
+/// Keeps its lines: a command of several is hard to read in one.
+fn lines(text: &str) -> String {
+    let mut shown = String::new();
+    for (index, line) in text.split('\n').enumerate() {
+        let used = shown.chars().count();
+        if index > 0 {
+            if used >= READ {
+                shown.push('…');
+                break;
+            }
+            shown.push('\n');
+        }
+        let short = cut_text(line, READ.saturating_sub(used));
+        shown.push_str(&short);
+        if short.chars().count() > READ.saturating_sub(used) {
+            break;
+        }
+    }
+    shown
+}
+
+/// The words of a program. The title of the alert is ours, so a server cannot speak for this one.
+fn message_text(message: &Message) -> String {
+    let text = one_line(&message.text);
+    match &message.title {
+        Some(title) => format!("{}: {text}", cut_text(title, TITLE)),
+        None => text,
+    }
+}
+
+/// What the agent has said under the words of the program, if they do not have it already.
+fn with_answer(words: String, text: Option<String>) -> String {
+    let Some(text) = text else {
+        return words;
+    };
+    // The program can send the marks of a list or of bold letters, which the screen does not have.
+    let letters = |text: &str| {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect::<String>()
+    };
+    let answer = letters(&text);
+    // The name of the agent can stand before it, and the answer has colons of its own.
+    let names = words.match_indices(": ").map(|(at, sign)| at + sign.len());
+    let is_start = iter::once(0).chain(names).any(|at| {
+        let start: String = letters(&words[at..]).chars().take(SAME).collect();
+        start.chars().count() == SAME && answer.starts_with(&start)
+    });
+    match is_start || letters(&words).contains(&answer) {
+        true => words,
+        false => format!("{words}\n{}", lines(&text)),
+    }
+}
+
 impl MainWindow {
+    /// `text`: what the screen of the agent has said. Windows gets a text of a program or an agent
+    /// only from here.
+    pub(super) fn text_of_alert(
+        &self,
+        news: &News,
+        message: Option<&Message>,
+        text: Option<String>,
+        cx: &Context<Self>,
+    ) -> (String, String) {
+        match (news, message) {
+            (News::Agents(about), _) => self.agents_text(about, text, cx),
+            (News::Message(speaker), message) => {
+                let place = self.name_of_tab(speaker.tab, cx);
+                let words = message.map(message_text).unwrap_or_default();
+                (
+                    strings::message_from(place.as_deref()),
+                    with_answer(words, text),
+                )
+            }
+        }
+    }
+
     /// The title is ours and has only names that the user has given, and no address: Windows keeps
-    /// it. The text is what the agent has written, if it has: a person wants to know what it asks.
-    pub(super) fn agents_text(&self, about: &[About], cx: &Context<Self>) -> (String, String) {
+    /// it. The text is what the agent says, if it does: a person wants to know what it asks.
+    fn agents_text(
+        &self,
+        about: &[About],
+        text: Option<String>,
+        cx: &Context<Self>,
+    ) -> (String, String) {
         if let [about] = about {
             let place = match about.place {
                 Place::Pane(pane) => {
@@ -47,12 +134,11 @@ impl MainWindow {
                 Kind::Waits => strings::agent_waits(about.agent),
                 Kind::Ended { has_failed } => strings::agent_has_ended(about.agent, has_failed),
             };
-            let now = cx.background_executor().now();
-            let agents = self.stage.agents();
-            let message = agents.and_then(|agents| agents.read(cx).message_at(about.place, now));
-            return match message.map(|message| one_line(&message)) {
-                Some(text) if !text.trim().is_empty() => (strings::alert_at(&title, &place), text),
-                _ => (title, place),
+            let text = text.map(|text| lines(&text));
+            let text = text.or_else(|| Some(one_line(&self.own_text(about, cx)?)));
+            return match text {
+                Some(text) => (strings::alert_at(&title, &place), text),
+                None => (title, place),
             };
         }
         let failed = Kind::Ended { has_failed: true };
@@ -68,23 +154,6 @@ impl MainWindow {
             ),
         };
         (title, text.to_owned())
-    }
-
-    /// The title is ours, so a server cannot speak for the program. Its text goes to Windows only
-    /// here and above.
-    pub(super) fn message_text(
-        &self,
-        tab: u64,
-        message: &Message,
-        cx: &Context<Self>,
-    ) -> (String, String) {
-        let place = self.name_of_tab(tab, cx);
-        let text = one_line(&message.text);
-        let text = match &message.title {
-            Some(title) => format!("{}: {text}", cut_text(title, TITLE)),
-            None => text,
-        };
-        (strings::message_from(place.as_deref()), text)
     }
 
     /// None: it has only an address.

@@ -1,0 +1,22 @@
+
+
+❯ T:four
+
+──────────────────────────────────────────────────────────────────────
+  Ask · Library
+
+  │ Which of these four libraries should the project use for its
+  │ dates?
+  ❯ 1. The standard one (Recommended)
+       Nothing to install, but it knows no time zones and every
+       format has to be written by hand, which took us days the last
+       time
+    2. chrono
+       b
+    3. jiff
+       c
+    4. time
+       d
+    5. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

@@ -8,10 +8,10 @@ use mrx_core::NodeId;
 
 use super::TreeView;
 use super::branches::RowId;
-use super::parts::{STEP, caption};
+use super::parts::{self, STEP, caption};
 use super::row::Dragged;
 use crate::agents::{InTab, Mark, icon::hint, icon::icon};
-use crate::strings;
+use crate::{here, strings};
 
 /// What a screen reader says.
 pub fn label(tab: &InTab) -> String {
@@ -31,6 +31,7 @@ impl TreeView {
             return div().into_any_element();
         };
         let row = RowId::Tab(server, id);
+        let is_here = self.here == Some(row);
         let agent = strings::agent_name(tab.sign.shown.agent);
         // A narrow tree cuts the title.
         let mut mark = Mark::of(&tab.sign);
@@ -44,15 +45,13 @@ impl TreeView {
             // The scrollbar lies over the rows.
             .pr(Scrollbar::width())
             .text_sm()
+            .children(is_here.then(|| here::on_row(cx)))
             .child(div().size_4().flex_shrink_0())
             .child(icon(("agent-status", index), &mark, cx))
             .child(
-                div()
+                parts::name(is_here, cx)
                     .id(("tab-title", index))
                     .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
                     .child(tab.title.clone())
                     .tooltip(hint(&mark)),
             )

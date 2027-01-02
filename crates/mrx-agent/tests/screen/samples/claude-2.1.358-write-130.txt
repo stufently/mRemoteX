@@ -1,0 +1,45 @@
+
+
+  Did not run 1 call
+  ⎿  $ cat > /tmp/made <<EOF
+     1. Yes…
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:big
+
+  Did not run 1 call
+  ⎿  $ cat > /tmp/made <<EOF
+     line 0…
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:hid
+
+  Did not run 1 call
+  ⎿  $ touch /tmp/made <U+202E>gnp.exe<U+202C> <U+200B>zero אב
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:spaces
+
+  Did not run 1 call
+  ⎿  $ echo a ; touch /tmp/other
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ T:write
+
+● Write(a.txt)
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Create file
+ a.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 one
+  2 two
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create a.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)
+   3. No
+
+ tab to amend · esc to cancel
