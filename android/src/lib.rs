@@ -7,13 +7,17 @@ use mrx_ssh::*;
 use mrx_store::{
     DataFile, Disk, RealDisk, finish, known_hosts_from_json, known_hosts_to_json, replace,
 };
-use mrx_term::{GridSize, KeyPress, TerminalModel, encode_key, encode_paste};
+use mrx_term::{
+    GridSize, InputMode, KeyPress, MouseAction, MouseEvent, MouseMode, TerminalModel, encode_key,
+    encode_mouse, encode_paste,
+};
+use secrecy::SecretString;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     ffi::{CString, c_char},
     path::PathBuf,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock, PoisonError},
     time::Duration,
 };
 use tokio::{
@@ -48,6 +52,10 @@ struct View {
     question: Option<Question>,
     picker: Option<sessions::Picker>,
     first: Option<mrx_tmux::attach::FirstLine>,
+    /// What the login still wanted when it was cancelled.
+    wanted: Option<&'static str>,
+    /// Lines of a swipe that do not make a notch of the wheel yet.
+    swiped: i32,
 }
 #[derive(Clone)]
 struct Sink(Arc<Mutex<View>>);
@@ -56,6 +64,21 @@ impl HostKeyPrompt for Sink {
         let (tx, rx) = oneshot::channel();
         self.0.lock().unwrap().question = Some((format!("{}\n{}", q.algorithm, q.fingerprint), tx));
         rx
+    }
+}
+/// The phone asks for everything before it connects, so a question ends the login. It says why.
+impl LoginPrompt for Sink {
+    fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
+        self.0.lock().unwrap().wanted = Some(wanted(&question));
+        NoLogin.ask(question)
+    }
+}
+fn wanted(question: &LoginQuestion) -> &'static str {
+    match question {
+        LoginQuestion::Password { retry: true, .. } => "the server refused the password",
+        LoginQuestion::Password { .. } => "the server also asks for a password",
+        LoginQuestion::Passphrase { .. } => "the passphrase of the private key is missing or wrong",
+        LoginQuestion::Server { .. } => "the server asks for a code, which is not supported here",
     }
 }
 impl SessionSink for Sink {
@@ -83,6 +106,9 @@ impl SessionSink for Sink {
             }
             SessionEvent::Connected => "Connected".into(),
             SessionEvent::Closed { .. } => "Closed".into(),
+            SessionEvent::Failed(SshError::LoginCancelled) if v.wanted.is_some() => {
+                format!("Disconnected · {}", v.wanted.unwrap_or_default())
+            }
             SessionEvent::Failed(error) => format!("Disconnected · {error}"),
         };
     }
@@ -136,6 +162,42 @@ fn screen(term: &TerminalModel) -> Value {
     json!({"runs":runs,"cursor":screen.cursor})
 }
 
+/// How many lines of a swipe are one notch of a wheel.
+const NOTCH: i32 = 3;
+/// A swipe for the program, as the wheel on the desktop. `None`: the history scrolls instead.
+fn swipe(lines: i32, rest: &mut i32, cell: (u16, u16), mode: InputMode) -> Option<Vec<u8>> {
+    if mode.mouse != MouseMode::Off {
+        let total = *rest + lines;
+        *rest = total % NOTCH;
+        let event = MouseEvent {
+            action: if total > 0 {
+                MouseAction::WheelUp
+            } else {
+                MouseAction::WheelDown
+            },
+            col: cell.0,
+            row: cell.1,
+            shift: false,
+            alt: false,
+            ctrl: false,
+        };
+        let bytes = encode_mouse(&event, mode).unwrap_or_default();
+        return Some(bytes.repeat((total / NOTCH).unsigned_abs() as usize));
+    }
+    *rest = 0;
+    if !mode.alternate_scroll {
+        return None;
+    }
+    let press = KeyPress {
+        key: if lines > 0 { "up" } else { "down" },
+        key_char: None,
+        ctrl: false,
+        alt: false,
+        shift: false,
+    };
+    Some(encode_key(&press, mode)?.repeat(lines.unsigned_abs() as usize))
+}
+
 fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
     let op = a[0].as_str()?.to_owned();
     if op == "import" {
@@ -147,7 +209,8 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
     if op == "validate" {
         return Some(json!({"host":mrx_core::clean_host(a[1].as_str()?)?}));
     }
-    let mut guard = APP.lock().ok()?;
+    // A panic in one tab must not take the others with it.
+    let mut guard = APP.lock().unwrap_or_else(PoisonError::into_inner);
     if op == "init" {
         if guard.is_none() {
             *guard = Some(App {
@@ -213,13 +276,15 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
             question: None,
             picker: None,
             first: None,
+            wanted: None,
+            swiped: 0,
         })));
         let handle = spawn_session(
             &app.rt,
             request,
             app.keys.clone(),
             Arc::new(sink.clone()),
-            Arc::new(NoLogin),
+            Arc::new(sink.clone()),
             Box::new(sink.clone()),
         );
         if let Some(old) = app.tabs.insert(id, Tab { handle, sink }) {
@@ -242,6 +307,9 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
             if v.dirty {
                 frame["screen"] = screen(&v.term);
                 v.dirty = false
+            } else {
+                // Nothing has changed since the last frame, so the size stays.
+                v.term.free_unused();
             }
             return Some(frame);
         }
@@ -261,9 +329,25 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
             v.term.resize(GridSize::new(cols, rows));
             tab.handle.resize(PtySize { cols, rows });
         }
-        "scroll" => v
-            .term
-            .scroll_lines(a[2].as_i64()?.clamp(-10000, 10000) as i32),
+        "scroll" => {
+            let size = v.term.size();
+            let limit = i64::from(size.rows);
+            let lines = a[2].as_i64()?.clamp(-limit, limit) as i32;
+            let cell = (
+                a[3].as_u64()?.min(u64::from(size.cols) - 1) as u16,
+                a[4].as_u64()?.min(u64::from(size.rows) - 1) as u16,
+            );
+            let mode = v.term.input_mode();
+            let bytes = if v.status == "Connected" {
+                swipe(lines, &mut v.swiped, cell, mode)
+            } else {
+                None
+            };
+            match bytes {
+                Some(bytes) => tab.handle.send(bytes),
+                None => v.term.scroll_lines(lines),
+            }
+        }
         "text" | "key" | "paste" if v.status == "Connected" => {
             let text = a[2].as_str()?;
             let mode = v.term.input_mode();
@@ -275,7 +359,7 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
                         key_char: None,
                         ctrl: a[3] == true,
                         alt: false,
-                        shift: false,
+                        shift: a[4] == true,
                     },
                     mode,
                 )?,
@@ -315,4 +399,65 @@ unsafe extern "C" fn mrx_call(
 #[unsafe(no_mangle)]
 unsafe extern "C" fn mrx_free(ptr: *mut c_char) {
     drop(unsafe { CString::from_raw(ptr) });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// In tmux the phone has no history of its own: a swipe that only moved it did nothing.
+    #[test]
+    fn a_swipe_goes_to_the_program_that_wants_it() {
+        for (what, output, lines, expected, rest) in [
+            ("shell", "", 4, None, 0),
+            ("less", "\x1b[?1049h", -2, Some("\x1b[B\x1b[B"), 0),
+            (
+                "tmux",
+                "\x1b[?1049h\x1b[?1000h\x1b[?1006h",
+                4,
+                Some("\x1b[<64;3;5M"),
+                1,
+            ),
+            (
+                "tmux, too short",
+                "\x1b[?1000h\x1b[?1006h",
+                -2,
+                Some(""),
+                -2,
+            ),
+        ] {
+            let mut term = TerminalModel::new(GridSize::new(80, 24), 100, Default::default());
+            term.feed(output.as_bytes());
+            let mut left = 0;
+            let bytes = swipe(lines, &mut left, (2, 4), term.input_mode());
+            assert_eq!(bytes.as_deref(), expected.map(str::as_bytes), "{what}");
+            assert_eq!(left, rest, "{what}");
+        }
+    }
+
+    /// Nobody cancels a login on the phone: "cancelled" hid a wrong password.
+    #[test]
+    fn a_refused_password_is_named() {
+        let mut sink = Sink(Arc::new(Mutex::new(View {
+            term: TerminalModel::new(GridSize::new(80, 24), 100, Default::default()),
+            dirty: false,
+            status: String::new(),
+            question: None,
+            picker: None,
+            first: None,
+            wanted: None,
+            swiped: 0,
+        })));
+        drop(LoginPrompt::ask(
+            &sink,
+            LoginQuestion::Password {
+                host: HostId::new("example.org", 22),
+                user: "tester".into(),
+                retry: true,
+            },
+        ));
+        sink.on_event(SessionEvent::Failed(SshError::LoginCancelled));
+        let status = sink.0.lock().unwrap().status.clone();
+        assert_eq!(status, "Disconnected · the server refused the password");
+    }
 }

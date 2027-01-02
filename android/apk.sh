@@ -2,8 +2,9 @@
 set -euo pipefail
 export PATH="/sdk/android-37.0:$PATH"
 jar=/sdk/android-37.2/android.jar
-mkdir -p target/apk/{classes,res/drawable-nodpi,assets}
+mkdir -p target/apk/{classes,res/drawable-nodpi,res/xml,assets}
 cp crates/mrx-app/windows/mremotex.png target/apk/res/drawable-nodpi/
+cp android/no_transfer.xml target/apk/res/xml/
 cp LICENSE target/apk/assets/
 bash android/notices.sh >target/apk/assets/THIRD-PARTY-LICENSES.txt
 cd target/apk

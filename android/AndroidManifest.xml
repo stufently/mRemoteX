@@ -3,10 +3,11 @@
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="37"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
-    <application android:allowBackup="false" android:label="mRemoteX" android:icon="@drawable/mremotex"
+    <application android:allowBackup="false" android:dataExtractionRules="@xml/no_transfer"
+        android:label="mRemoteX" android:icon="@drawable/mremotex"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|navigation|touchscreen|keyboardHidden|keyboard"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

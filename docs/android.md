@@ -18,13 +18,18 @@ Use **Add** for a server. Tap the row for login or **•••** for editing and
 Android may request local network access for LAN servers. Verify the SHA-256 fingerprint
 before choosing **Trust**. A changed key blocks the connection. Passwords and key
 passphrases are prompted for each login. Choose a private key through the system picker.
+A refused password, a wrong passphrase or a server that asks for a code ends the login with
+that reason. One-time codes are not supported.
 Server profiles and accepted server keys live in private app storage without a separate
-master password. Android backup is disabled.
+master password. Android backup and the transfer to a new phone are disabled.
 
 Tap the terminal for the keyboard. Swipe vertically for history, pinch for font size,
-and scroll the shortcut bar to reach Paste and font controls. Ctrl applies to one key.
+and scroll the shortcut bar to reach Paste and font controls. A program on the full screen
+gets the swipe as the mouse wheel if it uses the mouse, otherwise as arrow keys. In tmux
+`set -g mouse on` in your own configuration makes a swipe scroll its history. Ctrl applies to one key.
 In a short landscape window the shortcuts move to the right. Hide the keyboard to
 restore the header. **Hosts** keeps tabs open, **×** closes the selected connection.
+**Connect again** replaces a tab that has ended.
 Android can suspend or terminate background apps. Use tmux to keep remote work alive.
 **Browse tmux sessions** refreshes while visible and shows reports from agents already
 configured on the server. Select a session to attach. Detaching returns to the list.
@@ -45,9 +50,12 @@ state are excluded. There is no background sync.
 
 1. Test the smallest supported phone in portrait and landscape with the keyboard open.
    Compare `stty size` before and after rotation and zoom. Check Ctrl+C, Tab and arrows.
+   Type with two keyboard apps, one that suggests words: nothing is lost or doubled.
+   Change the dark theme of the system with a tab open: the connection stays.
 2. Use a disposable SSH host. Reject its key, retry and accept the verified key. Check
    login with password and file, reopen the app, then verify a changed key is refused.
 3. Import both formats, try an incorrect password, and repeat the import. Check groups,
    duplicate prevention and that login still asks for credentials.
 4. Open two tabs. Attach to a dedicated test tmux session with an agent. Confirm its
-   status, detach and return to it without interrupting the other tab.
+   status, detach and return to it without interrupting the other tab. Swipe in `less` and in
+   a tmux session with the mouse on: both scroll, and a pinch does not.

@@ -53,7 +53,8 @@ public final class Main extends Activity {
     LinearLayout root, body, list, workspace;
     boolean compact;
     SharedPreferences prefs;
-    int serial;
+    // The old activity may be destroyed after a new one starts: its tabs must not share IDs.
+    static int serial;
     Tab current;
     Runnable picked;
     Uri selected;
@@ -133,18 +134,24 @@ public final class Main extends Activity {
     void note(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
+    /** Every window has its own flag: without it a dialog shows in screenshots. */
+    static AlertDialog secure(AlertDialog.Builder builder) {
+        AlertDialog d = builder.create();
+        d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        d.show();
+        return d;
+    }
     AlertDialog dialog(String title, View contents, String ok, Runnable accept) {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(contents);
         pad(scroll, 20, 6);
-        AlertDialog d = new AlertDialog.Builder(this)
-                            .setTitle(title)
-                            .setView(scroll)
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton(ok, null)
-                            .create();
-        d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        d.show();
+        AlertDialog d = secure(new AlertDialog.Builder(this)
+                                   .setTitle(title)
+                                   .setView(scroll)
+                                   .setNegativeButton("Cancel", null)
+                                   .setPositiveButton(ok, null));
+        // A tap next to the form must not throw away what was typed.
+        d.setCanceledOnTouchOutside(false);
         d.getButton(-1).setOnClickListener(v -> { accept.run(); });
         return d;
     }
@@ -336,7 +343,7 @@ public final class Main extends Activity {
         });
     }
     void options(JSONObject p) {
-        new AlertDialog.Builder(this)
+        secure(new AlertDialog.Builder(this)
             .setTitle(p.optString("name"))
             .setItems(new String[] {"SSH shell", "tmux sessions", "Edit", "Remove from phone"},
                 (d, i) -> {
@@ -345,7 +352,7 @@ public final class Main extends Activity {
                     else if (i == 2)
                         edit(p);
                     else
-                        new AlertDialog.Builder(this)
+                        secure(new AlertDialog.Builder(this)
                             .setMessage("Remove this server from the phone?")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Remove",
@@ -353,10 +360,8 @@ public final class Main extends Activity {
                                     profiles.remove(p.optString("id"));
                                     save();
                                     renderList();
-                                })
-                            .show();
-                })
-            .show();
+                                }));
+                }));
     }
     void edit(JSONObject old) {
         JSONObject p = old == null ? new JSONObject() : old;
@@ -397,7 +402,11 @@ public final class Main extends Activity {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                        .addCategory(Intent.CATEGORY_OPENABLE)
                        .setType("*/*");
-        startActivityForResult(i, code);
+        try {
+            startActivityForResult(i, code);
+        } catch (ActivityNotFoundException e) {
+            note("No app to choose files");
+        }
     }
     @Override
     protected void onActivityResult(int code, int result, Intent intent) {
@@ -435,7 +444,8 @@ public final class Main extends Activity {
                         bytes.write(buf, 0, n);
                     }
                     loaded = send(bytes.toByteArray(), "import", password).optJSONArray("profiles");
-                } catch (IOException | SecurityException ignored) {
+                } catch (IOException | RuntimeException ignored) {
+                    // Another app provides the file and can fail in any way.
                 }
                 JSONArray entries = loaded;
                 runOnUiThread(() -> {
@@ -462,6 +472,10 @@ public final class Main extends Activity {
     }
 
     void login(JSONObject p, boolean useTmux) {
+        login(p, useTmux, null);
+    }
+    /** The new connection takes the place of `ended`. */
+    void login(JSONObject p, boolean useTmux, Tab ended) {
         if (!ready) {
             note("Trusted keys unavailable");
             return;
@@ -505,7 +519,7 @@ public final class Main extends Activity {
             if (selected != null) {
                 try {
                     file = getContentResolver().openFileDescriptor(selected, "r");
-                } catch (IOException | SecurityException ignored) {
+                } catch (IOException | RuntimeException ignored) {
                 }
                 if (file == null) {
                     note("Cannot open key file");
@@ -526,6 +540,10 @@ public final class Main extends Activity {
                 return;
             }
             dlg[0].dismiss();
+            if (ended != null) {
+                call("close", ended.id);
+                tabs.remove(ended.id);
+            }
             tabs.put(t.id, t);
             t.terminal = new Terminal(this, t.id);
             show(t);
@@ -537,7 +555,7 @@ public final class Main extends Activity {
         });
     }
     void close(Tab t) {
-        new AlertDialog.Builder(this)
+        secure(new AlertDialog.Builder(this)
             .setMessage("Close the SSH connection to " + t.title + "?")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Close",
@@ -545,8 +563,7 @@ public final class Main extends Activity {
                     call("close", t.id);
                     tabs.remove(t.id);
                     home();
-                })
-            .show();
+                }));
     }
     void tabsMenu() {
         Tab[] all = tabs.values().toArray(new Tab[0]);
@@ -557,17 +574,17 @@ public final class Main extends Activity {
             if (frame.has("screen")) tab.terminal.frame(frame.optJSONObject("screen"));
             names[i] = tab.title + "  ·  " + frame.optString("status", "Closed");
         }
-        new AlertDialog.Builder(this).setItems(names, (d, i) -> show(all[i])).show();
+        secure(new AlertDialog.Builder(this).setItems(names, (d, i) -> show(all[i])));
     }
     TextView status;
     String lastRows;
-    boolean asking;
+    AlertDialog asking;
     void show(Tab t) {
         hideKeyboard();
         current = t;
         header();
         lastRows = null;
-        status = label(t.state, 13, SUB);
+        status = label(t.state, 13, t.state.equals("Connected") ? GREEN : SUB);
         pad(status, 12, 3);
         body.addView(status);
         terminal(t);
@@ -649,17 +666,18 @@ public final class Main extends Activity {
             adapt();
             status.setTextColor(next.equals("Connected") ? GREEN : SUB);
         }
-        if (!asking && !f.isNull("question")) {
-            asking = true;
-            new AlertDialog.Builder(this)
+        // The connection can end before the answer.
+        if (asking != null && f.isNull("question"))
+            asking.dismiss();
+        if (asking == null && !f.isNull("question")) {
+            asking = secure(new AlertDialog.Builder(this)
                 .setTitle("Verify host key")
                 .setMessage(t.address + "\n\n" + f.optString("question")
                     + "\n\nCheck this fingerprint with the server owner before trusting it.")
                 .setNegativeButton("Reject", (d, i) -> call("trust", t.id, false))
                 .setPositiveButton("Trust", (d, i) -> call("trust", t.id, true))
                 .setOnCancelListener(d -> call("trust", t.id, false))
-                .setOnDismissListener(d -> asking = false)
-                .show();
+                .setOnDismissListener(d -> asking = null));
         }
         if (f.has("sessions"))
             sessions(t, f);
@@ -671,7 +689,8 @@ public final class Main extends Activity {
             t.terminal.frame(f.optJSONObject("screen"));
         if ((next.startsWith("Disconnected") || next.equals("Closed")) && lastRows == null) {
             lastRows = "closed";
-            body.addView(action("Connect again", BLUE, () -> login(t.profile, t.tmux)));
+            JSONObject saved = profiles.getOrDefault(t.profile.optString("id"), t.profile);
+            body.addView(action("Connect again", BLUE, () -> login(saved, t.tmux, t)));
         }
     }
     final Runnable tick = new Runnable() {

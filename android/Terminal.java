@@ -16,7 +16,7 @@ final class Terminal extends View {
     private JSONObject screen;
     private float width, height, baseline, lastY;
     private int size;
-    private boolean ctrl, moved;
+    private boolean ctrl, moved, pinched;
     private TextView control;
     private final ScaleGestureDetector scale;
 
@@ -92,21 +92,24 @@ final class Terminal extends View {
     public boolean onTouchEvent(MotionEvent e) {
         scale.onTouchEvent(e);
         if (e.getPointerCount() > 1 || scale.isInProgress()) {
-            moved = true;
-            lastY = e.getY();
+            moved = pinched = true;
             return true;
         }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 lastY = e.getY();
-                moved = false;
+                moved = pinched = false;
                 break;
             case MotionEvent.ACTION_MOVE:
+                // The finger left over from a pinch is somewhere else: no jump.
+                if (pinched)
+                    break;
                 int lines = (int) ((e.getY() - lastY) / height);
                 if (lines != 0) {
                     moved = true;
                     lastY += lines * height;
-                    Main.call("scroll", id, lines);
+                    Main.call("scroll", id, lines, Math.max(0, (int) (e.getX() / width)),
+                        Math.max(0, (int) (e.getY() / height)));
                 }
                 break;
             case MotionEvent.ACTION_UP:
@@ -124,7 +127,10 @@ final class Terminal extends View {
         return true;
     }
     void key(String name, boolean modifier) {
-        Main.call("key", id, name, ctrl || modifier);
+        key(name, modifier, false);
+    }
+    void key(String name, boolean modifier, boolean shift) {
+        Main.call("key", id, name, ctrl || modifier, shift);
         setCtrl(false);
     }
     void setCtrl(boolean on) {
@@ -133,22 +139,27 @@ final class Terminal extends View {
             control.setTextColor(on ? Main.YELLOW : Main.BLUE);
     }
     void text(String s) {
+        if (s.isEmpty())
+            return;
         if (ctrl && s.length() == 1)
             key(s.toLowerCase(Locale.ROOT), true);
-        else if (s.equals("\n"))
+        else if (s.equals("\n") || s.equals("\r"))
             key("enter", false);
-        else if (s.codePointCount(0, s.length()) > 1 || s.contains("\r"))
+        // Keyboards also commit whole words: only line ends and other controls can run something.
+        else if (s.length() > 1 && s.chars().anyMatch(Character::isISOControl))
             confirm(s);
         else
             Main.call("text", id, s);
     }
     void confirm(String s) {
-        new android.app.AlertDialog.Builder(app)
+        String shown = s.length() <= 500
+            ? s
+            : s.substring(0, 500) + "…\n\n" + s.length() + " characters in total";
+        Main.secure(new android.app.AlertDialog.Builder(app)
             .setTitle("Paste into terminal?")
-            .setMessage("This may run commands.\n\n" + s.substring(0, Math.min(500, s.length())))
+            .setMessage("This may run commands.\n\n" + shown)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Paste", (d, i) -> Main.call("paste", id, s))
-            .show();
+            .setPositiveButton("Paste", (d, i) -> Main.call("paste", id, s)));
     }
     @Override
     public boolean onCheckIsTextEditor() {
@@ -160,8 +171,23 @@ final class Terminal extends View {
         out.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
             | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_ACTION_NONE;
         return new BaseInputConnection(this, false) {
+            // The base class would keep it and type it once more after commitText.
+            private String composing = "";
+            @Override
+            public boolean setComposingText(CharSequence s, int pos) {
+                composing = s.toString();
+                return true;
+            }
+            @Override
+            public boolean finishComposingText() {
+                String s = composing;
+                composing = "";
+                text(s);
+                return true;
+            }
             @Override
             public boolean commitText(CharSequence s, int pos) {
+                composing = "";
                 text(s.toString());
                 return true;
             }
@@ -205,9 +231,24 @@ final class Terminal extends View {
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 name = "down";
                 break;
+            case KeyEvent.KEYCODE_MOVE_HOME:
+                name = "home";
+                break;
+            case KeyEvent.KEYCODE_MOVE_END:
+                name = "end";
+                break;
+            case KeyEvent.KEYCODE_PAGE_UP:
+                name = "pageup";
+                break;
+            case KeyEvent.KEYCODE_PAGE_DOWN:
+                name = "pagedown";
+                break;
+            case KeyEvent.KEYCODE_FORWARD_DEL:
+                name = "delete";
+                break;
         }
         if (name != null) {
-            key(name, e.isCtrlPressed());
+            key(name, e.isCtrlPressed(), e.isShiftPressed());
             return true;
         }
         if (e.isCtrlPressed() && code >= KeyEvent.KEYCODE_A && code <= KeyEvent.KEYCODE_Z) {
@@ -232,6 +273,7 @@ final class Terminal extends View {
         for (String[] pair : new String[][] {{"Esc", "escape"}, {"Tab", "tab"}, {"←", "left"},
                  {"↑", "up"}, {"↓", "down"}, {"→", "right"}, {"↵", "enter"}, {"⌫", "backspace"}})
             row.addView(app.action(pair[0], Main.TEXT, () -> key(pair[1], false)));
+        row.addView(app.action("⇧Tab", Main.TEXT, () -> key("tab", false, true)));
         row.addView(app.action("^C", Main.BLUE, () -> key("c", true)));
         row.addView(app.action("Paste", Main.BLUE, () -> {
             ClipData clip = app.getSystemService(ClipboardManager.class).getPrimaryClip();

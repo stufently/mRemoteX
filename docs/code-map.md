@@ -235,4 +235,5 @@ to twice the memory. `MainWindow` does this for all tabs.
   `bridge.c` passes byte arrays to `android/src/lib.rs`, the sole Android caller of
   `spawn_session`. It duplicates a selected key descriptor for `mrx-ssh/auth/key_file.rs`
   and saves phone trust through `KnownHostsFile`. `import.rs` projects desktop documents to
-  public profile fields. `sessions.rs` runs tmux polls and selects sessions by identity.
+  public profile fields. Dialogs open through `Main.secure`, which keeps them out of
+  screenshots. `sessions.rs` runs tmux polls and selects sessions by identity.

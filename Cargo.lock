@@ -4892,6 +4892,7 @@ dependencies = [
  "mrx-store",
  "mrx-term",
  "mrx-tmux",
+ "secrecy",
  "serde_json",
  "tokio",
 ]

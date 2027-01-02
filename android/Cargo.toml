@@ -18,5 +18,6 @@ mrx-ssh.workspace = true
 mrx-store.workspace = true
 mrx-term.workspace = true
 mrx-tmux.workspace = true
+secrecy.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
