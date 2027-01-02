@@ -4,7 +4,8 @@
 Standard input is what `cargo test --no-run --message-format=json` prints. Every test runs, also
 the ignored ones. Only the order differs from `cargo test`: that runs one program after the other.
 
-With "--without-servers", for Windows, the ignored ones stay out. What follows is for every program.
+With "--without-servers", for Windows, the ignored ones stay out, and the programs must be those of
+ON_WINDOWS. What follows is for every program.
 """
 
 import json
@@ -35,13 +36,39 @@ MOST_AT_A_TIME = 4
 MOST_ON_WINDOWS = 2
 # They start real shells. PowerShell needs more than half a minute for that next to other programs.
 ALONE_ON_WINDOWS = "mrx-local/"
+# All that can differ there. One that is missing would be no error of cargo: `--test` takes a name that
+# any of the crates has.
+ON_WINDOWS = {
+    "mrx-app/mRemoteX",
+    "mrx-import/mrx_import",
+    "mrx-import/ssh_config",
+    "mrx-local/mrx_local",
+    "mrx-local/windows",
+    "mrx-local/windows_console",
+    "mrx-local/windows_end",
+    "mrx-local/windows_leaks",
+    "mrx-ssh/exec",
+    "mrx-ssh/full_window",
+    "mrx-ssh/mrx_ssh",
+    "mrx-store/disk",
+    "mrx-store/dpapi",
+    "mrx-store/files",
+    "mrx-store/master",
+    "mrx-store/master_changes",
+    "mrx-store/mrx_store",
+    "mrx-store/settings",
+    "mrx-store/store",
+    "mrx-store/upgrade",
+}
 
 
 def programs(lines):
     """The name of each test program, with its file and the folder of its crate."""
-    found = {}
+    found, built = {}, False
     for line in lines:
         message = json.loads(line)
+        if message["reason"] == "build-finished":
+            built = message["success"]
         if message["reason"] != "compiler-artifact" or not message["profile"]["test"]:
             continue
         if message["executable"] is None:
@@ -51,6 +78,9 @@ def programs(lines):
         if name in found:
             sys.exit(f"Two test programs are called {name}.")
         found[name] = (message["executable"], crate)
+    # The last line of cargo. Without it some programs can be missing.
+    if not built:
+        sys.exit("The list of the test programs is not complete: the build did not end well.")
     return found
 
 
@@ -89,6 +119,9 @@ def main():
     servers = options[:1] != ["--without-servers"]
     options = ["--include-ignored", *options] if servers else options[1:]
     found = programs(sys.stdin)
+    if not servers and found.keys() != ON_WINDOWS:
+        wrong = ", ".join(sorted(found.keys() ^ ON_WINDOWS))
+        sys.exit(f"Not the test programs of ON_WINDOWS: {wrong}")
     alone = [name for name in found if not servers and name.startswith(ALONE_ON_WINDOWS)]
     work = queue_of({name: found[name] for name in found if name not in alone}, servers)
     start = time.monotonic()

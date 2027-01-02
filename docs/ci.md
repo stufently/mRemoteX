@@ -29,9 +29,10 @@ Read this before you change the CI, the packaging, a dependency or the license l
 - Five minutes for a push are the limit, so the jobs run beside each other and no test runs twice without a
   reason. `linux` runs the parts of `scripts/test-linux.sh`. `windows` runs what can differ there: the program
   but for its tests of tmux, `mrx-local`, and the tests of `mrx-store`, `mrx-ssh` and `mrx-import` that
-  write files, use DPAPI, sockets or the paths of Windows. A power loss (`crash`, `upgrade`) is a disk in
-  memory, so Linux is enough. A new test program that has something of Windows needs its `--test` in
-  `ci.yml`. The job fails if it has run too few tests.
+  write files, use DPAPI, sockets or the paths of Windows. A power loss (`crash`, two tests of `upgrade`)
+  is a disk in memory, so Linux is enough. A new test program that has something of Windows, also only
+  one test under `cfg(windows)`, needs its `--test` in `ci.yml` and its name in `ON_WINDOWS` of
+  `scripts/parallel_tests.py`. The job fails if the programs are others or too few tests have run.
 - On Windows `scripts/parallel_tests.py` first runs the programs of `mrx-local`, each alone: a real
   PowerShell does not start in time next to others. Then it runs two at a time.
 - In `Cargo.toml` the crates that draw and encrypt are optimized also for tests: these take a third of the

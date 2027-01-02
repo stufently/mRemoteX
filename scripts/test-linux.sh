@@ -23,7 +23,7 @@ mkdir -p target "$MRX_CARGO_HOME"
 
 if [ $# = 0 ]; then
     for part in "${parts[@]}"; do
-        "$0" "$part" >"target/$part.log" 2>&1 &
+        scripts/test-linux.sh "$part" >"target/$part.log" 2>&1 &
         running+=($!)
     done
     # Ctrl+C reaches the parts, too, and they clean up.
@@ -86,6 +86,7 @@ if [ "$part" = lint ]; then
         python3 -I -B scripts/test_source_notices.py
         python3 -I -B scripts/test_check_tag.py
         python3 -I -B scripts/test_publish_release.py
+        python3 -I -B scripts/test_parallel_tests.py
         cargo fmt --all --check
         cargo clippy "$@" --all-targets --locked -- -D warnings
     ' -- "${agents[@]}" "${crates[@]}"

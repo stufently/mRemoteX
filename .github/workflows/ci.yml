@@ -128,16 +128,19 @@ jobs:
             --test windows --test windows_console --test windows_end --test windows_leaks \
             --test exec --test full_window \
             --test disk --test dpapi --test files --test settings --test store \
+            --test master --test master_changes --test upgrade \
             >"$RUNNER_TEMP/programs.json"
           python -I -B -X utf8 scripts/parallel_tests.py --without-servers \
             --skip main_window::tests::tmux:: \
             --skip import::biggest_import_is_saved_and_read \
             --skip import::many_key_files_still_fit \
             --skip limits::too_large_file_is_never_written \
+            --skip errors::an_error_never_loses_an_old_file \
+            --skip errors::a_power_loss_never_loses_an_old_file \
             <"$RUNNER_TEMP/programs.json" | tee "$RUNNER_TEMP/tests.log"
-          # A name that is wrong would leave tests out without an error.
+          # A --skip that is too wide would leave tests out without an error.
           passed="$(sed -nE 's/^.* test programs, ([0-9]+) tests passed.*/\1/p' "$RUNNER_TEMP/tests.log")"
-          [ "$passed" -ge 750 ]
+          [ "$passed" -ge 900 ]
 
   # No test, so only for what can become a release. It fills the cache on main: a tag can read only
   # that one and its own.
