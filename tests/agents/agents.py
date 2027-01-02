@@ -6,6 +6,7 @@ import signal
 import sys
 import time
 
+from answer import COMMANDS, answers
 from drive import Pane, finish
 from opencode import opencode
 
@@ -152,4 +153,6 @@ if __name__ == "__main__":
         globals()[name]()
         if name != "opencode":
             others(name)
+        if name in COMMANDS:
+            answers(name)
     finish()
