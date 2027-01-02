@@ -82,7 +82,11 @@ A new module or rule adds its line here.
   to show, and `visible.rs` cleans what the server writes. While the server waits for an answer
   russh reads nothing: `transport/stream.rs` watches the connection. `HostKeyStore` alone owns the
   trusted keys and saves them through `KnownHostsFile`: nobody else sends `Part::KnownHosts`.
-- `mrx-tmux/src`: `poll.rs` asks for the sessions, `attach.rs` shows one, `pane.rs` brings a pane to
+- `mrx-agent/src/dialog.rs` reads the question of an agent from the text of its screen and `said.rs` its last
+  answer, only for a notification and never for its state. They are strict: what is not exactly as in
+  `tests/screen/samples` is nothing. A new version of an agent needs new samples.
+- `mrx-tmux/src`: `poll.rs` asks for the sessions, `ask.rs` looks at the screen of a pane and sends one key if it is still
+  the same (`ask/who.rs`: whose), `attach.rs` shows one, `pane.rs` brings a pane to
   the front, `create.rs` and `end.rs` do what their names say; each has the text of
   its command and reads the answer. `create.rs` alone knows that the default `codex` needs an option. `key.rs` says which session is meant: a command goes to a session only with this check, never by its name. `mark.rs`
   separates our output from the noise of a login shell. Text of a person gets into a script only
@@ -126,8 +130,9 @@ A new module or rule adds its line here.
   is another one after a loss. `alerts.rs` alone decides when a notification comes and goes, without a clock and a
   window: `alerts/news.rs` has what it can be about and the rule against doubles (`Now::speaking`),
   `alerts/messages.rs` who has a message (a `Speaker`: one connection of a tab and its session), `alerts/pauses.rs` the pause of a tab
-  or an agent, `alerts/untold.rs` what nobody has heard of. It knows no text. `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/words.rs` has
-  the text and alone gives Windows one of a program, `main_window/alerts/clicked.rs` leads to the place,
+  or an agent, `alerts/untold.rs` what nobody has heard of. It knows no text. `main_window/alerts.rs` asks it after each change and shows it, `main_window/alerts/reading.rs` reads the
+  screen of the agent first, `main_window/alerts/words.rs` has
+  the text and alone gives Windows one of a program or an agent, `main_window/alerts/clicked.rs` leads to the place,
   `main_window/alerts/report.rs` has the lines of the report. `alerts/permission.rs` keeps what Windows says about our notifications. `alerts::System` is what GPUI has not (`alerts/windows.rs`: the number on the taskbar button, the permission,
   the end of old notifications, their icon); tests have another one. `alerts/button.rs` keeps the number that
   the button should have and what Windows has said to it, for the report, and brings a newer number after an older one. `alerts/icon.rs` alone writes the file

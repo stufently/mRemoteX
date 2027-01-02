@@ -80,6 +80,18 @@ impl TerminalModel {
         snapshot(&self.term, self.size(), selected, highlight.as_mut())
     }
 
+    /// The text of the lines that a program writes to now, wherever somebody has scrolled to. Without the
+    /// spaces at their ends.
+    pub fn live_text(&self) -> String {
+        let (grid, colors) = (self.term.grid(), self.term.colors());
+        let lines = (0..i32::from(self.size().rows)).map(|row| {
+            let runs = line_runs(&grid[Line(row)], colors, 0..0, &[]);
+            let text: String = runs.into_iter().map(|run| run.text).collect();
+            text.trim_end_matches(' ').to_owned()
+        });
+        lines.collect::<Vec<_>>().join("\n")
+    }
+
     /// Whether the line of the cursor has something in it, or the cursor is not at its start.
     /// Also while the cursor is hidden or scrolled away.
     pub fn is_line_used(&self) -> bool {

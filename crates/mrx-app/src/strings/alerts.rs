@@ -14,6 +14,7 @@ pub const NOTIFICATIONS_NOTE: &str = "Only about a tab that you do not see. A qu
      has to wait for a few seconds first. The number on the taskbar button is always there.";
 pub const NOTIFY_ENDED: &str = "When an agent has finished";
 pub const NOTIFY_MESSAGES: &str = "Messages of programs in the tabs (OSC 9, OSC 777)";
+pub const NOTIFY_TEXT: &str = "Show what the agent says: its question or its last answer";
 pub const ALERT_FOR_SEVERAL: &str = "A click shows the one that waits longest.";
 pub const ENDS_OF_SEVERAL: &str = "A click shows one of them.";
 pub const IN_QUICK_CONNECTION: &str = "In a quick connection";

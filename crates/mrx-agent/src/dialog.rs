@@ -57,6 +57,15 @@ pub struct Region {
 /// Of Qwen, below its dialog. `mrx-tmux` looks for the same on the server.
 const SPINNER: &str = " Waiting for user confirmation...";
 
+/// Whether anybody has looked at the screens of this agent. Otherwise nothing there is understood.
+pub fn can_read(agent: Agent) -> bool {
+    match agent {
+        Agent::Claude | Agent::Codex | Agent::Qwen => true,
+        // The dialog of OpenCode has no numbers, and that of Antigravity was never seen.
+        Agent::OpenCode | Agent::Antigravity => false,
+    }
+}
+
 /// `screen`: all lines that are visible in the pane, none of them from the history.
 pub fn parse(agent: Agent, screen: &str) -> Option<Dialog> {
     let has_spinner = agent == Agent::Qwen;
@@ -66,7 +75,6 @@ pub fn parse(agent: Agent, screen: &str) -> Option<Dialog> {
         Agent::Claude => claude::parse(&lines),
         Agent::Codex => codex::parse(&lines),
         Agent::Qwen => qwen::parse(&lines),
-        // The dialog of OpenCode has no numbers, and that of Antigravity was never seen.
         Agent::OpenCode | Agent::Antigravity => None,
     }?;
     dialog.region = Region {

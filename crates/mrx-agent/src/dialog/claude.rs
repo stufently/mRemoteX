@@ -69,8 +69,7 @@ fn permission(lines: &[&str]) -> Option<(usize, Dialog)> {
 fn command(body: &[&str]) -> Option<Vec<String>> {
     let bars = body.iter().map(|line| {
         let line = line.strip_prefix(" │")?;
-        line.strip_prefix(' ')
-            .or(Some("").filter(|_| line.is_empty()))
+        line.strip_prefix(' ').or(line.is_empty().then_some(""))
     });
     let lines: Vec<String> = match bars.collect::<Option<Vec<_>>>() {
         Some(lines) => lines.into_iter().map(str::to_owned).collect(),

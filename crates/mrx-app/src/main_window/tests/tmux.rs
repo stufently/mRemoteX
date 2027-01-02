@@ -25,6 +25,7 @@ mod alerts_lost;
 mod alerts_messages;
 mod alerts_seen;
 mod alerts_system;
+mod alerts_text;
 mod checking;
 pub mod choosing;
 mod choosing_again;

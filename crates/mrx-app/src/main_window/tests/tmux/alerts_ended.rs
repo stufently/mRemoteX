@@ -1,7 +1,7 @@
 //! Who is called when an agent has finished.
 
 use super::super::alerting::{alerts, there};
-use super::alerts::{LONG, WORKS, at, away, claude};
+use super::alerts::{LONG, READ, WORKS, at, away, claude};
 use super::alerts_seen::shown;
 use super::going::on_screen;
 use super::*;
@@ -18,7 +18,7 @@ async fn an_agent_that_has_finished_calls_once(cx: &mut TestAppContext) {
     fixture.next_poll(&wire, &at(3, &[claude(DONE, 3)]), cx);
     fixture.wait(Duration::from_millis(4900), cx);
     assert!(alerts(cx).is_empty(), "it can still go on");
-    fixture.wait(Duration::from_millis(100), cx);
+    fixture.wait(Duration::from_millis(100) + READ, cx);
     let done = told("Claude has finished");
     assert_eq!(alerts(cx), std::slice::from_ref(&done));
     wire.find(&at(9, &[claude(DONE, 3)]), cx);
@@ -27,6 +27,7 @@ async fn an_agent_that_has_finished_calls_once(cx: &mut TestAppContext) {
     wire.find(&at(20, &[claude(WORKS, 19)]), cx);
     assert!(there(cx).is_empty(), "it works again");
     fixture.next_poll(&wire, &at(23, &[claude("error:none", 22)]), cx);
+    fixture.wait(READ, cx);
     assert_eq!(alerts(cx), [done, told("Claude has stopped with an error")]);
     assert_eq!(there(cx).len(), 1);
     assert!(fixture.system.numbers.borrow().is_empty(), "nobody waits");

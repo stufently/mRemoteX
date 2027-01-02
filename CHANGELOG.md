@@ -506,6 +506,10 @@
   start or from a time without a connection calls, too, but never twice. Only tmux 3.9 sends no time with
   a question: after a lost connection one without a text calls again. The name of a tmux session is
   cut to 30 characters in a title, so that the name of the server stays in view.
+- 2027-01-02: A notification shows what Claude Code, Codex or Qwen Code asks, with the command, and what Claude Code
+  or Codex has said last. If the agent has not sent this text itself, the program reads it once from the screen
+  of the agent, for two seconds at most. A message of a program next to an agent without hooks gets it, too.
+  "Show what the agent says" in the settings turns this off.
 
 ### Fixed
 

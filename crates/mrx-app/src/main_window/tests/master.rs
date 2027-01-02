@@ -53,7 +53,7 @@ async fn turning_on_warns_about_loss_first(cx: &mut TestAppContext) {
     let fixture = Fixture::with_folder(folder(), cx).await;
     let before = files(fixture.dir.path());
     // In a lower window a person has to scroll to it.
-    cx.simulate_window_resize(fixture.window, size(px(1480.), px(1000.)));
+    cx.simulate_window_resize(fixture.window, size(px(1480.), px(1100.)));
     fixture.click("settings", cx);
     fixture.click("master-set", cx);
     let start = Instant::now();
