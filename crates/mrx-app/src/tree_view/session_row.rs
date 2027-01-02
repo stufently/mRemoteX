@@ -1,23 +1,27 @@
 //! The sessions of tmux under a server. They are not in the document, so nothing here renames,
 //! moves or deletes them.
 
+use gpui_kit::assets::IconName as Pictures;
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::component::tree::TreeEntry;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, ClickEvent, Context, MouseButton, WeakEntity, div, px};
+use gpui_kit::{
+    AnyElement, App, ClickEvent, Context, MouseButton, TestSupportExt as _, WeakEntity, div, px,
+};
 use mrx_core::NodeId;
 use mrx_tmux::SessionKey;
 use mrx_tmux::watch::Rows;
 
 use super::branches::RowId;
 use super::menu::item;
-use super::parts::{STEP, caption};
+use super::parts::{self, STEP, caption};
 use super::row::Dragged;
 use super::{TreeRequest, TreeView};
 use crate::agents::{Mark, icon::icon};
-use crate::strings;
+use crate::tmux::{State, known_sessions};
+use crate::{here, readable, strings};
 
 impl TreeView {
     pub(super) fn session_row(
@@ -31,6 +35,7 @@ impl TreeView {
             return div().into_any_element();
         };
         let (grey, row) = (cx.theme().muted_foreground, RowId::Session(server, key));
+        let is_here = self.here == Some(row);
         h_flex()
             .id(("session", index))
             .w_full()
@@ -40,8 +45,18 @@ impl TreeView {
             // The scrollbar lies over the rows.
             .pr(Scrollbar::width())
             .text_sm()
-            .when(session.is_old, |this| this.text_color(grey))
-            .child(div().size_4().flex_shrink_0())
+            .when(session.old.is_some(), |this| this.text_color(grey))
+            .children(is_here.then(|| here::on_row(cx)))
+            .child(
+                // Always there, so a pin moves nothing and takes no room from the name.
+                div()
+                    .size_4()
+                    .flex_shrink_0()
+                    .children(session.is_pinned.then(|| {
+                        let pin = Icon::new(Pictures::Pin).small().text_color(grey);
+                        div().id("pinned").test_support().child(pin)
+                    })),
+            )
             .child(match Mark::of_session(&session.agents) {
                 Some(mark) => icon(("agent-status", index), &mark, cx).into_any_element(),
                 None => Icon::new(IconName::Frame)
@@ -49,15 +64,12 @@ impl TreeView {
                     .text_color(grey)
                     .into_any_element(),
             })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(session.name.clone()),
-            )
+            .child(parts::name(is_here, cx).child(session.name.clone()))
             .children(session.only_agent().map(|name| caption(name.into())))
-            .children(session.caption.map(|text| caption(text.into())))
+            .child(match session.old {
+                Some(why) => caption(why.into()).into_any_element(),
+                None => state_icon(index, session.state, cx).into_any_element(),
+            })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 this.on_row_click(row, event, window, cx);
@@ -75,6 +87,24 @@ impl TreeView {
     }
 }
 
+/// Who shows the session. Without anybody the place stays empty, so that nothing moves.
+fn state_icon(index: usize, state: Option<State>, cx: &App) -> impl IntoElement + use<> {
+    let (icon, hint) = match state {
+        Some(State::Open) => (Pictures::AppWindow, strings::SESSION_OPEN_HINT),
+        Some(State::InUse) => (Pictures::User, strings::SESSION_IN_USE_HINT),
+        None => return div().size_4().flex_shrink_0().into_any_element(),
+    };
+    let icon = Icon::new(icon).small();
+    div()
+        .id(("session-state", index))
+        .test_support()
+        .size_4()
+        .flex_shrink_0()
+        .child(icon.text_color(cx.theme().muted_foreground))
+        .tooltip(readable::whole_text(hint.into()))
+        .into_any_element()
+}
+
 pub fn menu(
     menu: PopupMenu,
     row: RowId,
@@ -89,7 +119,32 @@ pub fn menu(
     let end = item(strings::END_SESSION, view, move |_, _, cx| {
         cx.emit(TreeRequest::EndSession(server, key));
     });
-    menu.item(open).separator().item(end.disabled(!is_live))
+    let mut sessions = known_sessions(tree.sessions.read(cx).rows(server)).iter();
+    let pin = sessions.find(|session| session.key == key).map(|session| {
+        let name = session.name.clone();
+        let is_pinned = tree
+            .workspace
+            .read(cx)
+            .document
+            .session
+            .is_pinned(server, &name);
+        let label = if is_pinned {
+            strings::UNPIN
+        } else {
+            strings::PIN
+        };
+        item(label, view, move |view, _, cx| {
+            view.workspace.update(cx, |workspace, cx| {
+                workspace.set_pinned(server, name.clone(), !is_pinned, cx);
+            });
+        })
+    });
+    let menu = menu.item(open);
+    let menu = match pin {
+        Some(pin) => menu.item(pin),
+        None => menu,
+    };
+    menu.separator().item(end.disabled(!is_live))
 }
 
 /// What the menu of a server says about its sessions.

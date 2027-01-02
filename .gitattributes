@@ -4,4 +4,6 @@
 /crates/mrx-agent/src/hook/agent-status.sh text eol=lf
 /crates/mrx-agent/src/hook/opencode.ts text eol=lf
 /crates/mrx-agent-setup/src/**/*.sh text eol=lf
+# The screen of a terminal.
+/crates/mrx-agent/tests/screen/** text eol=lf
 /crates/mrx-agent-setup/src/*.sh text eol=lf

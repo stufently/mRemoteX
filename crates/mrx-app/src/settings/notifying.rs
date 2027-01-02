@@ -37,6 +37,12 @@ pub(super) fn show(settings: &Settings, cx: &App) -> Div {
         settings.notify_messages,
         |settings| &mut settings.notify_messages,
     );
+    let text = check_box(
+        "notify-text",
+        strings::NOTIFY_TEXT,
+        settings.notify_text,
+        |settings| &mut settings.notify_text,
+    );
     v_flex()
         .gap_1()
         .child(main)
@@ -47,7 +53,8 @@ pub(super) fn show(settings: &Settings, cx: &App) -> Div {
                 .pl_6()
                 .gap_1()
                 .child(ended.disabled(!is_on))
-                .child(messages.disabled(!is_on)),
+                .child(messages.disabled(!is_on))
+                .child(text.disabled(!is_on)),
         )
 }
 

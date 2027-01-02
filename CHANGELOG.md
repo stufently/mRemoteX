@@ -418,6 +418,17 @@
   takes the defaults: turn both on before going back.
 - 2027-01-02: "Copy report" says how many notifications Windows was asked to show, how many were clicked and
   whether Windows shows them. If it does not, the settings say so, too.
+- 2027-01-02: A session of tmux can be pinned in its menu in the tree: it stands above the other ones of its
+  server, with a small pin. The pin is for the server and the name, so a new session with the same name is
+  pinned, too, and a renamed one is not. It works without a connection and stays after a restart. At most
+  100 for one server. The pins are in `session.json`, or in the vault, and only if there are any. A build up
+  to test.22 takes a file with pins for a damaged one, and with a master password the whole vault: unpin all
+  before going back, or go back with a copy of the data folder.
+- 2027-01-02: The tree marks the row of what the tab on the screen shows: a blue line on the left and a bold
+  name. It is the session, the agent in a tab, or the server for a plain tab. A closed server or folder has
+  the mark for what is in it. It is no selection and moves none. A screen reader says "current tab".
+- 2027-01-02: [docs/notifications.md](docs/notifications.md) says how a server can send notifications, also through tmux,
+  and has a hook with which Claude Code sends the beginning of its answer.
 
 ### Changed
 
@@ -506,6 +517,18 @@
   start or from a time without a connection calls, too, but never twice. Only tmux 3.9 sends no time with
   a question: after a lost connection one without a text calls again. The name of a tmux session is
   cut to 30 characters in a title, so that the name of the server stays in view.
+- 2027-01-02: The dark theme is softer: dark grey instead of almost black and light grey instead of almost white.
+  The tab on the screen and the line over the terminal have the color of the terminal. The light theme stays,
+  but for the names of the other tabs, which are paler.
+- 2027-01-02: The tab on the screen has a blue line along its upper edge, the same blue as its row in the tree, and
+  a brighter name. The yellow line of an agent that waits is at the lower edge, so a tab can have both. In the
+  list of all tabs its name is bold, next to the check mark.
+- 2027-01-02: In the tree small icons stand for the words "open" and "in use", a window and a person, and leave more
+  room for the name. The words are under the pointer, and a screen reader says them as before.
+- 2027-01-02: A notification shows what Claude Code, Codex or Qwen Code asks, with the command, and what Claude Code
+  or Codex has said last. If the agent has not sent this text itself, the program reads it once from the screen
+  of the agent, for two seconds at most. A message of a program next to an agent without hooks gets it, too.
+  "Show what the agent says" in the settings turns this off.
 
 ### Fixed
 

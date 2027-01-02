@@ -1,7 +1,7 @@
 //! Whoever sees the agent is not called, and whoever is in another tab is.
 
 use super::super::alerting::{alerts, there};
-use super::alerts::{ASKS_NOW, LONG, WORKS, at, claude};
+use super::alerts::{ASKS_NOW, LONG, READ, WORKS, at, claude};
 use super::going::{OURS, on_screen};
 use super::*;
 
@@ -52,6 +52,7 @@ async fn to_look_at_the_agent_takes_its_alert_away(cx: &mut TestAppContext) {
     fixture.wait(LONG, cx);
     assert!(alerts(cx).is_empty());
     fixture.show_tab(0, cx);
+    fixture.wait(READ, cx);
     assert_eq!(there(cx).len(), 1, "it still waits");
     fixture.show_tab(1, cx);
     assert!(there(cx).is_empty());

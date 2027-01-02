@@ -16,6 +16,7 @@ pub fn run(fixture: &Fixture, cx: &mut TestAppContext) {
     fixture.click_tab(0, cx);
     what_a_program_says(fixture, cx);
     what_an_agent_says(fixture, cx);
+    what_an_agent_shows(fixture, cx);
     fixture.copies(0, SECRET, cx);
     let shown = texts("server copies", fixture, cx);
     assert!(shown.contains("web-01 wants to copy text"));
@@ -88,4 +89,29 @@ fn what_an_agent_says(fixture: &Fixture, cx: &mut TestAppContext) {
     );
     fixture.window(cx, |window, _| window.activate_window());
     cx.run_until_parked();
+}
+
+/// The command that it asks about is read from its screen.
+fn what_an_agent_shows(fixture: &Fixture, cx: &mut TestAppContext) {
+    let sample = "../mrx-agent/tests/screen/samples/codex-0.180.0-bash-70.txt";
+    let screen = std::fs::read_to_string(sample).unwrap();
+    let screen = screen.replace("$ touch /tmp/made", &format!("$ {SECRET}"));
+    let screen = screen.replace('\n', "\r\n");
+    let report = |state| format!("\x1b]7501;state={state}:app=codex\x07");
+    VisualTestContext::from_window(fixture.window, cx).deactivate_window();
+    fixture.writes(0, &report("working"), cx);
+    fixture.wait(REPORT_PAUSE, cx);
+    fixture.writes(
+        0,
+        &format!("\x1b[2J\x1b[H{screen}{}", report("blocked")),
+        cx,
+    );
+    fixture.wait(Duration::from_secs(6), cx);
+    let alert = cx.shown_system_notifications().pop().unwrap();
+    let expected = format!("Would you like to run the following command?\n{SECRET}");
+    assert!(alert.body == expected, "another text");
+    texts("server copies", fixture, cx);
+    fixture.writes(0, "\x1b[2J\x1b[H", cx);
+    fixture.window(cx, |window, _| window.activate_window());
+    fixture.wait(REPORT_PAUSE, cx);
 }

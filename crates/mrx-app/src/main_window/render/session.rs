@@ -29,6 +29,7 @@ pub(super) fn session(main: &MainWindow, tab: &SessionTab, cx: &Context<MainWind
     };
     let color = main.state_color(tab, cx);
     let line = state_line(color)
+        .bg(cx.theme().tab_active)
         .child(
             readable::line("session-place", place)
                 .max_w(px(400.))

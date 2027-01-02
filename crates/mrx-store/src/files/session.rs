@@ -1,5 +1,6 @@
 //! `session.json`: what the window opens again and remembers of sessions. Version 1 has only the
-//! tabs and the open folders, and version 2 has no `seen`.
+//! tabs and the open folders, and version 2 has no `seen`. `pinned` is there only if something is
+//! pinned: programs up to test.22 have version 3, too, and refuse a file with it.
 
 mod convert;
 
@@ -28,6 +29,8 @@ pub(super) struct SessionJson {
     clipboard: Vec<AnswerJson>,
     #[serde(default)]
     seen: Vec<SeenJson>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pinned: Vec<PinnedJson>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -90,6 +93,14 @@ struct SeenJson {
     start: u64,
     pane: u32,
     stamp: String,
+}
+
+/// The sessions of one server that stand first, the oldest pin first.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PinnedJson {
+    server: NodeId,
+    names: Vec<String>,
 }
 
 pub fn session_to_json(session: &SessionState) -> io::Result<Zeroizing<Vec<u8>>> {

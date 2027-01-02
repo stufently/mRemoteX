@@ -1,7 +1,7 @@
 //! The setting, the taskbar and the end of the program.
 
 use super::super::alerting::{alerts, there};
-use super::alerts::{ASKS_NOW, LONG, WORKS, at, away, claude};
+use super::alerts::{ASKS_NOW, LONG, READ, WORKS, at, away, claude};
 use super::listed::listed;
 use super::*;
 use crate::alerts::{Outcome, Permission};
@@ -33,6 +33,7 @@ async fn the_setting_stops_the_alerts_but_not_the_number(cx: &mut TestAppContext
 
     fixture.switch_alerts(true, cx);
     assert!(system.asked.get() > asked);
+    fixture.wait(READ, cx);
     assert_eq!(there(cx).len(), 1);
     fixture.switch_alerts(false, cx);
     assert!(there(cx).is_empty());

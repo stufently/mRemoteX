@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 #[cfg(windows)]
 use std::process::Child;
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
@@ -48,10 +48,10 @@ impl TestProgram {
     }
 }
 
-/// Waits for the end of the program. Its test must have run and passed.
-pub fn run(mut command: Command) {
+/// Waits for the end of the program.
+pub fn output_of(mut command: Command) -> Output {
     let start = Instant::now();
-    let output = loop {
+    loop {
         match command.output() {
             // Linux: a program that another test has just started holds the copy open for a moment.
             Err(error)
@@ -60,9 +60,14 @@ pub fn run(mut command: Command) {
             {
                 std::thread::sleep(Duration::from_millis(10));
             }
-            result => break result.unwrap(),
+            result => return result.unwrap(),
         }
-    };
+    }
+}
+
+/// Waits for the end of the program. Its test must have run and passed.
+pub fn run(command: Command) {
+    let output = output_of(command);
     let text = String::from_utf8_lossy(&output.stdout);
     let errors = String::from_utf8_lossy(&output.stderr);
     let passed = output.status.success() && text.contains("1 passed");

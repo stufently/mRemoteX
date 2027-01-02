@@ -1,0 +1,45 @@
+
+› T:hid
+
+
+✗ You canceled the request to run touch /tmp/made gnp.exe zero אב
+    ▸ Ran touch /tmp/made gnp.exe zero אב (exit 1)
+
+■ Conversation interrupted - use /feedback if something went wrong
+
+
+› T:spaces
+
+
+✗ You canceled the request to run echo a                                                                       ...
+    ▸ Ran echo a
+
+■ Conversation interrupted - use /feedback if something went wrong
+
+
+› T:write
+
+
+• Added /tmp/outside.txt (+2 -0)
+    1 +one
+    2 +two
+    + Show details
+
+■ Conversation interrupted - use /feedback if something went wrong
+
+• Model changed to gpt-6.3-astra medium for Plan mode.
+
+
+› T:ask
+
+
+
+  Question 1/1 (1 unanswered)
+  Which?
+
+  › 1. A                  a
+    2. B                  b
+    3. None of the above  Optionally, add details in notes (tab)
+
+  tab to add notes | enter to submit answer | esc to interrupt
+

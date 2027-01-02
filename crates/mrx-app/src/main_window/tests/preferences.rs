@@ -74,7 +74,12 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     fixture.click("settings", cx);
     fixture.click("right-click-pastes", cx);
     fixture.click("Shows its sessions first", cx);
-    for id in ["notify-ended", "notify-messages", "notifications"] {
+    for id in [
+        "notify-ended",
+        "notify-messages",
+        "notify-text",
+        "notifications",
+    ] {
         fixture.click(id, cx);
     }
     // It does not count without the first one.
@@ -101,7 +106,7 @@ async fn the_dialog_changes_the_settings(cx: &mut TestAppContext) {
     assert!(!fixture.has_dialog(cx));
     let saved = fixture.saved(cx);
     assert!(!saved.right_click_pastes && !saved.notifications);
-    assert!(!saved.notify_ended && !saved.notify_messages);
+    assert!(!saved.notify_ended && !saved.notify_messages && !saved.notify_text);
     assert_eq!(saved.double_click, DoubleClick::Sessions);
     assert_eq!((saved.scrollback, saved.connect_timeout_secs), (2000, 9));
 }

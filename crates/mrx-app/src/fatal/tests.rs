@@ -110,8 +110,7 @@ const SECRET: &str = "hunter2-Щука";
 #[test]
 fn panic_text_reaches_nobody() {
     let program = TestProgram::copy_as(test_program::NAME);
-    let mut command = program.command("fatal::tests::a_program_that_panics");
-    let output = command.output().unwrap();
+    let output = test_program::output_of(program.command("fatal::tests::a_program_that_panics"));
     let text = [output.stdout, output.stderr].concat();
     let has = |part: &[u8]| text.windows(part.len()).any(|window| window == part);
     let shown = String::from_utf8_lossy(&text);

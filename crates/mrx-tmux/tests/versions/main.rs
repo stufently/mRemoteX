@@ -2,6 +2,7 @@
 
 mod again;
 mod agents;
+mod ask;
 mod client;
 mod codex;
 #[path = "../../../mrx-ssh/tests/common/mod.rs"]

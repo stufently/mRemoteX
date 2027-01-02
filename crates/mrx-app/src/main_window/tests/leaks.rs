@@ -78,7 +78,7 @@ fn tell(step: &str, text: impl std::fmt::Display) {
 fn no_secret_leaves_the_program() {
     let program = TestProgram::copy_as(test_program::NAME);
     let name = "main_window::tests::leaks::program::a_program_with_a_password";
-    let output = program.command(name).output().unwrap();
+    let output = test_program::output_of(program.command(name));
     let mut leaks = Vec::new();
     for (name, bytes) in [("stdout", &output.stdout), ("stderr", &output.stderr)] {
         for line in bytes.split(|byte| *byte == b'\n') {

@@ -35,6 +35,7 @@ fn other() -> Settings {
         notifications: false,
         notify_ended: false,
         notify_messages: false,
+        notify_text: false,
         side_hidden: true,
     }
 }
@@ -70,6 +71,7 @@ fn settings_have_no_connection_data() {
         "/notifications",
         "/notify_ended",
         "/notify_messages",
+        "/notify_text",
         "/right_click_pastes",
         "/scrollback",
         "/side_hidden",
@@ -127,6 +129,7 @@ fn later_settings_are_in_the_file_only_if_they_are_unusual() {
         notifications: true,
         notify_ended: true,
         notify_messages: true,
+        notify_text: true,
         side_hidden: false,
         ..other()
     };

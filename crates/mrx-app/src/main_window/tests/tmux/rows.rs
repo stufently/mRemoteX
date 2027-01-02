@@ -1,5 +1,6 @@
 //! The sessions under their server: what a row says and what can be done with it.
 
+use gpui_kit::test::TestEventExt as _;
 use mrx_core::Command;
 
 use super::listed::{PAUSE, listed};
@@ -50,6 +51,18 @@ async fn a_row_says_who_shows_the_session(cx: &mut TestAppContext) {
     let (tab, second) = fixture.client("billing", 4711, &clients(&[(99, 7)]), cx);
     let open = ["web-01", "billing, open", "invoices, in use"];
     assert_eq!(fixture.rows(cx), open);
+    for (row, hint) in [
+        (1_usize, strings::SESSION_OPEN_HINT),
+        (2, strings::SESSION_IN_USE_HINT),
+    ] {
+        let icon = fixture.window(cx, |window, _| {
+            window.find(("session-state", row)).bounds().center()
+        });
+        fixture.window(cx, |window, cx| window.pointer_move(icon, None, cx));
+        fixture.wait(Duration::from_secs(1), cx);
+        fixture.frame(cx);
+        assert_eq!(fixture.value_of("whole-text", cx), hint);
+    }
     fixture.wait(PAUSE, cx);
     first.find(&clients(&[(99, 7), (4711, 3)]), cx);
     assert_eq!(fixture.rows(cx), open);
@@ -122,7 +135,7 @@ async fn a_session_is_no_node(cx: &mut TestAppContext) {
     }
     assert_eq!(
         fixture.menu_of("billing", cx),
-        [strings::OPEN, strings::END_SESSION]
+        [strings::OPEN, strings::PIN, strings::END_SESSION]
     );
 
     // It is not taken, and takes nothing.

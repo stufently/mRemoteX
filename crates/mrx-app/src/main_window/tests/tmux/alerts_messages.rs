@@ -3,7 +3,7 @@
 use super::super::agents::ASKS;
 use super::super::alerting::{alerts, there};
 use super::super::shell_fixture::shell;
-use super::alerts::{LONG, WORKS, at, claude};
+use super::alerts::{LONG, READ, WORKS, at, claude};
 use super::going::{OURS, on_screen};
 use super::*;
 use crate::terminal_view::REPORT_PAUSE;
@@ -142,7 +142,7 @@ async fn a_message_after_the_first_report_is_silent(cx: &mut TestAppContext) {
     fixture.next_poll(&wire, &ours(at(6, &[claude("done:none", 6)])), cx);
     fixture.writes(1, FINISHED, cx);
     assert!(alerts(cx).is_empty());
-    fixture.wait(Duration::from_secs(5), cx);
+    fixture.wait(Duration::from_secs(5) + READ, cx);
     let done = from("Claude has finished", "billing on web-01");
     assert_eq!(alerts(cx), [done]);
 }

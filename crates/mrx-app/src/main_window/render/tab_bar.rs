@@ -15,7 +15,7 @@ use super::session::dot;
 use super::waiting::{TAB_HEIGHT, TAB_WIDTH, waits_mark};
 use crate::agents::{Mark, icon::icon};
 use crate::local_shells::{self, Choose};
-use crate::{readable, strings};
+use crate::{here, readable, strings};
 
 impl MainWindow {
     /// The button opens a menu with the shells of this computer.
@@ -50,6 +50,7 @@ impl MainWindow {
                 None => dot(self.state_color(tab, cx)).into_any_element(),
             };
             let waits = mark.as_ref().is_some_and(Mark::surely_waits);
+            let is_here = index == active;
             Tab::new()
                 .label(tab.title.clone())
                 .tooltip(readable::whole_text(tab.hint()))
@@ -61,6 +62,7 @@ impl MainWindow {
                         .h(TAB_HEIGHT)
                         .pl_2()
                         .children(waits.then(|| waits_mark(tab.id, cx)))
+                        .children(is_here.then(|| here::on_tab(TAB_WIDTH, cx)))
                         .child(prefix),
                 )
                 .suffix(
