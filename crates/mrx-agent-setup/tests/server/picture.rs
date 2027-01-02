@@ -6,7 +6,7 @@ use mrx_tmux::Mark;
 use super::stand::{SHELLS, Stand, mark};
 
 const FILES: &str = r#"cd "$HOME/.cache/mremotex/images" 2>/dev/null || exit 0
-for file in .[!.]* *; do [ ! -e "$file" ] || echo "$file"; done"#;
+for file in .[!.]* * */*; do [ ! -e "$file" ] || echo "$file"; done"#;
 
 /// All bytes, also the zero, which no shell can keep, and more than any buffer on the way.
 fn picture(kind: Kind) -> Picture {
@@ -40,11 +40,13 @@ async fn a_picture_arrives_as_it_is_and_touches_nothing_else() {
         let (ours, short) = (old("0123456789abcdef", "png"), old("0123", "png"));
         let part = format!(".{}", old("0123456789abcdef", "part"));
         let link = old("fedcba9876543210", "png");
+        let (young, deep) = (old("0011223344556677", "png"), format!("deep/{ours}"));
         stand
             .sh(&format!(
                 "i=\"$HOME/.cache/mremotex/images\"; mkdir -p \"$i/deep\"; cd \"$i\"; chmod 755 .\n\
-                 touch {ours} {part} {short} mine.png deep/{ours}\n\
-                 /usr/bin/touch -d '8 days ago' {ours} {part} {short} mine.png deep/{ours}\n\
+                 touch {ours} {part} {short} mine.png {deep}\n\
+                 /usr/bin/touch -d '8 days ago' {ours} {part} {short} mine.png {deep}\n\
+                 /usr/bin/touch -d '6 days ago' {young}\n\
                  ln -s mine.png {link}; /usr/bin/touch -h -d '8 days ago' {link}"
             ))
             .await;
@@ -79,7 +81,7 @@ async fn a_picture_arrives_as_it_is_and_touches_nothing_else() {
         assert_eq!(again, Err(NotSaved::Failed), "{shell}");
         let size = format!(r#"wc -c <"$HOME/.cache/mremotex/images/{name}""#);
         assert_eq!(stand.sh(&size).await.trim(), "300000", "{shell}");
-        let mut left = vec!["deep", "mine.png", &link, &short, &name];
+        let mut left = vec!["deep", &deep, "mine.png", &link, &short, &young, &name];
         left.sort_unstable();
         let files = stand.sh(FILES).await;
         let mut files: Vec<_> = files.lines().collect();
@@ -113,8 +115,13 @@ async fn a_picture_that_cannot_be_saved_leaves_nothing() {
             NotSaved::Failed,
         ),
         (
+            "a link inside",
+            r#"chmod 700 "$HOME/.cache"; mkdir "$HOME/away" "$HOME/.cache/mremotex"; ln -s "$HOME/away" "$HOME/.cache/mremotex/images""#,
+            NotSaved::Failed,
+        ),
+        (
             "a link",
-            r#"chmod 700 "$HOME/.cache"; mkdir "$HOME/away"; ln -s "$HOME/away" "$HOME/.cache/mremotex""#,
+            r#"rm -rf "$HOME/.cache/mremotex"; ln -s "$HOME/away" "$HOME/.cache/mremotex""#,
             NotSaved::Failed,
         ),
     ];

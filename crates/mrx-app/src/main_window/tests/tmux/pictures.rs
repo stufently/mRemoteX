@@ -208,10 +208,26 @@ async fn text_and_other_programs_come_before_the_picture(cx: &mut TestAppContext
         assert!(camera.asked.borrow().is_empty(), "{output:?} {key}");
     }
     // The other ways to paste mean the picture in every program.
-    for key in ["shift-insert", "ctrl-shift-v"] {
+    let full = strings::PICTURE_DISK_FULL;
+    let answers = [
+        ("shift-insert", "FULL\n", full),
+        ("ctrl-shift-v", "FULL\n", full),
+        // A path of another file, and one that is more than a path.
+        (
+            "ctrl-shift-v",
+            "SAVED/home/other.png\n",
+            strings::PICTURE_NOT_SAVED,
+        ),
+        (
+            "ctrl-shift-v",
+            "SAVED/home/\nrun/paste-1-RANDOM.png\n",
+            strings::PICTURE_NOT_SAVED,
+        ),
+    ];
+    for (key, said, expected) in answers {
         fixture.press(key, cx);
-        camera.answer(|n| format!("{n}FULL\n"), cx);
-        assert!(fixture.read_aloud(cx).contains(strings::PICTURE_DISK_FULL));
+        camera.answer(|n| format!("{n}{}", said.replace("RANDOM", &n[3..])), cx);
+        assert!(fixture.read_aloud(cx).contains(expected), "{said:?}");
         fixture.click("forget-picture", cx);
     }
     assert_eq!(camera.wire.sent(), "");

@@ -33,7 +33,9 @@ fn an_agent_can_read_the_picture_and_its_path() {
     let same = of(ImageFormat::Png, jpeg.clone()).unwrap();
     assert_eq!((same.kind, same.bytes), (Kind::Jpeg, jpeg));
     let mut large = b"GIF89a".to_vec();
-    large.resize(MAX_SIZE + 1, 0);
+    large.resize(20 * 1024 * 1024, 0);
+    assert!(of(ImageFormat::Gif, large.clone()).is_ok());
+    large.push(0);
     assert_eq!(of(ImageFormat::Gif, large).unwrap_err(), Problem::TooLarge);
     let svg = of(ImageFormat::Svg, b"<svg/>".to_vec());
     assert_eq!(svg.unwrap_err(), Problem::Unknown);
@@ -55,7 +57,8 @@ fn an_agent_can_read_the_picture_and_its_path() {
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("images");
     fs::create_dir(&folder).unwrap();
-    let old = SystemTime::now() - Duration::from_secs(8 * 24 * 60 * 60);
+    let days = |days: u64| SystemTime::now() - Duration::from_secs(days * 24 * 60 * 60);
+    let old = days(8);
     let make = |name: &str, time| {
         let file = File::create(folder.join(name)).unwrap();
         file.set_modified(time).unwrap();
@@ -63,9 +66,11 @@ fn an_agent_can_read_the_picture_and_its_path() {
     let ours = [
         "paste-1700000000-0123456789abcdef.png",
         "paste-1700000000-0123456789abcdef.jpg",
+        "paste-1700000000-fedcba9876543210.png",
     ];
     make(ours[0], old);
     make(ours[1], SystemTime::now());
+    make(ours[2], days(6));
     make("paste-of-mine.png", old);
     let picture = Picture {
         kind: Kind::Gif,
@@ -75,7 +80,8 @@ fn an_agent_can_read_the_picture_and_its_path() {
     assert!(fs::read(&saved).unwrap() == picture.bytes);
     assert_eq!(saved.extension().unwrap(), "gif");
     let left = |name: &str| folder.join(name).exists();
-    assert!(!left(ours[0]) && left(ours[1]) && left("paste-of-mine.png"));
+    assert!(!left(ours[0]) && left("paste-of-mine.png"));
+    assert!(left(ours[1]) && left(ours[2]), "one of this week is gone");
     // Not into what somebody else has put there.
     let file = root.path().join("file");
     fs::write(&file, "").unwrap();
