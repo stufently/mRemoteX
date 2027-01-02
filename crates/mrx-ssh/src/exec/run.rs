@@ -44,6 +44,7 @@ pub(crate) async fn serve(
 
 async fn run(server: Arc<Handle<ServerCheck>>, job: Job, place: OwnedSemaphorePermit) {
     let Job {
+        transfer,
         command,
         stdin,
         limits,
@@ -69,6 +70,23 @@ async fn run(server: Arc<Handle<ServerCheck>>, job: Job, place: OwnedSemaphorePe
         }
     };
 
+    if let Some(task) = transfer {
+        if answer.0.is_none() {
+            let _ = channel.close().await;
+            return;
+        }
+        let work = async move {
+            channel
+                .request_subsystem(true, "sftp")
+                .await
+                .map_err(|_| ExecError::NoChannel)?;
+            task(channel.into_stream()).await
+        };
+        let result = tokio::time::timeout_at(limit.deadline(), work)
+            .await
+            .unwrap_or(Err(ExecError::Timeout));
+        return answer.give(result);
+    }
     let (mut reader, writer) = channel.split();
     let mut closed = false;
     let result = if limit.deadline() <= Instant::now() {

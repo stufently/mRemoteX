@@ -249,7 +249,13 @@ to twice the memory. `MainWindow` does this for all tabs.
 - `android/Main.java` owns the phone's profile list, document picker and tab navigation.
   `Terminal.java` draws snapshots and reads the clipboard only for a user-initiated paste.
   `bridge.c` passes byte arrays to `android/src/lib.rs`, the sole Android caller of
-  `spawn_session`. It duplicates a selected key descriptor for `mrx-ssh/auth/key_file.rs`
+  `spawn_session`. It passes a bounded in-memory key to `mrx-ssh/auth/key_file.rs`
   and saves phone trust through `KnownHostsFile`. `import.rs` projects desktop documents to
   public profile fields. Dialogs open through `Main.secure`, which keeps them out of
   screenshots. `sessions.rs` runs tmux polls and selects sessions by identity.
+- `Vault.java` handles Keystore and biometric operations. `Connections.java` runs the
+  foreground service, retry policy and agent alerts. `Main.Tab` owns the temporary
+  login and clears it on close. `Terminal.java` writes only explicitly confirmed selections.
+- `Files.java` handles Android document grants. `android/src/files.rs` streams SFTP
+  through `SessionHandle::sftp` and the existing channel pool. `mrx-tmux/src/end.rs`
+  also builds the identity-checked rename command.

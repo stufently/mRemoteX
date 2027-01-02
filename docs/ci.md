@@ -53,3 +53,10 @@ Read this before you change the CI, the packaging, a dependency or the license l
   its commit must be in `main`: merge first, then push the tag. A tag that has a release or was moved
   is refused. `scripts/test_publish_release.py` runs the script with a `gh` that publishes nothing.
 - The texts of both are in `scripts/release-notes`. Change the one of a test release with each stage.
+
+## Android
+
+`.github/workflows/android.yml` builds both Android architectures on relevant pushes,
+pull requests and manual runs. Only the verified APK is uploaded. Each clean runner
+uses a temporary signing key. These artifacts are for fresh test installs and cannot
+update a differently signed install. Keep a stable private key for local upgrades.

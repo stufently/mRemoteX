@@ -42,6 +42,7 @@ polling = "=3.12.0"
 raw-window-handle = "=0.6.2"
 roxmltree = "=0.21.3"
 russh = "=0.67.1"
+russh-sftp = "=4.0.0"
 # Only for tests of local shells: there is no build of the program for Linux.
 rustix = { version = "=1.1.7", features = ["process"] }
 secrecy = "=0.10.3"

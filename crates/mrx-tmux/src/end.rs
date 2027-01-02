@@ -45,3 +45,23 @@ pub fn read(mark: &Mark, stdout: &[u8], stderr: &[u8]) -> Result<(), EndProblem>
         _ => Err(EndProblem::Failed),
     }
 }
+
+/// Rename only the exact session that the user selected. A restricted literal
+/// alphabet keeps the nested tmux command free of formats and delimiters.
+pub fn rename(key: &SessionKey, name: &str, mark: &Mark) -> Option<Script> {
+    crate::create::check_name(name).ok()?;
+    if !name
+        .chars()
+        .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-'))
+    {
+        return None;
+    }
+    let n = mark.as_str();
+    let (target, condition) = (key.target(), key.condition());
+    Some(Script::new(
+        mark,
+        &format!(
+            "tmux -u if-shell -F -t '{target}' '{condition}' 'rename-session -t {target} -- {name}' 'display-message -p {n}GONE' </dev/null\necho \"{n}R$?\""
+        ),
+    ))
+}

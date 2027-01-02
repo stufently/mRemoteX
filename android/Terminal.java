@@ -28,18 +28,19 @@ final class Terminal extends View {
         setFocusableInTouchMode(true);
         paint.setTypeface(Typeface.MONOSPACE);
         size = app.prefs.getInt("font", 12);
-        scale = new ScaleGestureDetector(app, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            float zoom;
-            public boolean onScaleBegin(ScaleGestureDetector d) {
-                zoom = size;
-                return true;
-            }
-            public boolean onScale(ScaleGestureDetector d) {
-                zoom *= d.getScaleFactor();
-                font(Math.round(zoom));
-                return true;
-            }
-        });
+        scale =
+            new ScaleGestureDetector(app, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                float zoom;
+                public boolean onScaleBegin(ScaleGestureDetector d) {
+                    zoom = size;
+                    return true;
+                }
+                public boolean onScale(ScaleGestureDetector d) {
+                    zoom *= d.getScaleFactor();
+                    font(Math.round(zoom));
+                    return true;
+                }
+            });
     }
     void frame(JSONObject f) {
         screen = f;
@@ -72,7 +73,7 @@ final class Terminal extends View {
         for (int i = 0; i < runs.length(); i++) {
             JSONArray r = runs.optJSONArray(i);
             float x = r.optInt(1) * width, y = r.optInt(0) * height;
-            paint.setColor(r.optInt(5));
+            paint.setColor(r.optBoolean(10) ? 0xff315f90 : r.optInt(5));
             c.drawRect(x, y, x + width * r.optInt(2), y + height, paint);
             paint.setColor(r.optInt(4));
             paint.setFakeBoldText(r.optBoolean(6));
@@ -88,21 +89,76 @@ final class Terminal extends View {
             c.drawRect(x, y, x + width, y + height, paint);
         }
     }
+    private float downX, downY;
+    private boolean selecting, horizontal;
+    private final Runnable hold = this::beginSelection;
+    private void beginSelection() {
+        if (!isAttachedToWindow())
+            return;
+        selecting = moved = true;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Main.call("select", id, (int) (downX / width), (int) (downY / height));
+    }
+    void copy() {
+        JSONObject result = Main.call("copy", id);
+        String text = result.isNull("text") ? "" : result.optString("text");
+        if (text.isEmpty()) {
+            Main.call("clear", id);
+            return;
+        }
+        Main.secure(new android.app.AlertDialog.Builder(app)
+                .setTitle("Copy selection?")
+                .setMessage(text.substring(0, Math.min(text.length(), 500)))
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Copy",
+                    (d, i) -> {
+                        ClipData clip = ClipData.newPlainText("Terminal", text);
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            android.os.PersistableBundle extras =
+                                new android.os.PersistableBundle();
+                            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+                            clip.getDescription().setExtras(extras);
+                        }
+                        app.getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+                    })
+                .setOnDismissListener(d -> Main.call("clear", id)));
+    }
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         scale.onTouchEvent(e);
         if (e.getPointerCount() > 1 || scale.isInProgress()) {
+            removeCallbacks(hold);
+            if (selecting)
+                Main.call("clear", id);
+            selecting = false;
             moved = pinched = true;
             return true;
         }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                lastY = e.getY();
+                downX = e.getX();
+                downY = lastY = e.getY();
+                horizontal = selecting = false;
+                postDelayed(hold, ViewConfiguration.getLongPressTimeout());
                 moved = pinched = false;
                 break;
             case MotionEvent.ACTION_MOVE:
                 // The finger left over from a pinch is somewhere else: no jump.
                 if (pinched)
+                    break;
+                if (selecting) {
+                    Main.call("extend", id, Math.max(0, (int) (e.getX() / width)),
+                        Math.max(0, (int) (e.getY() / height)));
+                    break;
+                }
+                float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
+                if (Math.max(dx, dy) > ViewConfiguration.get(app).getScaledTouchSlop()) {
+                    removeCallbacks(hold);
+                    if (!moved)
+                        horizontal = dx > 2 * dy;
+                    moved = true;
+                }
+                if (horizontal)
                     break;
                 int lines = (int) ((e.getY() - lastY) / height);
                 if (lines != 0) {
@@ -112,8 +168,18 @@ final class Terminal extends View {
                         Math.max(0, (int) (e.getY() / height)));
                 }
                 break;
+            case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(hold);
+                if (selecting)
+                    Main.call("clear", id);
+                break;
             case MotionEvent.ACTION_UP:
-                if (!moved)
+                removeCallbacks(hold);
+                if (selecting)
+                    copy();
+                else if (horizontal && !pinched && Math.abs(e.getX() - downX) > app.dp(75))
+                    app.cycle(id, e.getX() < downX ? 1 : -1);
+                else if (!moved)
                     performClick();
                 break;
         }
@@ -156,10 +222,10 @@ final class Terminal extends View {
             ? s
             : s.substring(0, 500) + "…\n\n" + s.length() + " characters in total";
         Main.secure(new android.app.AlertDialog.Builder(app)
-            .setTitle("Paste into terminal?")
-            .setMessage("This may run commands.\n\n" + shown)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Paste", (d, i) -> Main.call("paste", id, s)));
+                .setTitle("Paste into terminal?")
+                .setMessage("This may run commands.\n\n" + shown)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Paste", (d, i) -> Main.call("paste", id, s)));
     }
     @Override
     public boolean onCheckIsTextEditor() {
@@ -267,21 +333,72 @@ final class Terminal extends View {
         LinearLayout row = app.box(side);
         strip.addView(row);
         strip.setBackgroundColor(Main.PANEL);
-        control = app.action("Ctrl", Main.BLUE, () -> setCtrl(!ctrl));
-        row.addView(control);
-        setCtrl(ctrl);
-        for (String[] pair : new String[][] {{"Esc", "escape"}, {"Tab", "tab"}, {"←", "left"},
-                 {"↑", "up"}, {"↓", "down"}, {"→", "right"}, {"↵", "enter"}, {"⌫", "backspace"}})
-            row.addView(app.action(pair[0], Main.TEXT, () -> key(pair[1], false)));
-        row.addView(app.action("⇧Tab", Main.TEXT, () -> key("tab", false, true)));
-        row.addView(app.action("^C", Main.BLUE, () -> key("c", true)));
-        row.addView(app.action("Paste", Main.BLUE, () -> {
-            ClipData clip = app.getSystemService(ClipboardManager.class).getPrimaryClip();
-            if (clip != null && clip.getItemCount() > 0 && clip.getItemAt(0).getText() != null)
-                confirm(clip.getItemAt(0).getText().toString());
-        }));
-        row.addView(app.action("A−", Main.BLUE, () -> font(size - 1)));
-        row.addView(app.action("A+", Main.BLUE, () -> font(size + 1)));
+        for (String item : app.prefs.getString("keys", Main.DEFAULT_KEYS).split("\\s+")) {
+            switch (item) {
+                case "Ctrl":
+                    control = app.action(item, Main.BLUE, () -> setCtrl(!ctrl));
+                    row.addView(control);
+                    setCtrl(ctrl);
+                    break;
+                case "shift-tab":
+                    row.addView(app.action("⇧Tab", Main.TEXT, () -> key("tab", false, true)));
+                    break;
+                case "^C":
+                    row.addView(app.action(item, Main.BLUE, () -> key("c", true)));
+                    break;
+                case "Paste":
+                    row.addView(app.action(item, Main.BLUE, () -> {
+                        ClipData clip =
+                            app.getSystemService(ClipboardManager.class).getPrimaryClip();
+                        if (clip != null && clip.getItemCount() > 0
+                            && clip.getItemAt(0).getText() != null)
+                            confirm(clip.getItemAt(0).getText().toString());
+                    }));
+                    break;
+                case "A−":
+                case "A+":
+                    row.addView(app.action(
+                        item, Main.BLUE, () -> font(size + (item.equals("A+") ? 1 : -1))));
+                    break;
+                default:
+                    String name = item.toLowerCase(Locale.ROOT);
+                    String title = item;
+                    switch (name) {
+                        case "esc":
+                            name = "escape";
+                            break;
+                        case "left":
+                            title = "←";
+                            break;
+                        case "right":
+                            title = "→";
+                            break;
+                        case "up":
+                            title = "↑";
+                            break;
+                        case "down":
+                            title = "↓";
+                            break;
+                        case "enter":
+                            title = "↵";
+                            break;
+                        case "backspace":
+                            title = "⌫";
+                            break;
+                    }
+                    String code = name;
+                    row.addView(app.action(title, Main.TEXT, () -> key(code, false)));
+            }
+        }
+        for (String cmd : app.prefs.getString("commands", "").split("\n")) {
+            if (cmd.trim().isEmpty())
+                continue;
+            row.addView(app.action(cmd, Main.GREEN,
+                () -> app.confirm("Run on " + app.current.address + "?\n" + cmd, () -> {
+                    Main.call("paste", id, cmd);
+                    key("enter", false);
+                })));
+        }
         return strip;
     }
 }

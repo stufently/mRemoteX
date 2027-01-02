@@ -16,23 +16,50 @@ A new signing key cannot update an existing installation. Uninstalling erases ap
 
 Use **Add** for a server. Tap the row for login or **•••** for editing and tmux.
 Android may request local network access for LAN servers. Verify the SHA-256 fingerprint
-before choosing **Trust**. A changed key blocks the connection. Passwords and key
-passphrases are prompted for each login. Choose a private key through the system picker.
-A refused password, a wrong passphrase or a server that asks for a code ends the login with
-that reason. One-time codes are not supported.
-Server profiles and accepted server keys live in private app storage without a separate
-master password. Android backup and the transfer to a new phone are disabled.
+before choosing **Trust**. A changed key blocks the connection.
 
-Tap the terminal for the keyboard. Swipe vertically for history, pinch for font size,
-and scroll the shortcut bar to reach Paste and font controls. A program on the full screen
-gets the swipe as the mouse wheel if it uses the mouse, otherwise as arrow keys. In tmux
-`set -g mouse on` in your own configuration makes a swipe scroll its history. Ctrl applies to one key.
-In a short landscape window the shortcuts move to the right. Hide the keyboard to
-restore the header. **Hosts** keeps tabs open, **×** closes the selected connection.
-**Connect again** replaces a tab that has ended.
-Android can suspend or terminate background apps. Use tmux to keep remote work alive.
-**Browse tmux sessions** refreshes while visible and shows reports from agents already
-configured on the server. Select a session to attach. Detaching returns to the list.
+Choose a private key through the system picker (up to 1 MiB) or enter a password.
+**Save login with biometrics** stores a copy of the password or private key and
+its passphrase after a successful login. Android Keystore protects each account
+with an AES-GCM key requiring strong biometric authentication for each save and
+unlock. Changing biometric enrollment can invalidate a key. Use **••• → Forget
+saved login** to remove it before changing the address or account. Respond to
+additional SSH questions in the verification dialog. These answers are never saved.
+
+**Reconnect** keeps the unlocked login in memory for the open tab, even without
+saving it on disk. Disable it for a fresh login after every network change. The
+foreground service reconnects when the default network changes and retries network
+failures up to five times. A new shell starts fresh. A tmux tab can reattach only
+if the session identity matches. Android may still stop the process. Close tabs
+with **×** when finished. Profile metadata, trusted host keys, history and quick
+commands use private app storage without a separate master password. Backup and
+device transfer are disabled.
+
+## Phone controls
+
+- Swipe sideways between tabs. Tap for the keyboard. Hold a word and drag to
+  select, then confirm **Copy**. Swipe vertically for history or to scroll a
+  full-screen program. Enable mouse support in tmux to scroll its history.
+- Pinch to resize text. Scroll the shortcut bar to reach Paste and font controls.
+  Ctrl applies to one key. The strip moves to the right in short landscape windows.
+- **Settings** changes the theme, shortcut order and quick commands. A quick
+  command asks before running. Never put secrets in these commands.
+- Use **•••** on a server to mark it as a favorite. **Recent** sorts servers by
+  last successful connection. Wide screens show two columns.
+- **Files** uses SFTP on the same connection. Browse up to 5,000 entries per
+  directory, create folders, rename, delete an individual file or empty folder,
+  upload a new file, or download through the Android picker. Transfers have a
+  ten-minute limit. A failed transfer can leave a partial file. Check before retrying.
+
+## Sessions and alerts
+
+Select **Browse tmux sessions** to see attachment counts, create a session or
+attach. Use its **•••** to pin, rename (letters, digits, hyphens and underscores)
+or end that session after confirmation. Detaching returns to the list.
+The service polls while the tmux connection is open. Agent status needs reports
+from configured hooks or tmux, or OSC 7501 in a plain shell. Allow Android
+notifications to receive requests for input and completion notices. Tapping one
+opens its SSH tab. Notifications omit terminal output, prompts and server names.
 
 ## One-time import
 
@@ -59,3 +86,10 @@ state are excluded. There is no background sync.
 4. Open two tabs. Attach to a dedicated test tmux session with an agent. Confirm its
    status, detach and return to it without interrupting the other tab. Swipe in `less` and in
    a tmux session with the mouse on: both scroll, and a pinch does not.
+5. Save a login with a test fingerprint, reopen it, cancel an unlock and forget the login.
+   Check a key followed by a second factor. Change networks while in the background,
+   verify the same tmux session and check that disabled reconnect stays disconnected.
+6. Verify agent alerts and server badges. Create, pin, rename and end only a disposable
+   tmux session. Round-trip a document over SFTP and compare its checksum.
+7. Test a wide screen and a narrow phone, light and dark themes, selection, quick
+   commands, favorites and the recent list.

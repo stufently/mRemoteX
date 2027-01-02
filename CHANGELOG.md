@@ -4,6 +4,11 @@
 
 ### Added
 
+- 2027-01-02: Android biometric logins, SSH verification prompts, background sessions,
+  network reconnect, agent alerts and server badges, tmux management, selection and
+  copying, tab gestures, configurable shortcuts, SFTP, favorites, recent connections,
+  light theme, tablet layout and automatic preview APK builds.
+
 - 2027-01-02: Android preview with SSH tabs, touch input, tmux sessions and agent reports,
   manual profiles and one-time Windows import. See [Android](docs/android.md).
   A swipe also scrolls tmux and full screen programs, and a failed login names its reason.

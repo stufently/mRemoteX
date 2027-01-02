@@ -1,4 +1,6 @@
 //! Android owns views and the document picker. Only this module starts SSH sessions.
+#[cfg(unix)]
+mod files;
 mod import;
 mod sessions;
 
@@ -45,7 +47,13 @@ fn trust(dir: &str) -> Option<HostKeyStore> {
 }
 
 type Question = (String, oneshot::Sender<bool>);
+type Challenge = (Value, oneshot::Sender<Option<Vec<SecretString>>>);
 struct View {
+    direct: sessions::Direct,
+    challenge: Option<Challenge>,
+    retry: bool,
+    watching: bool,
+    choosing: bool,
     term: TerminalModel,
     dirty: bool,
     status: String,
@@ -66,19 +74,34 @@ impl HostKeyPrompt for Sink {
         rx
     }
 }
-/// The phone asks for everything before it connects, so a question ends the login. It says why.
+/// Never echo the server's prompts into status messages or notifications.
 impl LoginPrompt for Sink {
     fn ask(&self, question: LoginQuestion) -> oneshot::Receiver<Option<Vec<SecretString>>> {
-        self.0.lock().unwrap().wanted = Some(wanted(&question));
-        NoLogin.ask(question)
-    }
-}
-fn wanted(question: &LoginQuestion) -> &'static str {
-    match question {
-        LoginQuestion::Password { retry: true, .. } => "the server refused the password",
-        LoginQuestion::Password { .. } => "the server also asks for a password",
-        LoginQuestion::Passphrase { .. } => "the passphrase of the private key is missing or wrong",
-        LoginQuestion::Server { .. } => "the server asks for a code, which is not supported here",
+        let mut view = self.0.lock().unwrap();
+        let fields = match &question {
+            LoginQuestion::Server {
+                name,
+                instructions,
+                prompts,
+                ..
+            } => {
+                json!({"title":format!("{name}\n{instructions}"),"fields":prompts.iter().map(|p|&p.text).collect::<Vec<_>>()})
+            }
+            LoginQuestion::Password { retry: false, .. } => {
+                json!({"fields":["Additional password"]})
+            }
+            LoginQuestion::Passphrase { .. } | LoginQuestion::Password { retry: true, .. } => {
+                view.wanted = Some(if matches!(question, LoginQuestion::Passphrase { .. }) {
+                    "the passphrase of the private key is missing or wrong"
+                } else {
+                    "the server refused the password"
+                });
+                return NoLogin.ask(question);
+            }
+        };
+        let (tx, rx) = oneshot::channel();
+        view.challenge = Some((fields, tx));
+        rx
     }
 }
 impl SessionSink for Sink {
@@ -97,10 +120,18 @@ impl SessionSink for Sink {
     fn on_event(&mut self, event: SessionEvent) {
         let mut v = self.0.lock().unwrap();
         v.question = None;
-        v.picker = None;
+        v.challenge = None;
+        v.retry = matches!(
+            event,
+            SessionEvent::Failed(
+                SshError::ConnectionLost | SshError::Network(_) | SshError::ConnectTimeout
+            )
+        );
+        v.choosing = false;
         v.status = match event {
             SessionEvent::LoggedIn | SessionEvent::Exited { .. } => {
-                v.picker = Some(sessions::Picker::default());
+                v.choosing = true;
+                v.picker.get_or_insert_default();
                 v.first = None;
                 "Sessions".into()
             }
@@ -138,6 +169,22 @@ fn runtime() -> Option<Handle> {
     Some(handle)
 }
 
+fn terminal(tmux: bool) -> TerminalModel {
+    let programs = if tmux {
+        mrx_term::Programs::Drop
+    } else {
+        mrx_term::Programs::Answer
+    };
+    TerminalModel::new(
+        GridSize::new(80, 24),
+        10000,
+        mrx_term::Offers {
+            programs,
+            ..Default::default()
+        },
+    )
+}
+
 fn screen(term: &TerminalModel) -> Value {
     let screen = term.screen();
     let rgb = |mrx_term::Rgb(r, g, b)| i32::from_be_bytes([255, r, g, b]);
@@ -155,7 +202,8 @@ fn screen(term: &TerminalModel) -> Value {
                 s.bold,
                 s.underline,
                 s.italic,
-                s.strikethrough
+                s.strikethrough,
+                s.selected
             ]));
         }
     }
@@ -231,24 +279,23 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
             Value::String(s) => s,
             _ => return None,
         };
-        let auth = if let Some(fd) = a[6].as_i64() {
+        let auth = if a[6] == true {
             #[cfg(target_os = "android")]
             {
-                use std::os::fd::BorrowedFd;
-                // The picker holds its descriptor until this synchronous JNI call returns.
-                let fd = i32::try_from(fd).ok()?;
-                if fd < 0 {
+                if data.is_empty() || data.len() > 1024 * 1024 {
                     return None;
                 }
-                let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
                 AuthMethod::KeyDocument {
-                    file: borrowed.try_clone_to_owned().ok()?.into(),
+                    file: std::str::from_utf8(data)
+                        .ok()?
+                        .trim_start_matches('\u{feff}')
+                        .to_owned()
+                        .into(),
                     passphrase: Some(password.into()),
                 }
             }
             #[cfg(not(target_os = "android"))]
             {
-                let _ = fd;
                 return None;
             }
         } else {
@@ -270,12 +317,17 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
             },
         };
         let sink = Sink(Arc::new(Mutex::new(View {
-            term: TerminalModel::new(GridSize::new(80, 24), 10000, Default::default()),
+            direct: Default::default(),
+            term: terminal(a[8] == true),
             dirty: true,
             status: "Connecting…".into(),
             question: None,
             picker: None,
             first: None,
+            challenge: None,
+            retry: false,
+            watching: a[8] == true,
+            choosing: false,
             wanted: None,
             swiped: 0,
         })));
@@ -297,12 +349,42 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
         return Some(json!({}));
     }
     let tab = app.tabs.get(&id)?;
+    #[cfg(unix)]
+    if op == "files" {
+        let handle = tab.handle.clone();
+        drop(guard);
+        return files::run(&handle, &a);
+    }
     let mut v = tab.sink.0.lock().ok()?;
+    if op == "manage" {
+        let job = v.picker.as_ref()?.manage(
+            &tab.handle,
+            a[2].as_str()?,
+            a[3].as_str()?,
+            a[4].as_str()?,
+        )?;
+        drop(v);
+        drop(guard);
+        return job.wait().then(|| json!({}));
+    }
     match op.as_str() {
-        "frame" => {
-            let mut frame = json!({"status":v.status,"question":v.question.as_ref().map(|q|&q.0)});
-            if let Some(picker) = &mut v.picker {
-                frame["sessions"] = picker.update(&tab.handle);
+        "frame" | "watch" => {
+            let mut frame = json!({"status":v.status,"retry":v.retry,"challenge":v.challenge.as_ref().map(|p|&p.0),"question":v.question.as_ref().map(|q|&q.0)});
+            if v.watching && matches!(v.status.as_str(), "Connected" | "Sessions") {
+                let rows = v.picker.get_or_insert_default().update(&tab.handle);
+                if v.choosing {
+                    frame["sessions"] = rows.clone();
+                }
+                if op == "watch" {
+                    frame["agents"] = rows;
+                }
+            }
+            if op == "watch" {
+                if !v.watching && v.status == "Connected" {
+                    let events = v.term.take_programs();
+                    frame["agents"] = v.direct.rows(events, std::time::Instant::now());
+                }
+                return Some(frame);
             }
             if v.dirty {
                 frame["screen"] = screen(&v.term);
@@ -316,10 +398,35 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
         "start" => {
             let (program, first) = v.picker.as_ref()?.start(a[2].as_str()?)?;
             v.first = first;
-            v.picker = None;
+            if a[2] == "" {
+                v.watching = false;
+                v.term.set_programs(mrx_term::Programs::Answer);
+            }
+            v.choosing = false;
             v.status = "Starting…".into();
             tab.handle.start(program);
         }
+        "answer" => {
+            let (_, tx) = v.challenge.take()?;
+            let _ = tx.send(a[2].as_array().map(|values| {
+                values
+                    .iter()
+                    .map(|s| SecretString::from(s.as_str().unwrap_or_default().to_owned()))
+                    .collect()
+            }));
+        }
+        "select" | "extend" => {
+            let col = u16::try_from(a[2].as_u64()?).ok()?;
+            let row = u16::try_from(a[3].as_u64()?).ok()?;
+            if op == "select" {
+                v.term
+                    .select(col, row, false, mrx_term::SelectionKind::Words)
+            } else {
+                v.term.extend_selection(col, row, true)
+            }
+        }
+        "copy" => return Some(json!({"text":v.term.selected_text()})),
+        "clear" => v.term.clear_selection(),
         "trust" => {
             let _ = v.question.take()?.1.send(a[2].as_bool()?);
         }
@@ -365,6 +472,7 @@ fn dispatch(mut a: Value, data: &[u8]) -> Option<Value> {
                 )?,
                 _ => text.as_bytes().to_vec(),
             };
+            v.direct.typed();
             v.term.scroll_to_bottom();
             tab.handle.send(bytes)
         }
@@ -439,12 +547,17 @@ mod tests {
     #[test]
     fn a_refused_password_is_named() {
         let mut sink = Sink(Arc::new(Mutex::new(View {
+            direct: Default::default(),
             term: TerminalModel::new(GridSize::new(80, 24), 100, Default::default()),
             dirty: false,
             status: String::new(),
             question: None,
             picker: None,
             first: None,
+            challenge: None,
+            retry: false,
+            watching: false,
+            choosing: false,
             wanted: None,
             swiped: 0,
         })));

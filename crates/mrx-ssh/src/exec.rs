@@ -82,13 +82,33 @@ impl Drop for Answer {
 
 /// A command that waits for its turn.
 pub(crate) struct Job {
+    transfer: Option<Transfer>,
     command: &'static str,
     stdin: Vec<u8>,
     limits: ExecLimits,
     answer: Answer,
 }
 
+type Transfer = Box<
+    dyn FnOnce(
+            russh::ChannelStream<russh::client::Msg>,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ExecResult> + Send>>
+        + Send,
+>;
 impl Job {
+    pub(crate) fn transfer(task: Transfer) -> (Self, oneshot::Receiver<ExecResult>) {
+        let (mut job, result) = Self::new(
+            "",
+            vec![],
+            ExecLimits {
+                time: Duration::from_secs(600),
+                bytes: 0,
+            },
+        );
+        job.transfer = Some(task);
+        (job, result)
+    }
+
     pub(crate) fn new(
         command: &'static str,
         stdin: Vec<u8>,
@@ -96,6 +116,7 @@ impl Job {
     ) -> (Self, oneshot::Receiver<ExecResult>) {
         let (sender, receiver) = oneshot::channel();
         let job = Self {
+            transfer: None,
             command,
             stdin,
             limits,

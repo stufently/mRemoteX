@@ -1,11 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.mremotex" android:versionCode="1" android:versionName="0.1.0-preview">
+    package="io.mremotex" android:versionCode="2" android:versionName="0.1.0-preview">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="37"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <application android:allowBackup="false" android:dataExtractionRules="@xml/no_transfer"
         android:label="mRemoteX" android:icon="@drawable/mremotex"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <service android:name=".Connections" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Maintain user-opened interactive SSH terminals and monitor their tmux sessions"/>
+        </service>
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|navigation|touchscreen|keyboardHidden|keyboard"
             android:windowSoftInputMode="adjustResize">

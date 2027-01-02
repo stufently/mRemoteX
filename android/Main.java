@@ -44,10 +44,10 @@ public final class Main extends Activity {
         return o;
     }
 
-    static final int BG = 0xff0f1723, PANEL = 0xff192638, TEXT = 0xffedf4fc, SUB = 0xffacc0d7,
-                     BLUE = 0xff89c4ff, YELLOW = 0xffffc62e, GREEN = 0xff63daba;
+    static int BG = 0xff0f1723, PANEL = 0xff192638, TEXT = 0xffedf4fc, SUB = 0xffacc0d7,
+               BLUE = 0xff89c4ff, YELLOW = 0xffffc62e, GREEN = 0xff63daba;
     final Map<String, JSONObject> profiles = new LinkedHashMap<>();
-    final Map<Integer, Tab> tabs = new LinkedHashMap<>();
+    static final Map<Integer, Tab> tabs = new LinkedHashMap<>();
     final Set<String> folded = new HashSet<>();
     final Handler handler = new Handler(Looper.getMainLooper());
     LinearLayout root, body, list, workspace;
@@ -67,6 +67,71 @@ public final class Main extends Activity {
         JSONObject profile;
         boolean tmux;
         Terminal terminal;
+        String user, pending, target, resume, badge = "";
+        Vault.Access access;
+        boolean online, ever, reopened, question;
+        int attempts;
+        long next;
+        Map<String, String> states = new HashMap<>();
+        boolean open() {
+            return !send(access.key, "open", id, profile.optString("host"), profile.optInt("port"),
+                user, new String(access.password, StandardCharsets.UTF_8), access.key != null,
+                profile.optInt("keep", 30), tmux)
+                        .has("error");
+        }
+        void release() {
+            if (access != null)
+                access.wipe();
+            access = null;
+            pending = null;
+            online = false;
+        }
+    }
+    void discard(Tab t) {
+        call("close", t.id);
+        t.release();
+        tabs.remove(t.id);
+        getSystemService(NotificationManager.class).cancel(100 + t.id);
+    }
+    void connect(Tab t, Tab ended, Vault.Access credentials, boolean reconnect) {
+        t.access = credentials;
+        if (isDestroyed() || isFinishing() || !t.open()) {
+            t.release();
+            note("Cannot start SSH");
+            return;
+        }
+        if (!reconnect) {
+            credentials.wipe();
+            t.access = null;
+        }
+        if (ended != null)
+            discard(ended);
+        tabs.put(t.id, t);
+        t.terminal = new Terminal(this, t.id);
+        show(t);
+        try {
+            startForegroundService(new Intent(this, Connections.class));
+        } catch (IllegalStateException | SecurityException e) {
+            discard(t);
+            home();
+            note("Open the app and allow foreground sessions to connect");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.contains("askedNotifications")) {
+            prefs.edit().putBoolean("askedNotifications", true).apply();
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 12);
+        }
+    }
+    private void theme(boolean light) {
+        BG = light ? 0xfff2f5fa : 0xff0f1723;
+        PANEL = light ? 0xffffffff : 0xff192638;
+        TEXT = light ? 0xff162639 : 0xffedf4fc;
+        SUB = light ? 0xff495971 : 0xffacc0d7;
+        BLUE = light ? 0xff005caa : 0xff89c4ff;
+        YELLOW = light ? 0xff995300 : 0xffffc62e;
+        GREEN = light ? 0xff00684b : 0xff63daba;
+        setTheme(light ? android.R.style.Theme_Material_Light_NoActionBar
+                       : android.R.style.Theme_Material_NoActionBar);
     }
 
     int dp(float d) {
@@ -146,10 +211,10 @@ public final class Main extends Activity {
         scroll.addView(contents);
         pad(scroll, 20, 6);
         AlertDialog d = secure(new AlertDialog.Builder(this)
-                                   .setTitle(title)
-                                   .setView(scroll)
-                                   .setNegativeButton("Cancel", null)
-                                   .setPositiveButton(ok, null));
+                .setTitle(title)
+                .setView(scroll)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton(ok, null));
         // A tap next to the form must not throw away what was typed.
         d.setCanceledOnTouchOutside(false);
         d.getButton(-1).setOnClickListener(v -> { accept.run(); });
@@ -158,9 +223,10 @@ public final class Main extends Activity {
 
     @Override
     public void onCreate(Bundle b) {
+        prefs = getSharedPreferences("phone", MODE_PRIVATE);
+        theme(prefs.getBoolean("light", false));
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        prefs = getSharedPreferences("phone", MODE_PRIVATE);
         try {
             JSONArray saved = new JSONArray(prefs.getString("servers", "[]"));
             for (int i = 0; i < saved.length(); i++) {
@@ -191,13 +257,25 @@ public final class Main extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+        for (Tab t : tabs.values()) {
+            t.terminal = new Terminal(this, t.id);
+            call("resize", t.id, 80, 24);
+        }
         home();
+        onNewIntent(getIntent());
+    }
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Tab t = tabs.get(intent.getIntExtra("tab", 0));
+        if (t != null && asking == null && challenge == null)
+            show(t);
     }
     void save() {
         prefs.edit().putString("servers", new JSONArray(profiles.values()).toString()).apply();
     }
     void hideKeyboard() {
-        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
+        getSystemService(InputMethodManager.class)
+            .hideSoftInputFromWindow(root.getWindowToken(), 0);
     }
     @Override
     public void onBackPressed() {
@@ -222,7 +300,8 @@ public final class Main extends Activity {
     @Override
     protected void onDestroy() {
         for (Tab t : tabs.values()) {
-            call("close", t.id);
+            if (t.terminal != null && t.terminal.getContext() == this)
+                t.terminal = null;
         }
         super.onDestroy();
     }
@@ -234,6 +313,8 @@ public final class Main extends Activity {
         if (current == null) {
             ImageView icon = new ImageView(this);
             icon.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+            icon.setOnClickListener(v -> settings());
+            icon.setContentDescription("Settings");
             bar.addView(icon, dp(40), dp(40));
             TextView title = label(" mRemoteX", 21, TEXT);
             title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -246,6 +327,7 @@ public final class Main extends Activity {
             title.setSingleLine();
             title.setEllipsize(TextUtils.TruncateAt.END);
             grow(bar, title);
+            bar.addView(action("Files", BLUE, () -> files.list(current, ".")));
             bar.addView(action("Tabs " + tabs.size(), BLUE, this::tabsMenu));
             bar.addView(action("×", YELLOW, () -> close(current)));
         }
@@ -265,7 +347,21 @@ public final class Main extends Activity {
             strip.setBackgroundColor(PANEL);
             body.addView(strip);
         }
-        pad(body, 14, 6);
+        LinearLayout modes = box(false);
+        for (String mode : new String[] {"All", "★", "Recent", "Settings"}) {
+            grow(modes, action(mode, mode.equals(section) ? YELLOW : BLUE, () -> {
+                if (mode.equals("Settings"))
+                    settings();
+                else {
+                    section = mode;
+                    home();
+                }
+            }));
+        }
+        body.addView(modes);
+        int margin =
+            Math.max(dp(14), (getResources().getDisplayMetrics().widthPixels - dp(900)) / 2);
+        body.setPadding(margin, dp(6), margin, dp(6));
         EditText search = field(body, "Search servers and folders", filter, PLAIN);
         fill(search, PANEL, 12);
         pad(search, 16, 6);
@@ -285,10 +381,12 @@ public final class Main extends Activity {
     }
     static String address(JSONObject p) {
         String user = p.optString("user");
-        return (user.isEmpty() ? "" : user + "@") + p.optString("host") + "  ·  " + p.optInt("port");
+        return (user.isEmpty() ? "" : user + "@") + p.optString("host") + "  ·  "
+            + p.optInt("port");
     }
     void renderList() {
         list.removeAllViews();
+        badges.clear();
         if (profiles.isEmpty()) {
             TextView prompt = label(">_", 44, BLUE);
             prompt.setTypeface(Typeface.MONOSPACE);
@@ -309,7 +407,12 @@ public final class Main extends Activity {
         }
         Map<String, List<JSONObject>> groups = new TreeMap<>();
         for (JSONObject p : profiles.values()) {
-            String group = p.optString("folder");
+            String id = p.optString("id");
+            if (section.equals("★") && !prefs.getBoolean("star." + id, false))
+                continue;
+            if (section.equals("Recent") && !prefs.contains("recent." + id))
+                continue;
+            String group = section.equals("Recent") ? "Recently connected" : p.optString("folder");
             String terms = group + " " + p.optString("name") + " " + address(p);
             if (terms.toLowerCase(Locale.ROOT).contains(filter.trim().toLowerCase(Locale.ROOT)))
                 groups.computeIfAbsent(group, k -> new ArrayList<>()).add(p);
@@ -318,8 +421,8 @@ public final class Main extends Activity {
             list.addView(label("No matching servers", 16, SUB));
         groups.forEach((name, rows) -> {
             boolean closed = filter.isEmpty() && folded.contains(name);
-            TextView h = action(
-                (closed ? "▸  " : "▾  ") + (name.isEmpty() ? "Servers" : name) + "   " + rows.size(),
+            TextView h = action((closed ? "▸  " : "▾  ") + (name.isEmpty() ? "Servers" : name)
+                    + "   " + rows.size(),
                 BLUE, () -> {
                     if (!folded.remove(name))
                         folded.add(name);
@@ -327,41 +430,114 @@ public final class Main extends Activity {
                 });
             h.setGravity(Gravity.CENTER_VERTICAL);
             list.addView(h);
+            if (section.equals("Recent"))
+                rows.sort((a, b)
+                              -> Long.compare(prefs.getLong("recent." + b.optString("id"), 0),
+                                  prefs.getLong("recent." + a.optString("id"), 0)));
+            LinearLayout pair = null;
+            boolean wide = getResources().getConfiguration().screenWidthDp >= 700;
             for (JSONObject p : rows)
                 if (!closed) {
                     LinearLayout row = box(false), info = box(true);
                     pad(info, 14, 12);
-                    info.addView(label(p.optString("name"), 17, TEXT));
+                    String id = p.optString("id");
+                    info.addView(label(
+                        (prefs.getBoolean("star." + id, false) ? "★  " : "") + p.optString("name"),
+                        17, TEXT));
+                    TextView badge = label("", 13, GREEN);
+                    badges.put(id, badge);
+                    info.addView(badge);
+                    if (section.equals("Recent"))
+                        info.addView(label(java.text.DateFormat.getDateTimeInstance().format(
+                                               new Date(prefs.getLong("recent." + id, 0))),
+                            12, SUB));
                     info.addView(label(address(p), 14, SUB));
                     grow(row, info);
                     row.addView(action("•••", SUB, () -> options(p)));
                     fill(row, PANEL, 10);
                     row.setOnClickListener(v -> login(p, false));
-                    list.addView(row);
+                    if (wide) {
+                        if (pair == null) {
+                            pair = box(false);
+                            list.addView(pair);
+                        } else
+                            pair.addView(new Space(this), dp(8), 1);
+                        grow(pair, row);
+                        if (pair.getChildCount() > 1)
+                            pair = null;
+                    } else
+                        list.addView(row);
                     list.addView(new Space(this), 1, dp(6));
                 }
         });
     }
+    String section = "All";
+    final Map<String, TextView> badges = new HashMap<>();
+    final Files files = new Files(this);
+    int color(String text) {
+        switch (Connections.priority(text)) {
+            case 5:
+                return YELLOW;
+            case 4:
+                return 0xffdb5252;
+            case 3:
+                return BLUE;
+            default:
+                return GREEN;
+        }
+    }
+    void badges() {
+        for (Map.Entry<String, TextView> e : badges.entrySet()) {
+            String badge = "";
+            for (Tab t : tabs.values())
+                if (e.getKey().equals(t.profile.optString("id")) && t.online) {
+                    if (badge.isEmpty())
+                        badge = "● Connected";
+                    if (Connections.priority(t.badge) >= Connections.priority(badge)
+                        && !t.badge.isEmpty())
+                        badge = "● " + t.badge;
+                }
+            TextView v = e.getValue();
+            if (!badge.contentEquals(v.getText())) {
+                v.setText(badge);
+                v.setTextColor(color(badge));
+            }
+            v.setVisibility(badge.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
     void options(JSONObject p) {
+        String id = p.optString("id");
+        boolean starred = prefs.getBoolean("star." + id, false);
         secure(new AlertDialog.Builder(this)
-            .setTitle(p.optString("name"))
-            .setItems(new String[] {"SSH shell", "tmux sessions", "Edit", "Remove from phone"},
-                (d, i) -> {
-                    if (i < 2)
-                        login(p, i == 1);
-                    else if (i == 2)
-                        edit(p);
-                    else
-                        secure(new AlertDialog.Builder(this)
-                            .setMessage("Remove this server from the phone?")
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Remove",
-                                (a, b) -> {
-                                    profiles.remove(p.optString("id"));
-                                    save();
-                                    renderList();
-                                }));
-                }));
+                .setTitle(p.optString("name"))
+                .setItems(new String[] {"SSH shell", "tmux sessions", "Edit", "Remove from phone",
+                              starred ? "Unfavorite" : "Favorite", "Forget saved login"},
+                    (d, i) -> {
+                        if (i < 2)
+                            login(p, i == 1);
+                        else if (i == 2)
+                            edit(p);
+                        else if (i == 4) {
+                            prefs.edit().putBoolean("star." + id, !starred).apply();
+                            renderList();
+                        } else if (i == 5) {
+                            confirm("Forget the login and disable reconnect for this server?",
+                                () -> Vault.forget(this, id));
+                        } else
+                            secure(new AlertDialog.Builder(this)
+                                    .setMessage("Remove this server from the phone?")
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Remove", (a, b) -> {
+                                        Vault.forget(this, id);
+                                        prefs.edit()
+                                            .remove("star." + id)
+                                            .remove("recent." + id)
+                                            .apply();
+                                        profiles.remove(id);
+                                        save();
+                                        renderList();
+                                    }));
+                    }));
     }
     void edit(JSONObject old) {
         JSONObject p = old == null ? new JSONObject() : old;
@@ -388,9 +564,15 @@ public final class Main extends Activity {
                 return;
             }
             String id = p.optString("id", UUID.randomUUID().toString());
+            if (old != null && prefs.contains("login." + id)
+                && (!h.equals(p.optString("host")) || n != p.optInt("port")
+                    || !value(user).equals(p.optString("user")))) {
+                note("Forget the saved login before changing its address or username");
+                return;
+            }
             profiles.put(id,
-                object("id", id, "name", value(name).isEmpty() ? h : value(name), "host", h, "port", n,
-                    "user", value(user), "folder", value(group), "keep", p.optInt("keep", 30)));
+                object("id", id, "name", value(name).isEmpty() ? h : value(name), "host", h, "port",
+                    n, "user", value(user), "folder", value(group), "keep", p.optInt("keep", 30)));
             save();
             dlg[0].dismiss();
             filter = "";
@@ -416,6 +598,10 @@ public final class Main extends Activity {
         Uri uri = intent.getData();
         if (!"content".equals(uri.getScheme()))
             return;
+        if (code == 3 || code == 4) {
+            files.chosen(code, uri);
+            return;
+        }
         if (code == 2) {
             selected = uri;
             if (picked != null)
@@ -425,7 +611,8 @@ public final class Main extends Activity {
         LinearLayout form = box(true);
         form.addView(label(
             "Select connections.json or vault.mrx. Only server names, folders, addresses, ports, "
-            + "usernames and keepalive settings are saved on this phone. Existing IDs are skipped.",
+                + "usernames and keepalive settings are saved on this phone. Existing IDs are "
+                  + "skipped.",
             15, SUB));
         EditText pass = field(form, "Master password for vault.mrx", "", SECRET);
         AlertDialog[] dlg = new AlertDialog[1];
@@ -503,6 +690,30 @@ public final class Main extends Activity {
         tmux.setText("Browse tmux sessions");
         tmux.setChecked(useTmux);
         form.addView(tmux);
+        CheckBox remember = new CheckBox(this);
+        remember.setText("Save login with biometrics");
+        form.addView(remember);
+        CheckBox reconnect = new CheckBox(this);
+        reconnect.setText("Reconnect · keep login in memory until closed");
+        reconnect.setChecked(prefs.getBoolean("retry", true));
+        form.addView(reconnect);
+        boolean saved = prefs.contains("login." + p.optString("id"));
+        if (saved)
+            user.setText(prefs.getString("account." + p.optString("id"), p.optString("user")));
+        CheckBox unlock = new CheckBox(this);
+        if (saved) {
+            unlock.setText("Use biometric login");
+            unlock.setChecked(true);
+            form.addView(unlock);
+            Runnable toggle = () -> {
+                int visibility = unlock.isChecked() ? View.GONE : View.VISIBLE;
+                pass.setVisibility(visibility);
+                key.setVisibility(visibility);
+                remember.setVisibility(visibility);
+            };
+            unlock.setOnCheckedChangeListener((box, on) -> toggle.run());
+            toggle.run();
+        }
         AlertDialog[] dlg = new AlertDialog[1];
         dlg[0] = dialog(p.optString("name"), form, "Connect", () -> {
             if (value(user).isEmpty()) {
@@ -515,38 +726,52 @@ public final class Main extends Activity {
             t.profile = p;
             t.tmux = tmux.isChecked();
             t.address = p.optString("host") + "  ·  " + p.optInt("port");
-            ParcelFileDescriptor file = null;
-            if (selected != null) {
-                try {
-                    file = getContentResolver().openFileDescriptor(selected, "r");
-                } catch (IOException | RuntimeException ignored) {
-                }
-                if (file == null) {
-                    note("Cannot open key file");
-                    return;
-                }
-            }
-            JSONObject reply = call("open", t.id, p.optString("host"), p.optInt("port"), value(user),
-                pass.getText().toString(), file == null ? JSONObject.NULL : file.getFd(),
-                p.optInt("keep", 30), t.tmux);
-            if (file != null)
-                try {
-                    file.close();
-                } catch (IOException ignored) {
-                }
+            t.user = value(user);
+            boolean retry = reconnect.isChecked();
+            prefs.edit().putBoolean("retry", retry).apply();
+            java.util.function.Consumer<Vault.Access> go = a -> connect(t, ended, a, retry);
+            Uri uri = selected;
+            byte[] password = pass.getText().toString().getBytes(StandardCharsets.UTF_8);
             pass.setText("");
-            if (reply.has("error")) {
-                note("Cannot start SSH");
+            dlg[0].dismiss();
+            if (unlock.isChecked()) {
+                Arrays.fill(password, (byte) 0);
+                Vault.authorize(this, t, null, go);
                 return;
             }
-            dlg[0].dismiss();
-            if (ended != null) {
-                call("close", ended.id);
-                tabs.remove(ended.id);
-            }
-            tabs.put(t.id, t);
-            t.terminal = new Terminal(this, t.id);
-            show(t);
+            boolean saveLogin = remember.isChecked();
+            new Thread(() -> {
+                byte[] keyData = null;
+                if (uri != null) {
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        byte[] buffer = new byte[1024 * 1024 + 1];
+                        try {
+                            int n = 0, len;
+                            while (n < buffer.length
+                                && (len = in.read(buffer, n, buffer.length - n)) > 0)
+                                n += len;
+                            if (n == 0 || n >= buffer.length)
+                                throw new IOException();
+                            keyData = Arrays.copyOf(buffer, n);
+                        } finally {
+                            Arrays.fill(buffer, (byte) 0);
+                        }
+                    } catch (IOException | RuntimeException e) {
+                        Arrays.fill(password, (byte) 0);
+                        runOnUiThread(() -> note("Cannot read key (1 MiB maximum)"));
+                        return;
+                    }
+                }
+                Vault.Access a = new Vault.Access(password, keyData);
+                runOnUiThread(() -> {
+                    if (isDestroyed())
+                        a.wipe();
+                    else if (saveLogin)
+                        Vault.authorize(this, t, a, go);
+                    else
+                        go.accept(a);
+                });
+            }).start();
         });
         dlg[0].setOnDismissListener(d -> {
             picked = null;
@@ -556,12 +781,10 @@ public final class Main extends Activity {
     }
     void close(Tab t) {
         secure(new AlertDialog.Builder(this)
-            .setMessage("Close the SSH connection to " + t.title + "?")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Close",
-                (d, i) -> {
-                    call("close", t.id);
-                    tabs.remove(t.id);
+                .setMessage("Close the SSH connection to " + t.title + "?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Close", (d, i) -> {
+                    discard(t);
                     home();
                 }));
     }
@@ -571,14 +794,40 @@ public final class Main extends Activity {
         for (int i = 0; i < all.length; i++) {
             Tab tab = all[i];
             JSONObject frame = call("frame", tab.id);
-            if (frame.has("screen")) tab.terminal.frame(frame.optJSONObject("screen"));
-            names[i] = tab.title + "  ·  " + frame.optString("status", "Closed");
+            if (frame.has("screen"))
+                tab.terminal.frame(frame.optJSONObject("screen"));
+            names[i] = (tab == current ? "● " : "") + tab.title + "  ·  "
+                + frame.optString("status", "Closed");
         }
         secure(new AlertDialog.Builder(this).setItems(names, (d, i) -> show(all[i])));
     }
     TextView status;
     String lastRows;
-    AlertDialog asking;
+    AlertDialog asking, challenge;
+    void answer(Tab t, JSONObject q) {
+        LinearLayout form = box(true);
+        form.addView(label(t.address + "\n" + q.optString("title"), 15, SUB));
+        JSONArray prompts = q.optJSONArray("fields");
+        List<EditText> fields = new ArrayList<>();
+        for (int i = 0; i < prompts.length(); i++) {
+            form.addView(label(prompts.optString(i), 15, TEXT));
+            fields.add(field(form, "Response", "", SECRET));
+        }
+        boolean[] sent = {false};
+        challenge = dialog("SSH verification", form, "Send", () -> {
+            JSONArray values = new JSONArray();
+            for (EditText field : fields) values.put(field.getText().toString());
+            sent[0] = true;
+            call("answer", t.id, values);
+            challenge.dismiss();
+        });
+        challenge.setOnDismissListener(d -> {
+            if (!sent[0])
+                call("answer", t.id, JSONObject.NULL);
+            for (EditText field : fields) field.setText("");
+            challenge = null;
+        });
+    }
     void show(Tab t) {
         hideKeyboard();
         current = t;
@@ -600,6 +849,16 @@ public final class Main extends Activity {
         grow(workspace, t.terminal);
         workspace.addView(t.terminal.tools(false));
         t.terminal.requestFocus();
+    }
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (current == null && list != null) {
+            int margin =
+                Math.max(dp(14), (getResources().getDisplayMetrics().widthPixels - dp(900)) / 2);
+            body.setPadding(margin, dp(6), margin, dp(6));
+            renderList();
+        }
     }
     void adapt() {
         if (current == null || workspace == null)
@@ -630,22 +889,45 @@ public final class Main extends Activity {
         pad(choices, 14, 4);
         scroll.addView(choices);
         grow(body, scroll);
+        choices.addView(action("＋ New tmux session", GREEN, () -> manage(t, "create", "", "")));
         choices.addView(action("Open SSH shell", BLUE, () -> start(t, "")));
         JSONArray a = frame.optJSONArray("sessions");
         if (a == null || a.length() == 0) {
-            choices.addView(label(a == null ? (frame.isNull("sessions") ? "Looking for tmux…" : rows)
-                                            : "No tmux sessions",
-                16, SUB));
+            choices.addView(
+                label(a == null ? (frame.isNull("sessions") ? "Looking for tmux…" : rows)
+                                : "No tmux sessions",
+                    16, SUB));
             return;
         }
-        for (int i = 0; i < a.length(); i++) {
-            JSONArray row = a.optJSONArray(i);
-            TextView item = action(
-                row.optString(1) + "\n" + row.optString(2), TEXT, () -> start(t, row.optString(0)));
+        List<JSONArray> sorted = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) sorted.add(a.optJSONArray(i));
+        sorted.sort(Comparator.comparing(r -> !prefs.getBoolean(pin(t, r), false)));
+        for (JSONArray row : sorted) {
+            String name = row.optString(1), id = row.optString(0), key = pin(t, row);
+            boolean pinned = prefs.getBoolean(key, false);
+            TextView item = action((pinned ? "★ " : "") + name + "  ·  " + row.optInt(4)
+                    + " attached\n" + row.optString(2),
+                color(row.optString(2)), () -> start(t, row.optString(0)));
             item.setGravity(Gravity.CENTER_VERTICAL);
             pad(item, 12, 12);
             fill(item, PANEL, 10);
-            choices.addView(item);
+            LinearLayout line = box(false);
+            grow(line, item);
+            line.addView(action("•••", BLUE,
+                ()
+                    -> secure(new AlertDialog.Builder(this).setTitle(name).setItems(
+                        new String[] {pinned ? "Unpin" : "Pin", "Rename", "End session"},
+                        (d, i) -> {
+                            if (i == 0) {
+                                prefs.edit().putBoolean(key, !pinned).apply();
+                                lastRows = null;
+                            } else if (i == 1)
+                                manage(t, "rename", id, name);
+                            else
+                                confirm("End " + name + " and its running programs?",
+                                    () -> manage(t, "end", id, name));
+                        }))));
+            choices.addView(line);
             choices.addView(new Space(this), 1, dp(8));
         }
     }
@@ -654,11 +936,21 @@ public final class Main extends Activity {
             note("Session no longer available");
             return;
         }
+        t.target = target;
         lastRows = null;
         terminal(t);
     }
     void refresh(Tab t) {
+        if (t.reopened) {
+            t.reopened = false;
+            show(t);
+            t.terminal.resize();
+        }
         JSONObject f = call("frame", t.id);
+        if (challenge != null && f.isNull("challenge"))
+            challenge.dismiss();
+        if (challenge == null && !f.isNull("challenge"))
+            answer(t, f.optJSONObject("challenge"));
         String next = f.optString("status", "Closed");
         if (!next.equals(t.state)) {
             t.state = next;
@@ -671,13 +963,13 @@ public final class Main extends Activity {
             asking.dismiss();
         if (asking == null && !f.isNull("question")) {
             asking = secure(new AlertDialog.Builder(this)
-                .setTitle("Verify host key")
-                .setMessage(t.address + "\n\n" + f.optString("question")
-                    + "\n\nCheck this fingerprint with the server owner before trusting it.")
-                .setNegativeButton("Reject", (d, i) -> call("trust", t.id, false))
-                .setPositiveButton("Trust", (d, i) -> call("trust", t.id, true))
-                .setOnCancelListener(d -> call("trust", t.id, false))
-                .setOnDismissListener(d -> asking = null));
+                    .setTitle("Verify host key")
+                    .setMessage(t.address + "\n\n" + f.optString("question")
+                        + "\n\nCheck this fingerprint with the server owner before trusting it.")
+                    .setNegativeButton("Reject", (d, i) -> call("trust", t.id, false))
+                    .setPositiveButton("Trust", (d, i) -> call("trust", t.id, true))
+                    .setOnCancelListener(d -> call("trust", t.id, false))
+                    .setOnDismissListener(d -> asking = null));
         }
         if (f.has("sessions"))
             sessions(t, f);
@@ -697,10 +989,97 @@ public final class Main extends Activity {
         public void run() {
             if (current != null)
                 refresh(current);
+            else
+                badges();
             handler.postDelayed(this,
                 current == null                         ? 250
                     : current.state.equals("Connected") ? 33
                                                         : 150);
         }
     };
+    String pin(Tab t, JSONArray row) {
+        return "pin." + t.profile.optString("id") + "." + row.optString(0);
+    }
+    void confirm(String message, Runnable yes) {
+        secure(new AlertDialog.Builder(this)
+                .setMessage(message)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Confirm", (d, i) -> yes.run()));
+    }
+    void prompt(String title, String initial, java.util.function.Consumer<String> done) {
+        LinearLayout form = box(true);
+        EditText text = field(form, "Name", initial, PLAIN);
+        AlertDialog[] dialog = new AlertDialog[1];
+        dialog[0] = dialog(title, form, "Continue", () -> {
+            String name = value(text);
+            if (name.isEmpty() || name.equals(".") || name.equals("..") || name.contains("/")) {
+                text.setError("Enter a name without slashes");
+                return;
+            }
+            dialog[0].dismiss();
+            done.accept(name);
+        });
+    }
+    void manage(Tab t, String op, String id, String name) {
+        java.util.function.Consumer<String> run = value -> new Thread(() -> {
+            boolean ok = !call("manage", t.id, op, id, value).has("error");
+            runOnUiThread(()
+                              -> note(ok ? "Session updated · refreshing"
+                                         : "Cannot change session. Check its name and status."));
+        }).start();
+        if (op.equals("end"))
+            run.accept("");
+        else
+            prompt(op.equals("create") ? "New session" : "Rename · letters, digits, - or _", name,
+                run);
+    }
+    void cycle(int id, int delta) {
+        List<Tab> all = new ArrayList<>(tabs.values());
+        if (current != null && current.id == id && all.size() > 1)
+            show(all.get(Math.floorMod(all.indexOf(current) + delta, all.size())));
+    }
+    static final String DEFAULT_KEYS =
+        "Ctrl Esc Tab left up down right enter backspace shift-tab ^C Paste A− A+";
+    void settings() {
+        LinearLayout form = box(true);
+        CheckBox light = new CheckBox(this);
+        light.setText("Light theme");
+        light.setChecked(prefs.getBoolean("light", false));
+        form.addView(light);
+        form.addView(label("Shortcut order · separate keys with spaces", 15, SUB));
+        EditText keys = field(form, "Keys", prefs.getString("keys", DEFAULT_KEYS), PLAIN);
+        form.addView(label(DEFAULT_KEYS + " home end delete pageup pagedown F1–F12", 14, BLUE));
+        form.addView(
+            label("Quick commands · stored on this device. Never enter secrets.", 15, SUB));
+        EditText commands =
+            field(form, "One command per line", prefs.getString("commands", ""), PLAIN);
+        commands.setSingleLine(false);
+        commands.setMinLines(3);
+        form.addView(action(
+            "Clear recent history", BLUE, () -> confirm("Clear recent connection times?", () -> {
+                SharedPreferences.Editor e = prefs.edit();
+                for (String id : profiles.keySet()) e.remove("recent." + id);
+                e.apply();
+                home();
+            })));
+        AlertDialog[] d = new AlertDialog[1];
+        d[0] = dialog("Settings", form, "Save", () -> {
+            String order = value(keys);
+            for (String key : order.split("\\s+")) {
+                if (!Arrays.asList((DEFAULT_KEYS + " home end delete pageup pagedown").split(" "))
+                        .contains(key)
+                    && !key.matches("F([1-9]|1[0-2])")) {
+                    keys.setError("Unknown key · " + key);
+                    return;
+                }
+            }
+            prefs.edit()
+                .putString("keys", order)
+                .putString("commands", value(commands))
+                .putBoolean("light", light.isChecked())
+                .apply();
+            d[0].dismiss();
+            recreate();
+        });
+    }
 }

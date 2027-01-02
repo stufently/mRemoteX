@@ -20,4 +20,5 @@ mrx-term.workspace = true
 mrx-tmux.workspace = true
 secrecy.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["fs"] }
+russh-sftp.workspace = true

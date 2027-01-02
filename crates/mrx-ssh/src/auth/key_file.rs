@@ -31,6 +31,10 @@ pub(super) fn decode_file(file: File) -> Result<KeyFile, SshError> {
         io::ErrorKind::InvalidData => SshError::KeyFileInvalid,
         _ => SshError::KeyFileUnreadable,
     })?;
+    decode_text(text)
+}
+
+pub(super) fn decode_text(text: SecretString) -> Result<KeyFile, SshError> {
     if is_old_encryption(text.expose_secret()) {
         return Err(SshError::KeyFileOldEncryption);
     }

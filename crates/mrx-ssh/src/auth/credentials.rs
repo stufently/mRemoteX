@@ -23,10 +23,10 @@ pub(super) static DECRYPTING: Semaphore = Semaphore::const_new(1);
 const MAX_TRIES: usize = 3;
 
 pub enum AuthMethod {
-    /// Android grants access to a document through an already open file.
+    /// Android passes a bounded key document without a temporary file.
     #[cfg(target_os = "android")]
     KeyDocument {
-        file: std::fs::File,
+        file: SecretString,
         passphrase: Option<SecretString>,
     },
     /// `None`: the user is asked.
@@ -61,7 +61,7 @@ impl Credentials {
             #[cfg(target_os = "android")]
             AuthMethod::KeyDocument { file, passphrase } => {
                 let key = load_key(PathBuf::new(), passphrase, prompt, read_limit, move || {
-                    super::key_file::decode_file(file)
+                    super::key_file::decode_text(file)
                 })
                 .await?;
                 return Ok(Self::Keys {

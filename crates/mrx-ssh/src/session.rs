@@ -106,6 +106,17 @@ impl SessionHandle {
         answer
     }
 
+    /// One SFTP operation on this authenticated connection, cancelled with the session.
+    pub fn sftp<F, Fut>(&self, task: F) -> oneshot::Receiver<Result<ExecOutput, ExecError>>
+    where
+        F: FnOnce(russh::ChannelStream<russh::client::Msg>) -> Fut + Send + 'static,
+        Fut: Future<Output = Result<ExecOutput, ExecError>> + Send + 'static,
+    {
+        let (job, result) = Job::transfer(Box::new(move |stream| Box::pin(task(stream))));
+        let _ = self.jobs.send(job);
+        result
+    }
+
     pub fn resize(&self, size: PtySize) {
         self.size.send_replace(size);
     }
