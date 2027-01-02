@@ -80,8 +80,12 @@ fn what_an_agent_says(fixture: &Fixture, cx: &mut TestAppContext) {
     // Without the message of the program, which has the secret.
     let alerts = cx.shown_system_notifications().split_off(1);
     let titles: Vec<_> = alerts.iter().map(|alert| alert.title.as_str()).collect();
-    assert!(titles.contains(&"Codex is waiting"), "{titles:?}");
-    tell("alerts", format!("{alerts:?}"));
+    tell("alerts", format!("{titles:?}"));
+    // The text of the alert has it, and nothing else.
+    let mut codex = alerts.iter();
+    assert!(
+        codex.any(|alert| alert.title.starts_with("Codex is waiting: ") && alert.body == SECRET)
+    );
     fixture.window(cx, |window, _| window.activate_window());
     cx.run_until_parked();
 }

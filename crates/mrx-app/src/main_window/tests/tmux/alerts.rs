@@ -1,5 +1,8 @@
 //! Who is called when an agent waits, and what the taskbar button says.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+
 use super::super::agents::ASKS;
 use super::super::alerting::{alerts, there};
 use super::listed::{PAUSE, listed};
@@ -162,16 +165,29 @@ async fn four_tabs_at_once_are_all_in_the_number(cx: &mut TestAppContext) {
     assert_eq!(titles, ["4 agents are waiting"]);
 }
 
-/// It can be a command with a password in it.
+/// A person wants to know what it asks. Our words come first, so it cannot speak for
+/// the program.
 #[gpui_kit::test]
-async fn an_alert_has_no_text_of_an_agent(cx: &mut TestAppContext) {
+async fn an_alert_says_what_the_agent_has_written(cx: &mut TestAppContext) {
     let (fixture, _, _server, wire) = away(&at(0, &[]), cx).await;
     let asks = at(3, &[]).hears(300, ["blocked", "permission", "rm -rf /srv"]);
     fixture.next_poll(&wire, &asks, cx);
-    fixture.writes(0, &ASKS.replace("\x07", ":msg=cm0gLXJmIC9zcnY=\x07"), cx);
-    // What a server calls its window is no better.
-    fixture.writes(0, "\x1b]0;rm -rf /srv\x07", cx);
+    let says = |state: &str, text: &str| {
+        let text = STANDARD.encode(text);
+        format!("\x1b]7501;state={state}:app=claude-code:msg={text}\x07")
+    };
+    let long = format!("\u{202e}{}", "x".repeat(250));
+    fixture.writes(0, &says("blocked", &long), cx);
+    // What a server calls its window is no message.
+    fixture.writes(0, "\x1b]0;mRemoteX\x07", cx);
     fixture.wait(LONG, cx);
-    let texts: Vec<_> = alerts(cx).into_iter().map(|(_, text)| text).collect();
-    assert_eq!(texts, ["billing on web-01", "web-01"]);
+    fixture.writes(0, &says("done", "All tests pass"), cx);
+    let cut = format!("\u{fffd}{}…", "x".repeat(199));
+    let expected = [
+        ("Claude is waiting: billing on web-01", "rm -rf /srv"),
+        ("Claude is waiting: web-01", cut.as_str()),
+        ("Claude has finished: web-01", "All tests pass"),
+    ];
+    let expected = expected.map(|(title, text)| (title.to_owned(), text.to_owned()));
+    assert_eq!(alerts(cx), expected);
 }

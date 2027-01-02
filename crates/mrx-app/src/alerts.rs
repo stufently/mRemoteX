@@ -55,7 +55,8 @@ pub fn begin(folder: &Path, cx: &App) -> Rc<dyn System> {
     Rc::new(system)
 }
 
-/// It has no text of an agent or a program: that can be a command.
+/// It has no text of an agent or a program: only `main_window/alerts/words.rs` adds that, so that no
+/// `Debug` shows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Alert {
     pub number: u64,

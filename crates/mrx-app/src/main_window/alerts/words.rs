@@ -15,8 +15,13 @@ use crate::visible::{cut_text, short_text};
 const TITLE: usize = 60;
 const TEXT: usize = 200;
 
+fn one_line(text: &str) -> String {
+    cut_text(&text.replace(char::is_whitespace, " "), TEXT)
+}
+
 impl MainWindow {
-    /// Only names that the user has given, and no address: Windows keeps the text.
+    /// The title is ours and has only names that the user has given, and no address: Windows keeps
+    /// it. The text is what the agent has written, if it has: a person wants to know what it asks.
     pub(super) fn agents_text(&self, about: &[About], cx: &Context<Self>) -> (String, String) {
         if let [about] = about {
             let place = match about.place {
@@ -42,7 +47,13 @@ impl MainWindow {
                 Kind::Waits => strings::agent_waits(about.agent),
                 Kind::Ended { has_failed } => strings::agent_has_ended(about.agent, has_failed),
             };
-            return (title, place);
+            let now = cx.background_executor().now();
+            let agents = self.stage.agents();
+            let message = agents.and_then(|agents| agents.read(cx).message_at(about.place, now));
+            return match message.map(|message| one_line(&message)) {
+                Some(text) if !text.trim().is_empty() => (strings::alert_at(&title, &place), text),
+                _ => (title, place),
+            };
         }
         let failed = Kind::Ended { has_failed: true };
         let failed = about.iter().filter(|about| about.kind == failed).count();
@@ -59,8 +70,8 @@ impl MainWindow {
         (title, text.to_owned())
     }
 
-    /// The title is ours, so a server cannot speak for the program. This is the only place where
-    /// its text goes to Windows.
+    /// The title is ours, so a server cannot speak for the program. Its text goes to Windows only
+    /// here and above.
     pub(super) fn message_text(
         &self,
         tab: u64,
@@ -68,7 +79,7 @@ impl MainWindow {
         cx: &Context<Self>,
     ) -> (String, String) {
         let place = self.name_of_tab(tab, cx);
-        let text = cut_text(&message.text, TEXT);
+        let text = one_line(&message.text);
         let text = match &message.title {
             Some(title) => format!("{}: {text}", cut_text(title, TITLE)),
             None => text,

@@ -1,6 +1,5 @@
-//! Notifications of Windows and the number on the taskbar button. Windows keeps the notifications,
-//! so there is nothing in them that an agent has written. What a program sends as a message is meant
-//! for a notification.
+//! Notifications of Windows and the number on the taskbar button. The titles are ours; the text can
+//! be what an agent or a program has written.
 
 use mrx_core::Agent;
 
@@ -67,6 +66,11 @@ pub fn windows_refuses(permission: Permission) -> Option<&'static str> {
             Some("Windows shows none: a policy of this computer turns them off.")
         }
     }
+}
+
+/// Before the text of the agent there.
+pub fn alert_at(what: &str, place: &str) -> String {
+    format!("{what}: {place}")
 }
 
 pub fn session_at(session: &str, server: &str) -> String {

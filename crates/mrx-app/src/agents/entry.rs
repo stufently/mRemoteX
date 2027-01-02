@@ -145,6 +145,11 @@ impl Entry {
         (is_over && !is_in_pause).then_some(*end)
     }
 
+    /// What the agent has written about the state that is shown.
+    pub fn message(&self, now: Instant) -> Option<String> {
+        self.pane.shown(now)?.message
+    }
+
     /// A person may have heard of it.
     pub fn is_news(&self) -> bool {
         self.over.is_some() || self.waits().is_some()
