@@ -2,6 +2,7 @@ mod fixture;
 mod frame;
 mod ime;
 mod mouse;
+mod own_lines;
 mod paste;
 mod picture;
 mod search;

@@ -33,6 +33,16 @@ pub struct SharedTerminal {
     written: AtomicBool,
     /// Until a session writes again. Always locked after the model.
     picture: Mutex<Option<Picture>>,
+    /// As above.
+    own_line: Mutex<OwnLine>,
+}
+
+/// The line of the window under the output, until a session writes again.
+#[derive(Default)]
+struct OwnLine {
+    text: Option<String>,
+    /// The next output begins under it.
+    is_over: bool,
 }
 
 impl SharedTerminal {
@@ -44,6 +54,7 @@ impl SharedTerminal {
             agent: AgentReports::default(),
             written: AtomicBool::new(false),
             picture: Mutex::default(),
+            own_line: Mutex::default(),
         })
     }
 
@@ -52,6 +63,9 @@ impl SharedTerminal {
         let mut model = self.model.lock();
         if !bytes.is_empty() && self.picture.lock().take().is_some() {
             self.clear(&mut model);
+        }
+        if !bytes.is_empty() && std::mem::take(&mut *self.own_line.lock()).is_over {
+            to_free_line(&mut model);
         }
         let reply = model.feed(bytes);
         if let Some(copied) = model.take_copied() {
@@ -90,15 +104,21 @@ impl SharedTerminal {
     }
 
     /// A line of the window itself, under everything that the session has written. Whatever
-    /// the last program has switched on is off after it; the scrollback stays.
+    /// the last program has switched on is off after it; the scrollback stays. The same line once
+    /// more, without any output in between, says nothing new.
     pub fn write_line(&self, line: &str) {
         let mut model = self.model.lock();
         if let Some(picture) = &mut *self.picture.lock() {
             picture.write_line(&mut model, line);
         } else {
-            program_is_gone(&mut model);
-            to_free_line(&mut model);
-            model.feed(line.as_bytes());
+            let mut own_line = self.own_line.lock();
+            if own_line.text.as_deref() != Some(line) {
+                program_is_gone(&mut model);
+                to_free_line(&mut model);
+                model.feed(line.as_bytes());
+                own_line.text = Some(line.to_owned());
+            }
+            own_line.is_over = false;
         }
         drop(model);
         self.dirty.store(true, Ordering::Release);
@@ -119,6 +139,7 @@ impl SharedTerminal {
     }
 
     fn clear(&self, model: &mut TerminalModel) {
+        *self.own_line.lock() = OwnLine::default();
         program_is_gone(model);
         if self.written.swap(false, Ordering::Relaxed) {
             model.feed(b"\x1b[2J\x1b[H");
@@ -133,7 +154,7 @@ impl SharedTerminal {
     /// Before a new session writes under the line of the window.
     pub fn new_line(&self) {
         let mut model = self.model.lock();
-        to_free_line(&mut model);
+        self.own_line.lock().is_over = true;
         begin(&mut model);
         drop(model);
         self.dirty.store(true, Ordering::Release);

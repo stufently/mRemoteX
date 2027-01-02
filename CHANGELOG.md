@@ -740,3 +740,4 @@
   `--load-test`.
 - 2027-01-02: The switches of a server or a folder that is in no folder say "Default" and "Custom": there is
   nothing to inherit.
+- 2027-01-02: A tab that cannot connect again and again says so in one line, and not in one more for each try.

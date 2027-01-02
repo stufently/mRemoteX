@@ -70,6 +70,7 @@ mod tab_bar;
 mod tmux;
 mod top_level;
 mod tree;
+mod tries;
 mod trusted_again;
 mod under_output;
 
