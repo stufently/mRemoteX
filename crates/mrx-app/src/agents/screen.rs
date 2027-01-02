@@ -8,6 +8,7 @@ use mrx_tmux::pane::PaneTarget;
 use mrx_tmux::poll::Found;
 
 use super::drawn::live;
+use super::waiting::Place;
 use super::{Agents, Client, Sessions, TabNow, pane_id};
 
 impl Agents {
@@ -49,6 +50,19 @@ impl Agents {
         let entry = match pane {
             Some(pane) => self.panes.get_mut(&pane),
             None => self.tabs.get_mut(&tab),
+        };
+        if let Some(entry) = entry {
+            entry.typed(now);
+            self.refresh(cx);
+        }
+    }
+
+    /// A person has answered the agent there from a notification.
+    pub fn answered(&mut self, place: Place, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let entry = match place {
+            Place::Pane(pane) => self.panes.get_mut(&pane),
+            Place::Tab(tab) => self.tabs.get_mut(&tab),
         };
         if let Some(entry) = entry {
             entry.typed(now);

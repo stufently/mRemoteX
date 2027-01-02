@@ -85,9 +85,14 @@ impl Fixture {
     }
 
     pub fn click_alert(&self, tag: &str, cx: &mut TestAppContext) {
+        self.respond(tag, None, cx);
+    }
+
+    /// What Windows says of a click or of a button.
+    pub fn respond(&self, tag: &str, action: Option<&str>, cx: &mut TestAppContext) {
         cx.simulate_system_notification_response(SystemNotificationResponse {
             tag: tag.to_owned().into(),
-            action_id: None,
+            action_id: action.map(|action| action.to_owned().into()),
         });
         cx.run_until_parked();
     }
@@ -105,4 +110,13 @@ pub fn alerts(cx: &TestAppContext) -> Vec<(String, String)> {
 pub fn there(cx: &TestAppContext) -> Vec<String> {
     let there = cx.delivered_system_notifications().into_iter();
     there.map(|alert| alert.tag.to_string()).collect()
+}
+
+/// The buttons of the last alert: what each one is called by us and by Windows.
+pub fn buttons(cx: &TestAppContext) -> Vec<(String, String)> {
+    let alert = cx.shown_system_notifications().pop().expect("no alert");
+    let buttons = alert.actions.iter();
+    buttons
+        .map(|button| (button.id.to_string(), button.label.to_string()))
+        .collect()
 }

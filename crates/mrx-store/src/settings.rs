@@ -75,6 +75,8 @@ pub struct Settings {
     pub notify_messages: bool,
     /// With the text of the agent: its question or its last answer. For that its screen is read.
     pub notify_text: bool,
+    /// With buttons that answer the question. Counts only with `notify_text`: nobody answers unseen.
+    pub notify_answer: bool,
     /// The tree and the properties.
     pub side_hidden: bool,
 }
@@ -93,6 +95,7 @@ impl Default for Settings {
             notify_ended: true,
             notify_messages: true,
             notify_text: true,
+            notify_answer: true,
             side_hidden: false,
         }
     }

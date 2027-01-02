@@ -19,6 +19,7 @@ mod agents;
 mod agents_counted;
 mod agents_seen;
 mod alerts;
+mod alerts_answered;
 mod alerts_clicked;
 mod alerts_ended;
 mod alerts_lost;

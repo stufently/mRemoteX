@@ -5,7 +5,7 @@ use mrx_core::{NodeId, SavedTab};
 use mrx_term::Message;
 
 use crate::agents::waiting::Place;
-use crate::alerts::{About, Kind, News};
+use crate::alerts::{About, Kind, News, asked};
 use crate::main_window::MainWindow;
 use crate::main_window::agents::AgentTarget;
 use crate::strings;
@@ -15,7 +15,7 @@ use crate::visible::{cut_text, short_text};
 const TITLE: usize = 60;
 const TEXT: usize = 200;
 /// The same of a text from a screen.
-const READ: usize = 300;
+const READ: usize = asked::CHARS;
 /// The start of an answer in so many characters is no chance.
 const SAME: usize = 20;
 

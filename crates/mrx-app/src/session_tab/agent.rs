@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use mrx_agent::Raw;
+use mrx_agent::dialog::Region;
 use mrx_core::{Agent, SavedTab};
 use mrx_term::{Offers, Programs};
 
@@ -41,9 +42,24 @@ impl SessionTab {
         self.agent = self.shared.agent.raw();
     }
 
-    /// What its program shows now. Never in a log.
-    pub fn live_text(&self) -> String {
-        self.shared.model.lock().live_text()
+    /// What its program shows now, never in a log, and which question this agent waits with.
+    pub fn screen_of(&self, agent: Agent) -> (String, Option<u64>) {
+        let model = self.shared.model.lock();
+        (model.live_text(), self.shared.agent.question(agent))
+    }
+
+    /// Presses a key for a person, if this agent still waits with this question on its screen. The
+    /// session writes nothing meanwhile.
+    pub fn answer(&self, agent: Agent, question: u64, dialog: &Region, digit: u8) -> bool {
+        let model = self.shared.model.lock();
+        let is_same = self.is_connected()
+            && self.session.is_some()
+            && self.shared.agent.question(agent) == Some(question)
+            && dialog.is_at_the_end_of(&model.live_text());
+        if is_same {
+            self.send(&digit.to_string());
+        }
+        is_same
     }
 
     /// A new session comes to its terminal.

@@ -5,12 +5,14 @@
 use std::time::Duration;
 
 use gpui_kit::{Context, Task, Window};
+use mrx_agent::dialog::Dialog;
 use mrx_agent::{PaneId, dialog, said};
 use mrx_core::Agent;
 use mrx_ssh::ExecLimits;
 use mrx_term::Message;
 use mrx_tmux::ask;
 
+use super::questions::Who;
 use crate::agents::waiting::Place;
 use crate::alerts::{About, Alert, Kind, News, asked};
 use crate::main_window::MainWindow;
@@ -37,31 +39,35 @@ pub(super) struct Reading {
 /// The screen of an agent. Never in a log.
 pub(super) struct Seen {
     screen: String,
-    /// Who was there, in a pane of tmux.
-    look: Option<ask::Who>,
+    /// Who asks there, if that is sure.
+    who: Option<Who>,
+    /// Also if nobody can answer from here: it surely asks.
+    asks: bool,
+}
+
+/// What a notification says and offers.
+enum Found {
+    Text(String),
+    /// The agent surely waits with this.
+    Question(Dialog),
 }
 
 impl Seen {
-    /// The question of an agent that says that it asks. It can have another one by now, or none.
-    fn question(&self, agent: Agent) -> Option<String> {
-        let asks = self.look.as_ref().is_none_or(|who| who.asks(agent));
-        let dialog = dialog::parse(agent, &self.screen).filter(|_| asks)?;
-        Some(asked::text_of(&dialog))
-    }
-
-    fn text(&self, news: &News, agent: Agent) -> Option<String> {
+    fn find(&self, news: &News, agent: Agent) -> Option<Found> {
+        let dialog = || dialog::parse(agent, &self.screen);
+        let said = || said::said(agent, &self.screen).map(Found::Text);
         let kind = match news {
             News::Agents(about) => about.first()?.kind,
-            // Nobody knows what it does, so it can be either.
+            // Nobody knows what it does, so it can be either. A question has no buttons then.
             News::Message(_) => {
-                let dialog = dialog::parse(agent, &self.screen);
-                let asks = dialog.map(|dialog| asked::text_of(&dialog));
-                return asks.or_else(|| said::said(agent, &self.screen));
+                let asks = dialog().map(|dialog| Found::Text(asked::text_of(&dialog)));
+                return asks.or_else(said);
             }
         };
         match kind {
-            Kind::Waits => self.question(agent),
-            Kind::Ended { .. } => said::said(agent, &self.screen),
+            // It can have another question by now, or none.
+            Kind::Waits => dialog().filter(|_| self.asks).map(Found::Question),
+            Kind::Ended { .. } => said(),
         }
     }
 }
@@ -78,11 +84,19 @@ impl MainWindow {
         match self.to_read(&alert.news, cx) {
             Some((agent, Place::Tab(id))) => {
                 let tab = self.tabs.iter().find(|tab| tab.id == id);
-                let seen = tab.map(|tab| Seen {
-                    screen: tab.live_text(),
-                    look: None,
+                let seen = tab.map(|tab| {
+                    let (screen, question) = tab.screen_of(agent);
+                    Seen {
+                        screen,
+                        who: question.map(|question| Who::Tab {
+                            id,
+                            attempt: tab.attempt,
+                            question,
+                        }),
+                        asks: question.is_some(),
+                    }
                 });
-                self.show_alert(&alert, message.as_ref(), agent, seen.as_ref(), cx);
+                self.show_alert(&alert, message.as_ref(), agent, seen, cx);
             }
             Some((agent, Place::Pane(pane))) => {
                 let number = alert.number;
@@ -95,14 +109,14 @@ impl MainWindow {
                     alert,
                     message,
                     agent,
-                    _answer: self.read_pane(number, pane, window, cx),
+                    _answer: self.read_pane(number, agent, pane, window, cx),
                     _limit: limit,
                 };
                 self.telling.reading.insert(number, reading);
             }
             None => {
-                let (title, body) = self.text_of_alert(&alert.news, message.as_ref(), None, cx);
-                self.show(alert.number, title, body, cx);
+                let text = self.text_of_alert(&alert.news, message.as_ref(), None, cx);
+                self.show(alert.number, text, Vec::new(), cx);
             }
         }
     }
@@ -132,6 +146,7 @@ impl MainWindow {
     fn read_pane(
         &self,
         number: u64,
+        agent: Agent,
         pane: PaneId,
         window: &Window,
         cx: &mut Context<Self>,
@@ -146,16 +161,25 @@ impl MainWindow {
                 let printed = sessions.update(cx, |sessions, cx| {
                     sessions.run(pane.server, &account, script, LIMITS, cx)
                 });
-                Some((mark, printed))
+                Some((mark, account, printed))
             });
         cx.spawn_in(window, async move |main, cx| {
             let seen = match printed {
-                Some((mark, printed)) => {
+                Some((mark, account, printed)) => {
                     let printed = printed.await.ok().and_then(Result::ok);
                     let look = printed.and_then(|text| ask::read(&in_tmux(pane), &mark, &text));
-                    look.map(|look| Seen {
-                        screen: look.screen,
-                        look: Some(look.who),
+                    look.map(|look| {
+                        let asks = look.who.asks(agent);
+                        let who = look.who;
+                        Seen {
+                            screen: look.screen,
+                            who: (asks && look.can_compare).then_some(Who::Pane {
+                                pane,
+                                account,
+                                who,
+                            }),
+                            asks,
+                        }
                     })
                 }
                 None => None,
@@ -175,7 +199,7 @@ impl MainWindow {
             agent,
             ..
         } = &reading;
-        self.show_alert(alert, message.as_ref(), *agent, seen.as_ref(), cx);
+        self.show_alert(alert, message.as_ref(), *agent, seen, cx);
     }
 
     fn show_alert(
@@ -183,12 +207,30 @@ impl MainWindow {
         alert: &Alert,
         message: Option<&Message>,
         agent: Agent,
-        seen: Option<&Seen>,
+        seen: Option<Seen>,
         cx: &mut Context<Self>,
     ) {
-        let text = seen.and_then(|seen| seen.text(&alert.news, agent));
-        let (title, body) = self.text_of_alert(&alert.news, message, text, cx);
-        self.show(alert.number, title, body, cx);
+        let found = seen.as_ref().and_then(|seen| seen.find(&alert.news, agent));
+        let (text, dialog) = match found {
+            Some(Found::Text(text)) => (Some(text), None),
+            Some(Found::Question(dialog)) => (Some(asked::text_of(&dialog)), Some(dialog)),
+            None => (None, None),
+        };
+        let text = self.text_of_alert(&alert.news, message, text, cx);
+        let place = match &alert.news {
+            News::Agents(about) => about.first().map(|about| about.place),
+            News::Message(_) => None,
+        };
+        let who = seen.and_then(|seen| seen.who);
+        let is_wanted = settings::current(cx).notify_answer;
+        let actions = match (dialog.filter(|_| is_wanted), place, who) {
+            (Some(dialog), Some(place), Some(who)) => {
+                let questions = &mut self.telling.questions;
+                questions.add(alert.number, (agent, place, who), dialog)
+            }
+            _ => Vec::new(),
+        };
+        self.show(alert.number, text, actions, cx);
     }
 
     /// What the agent there has written about what it does now.
@@ -200,7 +242,7 @@ impl MainWindow {
     }
 }
 
-fn in_tmux(pane: PaneId) -> ask::Pane {
+pub(super) fn in_tmux(pane: PaneId) -> ask::Pane {
     ask::Pane {
         server_pid: pane.server_pid,
         server_start: pane.server_start,
