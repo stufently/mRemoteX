@@ -133,6 +133,11 @@ impl Stand {
     pub async fn open(&self, name: &str, command: &str) -> [String; 3] {
         self.tmux(&format!("new-window -d -t x: \"exec {command}\""))
             .await;
+        self.ready(name).await
+    }
+
+    /// Waits for the program `name`. Returns its pane, process and start.
+    pub async fn ready(&self, name: &str) -> [String; 3] {
         let wait = format!(
             "i=0; until [ -s $d/{name}.up ]; do i=$((i+1)); [ $i -lt 400 ]; sleep 0.05; done; cat $d/{name}.up"
         );

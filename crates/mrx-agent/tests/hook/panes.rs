@@ -64,21 +64,26 @@ async fn a_server_can_have_many_terminals() {
     let stand = Stand::empty("tmux-3-8").await;
     stand
         .sh(&format!(
-            "for i in $(seq 260); do echo \"new-window -d -t x: 'exec sleep 1000'\"; done >$d/many\n\
+            "for i in $(seq 260); do echo \"new-window -d -t x: 'exec /bin/sh'\"; done >$d/many\n\
              tmux -L {} source-file $d/many",
             stand.name
         ))
         .await;
-    let [pane, ..] = stand.open("claude", &stand.run(Agent::Claude)).await;
-    let terminal = stand
-        .tmux(&format!("display-message -p -t {pane} '#{{pane_tty}}'"))
+    // A new window can get a low number that another test has just given back. But 260 that are open
+    // at the same time cannot all have one.
+    let panes = stand
+        .tmux("list-panes -a -F '#{pane_tty} #{pane_id}'")
         .await;
-    let number: u32 = terminal
-        .trim()
-        .trim_start_matches("/dev/pts/")
-        .parse()
-        .unwrap();
-    assert!(number > 255, "{number}");
+    let many = |line: &&str| {
+        let number = line.trim_start_matches("/dev/pts/").split(' ').next();
+        number.unwrap().parse::<u32>().unwrap() > 255
+    };
+    let (_, pane) = panes.lines().find(many).unwrap().split_once(' ').unwrap();
+    let run = stand.run(Agent::Claude);
+    stand
+        .tmux(&format!("send-keys -t {pane} 'exec {run}' Enter"))
+        .await;
+    assert_eq!(stand.ready("claude").await[0], pane);
     for shell in SHELLS {
         let option = written(&stand, "claude", &stand.hook(shell, Agent::Claude, "asks")).await;
         assert!(option.contains(":blocked:permission:"), "{shell}: {option}");

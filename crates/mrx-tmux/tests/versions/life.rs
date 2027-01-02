@@ -93,7 +93,7 @@ async fn a_session_is_lost_with_the_tmux_that_ends() {
         let pid = stand.created("old", "").await.server_pid;
         stand.sh(&format!("kill -STOP {pid}")).await;
         let end = format!(
-            "i=0; until [ \"$(grep -c /tmux- /proc/net/unix)\" -ge 2 ]\n\
+            "i=0; until [ \"$(grep -c '/tmux-.*/default' /proc/net/unix)\" -ge 2 ]\n\
              do i=$((i+1)); [ $i -lt 400 ]; sleep 0.05; done; kill -KILL {pid}"
         );
         let (created, _) = tokio::join!(stand.create("new", "", ""), stand.sh(&end));

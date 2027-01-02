@@ -172,8 +172,10 @@ async fn every_event_is_read_to_its_end() {
 async fn no_text_of_a_person_stays_on_the_server() {
     for (host, shells) in SERVERS_AND_SHELLS {
         let stand = Stand::new(host).await;
+        // tmux has an empty lock while it starts for another test.
         let files = "find $d /tmp /var/tmp /home/mrx -path '/home/mrx/hook-*' ! -path \"$d/*\" -prune \
-                     -o -newer $d/begin -type f ! -name '*.job' ! -name '*.said' -print 2>/dev/null || true";
+                     -o -newer $d/begin -type f ! -name '*.job' ! -name '*.said' \
+                     ! \\( -path '/tmp/tmux-*.lock' -empty \\) -print 2>/dev/null || true";
         for (shell, agent) in shells
             .iter()
             .flat_map(|shell| AGENTS.map(|agent| (shell, agent)))
