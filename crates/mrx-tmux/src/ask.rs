@@ -80,7 +80,8 @@ last "$p"; set -- $l
 case $1 in ''|[ZXx]) ;; *) w=$w${20};; esac"#;
 
 /// The line of Qwen that changes all the time, see `Region::has_spinner`.
-const NO_SPINNER: &str = r#"s=$(printf '%s\n' "$s" | sed '$s/^  [^ ]* Waiting for user confirmation\.\.\.$//')"#;
+const NO_SPINNER: &str =
+    r#"s=$(printf '%s\n' "$s" | sed '$s/^  [^ ]* Waiting for user confirmation\.\.\.$//')"#;
 
 impl Pane {
     fn target(&self) -> String {

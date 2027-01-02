@@ -49,7 +49,9 @@ fn permission(lines: &[&str]) -> Option<(usize, Dialog)> {
     let begin = last_rule(&above[..end], '╌')?;
     let (head, body, under) = (&above[..begin], &above[begin + 1..end], &above[end + 1..]);
     // Our own words of the dialog stand alone, and a warning can stand over them.
-    let asks = under.iter().rposition(|line| line.starts_with(" Do you want to "))?;
+    let asks = under
+        .iter()
+        .rposition(|line| line.starts_with(" Do you want to "))?;
     let question = joined(&under[asks..], " ").filter(|question| question.ends_with('?'))?;
     let mut content = command(body)?;
     content.extend(without_inset(&under[..asks]));
@@ -67,7 +69,8 @@ fn permission(lines: &[&str]) -> Option<(usize, Dialog)> {
 fn command(body: &[&str]) -> Option<Vec<String>> {
     let bars = body.iter().map(|line| {
         let line = line.strip_prefix(" │")?;
-        line.strip_prefix(' ').or(Some("").filter(|_| line.is_empty()))
+        line.strip_prefix(' ')
+            .or(Some("").filter(|_| line.is_empty()))
     });
     let lines: Vec<String> = match bars.collect::<Option<Vec<_>>>() {
         Some(lines) => lines.into_iter().map(str::to_owned).collect(),

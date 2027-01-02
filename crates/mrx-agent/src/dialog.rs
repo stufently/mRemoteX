@@ -136,7 +136,9 @@ fn joined(lines: &[&str], inset: &str) -> Option<String> {
         (!part.is_empty() && !part.starts_with(' ')).then_some(part)
     });
     let parts: Option<Vec<_>> = parts.collect();
-    parts.filter(|parts| !parts.is_empty()).map(|parts| parts.join(" "))
+    parts
+        .filter(|parts| !parts.is_empty())
+        .map(|parts| parts.join(" "))
 }
 
 /// The lines without what all of them begin with.
@@ -145,7 +147,9 @@ fn without_inset(lines: &[&str]) -> Vec<String> {
     let spaces = |line: &&str| line.len() - line.trim_start_matches(' ').len();
     let used = lines.iter().filter(|line| !line.is_empty());
     let inset = used.map(spaces).min().unwrap_or_default();
-    let lines = lines.iter().map(|line| line.get(inset..).unwrap_or_default());
+    let lines = lines
+        .iter()
+        .map(|line| line.get(inset..).unwrap_or_default());
     lines.map(str::to_owned).collect()
 }
 
@@ -158,7 +162,12 @@ fn is_rule(line: &str, sign: char) -> bool {
 
 impl fmt::Debug for Dialog {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Dialog ({:?}, {} options)", self.kind, self.options.len())
+        write!(
+            f,
+            "Dialog ({:?}, {} options)",
+            self.kind,
+            self.options.len()
+        )
     }
 }
 

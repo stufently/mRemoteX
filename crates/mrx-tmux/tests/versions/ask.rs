@@ -7,7 +7,8 @@ use mrx_tmux::ask::{self, Look, Pane, Pressed};
 
 use super::stand::{SERVERS, Stand, mark};
 
-const SAMPLE: &str = include_str!("../../../mrx-agent/tests/screen/samples/claude-2.1.358-bash-130.txt");
+const SAMPLE: &str =
+    include_str!("../../../mrx-agent/tests/screen/samples/claude-2.1.358-bash-130.txt");
 const BEGIN: &str = r#"
 tmux new-session -d -s ask -x 130 -y 45 'exec sh ~/t/agent'
 tmux set-option -g status off
@@ -48,7 +49,9 @@ async fn a_key_goes_only_to_the_same_question() {
         let dialog = SAMPLE.trim_end();
         let files = [("agent", AGENT), ("dialog", dialog)];
         for (name, text) in files {
-            stand.sh(&format!("cat >~/t/{name} <<'the end'\n{text}\nthe end")).await;
+            stand
+                .sh(&format!("cat >~/t/{name} <<'the end'\n{text}\nthe end"))
+                .await;
         }
         let place = stand.sh(BEGIN).await;
         let place: Vec<_> = place.trim().split(' ').collect();
@@ -58,14 +61,23 @@ async fn a_key_goes_only_to_the_same_question() {
             pane: place[2][1..].parse().unwrap(),
         };
         let look = stand.look(&pane).await;
-        assert!(look.can_compare && look.who.asks(Agent::Claude), "{version:?}");
+        assert!(
+            look.can_compare && look.who.asks(Agent::Claude),
+            "{version:?}"
+        );
         let question = parse(Agent::Claude, &look.screen).expect("the dialog");
         assert_eq!(question.content, ["touch /tmp/made"]);
 
         // Everything that can have happened since, and what makes it good again.
-        let row = dialog.lines().position(|line| line == " touch /tmp/made").unwrap() + 1;
+        let row = dialog
+            .lines()
+            .position(|line| line == " touch /tmp/made")
+            .unwrap()
+            + 1;
         let writes = |text: &str| {
-            format!("printf '\\033[{row};1H{text}' >\"$(tmux display-message -p -t ask: '#{{pane_tty}}')\"")
+            format!(
+                "printf '\\033[{row};1H{text}' >\"$(tmux display-message -p -t ask: '#{{pane_tty}}')\""
+            )
         };
         let (other, same) = (writes(" touch /tmp/mad3"), writes(" touch /tmp/made"));
         let status = |stamp| {
@@ -83,10 +95,7 @@ async fn a_key_goes_only_to_the_same_question() {
                 "tmux set-option -w -t ask: synchronize-panes on",
                 "tmux set-option -w -t ask: synchronize-panes off",
             ),
-            (
-                "tmux select-pane -t ask: -d",
-                "tmux select-pane -t ask: -e",
-            ),
+            ("tmux select-pane -t ask: -d", "tmux select-pane -t ask: -e"),
         ] {
             stand.sh(change).await;
             let pressed = stand.press(&pane, &look, &question).await;

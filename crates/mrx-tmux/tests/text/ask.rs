@@ -22,7 +22,11 @@ fn who(text: &str) -> Option<Who> {
 /// Anybody can set the option, and it goes into a script.
 #[test]
 fn only_what_a_hook_writes_is_taken() {
-    let look = read(&PANE, &mark(), &marked(&format!("~BEGIN\n~W{CLAUDE}\n~S\na\nb\n~END\n")));
+    let look = read(
+        &PANE,
+        &mark(),
+        &marked(&format!("~BEGIN\n~W{CLAUDE}\n~S\na\nb\n~END\n")),
+    );
     let look = look.unwrap();
     assert_eq!((look.screen.as_str(), look.can_compare), ("a\nb\n", false));
     for (from, to, asks) in [

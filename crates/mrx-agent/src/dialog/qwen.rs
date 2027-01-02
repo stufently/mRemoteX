@@ -59,7 +59,10 @@ fn permission(head: &[&str], inside: &[&str]) -> Option<Dialog> {
     if !head[0].starts_with(SHELL) {
         let head = head.iter().map(|line| line.trim_start_matches(' '));
         let head = head.collect::<Vec<_>>().join(" ");
-        let head = head.trim_start_matches("? ").trim_end_matches('←').trim_end();
+        let head = head
+            .trim_start_matches("? ")
+            .trim_end_matches('←')
+            .trim_end();
         content.insert(0, head.to_owned());
     }
     let options = permissions(options);

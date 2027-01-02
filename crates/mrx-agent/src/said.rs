@@ -32,7 +32,10 @@ pub fn said(agent: Agent, screen: &str) -> Option<String> {
             let last = text.iter().rposition(|line| line.trim().is_empty());
             let last = &text[last.map_or(0, |gap| gap + 1)..];
             let last = last[last.len().saturating_sub(LAST)..].iter();
-            format!("… {}", last.map(|line| line.trim()).collect::<Vec<_>>().join(" "))
+            format!(
+                "… {}",
+                last.map(|line| line.trim()).collect::<Vec<_>>().join(" ")
+            )
         }
         false => parts.join("\n"),
     })

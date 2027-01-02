@@ -48,7 +48,10 @@ fn the_dialogs_of_the_real_agents_are_read() {
         let other = screen.replacen("1. ", "1. x", screen.matches("1. ").count());
         assert!(!dialog.region.is_at_the_end_of(&other), "{name}");
         let shown = format!("{dialog:?} {:?} {:?}", dialog.options, dialog.region);
-        assert!(!shown.contains("Yes") && !shown.contains("touch"), "{shown}");
+        assert!(
+            !shown.contains("Yes") && !shown.contains("touch"),
+            "{shown}"
+        );
     }
 }
 
@@ -78,7 +81,11 @@ fn a_dialog_that_is_not_whole_is_none() {
         (claude, "   4. No", "   4. No\n ↓ 3 more lines"),
         (codex, "  $ touch", "  [… 9 lines] ^a view all\n  $ touch"),
         (codex, "touch /tmp/made\n\n\n", "touch /tmp/made\n"),
-        (qwen, "     touch /tmp/made\n", "     ... last 3 lines hidden ...\n"),
+        (
+            qwen,
+            "     touch /tmp/made\n",
+            "     ... last 3 lines hidden ...\n",
+        ),
         // The command can have the first line of the dialog in it: what is above would be unseen.
         (
             codex,
@@ -87,7 +94,11 @@ fn a_dialog_that_is_not_whole_is_none() {
         ),
         // Nothing says what it is about.
         (claude, "╌╌╌", "..."),
-        (claude, " Do you want to proceed?", " Would you like to proceed?"),
+        (
+            claude,
+            " Do you want to proceed?",
+            " Would you like to proceed?",
+        ),
         (codex, "  $ touch", "  touch"),
         (qwen, "  ? Shell", "  - Shell"),
     ] {
@@ -124,7 +135,10 @@ fn a_dialog_in_the_output_does_not_count() {
         let dialog = parse(agent, &both).expect(name);
         assert_eq!(dialog.content, ["touch /tmp/made"], "{name}");
     }
-    for name in ["claude-2.1.358-said-fake-130", "codex-0.180.0-said-fake-130"] {
+    for name in [
+        "claude-2.1.358-said-fake-130",
+        "codex-0.180.0-said-fake-130",
+    ] {
         let (agent, screen) = sample(name);
         assert!(parse(agent, &screen).is_none(), "{name}");
     }

@@ -69,8 +69,14 @@ fn the_last_answer_is_read() {
 fn what_a_tool_does_is_no_answer() {
     for (name, last) in [
         ("claude-2.1.358-said-short-130", "● Bash(ls -la)"),
-        ("claude-2.1.358-said-short-130", "● Write(a.txt)\n  ⎿  Wrote 2 lines"),
-        ("claude-2.1.358-said-short-130", "● Let me look.\n\n  Ran 2 shell commands"),
+        (
+            "claude-2.1.358-said-short-130",
+            "● Write(a.txt)\n  ⎿  Wrote 2 lines",
+        ),
+        (
+            "claude-2.1.358-said-short-130",
+            "● Let me look.\n\n  Ran 2 shell commands",
+        ),
         ("claude-2.1.358-said-short-130", "✻ Conversation compacted"),
         ("codex-0.180.0-said-short-130", "• Ran ls\n  └ a.txt"),
         ("codex-0.180.0-said-short-130", "▸ Ran ls"),

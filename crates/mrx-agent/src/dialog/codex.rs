@@ -70,7 +70,9 @@ fn command(lines: &[&str]) -> Option<Vec<String>> {
     let mut content = without_inset(command);
     let first = content.first_mut()?;
     *first = first.strip_prefix("$ ")?.to_owned();
-    let place = before.iter().find(|line| line.starts_with("  Environment: "))?;
+    let place = before
+        .iter()
+        .find(|line| line.starts_with("  Environment: "))?;
     if *place != "  Environment: local" {
         content.push(place.trim_start().to_owned());
     }
