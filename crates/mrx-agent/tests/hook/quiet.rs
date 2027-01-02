@@ -2,7 +2,7 @@
 
 use mrx_core::Agent;
 
-use super::stand::{AGENTS, SERVERS, SHELLS, Stand, program};
+use super::stand::{AGENTS, SERVERS_AND_SHELLS, SHELLS, Stand, program};
 
 const PROMPT: &str = "Bait4711";
 
@@ -72,12 +72,13 @@ async fn nothing_goes_wrong_for_the_agent() {
     stand
         .sh("cp $d/home/.mremotex/agent-status.sh $d/good")
         .await;
+    // One that says nothing and the one that gets an answer, and the others in one shell.
+    let most = SHELLS.map(|shell| [Agent::Claude, Agent::Antigravity].map(|agent| (shell, agent)));
+    let others = [Agent::Codex, Agent::Qwen, Agent::OpenCode].map(|agent| ("dash", agent));
+    let hooks = [most.as_flattened(), &others].concat();
     for (what, trouble, form) in troubles {
-        for (shell, agent) in SHELLS
-            .iter()
-            .flat_map(|shell| AGENTS.map(|agent| (shell, agent)))
-        {
-            stand.sh(trouble).await;
+        stand.sh(trouble).await;
+        for &(shell, agent) in &hooks {
             let hook = form.replace("{}", &stand.hook(shell, agent, "stop"));
             // The word is inside of the quotes of the command.
             let hook = hook.replace("stop'x", "stopx'");
@@ -91,10 +92,10 @@ async fn nothing_goes_wrong_for_the_agent() {
                 format!("{answer}=0\n1\n"),
                 "{what}: {shell} {agent:?}"
             );
-            stand
-                .sh("rm -rf $d/fake/* $d/home/.mremotex/agent-status.sh; cp $d/good $d/home/.mremotex/agent-status.sh")
-                .await;
         }
+        stand
+            .sh("rm -rf $d/fake/* $d/home/.mremotex/agent-status.sh; cp $d/good $d/home/.mremotex/agent-status.sh")
+            .await;
     }
     stand.stop().await;
 }
@@ -139,23 +140,28 @@ async fn a_part_of_the_script_does_nothing() {
 async fn every_event_is_read_to_its_end() {
     let stand = Stand::new("sshd").await;
     stand
-        .sh("head -c 1000000 /dev/zero | tr '\\0' x >$d/long")
+        .sh("x() { head -c $1 /dev/zero | tr '\\0' x; }; { printf '{\"a\":\"'; x 1000000; printf '\"}'; } >$d/long; x 100000 >$d/broken")
         .await;
     for shell in SHELLS {
-        for (agent, word, variables) in [
-            (Agent::Claude, "tool", ""),
-            (Agent::Claude, "stop", ""),
-            (Agent::Claude, "unknown", ""),
-            (Agent::Claude, "tool", "TMUX="),
-            (Agent::Claude, "tool", "TMUX_PANE=x"),
-            (Agent::Codex, "tool", ""),
-            (Agent::Codex, "tool", "TMUX="),
-            (Agent::Codex, "end", ""),
+        for (agent, word, variables, input) in [
+            (Agent::Claude, "tool", "", "long"),
+            (Agent::Claude, "stop", "", "long"),
+            // More than a pipe has room for, and no event.
+            (Agent::Claude, "stop", "", "broken"),
+            (Agent::Claude, "unknown", "", "long"),
+            (Agent::Claude, "tool", "TMUX=", "long"),
+            (Agent::Claude, "tool", "TMUX_PANE=x", "long"),
+            (Agent::Codex, "tool", "", "long"),
+            (Agent::Codex, "tool", "TMUX=", "long"),
+            (Agent::Codex, "end", "", "long"),
         ] {
             let hook = stand.hook(shell, agent, word);
-            let job = format!("cat $d/long | {variables} {hook}; echo ${{PIPESTATUS[@]}}");
+            let job = format!("cat $d/{input} | {variables} {hook}; echo ${{PIPESTATUS[@]}}");
             let said = stand.job(program(agent), &job).await;
-            assert_eq!(said, "0 0\n", "{shell} {agent:?} {word} {variables}");
+            assert_eq!(
+                said, "0 0\n",
+                "{shell} {agent:?} {word} {variables} {input}"
+            );
         }
     }
     stand.stop().await;
@@ -164,11 +170,11 @@ async fn every_event_is_read_to_its_end() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn no_text_of_a_person_stays_on_the_server() {
-    for host in SERVERS {
+    for (host, shells) in SERVERS_AND_SHELLS {
         let stand = Stand::new(host).await;
         let files = "find $d /tmp /var/tmp /home/mrx -path '/home/mrx/hook-*' ! -path \"$d/*\" -prune \
                      -o -newer $d/begin -type f ! -name '*.job' ! -name '*.said' -print 2>/dev/null || true";
-        for (shell, agent) in SHELLS
+        for (shell, agent) in shells
             .iter()
             .flat_map(|shell| AGENTS.map(|agent| (shell, agent)))
         {

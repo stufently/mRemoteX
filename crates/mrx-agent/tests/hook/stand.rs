@@ -21,6 +21,15 @@ pub const AGENTS: [Agent; 5] = [
 pub const SERVERS: [&str; 5] = ["tmux-3-0", "tmux-3-4", "sshd", "tmux-3-8", "tmux-next"];
 /// The last one also has the tools of busybox, see `Stand::hook`.
 pub const SHELLS: [&str; 3] = ["dash", "bash --posix", "busybox sh"];
+/// The shells on one server, and one shell on the others: a version of tmux does not know which shell
+/// calls it.
+pub const SERVERS_AND_SHELLS: [(&str, &[&str]); 5] = [
+    ("tmux-3-0", &["dash"]),
+    ("tmux-3-4", &["dash"]),
+    ("sshd", &SHELLS),
+    ("tmux-3-8", &["dash"]),
+    ("tmux-next", &["dash"]),
+];
 /// This server sets no locale.
 const WITHOUT_PAM: u16 = 2227;
 

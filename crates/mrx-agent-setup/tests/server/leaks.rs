@@ -26,12 +26,14 @@ async fn no_program_on_the_server_gets_a_key_as_an_argument() {
                 /bin/chmod 755 "$d/fake/"*"#)
             .await;
         let found = stand.find().await;
-        let step = stand.step(Agent::Claude, Goal::SetUp).await;
-        let steps = [step];
+        let rows = mrx_agent_setup::rows(&found, Goal::SetUp);
+        let claude = rows.into_iter().find(|row| row.agent == Agent::Claude);
+        let steps = [claude.unwrap().into_step().unwrap()];
         let written = stand.write(&steps, HookScript::Write).await;
         assert_eq!(written, [Written::Done]);
         let log = stand.sh(r#"/bin/cat "$d/log""#).await;
-        for tool in ["cmp", "cp", "mv", "head", "readlink"] {
+        // Also what reads the settings.
+        for tool in ["cat", "cmp", "cp", "mv", "head", "readlink"] {
             assert!(log.contains(&format!("/fake/{tool} ")), "{shell} {tool}");
         }
         assert!(!log.contains("hunter2"), "{shell}");

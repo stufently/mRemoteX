@@ -47,7 +47,7 @@ async fn all_agents_are_set_up_and_cleaned_again() {
                 .iter()
                 .all(|(_, written)| *written == Written::Done)
         );
-        for row in stand.rows(Goal::SetUp).await {
+        for row in mrx_agent_setup::rows(&found, Goal::SetUp) {
             assert!(!row.has_step());
             assert!(matches!(
                 row.state,
@@ -67,7 +67,6 @@ async fn all_agents_are_set_up_and_cleaned_again() {
         let text = stand.sh(r#"cat "$HOME/.mremotex/agent-status.sh""#).await;
         assert_eq!(text, script::TEXT);
 
-        let found = stand.find().await;
         let steps = mrx_agent_setup::rows(&found, Goal::Remove);
         let steps: Vec<_> = steps
             .into_iter()

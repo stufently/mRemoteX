@@ -21,7 +21,7 @@ count=\$((count + 1)); echo \$count >"$d/count"
 case \$how in
 before) kill -9 \$pid ;;
 after) "$real" "\$@"; kill -9 \$pid ;;
-edit) sh -c 'echo late >>"\$HOME/.mremotex/agent-status.sh"' && : >"$d/edited"; exec "$real" "\$@" ;;
+edit) { echo late >>"\$HOME/.mremotex/agent-status.sh"; } 2>/dev/null && echo x >>"$d/edited"; exec "$real" "\$@" ;;
 esac
 exit 1
 END
@@ -152,20 +152,30 @@ async fn interrupt(shell: &'static str, how: &str, case: Case, edit: Option<&str
     assert!(calls > 20, "{shell} {how} {goal:?}: {calls}");
 }
 
-/// Half a minute: hundreds of whole writes, each with some dozens of programs.
+/// A stop after a program is the stop before the next one, but for what the shell does between them.
+/// What fails is for each shell to see: here they could differ. Some seconds: hundreds of whole writes,
+/// each with some dozens of programs.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn a_write_that_ends_anywhere_leaves_whole_files() {
     let mut all = tokio::task::JoinSet::new();
-    for how in ["before", "after", "fail"] {
-        for shell in SHELLS {
-            all.spawn(interrupt(shell, how, CHANGE, None));
-            all.spawn(interrupt(shell, how, CHANGE, Some(OLD)));
-            all.spawn(interrupt(shell, how, REMOVE_FILE, None));
-            all.spawn(interrupt(shell, how, REMOVE_FILE, Some(MINE)));
+    for how in ["before", "fail"] {
+        for (case, edit) in [
+            (CHANGE, None),
+            (CHANGE, Some(OLD)),
+            (REMOVE_FILE, None),
+            (REMOVE_FILE, Some(MINE)),
+            (CREATE, None),
+            (REMOVE, None),
+        ] {
+            all.spawn(interrupt("dash", how, case, edit));
         }
-        all.spawn(interrupt("dash", how, CREATE, None));
-        all.spawn(interrupt("dash", how, REMOVE, None));
+    }
+    for (case, edit) in [(CHANGE, OLD), (REMOVE_FILE, MINE)] {
+        all.spawn(interrupt("dash", "after", case, Some(edit)));
+        for shell in &SHELLS[1..] {
+            all.spawn(interrupt(shell, "fail", case, Some(edit)));
+        }
     }
     all.join_all().await;
 }

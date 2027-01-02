@@ -171,8 +171,9 @@ END
                     chmod 755 "$d/fake/{tool}""#
                 ))
                 .await;
+            // Without a step nothing is said. What counts then is that the script is there.
             let written = stand.write(step, hook).await;
-            assert!(written.iter().all(|written| *written == Written::Failed));
+            assert_eq!(written, vec![Written::Failed; step.len()]);
             let left = format!(
                 r#"{free}; rm "$d/fake/{tool}"; [ -e "$HOME/.codex/hooks.json" ]; [ -e {script} ]"#
             );

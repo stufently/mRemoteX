@@ -80,6 +80,7 @@ async fn an_old_or_silent_agent_is_not_set_up() {
             mv "$HOME/.local/bin/opencode" "$HOME/.nvm/versions/node/v20.1.0/bin/opencode"
             touch -d '1 year ago' "$HOME/.nvm/versions/node/v20.1.0""#)
         .await;
+    let rows = stand.rows(Goal::SetUp).await;
     for (agent, refused) in [
         (Agent::Claude, Some(Refused::TooOld)),
         (Agent::Codex, Some(Refused::NoVersion)),
@@ -89,7 +90,13 @@ async fn an_old_or_silent_agent_is_not_set_up() {
         // But an old version of node keeps old agents for ever.
         (Agent::OpenCode, None),
     ] {
-        let row = stand.row(agent, Goal::SetUp).await;
+        let [row] = rows
+            .iter()
+            .filter(|row| row.agent == agent)
+            .collect::<Vec<_>>()[..]
+        else {
+            panic!("{rows:?}");
+        };
         match (&row.state, refused) {
             (State::Refused(state), Some(refused)) => assert_eq!(*state, refused, "{agent:?}"),
             (State::Known { setup, .. }, None) => assert_eq!(*setup, Setup::NotSetUp),

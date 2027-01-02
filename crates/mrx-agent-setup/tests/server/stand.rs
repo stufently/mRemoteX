@@ -18,8 +18,8 @@ pub const SHELLS: [&str; 3] = ["dash", "bash --posix", "busybox sh"];
 const PORT: u16 = 2222;
 
 /// `agent <name> <version>` puts a program there. The folder has what a shell could take for its own.
-const SETUP: &str = r#"rm -rf "$d"; mkdir -p "$d/bb" "$d/fake" "$HOME/.local/bin"
-for name in $(busybox --list); do
+const SETUP: &str = r#"rm -rf "$d"; mkdir -p "$d/bb" "$d/fake" "$HOME/.local/bin""#;
+const BUSYBOX: &str = r#"for name in $(busybox --list); do
   case $name in tmux | sh | bash | busybox) ;; *) ln -s "$(command -v busybox)" "$d/bb/$name" ;; esac
 done"#;
 const HELPERS: &str = r#"agent() {
@@ -62,6 +62,9 @@ impl Stand {
             session,
         };
         stand.sh(SETUP).await;
+        if shell == "busybox sh" {
+            stand.sh(BUSYBOX).await;
+        }
         stand
     }
 
@@ -168,13 +171,19 @@ impl Stand {
 
     /// Finds, agrees and writes for one agent.
     pub async fn go(&self, agent: Agent, goal: Goal) -> Written {
+        let (step, hook) = self.plan(agent, goal).await;
+        self.write(&[step], hook).await[0]
+    }
+
+    /// What `go` would write.
+    pub async fn plan(&self, agent: Agent, goal: Goal) -> (Step, HookScript) {
         let found = self.find().await;
         let mut rows = rows(&found, goal);
         rows.retain(|row| row.agent == agent);
-        let steps: Vec<_> = rows.into_iter().filter_map(Row::into_step).collect();
+        let mut steps: Vec<_> = rows.into_iter().filter_map(Row::into_step).collect();
         assert_eq!(steps.len(), 1);
         let hook = HookScript::of(&found, &steps, goal);
-        self.write(&steps, hook).await[0]
+        (steps.remove(0), hook)
     }
 }
 

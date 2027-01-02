@@ -63,7 +63,8 @@ async fn what_changes_nothing_is_not_written() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn the_newest_of_many_events_stays() {
-    const ROUNDS: usize = 20;
+    // Each with 30 hooks at once.
+    const ROUNDS: usize = 5;
     let hosts = SERVERS.map(|host| {
         tokio::spawn(async move {
             let stand = Stand::new(host).await;

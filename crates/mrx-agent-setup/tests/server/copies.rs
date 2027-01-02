@@ -35,10 +35,10 @@ async fn what_a_person_has_written_is_never_lost() {
                 stand.sh(&format!("cd \"$HOME\"; {edit} {file}")).await;
             }
             stand.sh(&format!("cp \"$HOME/{file}\" \"$d/was\"")).await;
-            let step = stand.step(agent, Goal::Remove).await;
+            let (step, hook) = stand.plan(agent, Goal::Remove).await;
             assert!(step.is_deletion(), "{case}");
             assert_eq!(step.keeps_copy(), edit.is_some(), "{case}");
-            assert_eq!(stand.go(agent, Goal::Remove).await, Written::Done, "{case}");
+            assert_eq!(stand.write(&[step], hook).await, [Written::Done], "{case}");
             let folder = file.rsplit_once('/').unwrap().0;
             let look = format!(
                 r#"cd "$HOME"; [ ! -e {file} ] || echo the file; [ ! -e {folder} ] || echo its folder

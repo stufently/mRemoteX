@@ -5,7 +5,7 @@ use mrx_agent::hook::{events, plugin, value};
 use mrx_core::Agent;
 use serde_json::Value;
 
-use super::stand::{AGENTS, SERVERS, SHELLS, Stand, program};
+use super::stand::{AGENTS, SERVERS_AND_SHELLS, Stand, program};
 
 fn recorded(agent: Agent) -> &'static str {
     match agent {
@@ -107,15 +107,15 @@ fn the_plugin_says_every_word() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs tests/fixture"]
 async fn every_event_gives_its_state() {
-    let hosts = SERVERS.map(|host| tokio::spawn(every_event(host)));
+    let hosts = SERVERS_AND_SHELLS.map(|(host, shells)| tokio::spawn(every_event(host, shells)));
     for host in hosts {
         host.await.unwrap();
     }
 }
 
-async fn every_event(host: &'static str) {
+async fn every_event(host: &'static str, shells: &[&str]) {
     let stand = Stand::new(host).await;
-    for (shell, agent) in SHELLS
+    for (shell, agent) in shells
         .iter()
         .flat_map(|shell| AGENTS.map(|agent| (shell, agent)))
     {
