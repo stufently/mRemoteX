@@ -4,7 +4,7 @@
 Standard input is what `cargo test --no-run --message-format=json` prints. Every test runs, also
 the ignored ones. Only the order differs from `cargo test`: that runs one program after the other.
 
-With "--without-servers" the ignored ones stay out. What follows is for every program.
+With "--without-servers", for Windows, the ignored ones stay out. What follows is for every program.
 """
 
 import json
@@ -30,8 +30,11 @@ LONG = (
     "mrx-core/import",
 )
 MOST_AT_A_TIME = 4
-# The window has as many threads as there are processors. The others mostly wait for the disk.
-NEXT_TO_THE_WINDOW = 2
+# On Windows one next to the window, which has as many threads as there are processors. With two the
+# window took 86 s instead of 54, and those of mrx-store 113 s instead of 40.
+MOST_ON_WINDOWS = 2
+# They start real shells. PowerShell needs more than half a minute for that next to other programs.
+ALONE_ON_WINDOWS = "mrx-local/"
 
 
 def programs(lines):
@@ -86,7 +89,8 @@ def main():
     servers = options[:1] != ["--without-servers"]
     options = ["--include-ignored", *options] if servers else options[1:]
     found = programs(sys.stdin)
-    work = queue_of(found, servers)
+    alone = [name for name in found if not servers and name.startswith(ALONE_ON_WINDOWS)]
+    work = queue_of({name: found[name] for name in found if name not in alone}, servers)
     start = time.monotonic()
     lock = threading.Lock()
     failed, passed = [], 0
@@ -116,22 +120,26 @@ def main():
                 failed.append(name)
                 print(f"{output}\nFAILED {took:6.1f} s  {name}: exit {done.returncode}", flush=True)
 
+    def one_after_the_other(names):
+        for name in names:
+            try:
+                run(name)
+            except Exception as error:  # Without this the end would say that all is well.
+                with lock:
+                    failed.append(name)
+                    print(f"FAILED {name}: {error}", flush=True)
+
     def worker():
         while True:
             try:
                 names = work.get_nowait()
             except Empty:
                 return
-            for name in names:
-                try:
-                    run(name)
-                except Exception as error:  # Without this the end would say that all is well.
-                    with lock:
-                        failed.append(name)
-                        print(f"FAILED {name}: {error}", flush=True)
+            one_after_the_other(names)
 
+    one_after_the_other(alone)
     # One of them has the servers, or the window.
-    most = MOST_AT_A_TIME if servers else 1 + NEXT_TO_THE_WINDOW
+    most = MOST_AT_A_TIME if servers else MOST_ON_WINDOWS
     count = max(2, min(most, os.cpu_count() or 1))
     workers = [threading.Thread(target=worker) for _ in range(count)]
     for thread in workers:

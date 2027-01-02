@@ -32,8 +32,8 @@ Read this before you change the CI, the packaging, a dependency or the license l
   write files, use DPAPI, sockets or the paths of Windows. A power loss (`crash`, `upgrade`) is a disk in
   memory, so Linux is enough. A new test program that has something of Windows needs its `--test` in
   `ci.yml`. The job fails if it has run too few tests.
-- On Windows, too, `scripts/parallel_tests.py` runs several test programs at a time: the window needs the
-  processor, and those of `mrx-store` wait for the disk.
+- On Windows `scripts/parallel_tests.py` first runs the programs of `mrx-local`, each alone: a real
+  PowerShell does not start in time next to others. Then it runs two at a time.
 - In `Cargo.toml` the crates that draw and encrypt are optimized also for tests: these take a third of the
   time so. `mrx-core`, too: a big import has a limit of time in its test. The checks for an overflow stay.
   Debug information is off in the CI and in the script.
