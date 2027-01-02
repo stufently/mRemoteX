@@ -44,8 +44,8 @@ it.
 - A push is checked in at most five minutes. A new test that takes more than 5 seconds says why in a comment.
 - `scripts/test-linux.sh`: everything that works on Linux, in under five minutes. Needs only Docker.
   Caches stay in `target/`. The CI has a job for each of its parts, and `scripts/test-linux.sh <part>` runs one:
-  `lint` (the tests of the scripts, formatting, clippy without `mrx-app`), `agents`, `crates`, `window` (`mrx-app`).
-- `agents` and `crates` start the sshd servers of `tests/fixture`, with five versions of tmux, for the
+  `lint` (the tests of the scripts, formatting, clippy without `mrx-app`), `agents`, `setup`, `crates`, `window` (`mrx-app`).
+- `agents`, `setup` and `crates` start the sshd servers of `tests/fixture`, with five versions of tmux, for the
   tests marked `#[ignore = "needs tests/fixture"]`; those of `mrx-import` compare with the real
   `ssh -G`. Keys and passwords are made for each run, no port is published, everything is removed.
 - `scripts/check-agents.sh [current|oldest] [agent ...]`: the real agents with our hooks and a server

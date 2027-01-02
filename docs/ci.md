@@ -27,7 +27,8 @@ Read this before you change the CI, the packaging, a dependency or the license l
   `mRemoteX-windows-x64.zip` out of `mRemoteX.exe`, `LICENSE` and `THIRD-PARTY-LICENSES.html`: both only on
   `main`, for a tag and by hand ("Run workflow").
 - Five minutes for a push are the limit, so the jobs run beside each other and no test runs twice without a
-  reason. `linux` runs the parts of `scripts/test-linux.sh`. `windows` runs what can differ there: the program
+  reason. `linux` runs the parts of `scripts/test-linux.sh`: the tests on the servers of one
+  part run one after the other, so they are in three parts. `windows` runs what can differ there: the program
   but for its tests of tmux, `mrx-local`, and the tests of `mrx-store`, `mrx-ssh` and `mrx-import` that
   write files, use DPAPI, sockets or the paths of Windows. A power loss (`crash`, two tests of `upgrade`)
   is a disk in memory, so Linux is enough. A new test program that has something of Windows, also only

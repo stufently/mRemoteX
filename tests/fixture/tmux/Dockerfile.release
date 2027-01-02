@@ -1,9 +1,10 @@
 # The newest release of tmux, from its source: no Ubuntu has it.
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS build
 
+# The same packages as in Dockerfile.next: then they are installed once for both.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        bison gcc libc6-dev libevent-dev libncurses-dev make pkg-config
+        autoconf automake bison gcc libc6-dev libevent-dev libncurses-dev make pkg-config
 ADD --checksum=sha256:689bbbcd98b9c70fdca7b40227548ee4d55bf158899a29e9002bdbe011e10e88 \
     https://github.com/tmux/tmux/releases/download/3.8b/tmux-3.8b.tar.gz /src/
 RUN cd /src \

@@ -2,17 +2,19 @@
 # Runs every check that works on Linux, in Docker, as the current user. Without an argument all
 # parts at the same time, each with a folder of its own in target/. The CI has a job for each:
 #   lint     the tests of the scripts, the formatting of the whole workspace, clippy
-#   agents   the tests of mrx-agent and mrx-agent-setup
+#   agents   the tests of mrx-agent and mrx-tmux
+#   setup    the tests of mrx-agent-setup
 #   crates   the tests of all others but mrx-app
 #   window   the tests of mrx-app. What only Windows has is for the CI.
-# The tests of "agents" and "crates" talk to the servers of tests/fixture. Each part has its own
+# The tests of "agents", "setup" and "crates" talk to the servers of tests/fixture. Each part has its own
 # ones: the tests see the processes and the files of each other there. Everything this script
 # starts has a unique name and is removed at the end.
 set -euo pipefail
 
-parts=(lint agents crates window)
-agents=(-p mrx-agent -p mrx-agent-setup)
-crates=(-p mrx-core -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store -p mrx-term -p mrx-tmux)
+parts=(lint agents setup crates window)
+agents=(-p mrx-agent -p mrx-tmux)
+setup=(-p mrx-agent-setup)
+crates=(-p mrx-core -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store -p mrx-term)
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # The crates that cargo downloads. The CI has them outside of the workspace, because its cache takes
@@ -89,7 +91,7 @@ if [ "$part" = lint ]; then
         python3 -I -B scripts/test_parallel_tests.py
         cargo fmt --all --check
         cargo clippy "$@" --all-targets --locked -- -D warnings
-    ' -- "${agents[@]}" "${crates[@]}"
+    ' -- "${agents[@]}" "${setup[@]}" "${crates[@]}"
     exit
 fi
 

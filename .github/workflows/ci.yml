@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, agents, crates, window]
+        part: [lint, agents, setup, crates, window]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -122,6 +122,8 @@ jobs:
       - name: Run the tests
         shell: bash
         run: |
+          # Not on C:, where the tests of files are slow.
+          export TMP="$RUNNER_TEMP" TEMP="$RUNNER_TEMP"
           cargo test --locked -v --no-run --message-format=json \
             -p mrx-app -p mrx-import -p mrx-local -p mrx-ssh -p mrx-store --bins --lib \
             --test ssh_config \
